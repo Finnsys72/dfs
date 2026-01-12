@@ -36,11 +36,20 @@ A professional financial advisory mobile application built with Expo/React Nativ
 
 ### Post-Login Flow
 1. After successful authentication → **Client Details Landing Page**
-   - Display client profile (name, PAN masked, mobile, DOB, KYC status) - READ ONLY
-   - Allow editing of: Email, Communication preferences
-   - User confirms/submits → Route to appropriate dashboard
+   - Display all client profile fields (name, PAN, mobile, DOB, email, KYC status)
+   - **Field Editability Logic**:
+     - Fields with '-' or blank value → EDITABLE (user must fill)
+     - Fields with actual data (no '-') → READ-ONLY (display only)
+   - User fills missing fields and confirms → Call update API if any editable fields
+   - Then check portfolio status via svc=pandl → Route to appropriate dashboard
 2. If hasPortfolio = true → Main Dashboard
 3. If hasPortfolio = false (code 0) → No AUM Dashboard
+
+### Investor Update API
+- **Endpoint**: POST /api/investor/update
+- **Purpose**: Update investor details for fields that have '-' or blank values
+- **Backend call**: svc=updinv with invid and field values
+- **Called when**: User submits ClientDetailsLanding with editable fields
 
 ### User Session Management
 - User credentials stored in AsyncStorage for convenience (per user preference)

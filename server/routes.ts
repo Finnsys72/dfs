@@ -509,6 +509,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update investor details (for incomplete profiles with '-' in fields)
+  app.post("/api/investor/update", async (req, res) => {
+    try {
+      const { invid, invname, invpan, invemail, invmobile, invdob } = req.body;
+
+      if (!invid) {
+        return res.status(400).json({
+          success: false,
+          message: "Investor ID is required",
+        });
+      }
+
+      const params = new URLSearchParams({
+        ...DEVICE_INFO,
+        svc: "updinv",
+        invid: invid.toString(),
+      });
+
+      if (invname) params.append("invname", invname);
+      if (invpan) params.append("invpan", invpan);
+      if (invemail) params.append("invemail", invemail);
+      if (invmobile) params.append("invmobile", invmobile);
+      if (invdob) params.append("invdob", invdob);
+
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
+      console.log("Updating investor:", apiUrl);
+
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+
+      if (data.code === 1) {
+        res.json({
+          success: true,
+          message: "Investor details updated successfully",
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: data.message || "Failed to update investor details",
+        });
+      }
+    } catch (error) {
+      console.error("Update investor error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to update investor details",
+      });
+    }
+  });
+
   // Login with username and password (existing users only)
   // Uses svc=pandl response as auth status:
   // -1: Login Error, 0: No Portfolio (No AUM), 1: Success
