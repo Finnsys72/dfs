@@ -138,17 +138,11 @@ export default function LoginScreen({ navigation }: Props) {
             </ThemedText>
           </Pressable>
 
-          <View style={styles.footerLinks}>
+          <Pressable style={styles.footerLinks} onPress={() => {}}>
             <ThemedText style={[styles.footerLink, { color: "#F0B90B" }]}>
-              Sign up as an entity
+              Sign-in as an Existing User
             </ThemedText>
-            <ThemedText style={[styles.footerDivider, { color: "#848E9C" }]}>
-              {" "}or{" "}
-            </ThemedText>
-            <ThemedText style={[styles.footerLink, { color: "#F0B90B" }]}>
-              Log in
-            </ThemedText>
-          </View>
+          </Pressable>
         </View>
       </KeyboardAwareScrollViewCompat>
     </View>
@@ -257,9 +251,6 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xl,
   },
   footerLink: {
-    fontSize: 14,
-  },
-  footerDivider: {
     fontSize: 14,
   },
 });
