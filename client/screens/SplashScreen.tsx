@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { View, StyleSheet, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Colors, Spacing } from "@/constants/theme";
+import { ThemedText } from "@/components/ThemedText";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
 
@@ -38,6 +39,11 @@ export default function SplashScreen({ navigation }: Props) {
           style={styles.logo}
           resizeMode="contain"
         />
+        <View style={styles.taglineContainer}>
+          <ThemedText style={styles.complianceText}>
+            AMFI Registered Mutual Fund Distributor
+          </ThemedText>
+        </View>
       </View>
     </View>
   );
@@ -56,5 +62,14 @@ const styles = StyleSheet.create({
   logo: {
     width: 280,
     height: 80,
+  },
+  taglineContainer: {
+    marginTop: Spacing["3xl"],
+    alignItems: "center",
+  },
+  complianceText: {
+    fontSize: 12,
+    color: "#848E9C",
+    textAlign: "center",
   },
 });
