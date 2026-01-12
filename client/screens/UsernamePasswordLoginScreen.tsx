@@ -110,7 +110,7 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
             <ThemedText style={[styles.inputLabel, { color: "#848E9C" }]}>
               Username / Email
             </ThemedText>
-            <View style={[styles.inputContainer, { backgroundColor: "#F5F5F5" }]}>
+            <View style={[styles.inputContainer, { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5E5E5" }]}>
               <Feather name="user" size={20} color="#848E9C" style={styles.inputIcon} />
               <TextInput
                 style={[styles.input, { color: "#1E2329" }]}
@@ -130,7 +130,7 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
             <ThemedText style={[styles.inputLabel, { color: "#848E9C" }]}>
               Password
             </ThemedText>
-            <View style={[styles.inputContainer, { backgroundColor: "#F5F5F5" }]}>
+            <View style={[styles.inputContainer, { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5E5E5" }]}>
               <Feather name="lock" size={20} color="#848E9C" style={styles.inputIcon} />
               <TextInput
                 style={[styles.input, { color: "#1E2329" }]}
@@ -162,7 +162,7 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
             style={[
               styles.loginButton,
               {
-                backgroundColor: canLogin && !isLoading ? "#F0B90B" : "#F5F5F5",
+                backgroundColor: canLogin && !isLoading ? "#F0B90B" : "#E5E5E5",
               },
             ]}
             onPress={handleLogin}

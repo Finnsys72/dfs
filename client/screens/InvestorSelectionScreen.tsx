@@ -67,7 +67,7 @@ export default function InvestorSelectionScreen({ navigation, route }: Props) {
       <Pressable
         style={[
           styles.investorCard,
-          { backgroundColor: "#F5F5F5" },
+          { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5E5E5" },
           isSelected && { borderColor: "#F0B90B", borderWidth: 2 },
         ]}
         onPress={() => handleSelectInvestor(item)}

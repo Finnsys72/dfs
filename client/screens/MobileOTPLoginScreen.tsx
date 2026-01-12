@@ -99,7 +99,7 @@ export default function MobileOTPLoginScreen({ navigation }: Props) {
             <ThemedText style={[styles.inputLabel, { color: "#848E9C" }]}>
               Mobile Number
             </ThemedText>
-            <View style={[styles.inputContainer, { backgroundColor: "#F5F5F5" }]}>
+            <View style={[styles.inputContainer, { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5E5E5" }]}>
               <ThemedText style={[styles.countryCode, { color: "#1E2329" }]}>
                 +91
               </ThemedText>
@@ -121,7 +121,7 @@ export default function MobileOTPLoginScreen({ navigation }: Props) {
             style={[
               styles.continueButton,
               {
-                backgroundColor: canContinue ? "#F0B90B" : "#F5F5F5",
+                backgroundColor: canContinue ? "#F0B90B" : "#E5E5E5",
               },
             ]}
             onPress={handleSendOTP}

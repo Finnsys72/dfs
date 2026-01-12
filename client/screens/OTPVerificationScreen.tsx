@@ -174,7 +174,7 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
               Verification Code
             </ThemedText>
             <View style={styles.otpContainer}>
-              <View style={[styles.otpInputWrapper, { backgroundColor: "#F5F5F5" }]}>
+              <View style={[styles.otpInputWrapper, { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5E5E5" }]}>
                 {otp.map((digit, index) => (
                   <TextInput
                     key={index}
@@ -203,7 +203,7 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
             style={[
               styles.continueButton,
               {
-                backgroundColor: canContinue ? "#F0B90B" : "#F5F5F5",
+                backgroundColor: canContinue ? "#F0B90B" : "#E5E5E5",
               },
             ]}
             onPress={handleVerifyOTP}
