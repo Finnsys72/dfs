@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 
 const NSE_API_BASE = "http://api.finnsysonline.com:81";
 const PORTFOLIO_API_BASE = "https://portfolio.honeymoneydhani.com/finnsys/app";
+const PORTFOLIO_DATA_BASE = "https://portfolio.honeymoneydhani.com/finnsys/app/Portfolio";
 
 // Device info for API calls
 const DEVICE_INFO = {
@@ -260,7 +261,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
+      const apiUrl = `${PORTFOLIO_DATA_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
       
       const response = await fetch(apiUrl);
       const data = await response.json();
@@ -297,7 +298,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandlbyfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
+      const apiUrl = `${PORTFOLIO_DATA_BASE}/master.service.asp?svc=pandlbyfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
       
       const response = await fetch(apiUrl);
       const data = await response.json();
@@ -524,7 +525,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Call the portfolio API with credentials
       const encodedUsername = encodeURIComponent(username);
       const encodedPassword = encodeURIComponent(password);
-      const apiUrl = `https://portfolio.honeymoneydhani.com/finnsys/app/master.service.asp?svc=pandl&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
+      const apiUrl = `${PORTFOLIO_DATA_BASE}/master.service.asp?svc=pandl&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
 
       const response = await fetch(apiUrl);
       

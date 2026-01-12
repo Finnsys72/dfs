@@ -114,12 +114,19 @@ RootStackNavigator
 
 ## External APIs
 
-### Portfolio Data
+### Portfolio Data (P&L)
+- **Base URL**: portfolio.honeymoneydhani.com/finnsys/app/Portfolio
+- **Services**: master.service.asp
+- **Endpoints**: svc=pandl (holdings), svc=pandlbyfolio (folio view)
+
+### Cart Management
+- **Base URL**: portfolio.honeymoneydhani.com/finnsys/app
+- **Services**: master.service.asp
+- **Endpoints**: svc=getcart, svc=addcart, svc=delcart, svc=submitcart
+
+### Authentication
 - **Base URL**: portfolio.honeymoneydhani.com/finnsys/app
 - **Login**: master.login.asp
-- **Services**: master.service.asp
-- **Services**: svc=pandl (holdings), svc=pandlbyfolio (folio view)
-- **Cart**: svc=getcart, svc=addcart, svc=delcart, svc=submitcart
 
 ### Transaction Gateway
 - **Base URL**: api.finnsysonline.com:81
