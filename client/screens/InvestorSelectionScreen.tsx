@@ -12,6 +12,7 @@ import { Feather } from "@expo/vector-icons";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { ThemedText } from "@/components/ThemedText";
 import { apiRequest } from "@/lib/query-client";
+import { useAuth } from "@/contexts/AuthContext";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RouteProp } from "@react-navigation/native";
 import type { AuthStackParamList, InvestorUser } from "@/navigation/AuthStackNavigator";
@@ -24,6 +25,7 @@ type Props = {
 export default function InvestorSelectionScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const { phoneNumber, otp, users } = route.params;
+  const { login } = useAuth();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -40,7 +42,8 @@ export default function InvestorSelectionScreen({ navigation, route }: Props) {
       
       const data = await response.json();
       
-      if (data.success && !data.multipleUsers) {
+      if (data.success && !data.multipleUsers && data.user) {
+        await login(data.user);
         navigation.getParent()?.reset({
           index: 0,
           routes: [{ name: "MainTabs" }],

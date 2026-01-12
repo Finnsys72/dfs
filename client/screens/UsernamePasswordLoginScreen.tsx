@@ -13,6 +13,7 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import { ThemedText } from "@/components/ThemedText";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { apiRequest } from "@/lib/query-client";
+import { useAuth } from "@/contexts/AuthContext";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
 
@@ -22,6 +23,7 @@ type Props = {
 
 export default function UsernamePasswordLoginScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const { login } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -40,6 +42,12 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
       const data = await response.json();
       
       if (data.success) {
+        await login({
+          invid: 0,
+          invname: username.trim(),
+          usr: username.trim(),
+          pwd: password,
+        });
         navigation.getParent()?.reset({
           index: 0,
           routes: [{ name: "MainTabs" }],

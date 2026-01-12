@@ -13,6 +13,7 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import { ThemedText } from "@/components/ThemedText";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { apiRequest } from "@/lib/query-client";
+import { useAuth } from "@/contexts/AuthContext";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RouteProp } from "@react-navigation/native";
 import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
@@ -25,6 +26,7 @@ type Props = {
 export default function OTPVerificationScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const { phoneNumber } = route.params;
+  const { login } = useAuth();
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [resendTimer, setResendTimer] = useState(30);
   const [isLoading, setIsLoading] = useState(false);
@@ -78,7 +80,8 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
           otp: otpCode,
           users: data.users,
         });
-      } else {
+      } else if (data.user) {
+        await login(data.user);
         navigation.getParent()?.reset({
           index: 0,
           routes: [{ name: "MainTabs" }],

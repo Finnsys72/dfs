@@ -248,6 +248,267 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get portfolio data (P&L)
+  app.get("/api/portfolio", async (req, res) => {
+    try {
+      const { usr, pwd } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
+      
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+
+      if (data.code === 1 && data.results) {
+        res.json({
+          success: true,
+          holdings: data.results,
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: "Failed to fetch portfolio data",
+        });
+      }
+    } catch (error) {
+      console.error("Portfolio fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch portfolio data",
+      });
+    }
+  });
+
+  // Get P&L by folio (detailed view)
+  app.get("/api/portfolio/folio", async (req, res) => {
+    try {
+      const { usr, pwd } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandlbyfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
+      
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+
+      if (data.code === 1 && data.results) {
+        res.json({
+          success: true,
+          folioData: data.results,
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: "Failed to fetch folio data",
+        });
+      }
+    } catch (error) {
+      console.error("Folio fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch folio data",
+      });
+    }
+  });
+
+  // Get cart items
+  app.get("/api/cart", async (req, res) => {
+    try {
+      const { invid } = req.query;
+
+      if (!invid) {
+        return res.status(400).json({
+          success: false,
+          message: "Investor ID required",
+        });
+      }
+
+      const params = new URLSearchParams({
+        ...DEVICE_INFO,
+        invid: invid as string,
+        svc: "getcart",
+      });
+
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+
+      if (data.code === 1) {
+        res.json({
+          success: true,
+          items: data.results || [],
+        });
+      } else {
+        res.json({
+          success: true,
+          items: [],
+        });
+      }
+    } catch (error) {
+      console.error("Cart fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch cart",
+      });
+    }
+  });
+
+  // Add to cart
+  app.post("/api/cart/add", async (req, res) => {
+    try {
+      const { invid, sub_txn_type, amc_code, prod_code, folio, txn_amount, txn_units, all_units, tgt_prod_code, sip_st_date, sip_en_date, sip_freq, sip_day, sip_amt, reinv_flag } = req.body;
+
+      if (!invid || !sub_txn_type || !amc_code || !prod_code) {
+        return res.status(400).json({
+          success: false,
+          message: "Missing required parameters",
+        });
+      }
+
+      const params = new URLSearchParams({
+        ...DEVICE_INFO,
+        svc: "addcart",
+        invid: invid.toString(),
+        sub_txn_type,
+        amc_code,
+        prod_code,
+        folio: folio || "",
+        txn_amount: txn_amount || "",
+        txn_units: txn_units || "",
+        all_units: all_units || "N",
+        tgt_prod_code: tgt_prod_code || "",
+        sip_st_date: sip_st_date || "",
+        sip_en_date: sip_en_date || "",
+        sip_freq: sip_freq || "",
+        sip_day: sip_day || "",
+        sip_amt: sip_amt || "",
+        reinv_flag: reinv_flag || "Z",
+      });
+
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+
+      if (data.code === 1) {
+        res.json({
+          success: true,
+          message: "Item added to cart",
+          cartId: data.results?.id,
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: data.message || "Failed to add to cart",
+        });
+      }
+    } catch (error) {
+      console.error("Add to cart error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to add to cart",
+      });
+    }
+  });
+
+  // Delete from cart
+  app.delete("/api/cart/:cartId", async (req, res) => {
+    try {
+      const { cartId } = req.params;
+      const { invid } = req.query;
+
+      if (!cartId || !invid) {
+        return res.status(400).json({
+          success: false,
+          message: "Cart ID and Investor ID required",
+        });
+      }
+
+      const params = new URLSearchParams({
+        ...DEVICE_INFO,
+        svc: "delcart",
+        invid: invid as string,
+        cartid: cartId,
+      });
+
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+
+      if (data.code === 1) {
+        res.json({
+          success: true,
+          message: "Item removed from cart",
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: "Failed to remove from cart",
+        });
+      }
+    } catch (error) {
+      console.error("Delete from cart error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to remove from cart",
+      });
+    }
+  });
+
+  // Submit cart (place order)
+  app.post("/api/cart/checkout", async (req, res) => {
+    try {
+      const { invid, cartIds } = req.body;
+
+      if (!invid || !cartIds || !Array.isArray(cartIds)) {
+        return res.status(400).json({
+          success: false,
+          message: "Investor ID and cart IDs required",
+        });
+      }
+
+      const params = new URLSearchParams({
+        ...DEVICE_INFO,
+        svc: "submitcart",
+        invid: invid.toString(),
+        cartids: cartIds.join(","),
+      });
+
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+
+      if (data.code === 1) {
+        res.json({
+          success: true,
+          message: "Order placed successfully",
+          orderDetails: data.results,
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: data.message || "Failed to place order",
+        });
+      }
+    } catch (error) {
+      console.error("Checkout error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to place order",
+      });
+    }
+  });
+
   // Login with username and password
   app.post("/api/auth/login", async (req, res) => {
     try {
