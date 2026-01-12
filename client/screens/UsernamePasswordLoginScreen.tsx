@@ -42,16 +42,20 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
       const data = await response.json();
       
       if (data.success) {
-        await login({
-          invid: 0,
-          invname: username.trim(),
-          usr: username.trim(),
-          pwd: password,
-        });
-        navigation.getParent()?.reset({
-          index: 0,
-          routes: [{ name: "MainTabs" }],
-        });
+        const hasPortfolio = data.code === 1;
+        await login(data.user, hasPortfolio);
+        
+        if (hasPortfolio) {
+          navigation.getParent()?.reset({
+            index: 0,
+            routes: [{ name: "MainTabs" }],
+          });
+        } else {
+          navigation.getParent()?.reset({
+            index: 0,
+            routes: [{ name: "NoAUMDashboard" }],
+          });
+        }
       } else {
         Alert.alert("Login Failed", data.message || "Invalid username or password");
       }

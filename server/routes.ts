@@ -3,7 +3,6 @@ import { createServer, type Server } from "node:http";
 
 const NSE_API_BASE = "http://api.finnsysonline.com:81";
 const PORTFOLIO_API_BASE = "https://portfolio.honeymoneydhani.com/finnsys/app";
-const PORTFOLIO_DATA_BASE = "https://portfolio.honeymoneydhani.com/finnsys/app/Portfolio";
 
 // Device info for API calls
 const DEVICE_INFO = {
@@ -261,7 +260,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const apiUrl = `${PORTFOLIO_DATA_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
       
       const response = await fetch(apiUrl);
       const data = await response.json();
@@ -298,7 +297,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const apiUrl = `${PORTFOLIO_DATA_BASE}/master.service.asp?svc=pandlbyfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandlbyfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
       
       const response = await fetch(apiUrl);
       const data = await response.json();
@@ -510,53 +509,83 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Login with username and password
+  // Login with username and password (existing users only)
+  // Uses svc=pandl response as auth status:
+  // -1: Login Error, 0: No Portfolio (No AUM), 1: Success
   app.post("/api/auth/login", async (req, res) => {
     try {
       const { username, password } = req.body;
 
       if (!username || !password) {
         return res.status(400).json({ 
-          success: false, 
+          success: false,
+          code: -1,
           message: "Username and password are required" 
         });
       }
 
-      // Call the portfolio API with credentials
       const encodedUsername = encodeURIComponent(username);
       const encodedPassword = encodeURIComponent(password);
-      const apiUrl = `${PORTFOLIO_DATA_BASE}/master.service.asp?svc=pandl&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
 
       const response = await fetch(apiUrl);
       
       if (!response.ok) {
         console.error("Portfolio API error:", response.status);
         return res.status(401).json({ 
-          success: false, 
+          success: false,
+          code: -1,
           message: "Invalid credentials" 
         });
       }
 
       const data = await response.json();
-      
-      // Check if login was successful based on API response
-      if (data.error || data.status === "error") {
+      const responseCode = data.code;
+
+      // Handle response codes: -1 (error), 0 (no portfolio), 1 (success)
+      if (responseCode === -1 || data.error || data.status === "error") {
         return res.status(401).json({ 
-          success: false, 
+          success: false,
+          code: -1,
           message: data.message || "Invalid username or password" 
         });
       }
 
-      // Return success with dashboard data
+      if (responseCode === 0) {
+        // No Portfolio - user has no AUM
+        return res.json({
+          success: true,
+          code: 0,
+          hasPortfolio: false,
+          message: "Login successful - No portfolio found",
+          user: {
+            invid: 0,
+            invname: username,
+            usr: username,
+            pwd: password,
+          },
+        });
+      }
+
+      // Code 1: Success with portfolio
       res.json({
         success: true,
+        code: 1,
+        hasPortfolio: true,
         message: "Login successful",
-        data: data,
+        user: {
+          invid: 0,
+          invname: username,
+          usr: username,
+          pwd: password,
+        },
+        portfolioData: data.results,
       });
     } catch (error) {
       console.error("Login error:", error);
       res.status(500).json({ 
-        success: false, 
+        success: false,
+        code: -1,
         message: "Unable to connect to server" 
       });
     }

@@ -11,22 +11,27 @@ export type UserData = {
   kycstat?: string;
   usr: string;
   pwd: string;
+  hasPortfolio?: boolean;
 };
 
 type AuthContextType = {
   user: UserData | null;
   isLoading: boolean;
-  login: (userData: UserData) => Promise<void>;
+  hasPortfolio: boolean;
+  login: (userData: UserData, hasPortfolio?: boolean) => Promise<void>;
   logout: () => Promise<void>;
+  setHasPortfolio: (value: boolean) => Promise<void>;
   isAuthenticated: boolean;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const AUTH_STORAGE_KEY = "@durga_user_data";
+const PORTFOLIO_STATUS_KEY = "@durga_has_portfolio";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserData | null>(null);
+  const [hasPortfolio, setHasPortfolioState] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -36,8 +41,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadStoredUser = async () => {
     try {
       const storedData = await AsyncStorage.getItem(AUTH_STORAGE_KEY);
+      const portfolioStatus = await AsyncStorage.getItem(PORTFOLIO_STATUS_KEY);
       if (storedData) {
         setUser(JSON.parse(storedData));
+        setHasPortfolioState(portfolioStatus !== "false");
       }
     } catch (error) {
       console.error("Failed to load stored user:", error);
@@ -46,12 +53,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const login = async (userData: UserData) => {
+  const login = async (userData: UserData, portfolioStatus: boolean = true) => {
     try {
       await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(userData));
+      await AsyncStorage.setItem(PORTFOLIO_STATUS_KEY, portfolioStatus.toString());
       setUser(userData);
+      setHasPortfolioState(portfolioStatus);
     } catch (error) {
       console.error("Failed to store user data:", error);
+      throw error;
+    }
+  };
+
+  const setHasPortfolio = async (value: boolean) => {
+    try {
+      await AsyncStorage.setItem(PORTFOLIO_STATUS_KEY, value.toString());
+      setHasPortfolioState(value);
+    } catch (error) {
+      console.error("Failed to update portfolio status:", error);
       throw error;
     }
   };
@@ -59,7 +78,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     try {
       await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
+      await AsyncStorage.removeItem(PORTFOLIO_STATUS_KEY);
       setUser(null);
+      setHasPortfolioState(true);
     } catch (error) {
       console.error("Failed to remove user data:", error);
       throw error;
@@ -71,8 +92,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         isLoading,
+        hasPortfolio,
         login,
         logout,
+        setHasPortfolio,
         isAuthenticated: !!user,
       }}
     >

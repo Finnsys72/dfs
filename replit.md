@@ -20,20 +20,34 @@ A professional financial advisory mobile application built with Expo/React Nativ
 ## Authentication System
 
 ### Dual Authentication Methods
-1. **Mobile OTP Login**
+1. **Mobile OTP Login** (New or Existing Users)
+   - Endpoint: master.login.asp
    - Send OTP: POST /api/auth/send-otp (mobile number)
    - Verify OTP: POST /api/auth/verify-otp (mobile, otp, optional invid)
    - Handles single user (auto-login) and multiple users (investor selection)
 
-2. **Username/Password Login**
+2. **Username/Password Login** (Existing Users Only)
+   - Endpoint: master.service.asp?svc=pandl
    - POST /api/auth/login (username, password)
+   - Response Codes:
+     - `-1`: Login Error (show error message)
+     - `0`: No Portfolio (route to No AUM Dashboard)
+     - `1`: Success (proceed to post-login flow)
+
+### Post-Login Flow
+1. After successful authentication → **Client Details Landing Page**
+   - Display client profile (name, PAN masked, email, mobile, DOB, KYC status)
+   - Allow editing of certain fields (email, mobile, communication preferences)
+   - User confirms/submits → Route to appropriate dashboard
+2. If hasPortfolio = true → Main Dashboard
+3. If hasPortfolio = false (code 0) → No AUM Dashboard
 
 ### User Session Management
 - User credentials stored in AsyncStorage for convenience (per user preference)
-- AuthContext provides: user data, login/logout functions, isAuthenticated state
+- AuthContext provides: user data, login/logout, hasPortfolio state
 - Automatic session restoration on app restart
 
-### Investor Selection (Multiple Users)
+### Investor Selection (Multiple Users - OTP Flow)
 - When mobile number has multiple investors, show selection screen
 - Display investor name, PAN (masked), and KYC status
 - User selects one to continue login
@@ -114,19 +128,27 @@ RootStackNavigator
 
 ## External APIs
 
+### Portfolio & Services Base
+- **Base URL**: portfolio.honeymoneydhani.com/finnsys/app
+
+### Authentication (Mobile OTP - New/Existing Users)
+- **Endpoint**: master.login.asp
+- **Flow**: Send OTP → Verify OTP → Handle single/multiple users
+
+### Authentication (Username/Password - Existing Users Only)
+- **Endpoint**: master.service.asp?svc=pandl
+- **Response Codes**:
+  - `-1`: Login Error
+  - `0`: No Portfolio (No AUM Dashboard)
+  - `1`: Success
+
 ### Portfolio Data (P&L)
-- **Base URL**: portfolio.honeymoneydhani.com/finnsys/app/Portfolio
-- **Services**: master.service.asp
-- **Endpoints**: svc=pandl (holdings), svc=pandlbyfolio (folio view)
+- **Endpoint**: master.service.asp
+- **Services**: svc=pandl (holdings), svc=pandlbyfolio (folio view)
 
 ### Cart Management
-- **Base URL**: portfolio.honeymoneydhani.com/finnsys/app
-- **Services**: master.service.asp
-- **Endpoints**: svc=getcart, svc=addcart, svc=delcart, svc=submitcart
-
-### Authentication
-- **Base URL**: portfolio.honeymoneydhani.com/finnsys/app
-- **Login**: master.login.asp
+- **Endpoint**: master.service.asp
+- **Services**: svc=getcart, svc=addcart, svc=delcart, svc=submitcart
 
 ### Transaction Gateway
 - **Base URL**: api.finnsysonline.com:81
