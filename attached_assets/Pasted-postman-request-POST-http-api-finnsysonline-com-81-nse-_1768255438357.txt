@@ -1,0 +1,62 @@
+postman request POST 'http://api.finnsysonline.com:81/nse/v2/transaction/purchase-redemption-order' \
+  --header 'X-CUSTOM-MEMBER-ID: {{memberId}}' \
+  --header 'X-CUSTOM-API-KEY-MEMBER: {{api_key_member}}' \
+  --header 'X-CUSTOM-API-SECRET-USER: {{api_secret_user}}' \
+  --header 'X-CUSTOM-USERNAME: {{username}}' \
+  --header 'Content-Type: application/json' \
+  --body '{
+    "data": {
+        "transaction_details": [
+            {
+                "order_ref_number": "",
+                "scheme_code": "AXN5DP-DP",
+                "trxn_type": "P",
+                "buy_sell_type": "FRESH",
+                "client_code": "SK1235",
+                "demat_physical": "P",
+                "order_amount": "2000",
+                "folio_no": "",
+                "remarks": "Add through API",
+                "kyc_flag": "Y",
+                "sub_broker_code": "",
+                "euin_number": "E123456",
+                "euin_declaration": "Y",
+                "min_redemption_flag": "N",
+                "dpc_flag": "Y",
+                "all_units": "N",
+                "redemption_units": "",
+                "sub_broker_arn": "",
+                "bank_ref_no": "",
+                "account_no": "",
+                "mobile_no": "8586899717",
+                "email": "sahil.kpr1989@gmail.com",
+                "mandate_id": ""
+            },
+            {
+                "order_ref_number": "",
+                "scheme_code": "AXN5DP-DP",
+                "trxn_type": "P",
+                "buy_sell_type": "FRESH",
+                "client_code": "SK1235",
+                "demat_physical": "P",
+                "order_amount": "2",
+                "folio_no": "",
+                "remarks": "Add through API",
+                "kyc_flag": "Y",
+                "sub_broker_code": "",
+                "euin_number": "E123456",
+                "euin_declaration": "Y",
+                "min_redemption_flag": "N",
+                "dpc_flag": "Y",
+                "all_units": "N",
+                "redemption_units": "",
+                "sub_broker_arn": "",
+                "bank_ref_no": "",
+                "account_no": "",
+                "mobile_no": "8586899717",
+                "email": "sahil.kpr1989@gmail.com",
+                "mandate_id": ""
+            }
+        ]
+    }
+}'
