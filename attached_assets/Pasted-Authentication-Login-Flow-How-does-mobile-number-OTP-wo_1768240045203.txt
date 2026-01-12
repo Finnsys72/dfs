@@ -1,0 +1,48 @@
+Authentication/Login Flow
+- How does mobile number + OTP work? 
+if the user has clicked on sign in : 
+show two option 
+Login through Mobile OTP
+ask to fill the Mobile number ( 91 is pre selected , only 10 digit mobile to be captured)
+On submission key : hit the API as example given below : Example1 : Requesting OTP
+http://portfolio.honeymoneydhani.com/finnsys/app/master.login.asp?
+dtyp=I&dver=2.0&dbn=17&did=01b277014fcca255be037b353b4bbbe396da6faae7704f69ccbb5962133
+g567&mob=9800000000
+Expected Response:
+{ "code": 1 } //success
+{ "code": -1 } //request failed or database error
+Example2 : Validating OTP
+http://portfolio.honeymoneydhani.com/finnsys/app/master.login.asp?
+dtyp=I&dver=2.0&dbn=17&did=01b277014fcca255be037b353b4bbbe396da6faae7704f69ccbb5962133
+g567&mob=9800000000&otp=1234Expected Response (OTP Failed):
+{ "code": 0 }
+Expected Response (OTP Correct, one user found):
+{ "code": 1, "results": [ { "invid": 5255, "invname": "Amit Sharma", "invemail": "abc@xyz.com",
+"invmobile": "9999999999"
+, "invdob": "22-Mar-1990", "invpan": "HHGSB3285J", "kycstat": "Ok",
+"kycmoddate": "6/24/2018 2:52:58 PM", "usr": "9800000001@1", "pwd": "446118" } ] }
+Expected Response (OTP Correct, more than one user found):
+{ "code": 1, "results": [ { "invid": 5255, "invname": "Amit Sharma" }, { "invid": 5256, "invname": "Sumit
+Sharma" } ] }
+Example3 : Sending Investor Id to login
+http://portfolio.honeymoneydhani.com/finnsys/app/master.login.asp?
+dtyp=I&dver=2.0&dbn=17&did=01b277014fcca255be037b353b4bbbe396da6faae7704f69ccbb5962133
+g567&mob=9800000000&otp=1234&invid=5255
+Expected Response (OTP Failed):
+{ "code": 0 }
+Expected Response (OTP Correct, investor id found):
+{ "code": 1, "results": { "invid": 5255, "invname": "Amit Sharma", "invemail": "abc@xyz.com",
+"invmobile": "9999999999", "invdob": "22-Mar-1990", "invpan": "HHGSB3285J", "kycstat": "Ok",
+"kycmoddate": "6/24/2018 2:52:58 PM", "usr": "9800000001@1", "pwd": "446118" } ] }
+
+Login through user Name & Password
+Example4 : Login using Username and Password
+http://portfolio.honeymoneydhani.com/finnsys/app/master.login.asp?
+dtyp=I&dver=2.0&dbn=17&did=01b277014fcca255be037b353b4bbbe396da6faae7704f69ccbb5962133
+g567&mob=&usr=9800000001@1&pwd=446118
+Expected Response (Login Failed):
+{ "code": 0 }
+Expected Response (Username and password Correct):
+{ "code": 1, "results": { "invid": 5255, "invname": "Amit Sharma", "invemail": "abc@xyz.com",
+"invmobile": "9999999999", "invdob": "22-Mar-1990", "invpan": "HHGSB3285J", "kycstat": "Ok",
+"kycmoddate": "6/24/2018 2:52:58 PM", "usr": "9800000001@1", "pwd": "446118" } ] }
