@@ -138,7 +138,7 @@ export default function LoginScreen({ navigation }: Props) {
             </ThemedText>
           </Pressable>
 
-          <Pressable style={styles.footerLinks} onPress={() => {}}>
+          <Pressable style={styles.footerLinks} onPress={() => navigation.navigate("ExistingUserLogin")}>
             <ThemedText style={[styles.footerLink, { color: "#F0B90B" }]}>
               Sign-in as an Existing User
             </ThemedText>

@@ -114,6 +114,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Login with username and password
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { username, password } = req.body;
+
+      if (!username || !password) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "Username and password are required" 
+        });
+      }
+
+      // Call the portfolio API with credentials
+      const encodedUsername = encodeURIComponent(username);
+      const encodedPassword = encodeURIComponent(password);
+      const apiUrl = `https://portfolio.honeymoneydhani.com/finnsys/app/master.service.asp?svc=pandl&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
+
+      const response = await fetch(apiUrl);
+      
+      if (!response.ok) {
+        console.error("Portfolio API error:", response.status);
+        return res.status(401).json({ 
+          success: false, 
+          message: "Invalid credentials" 
+        });
+      }
+
+      const data = await response.json();
+      
+      // Check if login was successful based on API response
+      if (data.error || data.status === "error") {
+        return res.status(401).json({ 
+          success: false, 
+          message: data.message || "Invalid username or password" 
+        });
+      }
+
+      // Return success with dashboard data
+      res.json({
+        success: true,
+        message: "Login successful",
+        data: data,
+      });
+    } catch (error) {
+      console.error("Login error:", error);
+      res.status(500).json({ 
+        success: false, 
+        message: "Unable to connect to server" 
+      });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

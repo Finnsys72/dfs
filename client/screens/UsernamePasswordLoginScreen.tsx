@@ -1,0 +1,272 @@
+import React, { useState } from "react";
+import {
+  View,
+  StyleSheet,
+  TextInput,
+  Pressable,
+  ActivityIndicator,
+  Alert,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Feather } from "@expo/vector-icons";
+import { Spacing, BorderRadius } from "@/constants/theme";
+import { ThemedText } from "@/components/ThemedText";
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { apiRequest } from "@/lib/query-client";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
+
+type Props = {
+  navigation: NativeStackNavigationProp<AuthStackParamList, "UsernamePasswordLogin">;
+};
+
+export default function UsernamePasswordLoginScreen({ navigation }: Props) {
+  const insets = useSafeAreaInsets();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleLogin = async () => {
+    if (!username.trim() || !password.trim()) return;
+
+    setIsLoading(true);
+    try {
+      const response = await apiRequest("POST", "/api/auth/login", {
+        username: username.trim(),
+        password: password,
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        navigation.getParent()?.reset({
+          index: 0,
+          routes: [{ name: "MainTabs" }],
+        });
+      } else {
+        Alert.alert("Login Failed", data.message || "Invalid username or password");
+      }
+    } catch (error) {
+      Alert.alert("Error", "Unable to connect. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const canLogin = username.trim().length > 0 && password.length > 0;
+
+  return (
+    <View style={[styles.container, { backgroundColor: "#0B0E11" }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: insets.top + Spacing.md,
+            backgroundColor: "#0B0E11",
+          },
+        ]}
+      >
+        <Pressable
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+        >
+          <Feather name="arrow-left" size={24} color="#EAECEF" />
+        </Pressable>
+        <View style={styles.headerRight}>
+          <Pressable style={styles.helpButton} onPress={() => {}}>
+            <Feather name="headphones" size={22} color="#EAECEF" />
+          </Pressable>
+          <Pressable
+            style={styles.closeButton}
+            onPress={() => navigation.popToTop()}
+          >
+            <Feather name="x" size={22} color="#EAECEF" />
+          </Pressable>
+        </View>
+      </View>
+
+      <KeyboardAwareScrollViewCompat
+        style={styles.scrollView}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: insets.bottom + Spacing.xl },
+        ]}
+      >
+        <View style={[styles.formContainer, { backgroundColor: "#FFFFFF" }]}>
+          <ThemedText style={[styles.title, { color: "#1E2329" }]}>
+            Login with Password
+          </ThemedText>
+          <ThemedText style={[styles.subtitle, { color: "#848E9C" }]}>
+            Enter your registered username and password
+          </ThemedText>
+
+          <View style={styles.inputSection}>
+            <ThemedText style={[styles.inputLabel, { color: "#848E9C" }]}>
+              Username / Email
+            </ThemedText>
+            <View style={[styles.inputContainer, { backgroundColor: "#F5F5F5" }]}>
+              <Feather name="user" size={20} color="#848E9C" style={styles.inputIcon} />
+              <TextInput
+                style={[styles.input, { color: "#1E2329" }]}
+                placeholder="Enter your username or email"
+                placeholderTextColor="#848E9C"
+                value={username}
+                onChangeText={setUsername}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                testID="input-username"
+              />
+            </View>
+          </View>
+
+          <View style={styles.inputSection}>
+            <ThemedText style={[styles.inputLabel, { color: "#848E9C" }]}>
+              Password
+            </ThemedText>
+            <View style={[styles.inputContainer, { backgroundColor: "#F5F5F5" }]}>
+              <Feather name="lock" size={20} color="#848E9C" style={styles.inputIcon} />
+              <TextInput
+                style={[styles.input, { color: "#1E2329" }]}
+                placeholder="Enter your password"
+                placeholderTextColor="#848E9C"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={!showPassword}
+                autoCapitalize="none"
+                testID="input-password"
+              />
+              <Pressable onPress={() => setShowPassword(!showPassword)}>
+                <Feather
+                  name={showPassword ? "eye-off" : "eye"}
+                  size={20}
+                  color="#848E9C"
+                />
+              </Pressable>
+            </View>
+          </View>
+
+          <Pressable style={styles.forgotPassword}>
+            <ThemedText style={[styles.forgotPasswordText, { color: "#F0B90B" }]}>
+              Forgot Password?
+            </ThemedText>
+          </Pressable>
+
+          <Pressable
+            style={[
+              styles.loginButton,
+              {
+                backgroundColor: canLogin && !isLoading ? "#F0B90B" : "#F5F5F5",
+              },
+            ]}
+            onPress={handleLogin}
+            disabled={!canLogin || isLoading}
+            testID="button-login"
+          >
+            {isLoading ? (
+              <ActivityIndicator color="#1E2329" />
+            ) : (
+              <ThemedText
+                style={[
+                  styles.loginButtonText,
+                  { color: canLogin ? "#1E2329" : "#848E9C" },
+                ]}
+              >
+                Login
+              </ThemedText>
+            )}
+          </Pressable>
+        </View>
+      </KeyboardAwareScrollViewCompat>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.sm,
+  },
+  backButton: {
+    padding: Spacing.sm,
+  },
+  headerRight: {
+    flexDirection: "row",
+    gap: Spacing.lg,
+  },
+  helpButton: {
+    padding: Spacing.sm,
+  },
+  closeButton: {
+    padding: Spacing.sm,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  formContainer: {
+    flex: 1,
+    borderTopLeftRadius: BorderRadius.lg,
+    borderTopRightRadius: BorderRadius.lg,
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing["3xl"],
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: "700",
+    marginBottom: Spacing.sm,
+  },
+  subtitle: {
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: Spacing["3xl"],
+  },
+  inputSection: {
+    marginBottom: Spacing.lg,
+  },
+  inputLabel: {
+    fontSize: 14,
+    marginBottom: Spacing.sm,
+  },
+  inputContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: BorderRadius.xs,
+    paddingHorizontal: Spacing.lg,
+    height: 52,
+  },
+  inputIcon: {
+    marginRight: Spacing.md,
+  },
+  input: {
+    flex: 1,
+    fontSize: 16,
+    height: "100%",
+  },
+  forgotPassword: {
+    alignSelf: "flex-end",
+    marginBottom: Spacing.xl,
+  },
+  forgotPasswordText: {
+    fontSize: 14,
+  },
+  loginButton: {
+    height: 52,
+    borderRadius: BorderRadius.xs,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  loginButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
+  },
+});
