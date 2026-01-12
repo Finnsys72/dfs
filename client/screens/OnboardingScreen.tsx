@@ -64,7 +64,7 @@ export default function OnboardingScreen({ navigation }: Props) {
         >
           <View style={styles.optionContent}>
             <ThemedText style={[styles.optionTitle, { color: "#1E2329" }]}>
-              I'm familiar with investing
+              I'm an Existing Investor with DFS
             </ThemedText>
             <ThemedText style={[styles.optionDescription, { color: "#848E9C" }]}>
               I'm experienced with mutual funds and want to manage my portfolio.
