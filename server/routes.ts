@@ -32,15 +32,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/orders", async (req, res) => {
     try {
       const { from_date, to_date } = getDateRange();
+      const reportType = (req.query.type as string) || "P";
       
-      const nseResponse = await fetch(`${NSE_API_BASE}/nse/v2/reports/order-lifecycle-report`, {
+      const nseResponse = await fetch(`${NSE_API_BASE}/nse/v2/reports/order-status-report`, {
         method: "POST",
         headers: getNseHeaders(),
         body: JSON.stringify({
+          type: reportType,
           data: {
             from_date,
             to_date,
-            Product_type: "ALL",
+            trans_type: "ALL",
+            order_type: "ALL",
+            sub_order_type: "ALL",
           },
         }),
       });
@@ -52,17 +56,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const nseData = await nseResponse.json();
       
-      const orders = (nseData.data || nseData.orders || []).map((order: any) => ({
-        id: order.order_id || order.id || String(Math.random()),
-        orderType: order.product_type || order.productType || "PUR",
-        schemeName: order.scheme_name || order.schemeName || "Unknown Scheme",
-        amount: parseFloat(order.amount) || 0,
+      const ordersArray = nseData.data || nseData.orders || nseData.result || [];
+      const orders = ordersArray.map((order: any) => ({
+        id: order.order_id || order.id || order.order_no || String(Math.random()),
+        orderType: mapProductType(order.product_type || order.productType || order.trans_type),
+        schemeName: order.scheme_name || order.schemeName || order.scheme || "Unknown Scheme",
+        amount: parseFloat(order.amount) || parseFloat(order.order_amount) || 0,
         units: order.units ? parseFloat(order.units) : undefined,
         status: mapOrderStatus(order.status || order.order_status),
-        orderDate: order.order_date || order.created_at || new Date().toISOString(),
-        folioNo: order.folio_no || order.folioNo,
-        investorName: order.investor_name || order.investorName || "Investor",
-        transactionId: order.transaction_id || order.transactionId,
+        orderDate: order.order_date || order.created_at || order.trans_date || new Date().toISOString(),
+        folioNo: order.folio_no || order.folioNo || order.folio,
+        investorName: order.investor_name || order.investorName || order.inv_name || "Investor",
+        transactionId: order.transaction_id || order.transactionId || order.trans_no,
       }));
 
       res.json(orders);
@@ -114,18 +119,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
   return httpServer;
 }
 
+function mapProductType(type: string): string {
+  const typeMap: Record<string, string> = {
+    "PUR": "PUR",
+    "PURCHASE": "PUR",
+    "P": "PUR",
+    "RED": "RED",
+    "REDEMPTION": "RED",
+    "R": "RED",
+    "SWH": "SWH_REG",
+    "SWH_REG": "SWH_REG",
+    "SWITCH": "SWH_REG",
+    "S": "SWH_REG",
+    "SIP": "XSIP_REG",
+    "XSIP": "XSIP_REG",
+    "XSIP_REG": "XSIP_REG",
+  };
+  
+  return typeMap[type?.toUpperCase()] || type || "PUR";
+}
+
 function mapOrderStatus(status: string): string {
   const statusMap: Record<string, string> = {
     "PENDING": "pending",
     "PENDING_AUTHORIZATION": "pending",
     "AWAITING_AUTHORIZATION": "pending",
+    "P": "pending",
     "AUTHORIZED": "authorized",
     "AUTH_DONE": "authorized",
+    "A": "authorized",
     "PROCESSED": "processed",
     "SUCCESS": "processed",
     "COMPLETED": "processed",
+    "C": "processed",
+    "CONFIRMED": "processed",
     "REJECTED": "rejected",
     "FAILED": "rejected",
+    "R": "rejected",
     "CANCELLED": "cancelled",
     "CANCELED": "cancelled",
   };
