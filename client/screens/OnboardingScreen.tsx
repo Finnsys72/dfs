@@ -36,6 +36,9 @@ export default function OnboardingScreen({ navigation }: Props) {
           style={styles.logo}
           resizeMode="contain"
         />
+        <ThemedText style={styles.complianceText}>
+          AMFI Registered Mutual Fund Distributor
+        </ThemedText>
       </View>
 
       <ThemedText style={[styles.title, { color: "#1E2329" }]}>
@@ -84,12 +87,16 @@ const styles = StyleSheet.create({
   },
   logoContainer: {
     alignItems: "center",
-    marginBottom: Spacing["4xl"],
+    marginBottom: Spacing["3xl"],
+  },
+  complianceText: {
+    fontSize: 11,
+    color: "#848E9C",
+    marginTop: Spacing.md,
   },
   logo: {
-    width: 160,
-    height: 80,
-    opacity: 0.3,
+    width: 200,
+    height: 60,
   },
   title: {
     fontSize: 32,
