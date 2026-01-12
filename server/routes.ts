@@ -523,7 +523,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const params = new URLSearchParams({
         ...DEVICE_INFO,
-        svc: "updinv",
+        svc: "updateinvestor",
         invid: invid.toString(),
       });
 

@@ -48,7 +48,7 @@ A professional financial advisory mobile application built with Expo/React Nativ
 ### Investor Update API
 - **Endpoint**: POST /api/investor/update
 - **Purpose**: Update investor details for fields that have '-' or blank values
-- **Backend call**: svc=updinv with invid and field values
+- **Backend call**: svc=updateinvestor with invid and field values
 - **Called when**: User submits ClientDetailsLanding with editable fields
 
 ### User Session Management
