@@ -4,11 +4,26 @@ import MainTabNavigator from "@/navigation/MainTabNavigator";
 import AuthStackNavigator from "@/navigation/AuthStackNavigator";
 import ModalScreen from "@/screens/ModalScreen";
 import NSEAuthorizationScreen from "@/screens/NSEAuthorizationScreen";
+import ClientDetailsLandingScreen from "@/screens/ClientDetailsLandingScreen";
+import NoAUMDashboardScreen from "@/screens/NoAUMDashboardScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
+import { useAuth } from "@/contexts/AuthContext";
 
 export type RootStackParamList = {
   Auth: undefined;
+  ClientDetailsLanding: {
+    hasPortfolio: boolean;
+    clientData?: {
+      invname?: string;
+      invpan?: string;
+      invemail?: string;
+      invmobile?: string;
+      invdob?: string;
+      kycstat?: string;
+    };
+  };
   MainTabs: undefined;
+  NoAUMDashboard: undefined;
   Modal: undefined;
   NSEAuthorization: {
     authUrl: string;
@@ -21,17 +36,40 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function RootStackNavigator() {
   const screenOptions = useScreenOptions();
+  const { isAuthenticated, isLoading, hasPortfolio } = useAuth();
+
+  if (isLoading) {
+    return null;
+  }
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>
+      {!isAuthenticated ? (
+        <Stack.Screen
+          name="Auth"
+          component={AuthStackNavigator}
+          options={{ headerShown: false }}
+        />
+      ) : (
+        <>
+          {hasPortfolio ? (
+            <Stack.Screen
+              name="MainTabs"
+              component={MainTabNavigator}
+              options={{ headerShown: false }}
+            />
+          ) : (
+            <Stack.Screen
+              name="NoAUMDashboard"
+              component={NoAUMDashboardScreen}
+              options={{ headerShown: false }}
+            />
+          )}
+        </>
+      )}
       <Stack.Screen
-        name="Auth"
-        component={AuthStackNavigator}
-        options={{ headerShown: false }}
-      />
-      <Stack.Screen
-        name="MainTabs"
-        component={MainTabNavigator}
+        name="ClientDetailsLanding"
+        component={ClientDetailsLandingScreen}
         options={{ headerShown: false }}
       />
       <Stack.Screen

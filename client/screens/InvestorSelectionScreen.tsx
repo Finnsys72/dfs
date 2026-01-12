@@ -43,10 +43,11 @@ export default function InvestorSelectionScreen({ navigation, route }: Props) {
       const data = await response.json();
       
       if (data.success && !data.multipleUsers && data.user) {
-        await login(data.user);
-        navigation.getParent()?.reset({
-          index: 0,
-          routes: [{ name: "MainTabs" }],
+        const hasPortfolio = data.hasPortfolio !== false;
+        await login(data.user, hasPortfolio);
+        navigation.getParent()?.navigate("ClientDetailsLanding", {
+          hasPortfolio,
+          clientData: data.user,
         });
       } else {
         Alert.alert("Error", "Unable to login. Please try again.");

@@ -81,10 +81,11 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
           users: data.users,
         });
       } else if (data.user) {
-        await login(data.user);
-        navigation.getParent()?.reset({
-          index: 0,
-          routes: [{ name: "MainTabs" }],
+        const hasPortfolio = data.hasPortfolio !== false;
+        await login(data.user, hasPortfolio);
+        navigation.getParent()?.navigate("ClientDetailsLanding", {
+          hasPortfolio,
+          clientData: data.user,
         });
       }
     } catch (error) {

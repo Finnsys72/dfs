@@ -36,8 +36,8 @@ A professional financial advisory mobile application built with Expo/React Nativ
 
 ### Post-Login Flow
 1. After successful authentication → **Client Details Landing Page**
-   - Display client profile (name, PAN masked, email, mobile, DOB, KYC status)
-   - Allow editing of certain fields (email, mobile, communication preferences)
+   - Display client profile (name, PAN masked, mobile, DOB, KYC status) - READ ONLY
+   - Allow editing of: Email, Communication preferences
    - User confirms/submits → Route to appropriate dashboard
 2. If hasPortfolio = true → Main Dashboard
 3. If hasPortfolio = false (code 0) → No AUM Dashboard
