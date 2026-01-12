@@ -15,8 +15,12 @@ export default function OnboardingScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const colors = Colors.light;
 
-  const handleSelection = (type: "new" | "experienced") => {
-    navigation.navigate("Login");
+  const handleSelection = (type: "new" | "existing") => {
+    if (type === "new") {
+      navigation.navigate("MobileOTPLogin");
+    } else {
+      navigation.navigate("ExistingUserLogin");
+    }
   };
 
   return (
@@ -63,7 +67,7 @@ export default function OnboardingScreen({ navigation }: Props) {
 
         <Pressable
           style={[styles.optionCard, { backgroundColor: "#F5F5F5" }]}
-          onPress={() => handleSelection("experienced")}
+          onPress={() => handleSelection("existing")}
         >
           <View style={styles.optionContent}>
             <ThemedText style={[styles.optionTitle, { color: "#1E2329" }]}>
