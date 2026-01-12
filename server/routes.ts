@@ -2,6 +2,15 @@ import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 
 const NSE_API_BASE = "http://api.finnsysonline.com:81";
+const PORTFOLIO_API_BASE = "https://portfolio.honeymoneydhani.com/finnsys/app";
+
+// Device info for API calls
+const DEVICE_INFO = {
+  dtyp: "I",
+  dver: "2.0",
+  dbn: "17",
+  did: "01b277014fcca255be037b353b4bbbe396da6faae7704f69ccbb5962133g567",
+};
 
 function getNseHeaders() {
   return {
@@ -111,6 +120,131 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error generating auth URL:", error);
       res.status(500).json({ error: "Failed to generate authorization URL" });
+    }
+  });
+
+  // Send OTP to mobile number
+  app.post("/api/auth/send-otp", async (req, res) => {
+    try {
+      const { mobile } = req.body;
+
+      if (!mobile || mobile.length !== 10) {
+        return res.status(400).json({
+          success: false,
+          message: "Valid 10-digit mobile number is required",
+        });
+      }
+
+      const params = new URLSearchParams({
+        ...DEVICE_INFO,
+        mob: mobile,
+      });
+
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${params.toString()}`;
+      console.log("Sending OTP request to:", apiUrl);
+
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+
+      if (data.code === 1) {
+        res.json({
+          success: true,
+          message: "OTP sent successfully",
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: "Failed to send OTP. Please check your mobile number.",
+        });
+      }
+    } catch (error) {
+      console.error("Send OTP error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to send OTP. Please try again.",
+      });
+    }
+  });
+
+  // Verify OTP
+  app.post("/api/auth/verify-otp", async (req, res) => {
+    try {
+      const { mobile, otp, invid } = req.body;
+
+      if (!mobile || !otp) {
+        return res.status(400).json({
+          success: false,
+          message: "Mobile and OTP are required",
+        });
+      }
+
+      const params = new URLSearchParams({
+        ...DEVICE_INFO,
+        mob: mobile,
+        otp: otp,
+      });
+
+      // If investor ID is provided (for multiple user selection)
+      if (invid) {
+        params.append("invid", invid);
+      }
+
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${params.toString()}`;
+      console.log("Verifying OTP request to:", apiUrl);
+
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+
+      if (data.code === 0) {
+        return res.status(401).json({
+          success: false,
+          message: "Invalid OTP. Please try again.",
+        });
+      }
+
+      if (data.code === 1 && data.results) {
+        // Check if multiple users found
+        if (Array.isArray(data.results) && data.results.length > 1 && !data.results[0].usr) {
+          // Multiple users - return list for selection
+          return res.json({
+            success: true,
+            multipleUsers: true,
+            users: data.results.map((user: any) => ({
+              invid: user.invid,
+              invname: user.invname,
+            })),
+          });
+        }
+
+        // Single user or specific investor selected
+        const userData = Array.isArray(data.results) ? data.results[0] : data.results;
+        return res.json({
+          success: true,
+          multipleUsers: false,
+          user: {
+            invid: userData.invid,
+            invname: userData.invname,
+            invemail: userData.invemail,
+            invmobile: userData.invmobile,
+            invdob: userData.invdob,
+            invpan: userData.invpan,
+            kycstat: userData.kycstat,
+            usr: userData.usr,
+            pwd: userData.pwd,
+          },
+        });
+      }
+
+      res.status(400).json({
+        success: false,
+        message: "Verification failed. Please try again.",
+      });
+    } catch (error) {
+      console.error("Verify OTP error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to verify OTP. Please try again.",
+      });
     }
   });
 

@@ -7,6 +7,12 @@ import OTPVerificationScreen from "@/screens/OTPVerificationScreen";
 import ExistingUserLoginScreen from "@/screens/ExistingUserLoginScreen";
 import MobileOTPLoginScreen from "@/screens/MobileOTPLoginScreen";
 import UsernamePasswordLoginScreen from "@/screens/UsernamePasswordLoginScreen";
+import InvestorSelectionScreen from "@/screens/InvestorSelectionScreen";
+
+export type InvestorUser = {
+  invid: number;
+  invname: string;
+};
 
 export type AuthStackParamList = {
   Splash: undefined;
@@ -16,6 +22,7 @@ export type AuthStackParamList = {
   ExistingUserLogin: undefined;
   MobileOTPLogin: undefined;
   UsernamePasswordLogin: undefined;
+  InvestorSelection: { phoneNumber: string; otp: string; users: InvestorUser[] };
 };
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
@@ -53,6 +60,11 @@ export default function AuthStackNavigator() {
       <Stack.Screen
         name="UsernamePasswordLogin"
         component={UsernamePasswordLoginScreen}
+        options={{ animation: "slide_from_right" }}
+      />
+      <Stack.Screen
+        name="InvestorSelection"
+        component={InvestorSelectionScreen}
         options={{ animation: "slide_from_right" }}
       />
     </Stack.Navigator>

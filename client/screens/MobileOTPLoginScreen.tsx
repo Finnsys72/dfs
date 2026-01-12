@@ -4,12 +4,15 @@ import {
   StyleSheet,
   TextInput,
   Pressable,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
-import { Colors, Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { ThemedText } from "@/components/ThemedText";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { apiRequest } from "@/lib/query-client";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
 
@@ -20,14 +23,32 @@ type Props = {
 export default function MobileOTPLoginScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const [phoneNumber, setPhoneNumber] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleContinue = () => {
-    if (phoneNumber.length >= 10) {
-      navigation.navigate("OTPVerification", { phoneNumber });
+  const handleSendOTP = async () => {
+    if (phoneNumber.length !== 10) return;
+
+    setIsLoading(true);
+    try {
+      const response = await apiRequest("POST", "/api/auth/send-otp", {
+        mobile: phoneNumber,
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        navigation.navigate("OTPVerification", { phoneNumber });
+      } else {
+        Alert.alert("Error", data.message || "Failed to send OTP");
+      }
+    } catch (error) {
+      Alert.alert("Error", "Unable to send OTP. Please try again.");
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const canContinue = phoneNumber.length >= 10;
+  const canContinue = phoneNumber.length === 10 && !isLoading;
 
   return (
     <View style={[styles.container, { backgroundColor: "#0B0E11" }]}>
@@ -90,6 +111,7 @@ export default function MobileOTPLoginScreen({ navigation }: Props) {
                 onChangeText={setPhoneNumber}
                 keyboardType="phone-pad"
                 maxLength={10}
+                editable={!isLoading}
                 testID="input-phone"
               />
             </View>
@@ -102,18 +124,22 @@ export default function MobileOTPLoginScreen({ navigation }: Props) {
                 backgroundColor: canContinue ? "#F0B90B" : "#F5F5F5",
               },
             ]}
-            onPress={handleContinue}
+            onPress={handleSendOTP}
             disabled={!canContinue}
             testID="button-send-otp"
           >
-            <ThemedText
-              style={[
-                styles.continueButtonText,
-                { color: canContinue ? "#1E2329" : "#848E9C" },
-              ]}
-            >
-              Send OTP
-            </ThemedText>
+            {isLoading ? (
+              <ActivityIndicator color="#1E2329" />
+            ) : (
+              <ThemedText
+                style={[
+                  styles.continueButtonText,
+                  { color: canContinue ? "#1E2329" : "#848E9C" },
+                ]}
+              >
+                Send OTP
+              </ThemedText>
+            )}
           </Pressable>
         </View>
       </KeyboardAwareScrollViewCompat>

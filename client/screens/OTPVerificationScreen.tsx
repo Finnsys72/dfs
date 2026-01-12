@@ -4,12 +4,15 @@ import {
   StyleSheet,
   TextInput,
   Pressable,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
-import { Colors, Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { ThemedText } from "@/components/ThemedText";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { apiRequest } from "@/lib/query-client";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RouteProp } from "@react-navigation/native";
 import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
@@ -24,6 +27,8 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
   const { phoneNumber } = route.params;
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [resendTimer, setResendTimer] = useState(30);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isResending, setIsResending] = useState(false);
   const inputRefs = useRef<(TextInput | null)[]>([]);
 
   useEffect(() => {
@@ -49,24 +54,70 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
     }
   };
 
-  const handleContinue = () => {
+  const handleVerifyOTP = async () => {
     const otpCode = otp.join("");
-    if (otpCode.length === 6) {
-      navigation.getParent()?.reset({
-        index: 0,
-        routes: [{ name: "MainTabs" }],
+    if (otpCode.length !== 6) return;
+
+    setIsLoading(true);
+    try {
+      const response = await apiRequest("POST", "/api/auth/verify-otp", {
+        mobile: phoneNumber,
+        otp: otpCode,
       });
+      
+      const data = await response.json();
+      
+      if (!data.success) {
+        Alert.alert("Error", data.message || "Invalid OTP");
+        return;
+      }
+
+      if (data.multipleUsers) {
+        navigation.navigate("InvestorSelection", {
+          phoneNumber,
+          otp: otpCode,
+          users: data.users,
+        });
+      } else {
+        navigation.getParent()?.reset({
+          index: 0,
+          routes: [{ name: "MainTabs" }],
+        });
+      }
+    } catch (error) {
+      Alert.alert("Error", "Unable to verify OTP. Please try again.");
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const handleResend = () => {
-    if (resendTimer === 0) {
-      setResendTimer(30);
+  const handleResend = async () => {
+    if (resendTimer > 0 || isResending) return;
+
+    setIsResending(true);
+    try {
+      const response = await apiRequest("POST", "/api/auth/send-otp", {
+        mobile: phoneNumber,
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        setResendTimer(30);
+        setOtp(["", "", "", "", "", ""]);
+        Alert.alert("Success", "OTP sent successfully");
+      } else {
+        Alert.alert("Error", data.message || "Failed to resend OTP");
+      }
+    } catch (error) {
+      Alert.alert("Error", "Unable to resend OTP. Please try again.");
+    } finally {
+      setIsResending(false);
     }
   };
 
-  const canContinue = otp.every((digit) => digit !== "");
-  const maskedPhone = `+91 ${phoneNumber.slice(0, 2)}****${phoneNumber.slice(-4)}`;
+  const canContinue = otp.every((digit) => digit !== "") && !isLoading;
+  const maskedPhone = `+91 ${phoneNumber.slice(0, 2)}****${phoneNumber.slice(-2)}`;
 
   return (
     <View style={[styles.container, { backgroundColor: "#0B0E11" }]}>
@@ -130,6 +181,7 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
                     onKeyPress={({ nativeEvent }) => handleKeyPress(nativeEvent.key, index)}
                     keyboardType="number-pad"
                     maxLength={1}
+                    editable={!isLoading}
                     testID={`input-otp-${index}`}
                   />
                 ))}
@@ -150,30 +202,36 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
                 backgroundColor: canContinue ? "#F0B90B" : "#F5F5F5",
               },
             ]}
-            onPress={handleContinue}
+            onPress={handleVerifyOTP}
             disabled={!canContinue}
             testID="button-verify"
           >
-            <ThemedText
-              style={[
-                styles.continueButtonText,
-                { color: canContinue ? "#1E2329" : "#848E9C" },
-              ]}
-            >
-              Continue
-            </ThemedText>
+            {isLoading ? (
+              <ActivityIndicator color="#1E2329" />
+            ) : (
+              <ThemedText
+                style={[
+                  styles.continueButtonText,
+                  { color: canContinue ? "#1E2329" : "#848E9C" },
+                ]}
+              >
+                Continue
+              </ThemedText>
+            )}
           </Pressable>
 
-          <Pressable onPress={handleResend} disabled={resendTimer > 0}>
+          <Pressable onPress={handleResend} disabled={resendTimer > 0 || isResending}>
             <ThemedText
               style={[
                 styles.resendText,
                 { color: resendTimer > 0 ? "#848E9C" : "#F0B90B" },
               ]}
             >
-              {resendTimer > 0
+              {isResending
+                ? "Sending..."
+                : resendTimer > 0
                 ? `Didn't receive the code? Resend in ${resendTimer}s`
-                : "Didn't receive the code?"}
+                : "Didn't receive the code? Resend"}
             </ThemedText>
           </Pressable>
         </View>
