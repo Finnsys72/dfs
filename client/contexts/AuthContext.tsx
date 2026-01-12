@@ -18,9 +18,11 @@ type AuthContextType = {
   user: UserData | null;
   isLoading: boolean;
   hasPortfolio: boolean;
+  needsProfileSetup: boolean;
   login: (userData: UserData, hasPortfolio?: boolean) => Promise<void>;
   logout: () => Promise<void>;
   setHasPortfolio: (value: boolean) => Promise<void>;
+  completeProfileSetup: () => void;
   isAuthenticated: boolean;
 };
 
@@ -33,6 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserData | null>(null);
   const [hasPortfolio, setHasPortfolioState] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
+  const [needsProfileSetup, setNeedsProfileSetup] = useState(false);
 
   useEffect(() => {
     loadStoredUser();
@@ -59,10 +62,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await AsyncStorage.setItem(PORTFOLIO_STATUS_KEY, portfolioStatus.toString());
       setUser(userData);
       setHasPortfolioState(portfolioStatus);
+      setNeedsProfileSetup(true);
     } catch (error) {
       console.error("Failed to store user data:", error);
       throw error;
     }
+  };
+
+  const completeProfileSetup = () => {
+    setNeedsProfileSetup(false);
   };
 
   const setHasPortfolio = async (value: boolean) => {
@@ -93,9 +101,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         isLoading,
         hasPortfolio,
+        needsProfileSetup,
         login,
         logout,
         setHasPortfolio,
+        completeProfileSetup,
         isAuthenticated: !!user,
       }}
     >

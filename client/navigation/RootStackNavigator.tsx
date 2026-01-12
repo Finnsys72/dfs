@@ -36,7 +36,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function RootStackNavigator() {
   const screenOptions = useScreenOptions();
-  const { isAuthenticated, isLoading, hasPortfolio } = useAuth();
+  const { isAuthenticated, isLoading, hasPortfolio, needsProfileSetup, user } = useAuth();
 
   if (isLoading) {
     return null;
@@ -50,28 +50,36 @@ export default function RootStackNavigator() {
           component={AuthStackNavigator}
           options={{ headerShown: false }}
         />
+      ) : needsProfileSetup ? (
+        <Stack.Screen
+          name="ClientDetailsLanding"
+          component={ClientDetailsLandingScreen}
+          options={{ headerShown: false }}
+          initialParams={{ 
+            hasPortfolio, 
+            clientData: user ? {
+              invname: user.invname,
+              invpan: user.invpan,
+              invemail: user.invemail,
+              invmobile: user.invmobile,
+              invdob: user.invdob,
+              kycstat: user.kycstat,
+            } : undefined
+          }}
+        />
+      ) : hasPortfolio ? (
+        <Stack.Screen
+          name="MainTabs"
+          component={MainTabNavigator}
+          options={{ headerShown: false }}
+        />
       ) : (
-        <>
-          {hasPortfolio ? (
-            <Stack.Screen
-              name="MainTabs"
-              component={MainTabNavigator}
-              options={{ headerShown: false }}
-            />
-          ) : (
-            <Stack.Screen
-              name="NoAUMDashboard"
-              component={NoAUMDashboardScreen}
-              options={{ headerShown: false }}
-            />
-          )}
-        </>
+        <Stack.Screen
+          name="NoAUMDashboard"
+          component={NoAUMDashboardScreen}
+          options={{ headerShown: false }}
+        />
       )}
-      <Stack.Screen
-        name="ClientDetailsLanding"
-        component={ClientDetailsLandingScreen}
-        options={{ headerShown: false }}
-      />
       <Stack.Screen
         name="Modal"
         component={ModalScreen}

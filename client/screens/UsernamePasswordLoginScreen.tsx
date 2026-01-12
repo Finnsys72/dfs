@@ -44,11 +44,6 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
       if (data.success) {
         const hasPortfolio = data.code === 1;
         await login(data.user, hasPortfolio);
-        
-        navigation.getParent()?.navigate("ClientDetailsLanding", {
-          hasPortfolio,
-          clientData: data.user,
-        });
       } else {
         Alert.alert("Login Failed", data.message || "Invalid username or password");
       }
