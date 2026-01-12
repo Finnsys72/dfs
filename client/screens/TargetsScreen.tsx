@@ -1,0 +1,83 @@
+import { View, FlatList, StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { Feather } from "@expo/vector-icons";
+
+import { useTheme } from "@/hooks/useTheme";
+import { ThemedText } from "@/components/ThemedText";
+import { ThemedView } from "@/components/ThemedView";
+import { Spacing, BorderRadius, Typography } from "@/constants/theme";
+
+function EmptyState() {
+  const { theme } = useTheme();
+  return (
+    <View style={styles.emptyState}>
+      <View style={[styles.emptyIconContainer, { backgroundColor: theme.backgroundSecondary }]}>
+        <Feather name="target" size={48} color={theme.textTertiary} />
+      </View>
+      <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
+        Set Your First Goal
+      </ThemedText>
+      <ThemedText style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+        Create financial targets to track your progress toward your investment goals.
+      </ThemedText>
+    </View>
+  );
+}
+
+export default function TargetsScreen() {
+  const insets = useSafeAreaInsets();
+  const tabBarHeight = useBottomTabBarHeight();
+  const { theme } = useTheme();
+
+  return (
+    <ThemedView style={styles.container}>
+      <FlatList
+        data={[]}
+        renderItem={() => null}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: tabBarHeight + Spacing.xl },
+          styles.emptyContainer,
+        ]}
+        ListEmptyComponent={<EmptyState />}
+        showsVerticalScrollIndicator={false}
+      />
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xl,
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: "center",
+  },
+  emptyState: {
+    alignItems: "center",
+    paddingHorizontal: Spacing["3xl"],
+  },
+  emptyIconContainer: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: Spacing.xl,
+  },
+  emptyTitle: {
+    ...Typography.h3,
+    marginBottom: Spacing.sm,
+    textAlign: "center",
+  },
+  emptySubtitle: {
+    ...Typography.body,
+    textAlign: "center",
+  },
+});
