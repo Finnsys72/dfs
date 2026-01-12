@@ -151,23 +151,18 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
             You can update your email address
           </ThemedText>
 
-          <View style={styles.inputSection}>
-            <ThemedText style={[styles.inputLabel, { color: "#848E9C" }]}>
-              Email Address
-            </ThemedText>
-            <View style={[styles.inputContainer, { backgroundColor: "#F5F5F5" }]}>
-              <Feather name="mail" size={20} color="#848E9C" style={styles.inputIcon} />
-              <TextInput
-                style={[styles.input, { color: "#1E2329" }]}
-                placeholder="Enter your email"
-                placeholderTextColor="#848E9C"
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                testID="input-email"
-              />
-            </View>
+          <View style={[styles.inputContainer, { backgroundColor: "#F5F5F5" }]}>
+            <Feather name="mail" size={20} color="#848E9C" style={styles.inputIcon} />
+            <TextInput
+              style={[styles.input, { color: "#1E2329" }]}
+              placeholder="Enter your email"
+              placeholderTextColor="#848E9C"
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              testID="input-email"
+            />
           </View>
 
 
