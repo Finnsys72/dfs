@@ -62,12 +62,12 @@ export default function ExistingUserLoginScreen({ navigation }: Props) {
 
         <View style={styles.optionsContainer}>
           <Pressable
-            style={[styles.optionCard, { backgroundColor: "#F5F5F5" }]}
+            style={styles.optionCard}
             onPress={() => navigation.navigate("MobileOTPLogin")}
             testID="button-mobile-otp"
           >
             <View style={[styles.iconContainer, { backgroundColor: "#FEF7E0" }]}>
-              <Feather name="smartphone" size={24} color="#F0B90B" />
+              <Feather name="smartphone" size={22} color="#F0B90B" />
             </View>
             <View style={styles.optionContent}>
               <ThemedText style={[styles.optionTitle, { color: "#1E2329" }]}>
@@ -77,16 +77,16 @@ export default function ExistingUserLoginScreen({ navigation }: Props) {
                 We'll send a verification code to your registered mobile number
               </ThemedText>
             </View>
-            <Feather name="chevron-right" size={24} color="#848E9C" />
+            <Feather name="chevron-right" size={20} color="#C4C4C4" />
           </Pressable>
 
           <Pressable
-            style={[styles.optionCard, { backgroundColor: "#F5F5F5" }]}
+            style={styles.optionCard}
             onPress={() => navigation.navigate("UsernamePasswordLogin")}
             testID="button-username-password"
           >
             <View style={[styles.iconContainer, { backgroundColor: "#E8F4FD" }]}>
-              <Feather name="lock" size={24} color="#3B82F6" />
+              <Feather name="lock" size={22} color="#3B82F6" />
             </View>
             <View style={styles.optionContent}>
               <ThemedText style={[styles.optionTitle, { color: "#1E2329" }]}>
@@ -96,7 +96,7 @@ export default function ExistingUserLoginScreen({ navigation }: Props) {
                 Use your registered username and password
               </ThemedText>
             </View>
-            <Feather name="chevron-right" size={24} color="#848E9C" />
+            <Feather name="chevron-right" size={20} color="#C4C4C4" />
           </Pressable>
         </View>
       </View>
@@ -152,6 +152,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: Spacing.lg,
     borderRadius: BorderRadius.sm,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E5E5E5",
   },
   iconContainer: {
     width: 48,

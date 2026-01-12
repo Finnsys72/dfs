@@ -51,7 +51,7 @@ export default function OnboardingScreen({ navigation }: Props) {
 
       <View style={styles.optionsContainer}>
         <Pressable
-          style={[styles.optionCard, { backgroundColor: "#F5F5F5" }]}
+          style={styles.optionCard}
           onPress={() => handleSelection("new")}
         >
           <View style={styles.optionContent}>
@@ -62,11 +62,11 @@ export default function OnboardingScreen({ navigation }: Props) {
               I want to learn about mutual funds and start my investment journey.
             </ThemedText>
           </View>
-          <Feather name="arrow-right" size={24} color="#848E9C" />
+          <Feather name="arrow-right" size={20} color="#C4C4C4" />
         </Pressable>
 
         <Pressable
-          style={[styles.optionCard, { backgroundColor: "#F5F5F5" }]}
+          style={styles.optionCard}
           onPress={() => handleSelection("existing")}
         >
           <View style={styles.optionContent}>
@@ -77,7 +77,7 @@ export default function OnboardingScreen({ navigation }: Props) {
               I'm experienced with mutual funds and want to manage my portfolio.
             </ThemedText>
           </View>
-          <Feather name="arrow-right" size={24} color="#848E9C" />
+          <Feather name="arrow-right" size={20} color="#C4C4C4" />
         </Pressable>
       </View>
     </View>
@@ -117,6 +117,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: Spacing.xl,
     borderRadius: BorderRadius.sm,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E5E5E5",
   },
   optionContent: {
     flex: 1,
