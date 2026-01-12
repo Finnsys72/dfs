@@ -1,11 +1,13 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import MainTabNavigator from "@/navigation/MainTabNavigator";
+import AuthStackNavigator from "@/navigation/AuthStackNavigator";
 import ModalScreen from "@/screens/ModalScreen";
 import NSEAuthorizationScreen from "@/screens/NSEAuthorizationScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 
 export type RootStackParamList = {
+  Auth: undefined;
   MainTabs: undefined;
   Modal: undefined;
   NSEAuthorization: {
@@ -22,6 +24,11 @@ export default function RootStackNavigator() {
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>
+      <Stack.Screen
+        name="Auth"
+        component={AuthStackNavigator}
+        options={{ headerShown: false }}
+      />
       <Stack.Screen
         name="MainTabs"
         component={MainTabNavigator}

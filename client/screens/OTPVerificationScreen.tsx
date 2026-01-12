@@ -1,0 +1,280 @@
+import React, { useState, useRef, useEffect } from "react";
+import {
+  View,
+  StyleSheet,
+  TextInput,
+  Pressable,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Feather } from "@expo/vector-icons";
+import { Colors, Spacing, BorderRadius } from "@/constants/theme";
+import { ThemedText } from "@/components/ThemedText";
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { RouteProp } from "@react-navigation/native";
+import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
+
+type Props = {
+  navigation: NativeStackNavigationProp<AuthStackParamList, "OTPVerification">;
+  route: RouteProp<AuthStackParamList, "OTPVerification">;
+};
+
+export default function OTPVerificationScreen({ navigation, route }: Props) {
+  const insets = useSafeAreaInsets();
+  const { phoneNumber } = route.params;
+  const [otp, setOtp] = useState(["", "", "", "", "", ""]);
+  const [resendTimer, setResendTimer] = useState(30);
+  const inputRefs = useRef<(TextInput | null)[]>([]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setResendTimer((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleOtpChange = (value: string, index: number) => {
+    const newOtp = [...otp];
+    newOtp[index] = value;
+    setOtp(newOtp);
+
+    if (value && index < 5) {
+      inputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleKeyPress = (key: string, index: number) => {
+    if (key === "Backspace" && !otp[index] && index > 0) {
+      inputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleContinue = () => {
+    const otpCode = otp.join("");
+    if (otpCode.length === 6) {
+      navigation.getParent()?.reset({
+        index: 0,
+        routes: [{ name: "MainTabs" }],
+      });
+    }
+  };
+
+  const handleResend = () => {
+    if (resendTimer === 0) {
+      setResendTimer(30);
+    }
+  };
+
+  const canContinue = otp.every((digit) => digit !== "");
+  const maskedPhone = `+91 ${phoneNumber.slice(0, 2)}****${phoneNumber.slice(-4)}`;
+
+  return (
+    <View style={[styles.container, { backgroundColor: "#0B0E11" }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: insets.top + Spacing.md,
+            backgroundColor: "#0B0E11",
+          },
+        ]}
+      >
+        <Pressable
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+        >
+          <Feather name="arrow-left" size={24} color="#EAECEF" />
+        </Pressable>
+        <View style={styles.headerRight}>
+          <Pressable style={styles.helpButton} onPress={() => {}}>
+            <Feather name="headphones" size={22} color="#EAECEF" />
+          </Pressable>
+          <Pressable
+            style={styles.closeButton}
+            onPress={() => navigation.popToTop()}
+          >
+            <Feather name="x" size={22} color="#EAECEF" />
+          </Pressable>
+        </View>
+      </View>
+
+      <KeyboardAwareScrollViewCompat
+        style={styles.scrollView}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: insets.bottom + Spacing.xl },
+        ]}
+      >
+        <View style={[styles.formContainer, { backgroundColor: "#FFFFFF" }]}>
+          <ThemedText style={[styles.title, { color: "#1E2329" }]}>
+            Verify your mobile
+          </ThemedText>
+
+          <ThemedText style={[styles.subtitle, { color: "#848E9C" }]}>
+            A 6-digit code has been sent to {maskedPhone}. Please enter it within the next 30 minutes.
+          </ThemedText>
+
+          <View style={styles.inputSection}>
+            <ThemedText style={[styles.inputLabel, { color: "#848E9C" }]}>
+              Verification Code
+            </ThemedText>
+            <View style={styles.otpContainer}>
+              <View style={[styles.otpInputWrapper, { backgroundColor: "#F5F5F5" }]}>
+                {otp.map((digit, index) => (
+                  <TextInput
+                    key={index}
+                    ref={(ref) => { inputRefs.current[index] = ref; }}
+                    style={[styles.otpInput, { color: "#1E2329" }]}
+                    value={digit}
+                    onChangeText={(value) => handleOtpChange(value.slice(-1), index)}
+                    onKeyPress={({ nativeEvent }) => handleKeyPress(nativeEvent.key, index)}
+                    keyboardType="number-pad"
+                    maxLength={1}
+                    testID={`input-otp-${index}`}
+                  />
+                ))}
+              </View>
+              <View style={styles.codeSentBadge}>
+                <ThemedText style={[styles.codeSentText, { color: "#848E9C" }]}>
+                  Code Sent
+                </ThemedText>
+                <Feather name="info" size={14} color="#848E9C" />
+              </View>
+            </View>
+          </View>
+
+          <Pressable
+            style={[
+              styles.continueButton,
+              {
+                backgroundColor: canContinue ? "#F0B90B" : "#F5F5F5",
+              },
+            ]}
+            onPress={handleContinue}
+            disabled={!canContinue}
+            testID="button-verify"
+          >
+            <ThemedText
+              style={[
+                styles.continueButtonText,
+                { color: canContinue ? "#1E2329" : "#848E9C" },
+              ]}
+            >
+              Continue
+            </ThemedText>
+          </Pressable>
+
+          <Pressable onPress={handleResend} disabled={resendTimer > 0}>
+            <ThemedText
+              style={[
+                styles.resendText,
+                { color: resendTimer > 0 ? "#848E9C" : "#F0B90B" },
+              ]}
+            >
+              {resendTimer > 0
+                ? `Didn't receive the code? Resend in ${resendTimer}s`
+                : "Didn't receive the code?"}
+            </ThemedText>
+          </Pressable>
+        </View>
+      </KeyboardAwareScrollViewCompat>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.sm,
+  },
+  backButton: {
+    padding: Spacing.sm,
+  },
+  headerRight: {
+    flexDirection: "row",
+    gap: Spacing.lg,
+  },
+  helpButton: {
+    padding: Spacing.sm,
+  },
+  closeButton: {
+    padding: Spacing.sm,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  formContainer: {
+    flex: 1,
+    borderTopLeftRadius: BorderRadius.lg,
+    borderTopRightRadius: BorderRadius.lg,
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing["3xl"],
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: "700",
+    marginBottom: Spacing.lg,
+  },
+  subtitle: {
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: Spacing["3xl"],
+  },
+  inputSection: {
+    marginBottom: Spacing.xl,
+  },
+  inputLabel: {
+    fontSize: 14,
+    marginBottom: Spacing.sm,
+  },
+  otpContainer: {
+    gap: Spacing.sm,
+  },
+  otpInputWrapper: {
+    flexDirection: "row",
+    borderRadius: BorderRadius.xs,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    justifyContent: "space-between",
+  },
+  otpInput: {
+    fontSize: 24,
+    fontWeight: "600",
+    width: 32,
+    textAlign: "center",
+    height: 40,
+  },
+  codeSentBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-end",
+    gap: Spacing.xs,
+  },
+  codeSentText: {
+    fontSize: 12,
+  },
+  continueButton: {
+    height: 52,
+    borderRadius: BorderRadius.xs,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: Spacing.xl,
+  },
+  continueButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  resendText: {
+    fontSize: 14,
+    textAlign: "center",
+  },
+});

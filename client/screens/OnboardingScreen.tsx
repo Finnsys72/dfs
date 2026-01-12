@@ -1,0 +1,123 @@
+import React from "react";
+import { View, StyleSheet, Image, Pressable } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Feather } from "@expo/vector-icons";
+import { Colors, Spacing, BorderRadius, Typography } from "@/constants/theme";
+import { ThemedText } from "@/components/ThemedText";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
+
+type Props = {
+  navigation: NativeStackNavigationProp<AuthStackParamList, "Onboarding">;
+};
+
+export default function OnboardingScreen({ navigation }: Props) {
+  const insets = useSafeAreaInsets();
+  const colors = Colors.light;
+
+  const handleSelection = (type: "new" | "experienced") => {
+    navigation.navigate("Login");
+  };
+
+  return (
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: "#FFFFFF",
+          paddingTop: insets.top + Spacing["3xl"],
+          paddingBottom: insets.bottom + Spacing.xl,
+        },
+      ]}
+    >
+      <View style={styles.logoContainer}>
+        <Image
+          source={require("../../attached_assets/company_logo.png")}
+          style={styles.logo}
+          resizeMode="contain"
+        />
+      </View>
+
+      <ThemedText style={[styles.title, { color: "#1E2329" }]}>
+        Tell us about{"\n"}yourself!
+      </ThemedText>
+
+      <View style={styles.optionsContainer}>
+        <Pressable
+          style={[styles.optionCard, { backgroundColor: "#F5F5F5" }]}
+          onPress={() => handleSelection("new")}
+        >
+          <View style={styles.optionContent}>
+            <ThemedText style={[styles.optionTitle, { color: "#1E2329" }]}>
+              I'm new to investing
+            </ThemedText>
+            <ThemedText style={[styles.optionDescription, { color: "#848E9C" }]}>
+              I want to learn about mutual funds and start my investment journey.
+            </ThemedText>
+          </View>
+          <Feather name="arrow-right" size={24} color="#848E9C" />
+        </Pressable>
+
+        <Pressable
+          style={[styles.optionCard, { backgroundColor: "#F5F5F5" }]}
+          onPress={() => handleSelection("experienced")}
+        >
+          <View style={styles.optionContent}>
+            <ThemedText style={[styles.optionTitle, { color: "#1E2329" }]}>
+              I'm familiar with investing
+            </ThemedText>
+            <ThemedText style={[styles.optionDescription, { color: "#848E9C" }]}>
+              I'm experienced with mutual funds and want to manage my portfolio.
+            </ThemedText>
+          </View>
+          <Feather name="arrow-right" size={24} color="#848E9C" />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    paddingHorizontal: Spacing.xl,
+  },
+  logoContainer: {
+    alignItems: "center",
+    marginBottom: Spacing["4xl"],
+  },
+  logo: {
+    width: 160,
+    height: 80,
+    opacity: 0.3,
+  },
+  title: {
+    fontSize: 32,
+    fontWeight: "700",
+    textAlign: "center",
+    marginBottom: Spacing["4xl"],
+    lineHeight: 40,
+  },
+  optionsContainer: {
+    gap: Spacing.lg,
+  },
+  optionCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.xl,
+    borderRadius: BorderRadius.sm,
+  },
+  optionContent: {
+    flex: 1,
+    marginRight: Spacing.md,
+  },
+  optionTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    marginBottom: Spacing.xs,
+  },
+  optionDescription: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+});
