@@ -138,34 +138,6 @@ export default function LoginScreen({ navigation }: Props) {
             </ThemedText>
           </Pressable>
 
-          <View style={styles.dividerRow}>
-            <View style={[styles.divider, { backgroundColor: "#E0E0E0" }]} />
-            <ThemedText style={[styles.dividerText, { color: "#848E9C" }]}>
-              or
-            </ThemedText>
-            <View style={[styles.divider, { backgroundColor: "#E0E0E0" }]} />
-          </View>
-
-          <Pressable
-            style={[styles.ssoButton, { backgroundColor: "#FFFFFF", borderColor: "#E0E0E0" }]}
-            onPress={() => {}}
-          >
-            <Feather name="mail" size={20} color="#1E2329" />
-            <ThemedText style={[styles.ssoButtonText, { color: "#1E2329" }]}>
-              Continue with Google
-            </ThemedText>
-          </Pressable>
-
-          <Pressable
-            style={[styles.ssoButton, { backgroundColor: "#FFFFFF", borderColor: "#E0E0E0" }]}
-            onPress={() => {}}
-          >
-            <Feather name="smartphone" size={20} color="#1E2329" />
-            <ThemedText style={[styles.ssoButtonText, { color: "#1E2329" }]}>
-              Continue with Apple
-            </ThemedText>
-          </Pressable>
-
           <View style={styles.footerLinks}>
             <ThemedText style={[styles.footerLink, { color: "#F0B90B" }]}>
               Sign up as an entity
@@ -278,33 +250,6 @@ const styles = StyleSheet.create({
   continueButtonText: {
     fontSize: 16,
     fontWeight: "600",
-  },
-  dividerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: Spacing.xl,
-  },
-  divider: {
-    flex: 1,
-    height: 1,
-  },
-  dividerText: {
-    paddingHorizontal: Spacing.lg,
-    fontSize: 14,
-  },
-  ssoButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    height: 52,
-    borderRadius: BorderRadius.xs,
-    borderWidth: 1,
-    marginBottom: Spacing.md,
-    gap: Spacing.md,
-  },
-  ssoButtonText: {
-    fontSize: 16,
-    fontWeight: "500",
   },
   footerLinks: {
     flexDirection: "row",
