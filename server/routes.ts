@@ -577,6 +577,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const encodedUsername = encodeURIComponent(username);
       const encodedPassword = encodeURIComponent(password);
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
+      
+      console.log("Login attempt:", { username, apiUrl });
 
       const response = await fetch(apiUrl);
       
