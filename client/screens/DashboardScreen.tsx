@@ -313,7 +313,7 @@ export default function DashboardScreen() {
                 {formatCurrency(totalGain)} ({formatPercent(overallReturn)})
               </ThemedText>
               <ThemedText style={[styles.changeLabel, { color: theme.textSecondary }]}>
-                Total Gain
+                Gain/Loss
               </ThemedText>
             </View>
           </View>
