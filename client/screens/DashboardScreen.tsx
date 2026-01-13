@@ -339,15 +339,15 @@ export default function DashboardScreen() {
             </ThemedText>
             <View style={styles.changeRow}>
               <Feather 
-                name={isPositive ? "trending-up" : "trending-down"} 
+                name={isCagrPositive ? "trending-up" : "trending-down"} 
                 size={16} 
-                color={isPositive ? theme.success : theme.danger} 
+                color={isCagrPositive ? theme.success : theme.danger} 
               />
-              <ThemedText style={[styles.changeText, { color: isPositive ? theme.success : theme.danger }]}>
-                {formatCurrency(totalGain)} ({formatPercent(overallReturn)})
+              <ThemedText style={[styles.changeText, { color: isCagrPositive ? theme.success : theme.danger }]}>
+                {formatCurrency(totalInvested)} ({isCagrPositive ? '+' : ''}{portfolioCagr})
               </ThemedText>
               <ThemedText style={[styles.changeLabel, { color: theme.textSecondary }]}>
-                Gain/Loss
+                Invested Cost
               </ThemedText>
             </View>
           </View>
