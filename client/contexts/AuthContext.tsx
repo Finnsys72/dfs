@@ -19,7 +19,7 @@ type AuthContextType = {
   isLoading: boolean;
   hasPortfolio: boolean;
   needsProfileSetup: boolean;
-  login: (userData: UserData, hasPortfolio?: boolean) => Promise<void>;
+  login: (userData: UserData, hasPortfolio?: boolean, skipProfileSetup?: boolean) => Promise<void>;
   logout: () => Promise<void>;
   setHasPortfolio: (value: boolean) => Promise<void>;
   completeProfileSetup: () => void;
@@ -56,13 +56,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const login = async (userData: UserData, portfolioStatus: boolean = true) => {
+  const login = async (userData: UserData, portfolioStatus: boolean = true, skipProfileSetup: boolean = false) => {
     try {
       await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(userData));
       await AsyncStorage.setItem(PORTFOLIO_STATUS_KEY, portfolioStatus.toString());
       setUser(userData);
       setHasPortfolioState(portfolioStatus);
-      setNeedsProfileSetup(true);
+      setNeedsProfileSetup(!skipProfileSetup);
     } catch (error) {
       console.error("Failed to store user data:", error);
       throw error;
