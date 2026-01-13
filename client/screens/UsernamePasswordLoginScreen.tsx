@@ -43,12 +43,18 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
       
       if (data.success) {
         const hasPortfolio = data.code === 1;
+        if (data.code === 0) {
+          Alert.alert("Login Successful", "Code 0: No Portfolio found. Redirecting to No AUM Dashboard.");
+        }
         await login(data.user, hasPortfolio, true);
       } else {
-        Alert.alert("Login Failed", data.message || "Invalid username or password");
+        const errorMessage = data.code === -1 
+          ? `Code -1: Login Error\n${data.message || "Invalid username or password"}`
+          : data.message || "Invalid username or password";
+        Alert.alert("Login Failed", errorMessage);
       }
-    } catch (error) {
-      Alert.alert("Error", "Unable to connect. Please try again.");
+    } catch (error: any) {
+      Alert.alert("Error", `Unable to connect: ${error?.message || "Please try again."}`);
     } finally {
       setIsLoading(false);
     }
