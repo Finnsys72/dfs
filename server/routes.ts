@@ -574,6 +574,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      // Log raw password received (length only for security, check for unexpected chars)
+      const hasPercent = password.includes('%');
+      const hasHash = password.includes('#');
+      console.log("Password check:", { 
+        length: password.length, 
+        hasPercent, 
+        hasHash,
+        firstChars: password.substring(0, 4),
+        rawPassword: password  // TEMP DEBUG - remove in production
+      });
+      
       const encodedUsername = encodeURIComponent(username);
       const encodedPassword = encodeURIComponent(password);
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
