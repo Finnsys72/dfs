@@ -350,7 +350,7 @@ export default function DashboardScreen() {
           <View style={styles.statsGrid}>
             <View style={[styles.statCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
               <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
-                Holdings
+                Folios
               </ThemedText>
               <ThemedText style={[styles.statValue, { color: theme.text }]}>
                 {holdingsCount}
