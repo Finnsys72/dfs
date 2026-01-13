@@ -618,14 +618,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Code 1: Success with portfolio
+      // Extract user info from first result if available
+      const firstResult = Array.isArray(data.results) && data.results.length > 0 ? data.results[0] : null;
       res.json({
         success: true,
         code: 1,
         hasPortfolio: true,
         message: "Login successful",
         user: {
-          invid: 0,
-          invname: username,
+          invid: firstResult?.inv_id || 0,
+          invname: firstResult?.inv_name || username,
           usr: username,
           pwd: password,
         },
