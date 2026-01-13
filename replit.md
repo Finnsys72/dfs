@@ -21,13 +21,13 @@ A professional financial advisory mobile application built with Expo/React Nativ
 
 ### Dual Authentication Methods
 1. **Mobile OTP Login** (New or Existing Users)
-   - Endpoint: master.login.asp
+   - External API: `{{baseurl}}/finnsys/app/master.login.asp?mob=xxx&otp=xxx&...`
    - Send OTP: POST /api/auth/send-otp (mobile number)
    - Verify OTP: POST /api/auth/verify-otp (mobile, otp, optional invid)
    - Handles single user (auto-login) and multiple users (investor selection)
 
 2. **Username/Password Login** (Existing Users Only)
-   - Endpoint: master.service.asp?svc=pandl
+   - External API: `{{baseurl}}/finnsys/app/master.service.asp?log=xxx&pwd=xxx&svc=pandl&tojson=1`
    - POST /api/auth/login (username, password)
    - Response Codes:
      - `-1`: Login Error (show error message)
@@ -137,32 +137,35 @@ RootStackNavigator
 
 ## External APIs
 
-### Portfolio & Services Base
-- **Base URL**: portfolio.honeymoneydhani.com/finnsys/app
+### Finnsys API Base URL
+- **Base URL**: `https://portfolio.honeymoneydhani.com/finnsys/app`
+- **Standard Format**: `{{baseurl}}/finnsys/app/master.service.asp?log=xxx&pwd=xxx&svc=xxx&tojson=1`
 
 ### Authentication (Mobile OTP - New/Existing Users)
-- **Endpoint**: master.login.asp
+- **Full URL**: `{{baseurl}}/finnsys/app/master.login.asp?mob=xxx&otp=xxx&dtyp=I&dver=2.0&dbn=17&did=xxx`
 - **Flow**: Send OTP → Verify OTP → Handle single/multiple users
 
 ### Authentication (Username/Password - Existing Users Only)
-- **Endpoint**: master.service.asp?svc=pandl
+- **Full URL**: `{{baseurl}}/finnsys/app/master.service.asp?log=xxx&pwd=xxx&svc=pandl&tojson=1`
 - **Response Codes**:
   - `-1`: Login Error
   - `0`: No Portfolio (No AUM Dashboard)
   - `1`: Success
 
 ### Portfolio Data (P&L)
-- **Endpoint**: master.service.asp
-- **Services**: svc=pandl (holdings), svc=pandlbyfolio (folio view)
+- **Full URL**: `{{baseurl}}/finnsys/app/master.service.asp?log=xxx&pwd=xxx&svc=pandl&tojson=1`
+- **Folio View**: `{{baseurl}}/finnsys/app/master.service.asp?log=xxx&pwd=xxx&svc=pandlbyfolio&tojson=1`
 
 ### Cart Management
-- **Endpoint**: master.service.asp
-- **Services**: svc=getcart, svc=addcart, svc=delcart, svc=submitcart
+- **Get Cart**: `{{baseurl}}/finnsys/app/master.service.asp?svc=getcart&invid=xxx&...`
+- **Add Cart**: `{{baseurl}}/finnsys/app/master.service.asp?svc=addcart&invid=xxx&...`
+- **Delete Cart**: `{{baseurl}}/finnsys/app/master.service.asp?svc=delcart&invid=xxx&cartid=xxx&...`
+- **Submit Cart**: `{{baseurl}}/finnsys/app/master.service.asp?svc=submitcart&invid=xxx&...`
 
-### Transaction Gateway
-- **Base URL**: api.finnsysonline.com:81
-- **Orders**: /finnsysapi/api/riaordersdl
-- **Auth URL**: /finnsysapi/api/riagetauthurl
+### NSE Transaction Gateway
+- **Base URL**: `http://api.finnsysonline.com:81`
+- **Orders**: `/finnsysapi/api/riaordersdl`
+- **Auth URL**: `/finnsysapi/api/riagetauthurl`
 
 ### Other Services
 - **Masters**: armfintech.com/mftools
