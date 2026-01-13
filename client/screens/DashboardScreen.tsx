@@ -1,9 +1,9 @@
-import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Dimensions } from "react-native";
+import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Dimensions, Pressable, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Svg, { Circle, G, Path, Line, Text as SvgText } from "react-native-svg";
 
@@ -28,7 +28,17 @@ type Holding = {
   folio?: string;
   assettype?: string;
   schemetype?: string;
+  amc_id?: number;
+  amc_name?: string;
 };
+
+type AllocationViewType = 'asset' | 'subasset' | 'amc';
+
+const ALLOCATION_OPTIONS: { value: AllocationViewType; label: string }[] = [
+  { value: 'asset', label: 'Asset Allocation' },
+  { value: 'subasset', label: 'Sub Asset Allocation' },
+  { value: 'amc', label: 'AMC Allocation' },
+];
 
 type PortfolioResponse = {
   success: boolean;
@@ -207,6 +217,9 @@ export default function DashboardScreen() {
     refetch();
   }, [refetch]);
 
+  const [allocationType, setAllocationType] = useState<AllocationViewType>('asset');
+  const [showAllocationPicker, setShowAllocationPicker] = useState(false);
+
   const holdings = data?.holdings || [];
   const portfolioCagr = data?.cagr || "0%";
   
@@ -219,16 +232,16 @@ export default function DashboardScreen() {
   const cagrValue = parseNumber(portfolioCagr);
   const isCagrPositive = cagrValue >= 0;
 
-  const assetAllocation = useMemo(() => {
-    const assetMap = new Map<string, number>();
+  const buildAllocation = useCallback((groupByField: 'assettype' | 'schemetype' | 'amc_name') => {
+    const allocationMap = new Map<string, number>();
     holdings.forEach(h => {
-      const type = h.assettype || 'Other';
-      const current = assetMap.get(type) || 0;
-      assetMap.set(type, current + parseNumber(h.currval));
+      const key = (h[groupByField] as string) || 'Other';
+      const current = allocationMap.get(key) || 0;
+      allocationMap.set(key, current + parseNumber(h.currval));
     });
 
-    const total = Array.from(assetMap.values()).reduce((a, b) => a + b, 0);
-    const sorted = Array.from(assetMap.entries())
+    const total = Array.from(allocationMap.values()).reduce((a, b) => a + b, 0);
+    const sorted = Array.from(allocationMap.entries())
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6);
 
@@ -239,6 +252,23 @@ export default function DashboardScreen() {
       color: CHART_COLORS[index % CHART_COLORS.length],
     }));
   }, [holdings]);
+
+  const currentAllocation = useMemo(() => {
+    switch (allocationType) {
+      case 'asset':
+        return buildAllocation('assettype');
+      case 'subasset':
+        return buildAllocation('schemetype');
+      case 'amc':
+        return buildAllocation('amc_name');
+      default:
+        return buildAllocation('assettype');
+    }
+  }, [allocationType, buildAllocation]);
+
+  const currentAllocationLabel = ALLOCATION_OPTIONS.find(o => o.value === allocationType)?.label || 'Asset Allocation';
+
+  const assetAllocation = buildAllocation('assettype');
 
   const getRiskLevel = (): string => {
     const equityPercentage = assetAllocation
@@ -323,26 +353,71 @@ export default function DashboardScreen() {
           </View>
 
           <View style={[styles.chartCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-            <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
-              Asset Allocation
-            </ThemedText>
+            <Pressable 
+              style={styles.dropdownHeader}
+              onPress={() => setShowAllocationPicker(true)}
+            >
+              <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
+                {currentAllocationLabel}
+              </ThemedText>
+              <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+            </Pressable>
             <View style={styles.donutContainer}>
-              <DonutChart data={assetAllocation} size={140} />
+              <DonutChart data={currentAllocation} size={140} />
               <View style={styles.legendContainer}>
-                {assetAllocation.map((item, index) => (
+                {currentAllocation.map((item, index) => (
                   <View key={index} style={styles.legendItem}>
                     <View style={[styles.legendDot, { backgroundColor: item.color }]} />
                     <ThemedText style={[styles.legendLabel, { color: theme.textSecondary }]} numberOfLines={1}>
                       {item.name}
                     </ThemedText>
                     <ThemedText style={[styles.legendValue, { color: theme.text }]}>
-                      {item.percentage.toFixed(1)}%
+                      {item.percentage.toFixed(2)}%
                     </ThemedText>
                   </View>
                 ))}
               </View>
             </View>
           </View>
+
+          <Modal
+            visible={showAllocationPicker}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setShowAllocationPicker(false)}
+          >
+            <Pressable 
+              style={styles.modalOverlay}
+              onPress={() => setShowAllocationPicker(false)}
+            >
+              <View style={[styles.pickerContainer, { backgroundColor: theme.cardBackground }]}>
+                {ALLOCATION_OPTIONS.map((option) => (
+                  <Pressable
+                    key={option.value}
+                    style={({ pressed }) => [
+                      styles.pickerOption,
+                      { backgroundColor: pressed ? theme.backgroundSecondary : 'transparent' },
+                      allocationType === option.value && { backgroundColor: theme.backgroundSecondary },
+                    ]}
+                    onPress={() => {
+                      setAllocationType(option.value);
+                      setShowAllocationPicker(false);
+                    }}
+                  >
+                    <ThemedText style={[
+                      styles.pickerOptionText, 
+                      { color: allocationType === option.value ? theme.primary : theme.text }
+                    ]}>
+                      {option.label}
+                    </ThemedText>
+                    {allocationType === option.value ? (
+                      <Feather name="check" size={18} color={theme.primary} />
+                    ) : null}
+                  </Pressable>
+                ))}
+              </View>
+            </Pressable>
+          </Modal>
 
           <View style={[styles.chartCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
@@ -504,5 +579,34 @@ const styles = StyleSheet.create({
   emptySubtitle: {
     ...Typography.body,
     textAlign: "center",
+  },
+  dropdownHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.xl,
+  },
+  pickerContainer: {
+    width: "100%",
+    maxWidth: 320,
+    borderRadius: BorderRadius.sm,
+    overflow: "hidden",
+  },
+  pickerOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: Spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(0, 0, 0, 0.05)",
+  },
+  pickerOptionText: {
+    ...Typography.body,
   },
 });
