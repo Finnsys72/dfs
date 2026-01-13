@@ -5,14 +5,13 @@ import {
   TextInput,
   Pressable,
   ActivityIndicator,
-  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { ThemedText } from "@/components/ThemedText";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
-import { apiRequest } from "@/lib/query-client";
+import { getApiUrl } from "@/lib/query-client";
 import { useAuth } from "@/contexts/AuthContext";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
@@ -28,33 +27,43 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleLogin = async () => {
     if (!username.trim() || !password.trim()) return;
 
     setIsLoading(true);
+    setErrorMessage(null);
+    
     try {
-      const response = await apiRequest("POST", "/api/auth/login", {
-        username: username.trim(),
-        password: password,
+      const baseUrl = getApiUrl();
+      const url = new URL("/api/auth/login", baseUrl);
+      
+      const response = await fetch(url.toString(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: username.trim(),
+          password: password,
+        }),
       });
       
       const data = await response.json();
       
       if (data.success) {
         const hasPortfolio = data.code === 1;
-        if (data.code === 0) {
-          Alert.alert("Login Successful", "Code 0: No Portfolio found. Redirecting to No AUM Dashboard.");
-        }
+        setErrorMessage(null);
         await login(data.user, hasPortfolio, true);
       } else {
-        const errorMessage = data.code === -1 
-          ? `Code -1: Login Error\n${data.message || "Invalid username or password"}`
-          : data.message || "Invalid username or password";
-        Alert.alert("Login Failed", errorMessage);
+        const msg = data.code === -1 
+          ? `Code -1: Login Error - ${data.message || "Invalid username or password"}`
+          : data.code === 0
+          ? `Code 0: No Portfolio - ${data.message || "Redirecting..."}`
+          : data.message || "Login failed";
+        setErrorMessage(msg);
       }
     } catch (error: any) {
-      Alert.alert("Error", `Unable to connect: ${error?.message || "Please try again."}`);
+      setErrorMessage(`Connection Error: ${error?.message || "Please try again."}`);
     } finally {
       setIsLoading(false);
     }
@@ -158,6 +167,13 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
               Forgot Password?
             </ThemedText>
           </Pressable>
+
+          {errorMessage ? (
+            <View style={styles.errorContainer}>
+              <Feather name="alert-circle" size={16} color="#F6465D" />
+              <ThemedText style={styles.errorText}>{errorMessage}</ThemedText>
+            </View>
+          ) : null}
 
           <Pressable
             style={[
@@ -274,5 +290,22 @@ const styles = StyleSheet.create({
   loginButtonText: {
     fontSize: 16,
     fontWeight: "600",
+  },
+  errorContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFF5F5",
+    borderWidth: 1,
+    borderColor: "#F6465D",
+    borderRadius: BorderRadius.xs,
+    padding: Spacing.md,
+    marginBottom: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 14,
+    color: "#F6465D",
+    lineHeight: 20,
   },
 });
