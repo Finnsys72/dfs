@@ -33,6 +33,7 @@ type Holding = {
 type PortfolioResponse = {
   success: boolean;
   holdings?: Holding[];
+  cagr?: string;
   message?: string;
 };
 
@@ -207,6 +208,7 @@ export default function DashboardScreen() {
   }, [refetch]);
 
   const holdings = data?.holdings || [];
+  const portfolioCagr = data?.cagr || "0%";
   
   const totalValue = holdings.reduce((sum, h) => sum + parseNumber(h.currval), 0);
   const totalInvested = holdings.reduce((sum, h) => sum + parseNumber(h.purcost), 0);
@@ -214,6 +216,8 @@ export default function DashboardScreen() {
   const overallReturn = totalInvested > 0 ? ((totalGain / totalInvested) * 100) : 0;
   const holdingsCount = holdings.length;
   const isPositive = totalGain >= 0;
+  const cagrValue = parseNumber(portfolioCagr);
+  const isCagrPositive = cagrValue >= 0;
 
   const assetAllocation = useMemo(() => {
     const assetMap = new Map<string, number>();
@@ -366,10 +370,10 @@ export default function DashboardScreen() {
             </View>
             <View style={[styles.statCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
               <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
-                Returns
+                Unrealised CAGR (p.a)
               </ThemedText>
-              <ThemedText style={[styles.statValue, { color: isPositive ? theme.success : theme.danger }]}>
-                {formatPercent(overallReturn)}
+              <ThemedText style={[styles.statValue, { color: isCagrPositive ? theme.success : theme.danger }]}>
+                {isCagrPositive ? '+' : ''}{portfolioCagr}
               </ThemedText>
             </View>
             <View style={[styles.statCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>

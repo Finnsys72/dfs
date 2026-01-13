@@ -269,6 +269,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         res.json({
           success: true,
           holdings: data.results,
+          cagr: data.cagr || null,
         });
       } else {
         res.status(400).json({
