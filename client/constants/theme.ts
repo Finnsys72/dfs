@@ -103,12 +103,12 @@ export const Typography = {
     lineHeight: 24,
     fontWeight: "400" as const,
   },
-  small: {
+  caption: {
     fontSize: 14,
     lineHeight: 20,
     fontWeight: "400" as const,
   },
-  caption: {
+  small: {
     fontSize: 12,
     lineHeight: 16,
     fontWeight: "400" as const,
