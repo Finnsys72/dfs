@@ -551,10 +551,10 @@ export default function DashboardScreen() {
               </View>
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                  Avg Days
+                  {wtAvgDays > 365 ? 'Avg Yrs' : 'Avg Days'}
                 </ThemedText>
                 <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                  {wtAvgDays.toLocaleString()}
+                  {wtAvgDays > 365 ? (wtAvgDays / 365).toFixed(2) : wtAvgDays.toLocaleString()}
                 </ThemedText>
               </View>
             </View>
