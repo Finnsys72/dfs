@@ -51,7 +51,10 @@ type PortfolioSummary = {
   totalSwitchIn: number;
   totalRedemption: number;
   totalSwitchOut: number;
+  totalDivr: number;
+  totalDivp: number;
   netInvestment: number;
+  investedNet: number;
   absoluteReturn: number;
   wtAvgDays: number;
   holdingsCount: number;
@@ -351,7 +354,7 @@ export default function DashboardScreen() {
   const portfolioXirr = data?.xirr || "0%";
   
   // New summary fields from updated API
-  const cost = summary?.cost || 0;
+  const investedNet = summary?.investedNet || 0;  // pur + divr - red - divp
   const value = summary?.value || 0;
   const unrealisedGainLoss = summary?.unrealisedGainLoss || 0;
   const sipFoliosValue = summary?.sipFoliosValue || 0;
@@ -496,10 +499,10 @@ export default function DashboardScreen() {
               >
                 <View style={styles.metricCardContent}>
                   <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    Cost
+                    Invested (Net)
                   </ThemedText>
                   <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                    {formatCurrency(cost)}
+                    {formatCurrency(investedNet)}
                   </ThemedText>
                 </View>
                 <Feather name="chevron-right" size={20} color={theme.primary} />

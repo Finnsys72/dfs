@@ -383,6 +383,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         let totalSwitchIn = 0;
         let totalRedemption = 0;
         let totalSwitchOut = 0;
+        let totalDivr = 0;           // dividend reinvested (add)
+        let totalDivp = 0;           // dividend paid (deduct)
         let totalDays = 0;
         let holdingsCount = 0;
 
@@ -449,6 +451,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const sinVal = parseNum(item.sin);
           const redVal = parseNum(item.red);
           const soutVal = parseNum(item.sout);
+          const divrVal = parseNum(item.divr);  // dividend reinvested (add)
+          const divpVal = parseNum(item.divp);  // dividend paid (deduct)
           // Use days from API if available, otherwise calculate from stdt
           const daysVal = item.days ? parseNum(item.days) : calculateDaysFromStdt(item.stdt);
           
@@ -491,6 +495,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           totalSwitchIn += sinVal;
           totalRedemption += redVal;
           totalSwitchOut += soutVal;
+          totalDivr += divrVal;
+          totalDivp += divpVal;
           
           // SIP/Non-SIP/SWP calculations
           if (isTruthy(item.sip)) {
@@ -525,6 +531,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Net Investment = Purchase + Switch In - Redemption - Switch Out
         const netInvestment = totalPurchase + totalSwitchIn - totalRedemption - totalSwitchOut;
         
+        // Invested (Net) = pur + divr - red - divp
+        // This gives the actual net folio balance
+        const investedNet = totalPurchase + totalDivr - totalRedemption - totalDivp;
+        
         // Unrealised Gain/Loss = sum of pl (already calculated as totalPL)
         // Absolute Return = (Unrealised Gain/Loss / Cost) * 100
         const absoluteReturn = totalCost > 0 ? (totalPL / totalCost) * 100 : 0;
@@ -543,7 +553,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             totalSwitchIn,
             totalRedemption,
             totalSwitchOut,
+            totalDivr,                            // total dividend reinvested
+            totalDivp,                            // total dividend paid
             netInvestment,
+            investedNet,                          // pur + divr - red - divp (actual net)
             absoluteReturn,
             wtAvgDays,
             holdingsCount,
@@ -645,14 +658,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (data.code === 1 && data.results) {
         // Process the results - each item has folio with subdata containing schemes
         const folios: any[] = [];
-        let grandTotalInvest = 0;
+        let grandTotalPurchase = 0;
         let grandTotalCval = 0;
         let grandTotalDivr = 0;
+        let grandTotalDivp = 0;
         let grandTotalRed = 0;
 
         data.results.forEach((result: any) => {
           if (result.data && Array.isArray(result.data)) {
             result.data.forEach((folioItem: any) => {
+              // Calculate investedNet for each scheme: pur + divr - red - divp
+              let folioInvestedNet = 0;
+              const schemes = (folioItem.subdata || []).map((scheme: any) => {
+                const pur = parseNum(scheme.pur);
+                const divr = parseNum(scheme.divr);
+                const red = parseNum(scheme.red);
+                const divp = parseNum(scheme.divp);
+                const schemeInvestedNet = pur + divr - red - divp;
+                folioInvestedNet += schemeInvestedNet;
+                
+                grandTotalPurchase += pur;
+                grandTotalDivr += divr;
+                grandTotalRed += red;
+                grandTotalDivp += divp;
+                grandTotalCval += parseNum(scheme.cval);
+                
+                return {
+                  ...scheme,
+                  investedNet: schemeInvestedNet,
+                };
+              });
+              
               const folioData = {
                 folio: folioItem.folio,
                 totinvest: folioItem.totinvest,
@@ -662,26 +698,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 totdivp: folioItem.totdivp,
                 totdtpi: folioItem.totdtpi,
                 totdtpo: folioItem.totdtpo,
-                schemes: folioItem.subdata || [],
+                investedNet: folioInvestedNet,
+                schemes,
               };
               
               folios.push(folioData);
-              grandTotalInvest += parseNum(folioItem.totinvest);
-              grandTotalCval += parseNum(folioItem.totcval);
-              grandTotalDivr += parseNum(folioItem.totdivr);
-              grandTotalRed += parseNum(folioItem.totred);
             });
           }
         });
+
+        // Grand total investedNet = totalPurchase + totalDivr - totalRed - totalDivp
+        const grandInvestedNet = grandTotalPurchase + grandTotalDivr - grandTotalRed - grandTotalDivp;
 
         res.json({
           success: true,
           folios,
           summary: {
-            totalInvested: grandTotalInvest,
+            totalPurchase: grandTotalPurchase,
             totalCurrentValue: grandTotalCval,
             totalDividendReinvested: grandTotalDivr,
+            totalDividendPaid: grandTotalDivp,
             totalRedemption: grandTotalRed,
+            investedNet: grandInvestedNet,
             folioCount: folios.length,
           },
         });

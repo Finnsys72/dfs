@@ -43,6 +43,7 @@ type FolioData = {
   totdivp: string;
   totdtpi: string;
   totdtpo: string;
+  investedNet: number;
   schemes: Scheme[];
 };
 
@@ -50,10 +51,12 @@ type LedgerResponse = {
   success: boolean;
   folios: FolioData[];
   summary: {
-    totalInvested: number;
+    totalPurchase: number;
     totalCurrentValue: number;
     totalDividendReinvested: number;
+    totalDividendPaid: number;
     totalRedemption: number;
+    investedNet: number;
     folioCount: number;
   };
 };
@@ -131,10 +134,10 @@ export default function InvestmentLedgerScreen() {
     >
       <View style={[styles.summaryCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
         <ThemedText style={[styles.summaryLabel, { color: theme.textSecondary }]}>
-          Total Cost (Invested)
+          Invested (Net)
         </ThemedText>
         <ThemedText style={[styles.summaryValue, { color: theme.text }]}>
-          {formatCurrency(summary?.totalInvested || 0)}
+          {formatCurrency(summary?.investedNet || 0)}
         </ThemedText>
         <View style={styles.summaryRow}>
           <View style={styles.summaryItem}>
