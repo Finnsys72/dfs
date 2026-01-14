@@ -858,12 +858,14 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: Spacing.sm,
     marginTop: Spacing.lg,
+    alignItems: "stretch",
   },
   metricCard: {
     width: "48%",
     padding: Spacing.md,
     borderRadius: BorderRadius.xs,
     gap: Spacing.xs,
+    justifyContent: "space-between",
   },
   metricCardFull: {
     width: "100%",
