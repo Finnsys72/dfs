@@ -352,51 +352,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return isNaN(num) ? 0 : num;
         };
 
-        data.data.forEach((folio: any) => {
-          if (folio.subdata && Array.isArray(folio.subdata)) {
-            folio.subdata.forEach((scheme: any) => {
-              holdings.push({
-                folio: scheme.folio,
-                actualfolio: scheme.actualfolio,
-                assettype: scheme.assettype,
-                schemetype: scheme.schemetype,
-                invname: scheme.invname,
-                schemename: scheme.schemename,
-                schemeid: scheme.schemeid,
-                amc_id: scheme.amc_id,
-                pur: scheme.pur,
-                sin: scheme.sin,
-                days: scheme.days,
-                red: scheme.red,
-                sout: scheme.sout,
-                divr: scheme.divr,
-                divp: scheme.divp,
-                cval: scheme.cval,
-                abs: scheme.abs,
-                xirr: scheme.xirr,
-                sip: scheme.sip,
-                stp: scheme.stp,
-                swp: scheme.swp,
-              });
+        // Handle both nested (data with subdata) and flat (results) structures
+        const processHolding = (item: any) => {
+          holdings.push({
+            folio: item.folio,
+            actualfolio: item.actualfolio,
+            assettype: item.assettype,
+            schemetype: item.schemetype,
+            invname: item.invname || item.inv_name,
+            schemename: item.schemename,
+            schemeid: item.schemeid,
+            amc_id: item.amc_id,
+            amc_name: item.amc_name,
+            pur: item.pur || item.purcost,
+            sin: item.sin,
+            days: item.days,
+            red: item.red,
+            sout: item.sout,
+            divr: item.divr,
+            divp: item.divp,
+            cval: item.cval || item.currval,
+            abs: item.abs,
+            xirr: item.xirr,
+            sip: item.sip,
+            stp: item.stp,
+            swp: item.swp,
+            pl: item.pl,
+            cagr: item.cagr,
+            balunits: item.balunits,
+            currnav: item.currnav,
+          });
 
-              const purVal = parseNum(scheme.pur);
-              const sinVal = parseNum(scheme.sin);
-              const redVal = parseNum(scheme.red);
-              const soutVal = parseNum(scheme.sout);
-              const cvalVal = parseNum(scheme.cval);
-              const daysVal = parseNum(scheme.days);
+          const purVal = parseNum(item.pur || item.purcost);
+          const sinVal = parseNum(item.sin);
+          const redVal = parseNum(item.red);
+          const soutVal = parseNum(item.sout);
+          const cvalVal = parseNum(item.cval || item.currval);
+          const daysVal = parseNum(item.days);
 
-              totalPurchase += purVal;
-              totalSwitchIn += sinVal;
-              totalRedemption += redVal;
-              totalSwitchOut += soutVal;
-              totalCurrentValue += cvalVal;
-              
-              if (cvalVal > 0) {
-                totalDays += daysVal * cvalVal;
-                holdingsCount++;
-              }
-            });
+          totalPurchase += purVal;
+          totalSwitchIn += sinVal;
+          totalRedemption += redVal;
+          totalSwitchOut += soutVal;
+          totalCurrentValue += cvalVal;
+          
+          if (cvalVal > 0) {
+            totalDays += daysVal * cvalVal;
+            holdingsCount++;
+          }
+        };
+
+        portfolioData.forEach((item: any) => {
+          // Check if item has nested subdata (folio-based structure)
+          if (item.subdata && Array.isArray(item.subdata)) {
+            item.subdata.forEach(processHolding);
+          } else {
+            // Flat structure - item is the holding itself
+            processHolding(item);
           }
         });
 
@@ -715,6 +727,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({
         success: false,
         message: "Unable to update investor details",
+      });
+    }
+  });
+
+  // Get investor home details with NSE IIN details
+  // Uses master.login.asp with svc=home and showiindetails=NSE
+  app.get("/api/investor/home", async (req, res) => {
+    try {
+      const { usr, pwd } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      const params = new URLSearchParams({
+        ...DEVICE_INFO,
+        svc: "home",
+        log: usr as string,
+        pwd: pwd as string,
+        showiindetails: "NSE",
+      });
+
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${params.toString()}`;
+      console.log("Investor home API URL:", apiUrl);
+
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+
+      if (data.code === 1 || data.success) {
+        res.json({
+          success: true,
+          investorDetails: data.invdetails || data.data || {},
+          nseDetails: data.iindetails || data.nseDetails || {},
+          message: "Investor details fetched successfully",
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: data.message || "Failed to fetch investor details",
+        });
+      }
+    } catch (error) {
+      console.error("Investor home fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch investor details",
       });
     }
   });

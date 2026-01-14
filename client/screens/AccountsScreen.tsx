@@ -1,14 +1,16 @@
-import { View, ScrollView, StyleSheet, Pressable } from "react-native";
+import { View, ScrollView, StyleSheet, Pressable, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import { useTheme } from "@/hooks/useTheme";
 import { ThemedText } from "@/components/ThemedText";
-import { ThemedView } from "@/components/ThemedView";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
+import { getApiUrl } from "@/lib/query-client";
 
 interface MenuItemProps {
   icon: keyof typeof Feather.glyphMap;
@@ -60,12 +62,55 @@ function MenuSection({ title, children }: { title: string; children: React.React
   );
 }
 
+function DetailRow({ label, value }: { label: string; value?: string }) {
+  const { theme } = useTheme();
+  const displayValue = value && value !== "-" ? value : "---";
+  
+  return (
+    <View style={styles.detailRow}>
+      <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
+        {label}
+      </ThemedText>
+      <ThemedText style={[styles.detailValue, { color: theme.text }]}>
+        {displayValue}
+      </ThemedText>
+    </View>
+  );
+}
+
+function maskPAN(pan?: string): string {
+  if (!pan || pan === "-" || pan.length < 10) return "---";
+  return `${pan.slice(0, 4)}****${pan.slice(-2)}`;
+}
+
 export default function AccountsScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const { user, logout } = useAuth();
+  const [showMoreDetails, setShowMoreDetails] = useState(false);
+
+  const { data: homeData, isLoading: isLoadingHome } = useQuery({
+    queryKey: ['/api/investor/home', user?.usr],
+    queryFn: async () => {
+      if (!user?.usr || !user?.pwd) {
+        throw new Error("User credentials not available");
+      }
+      const baseUrl = getApiUrl();
+      const url = new URL("/api/investor/home", baseUrl);
+      url.searchParams.set("usr", user.usr);
+      url.searchParams.set("pwd", user.pwd);
+      
+      const response = await fetch(url.toString());
+      if (!response.ok) {
+        throw new Error("Failed to fetch investor details");
+      }
+      return response.json();
+    },
+    enabled: !!user?.usr && !!user?.pwd,
+    staleTime: 300000,
+  });
 
   const handleLogout = async () => {
     await logout();
@@ -79,6 +124,8 @@ export default function AccountsScreen() {
       .toUpperCase()
       .slice(0, 2);
   };
+
+  const nseDetails = homeData?.nseDetails || {};
 
   return (
     <ScrollView
@@ -106,6 +153,62 @@ export default function AccountsScreen() {
             {user?.invemail || user?.usr || 'Sign in to access your account'}
           </ThemedText>
         </View>
+      </View>
+
+      <View style={styles.menuSection}>
+        <ThemedText style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+          KEY DETAILS
+        </ThemedText>
+        <View style={[styles.detailsCard, { backgroundColor: theme.cardBackground }]}>
+          <DetailRow label="Full Name" value={user?.invname} />
+          <DetailRow label="PAN" value={maskPAN(user?.invpan)} />
+          <DetailRow label="Mobile" value={user?.invmobile} />
+          <DetailRow label="Email" value={user?.invemail} />
+          <DetailRow label="Date of Birth" value={user?.invdob} />
+          <DetailRow label="KYC Status" value={user?.kycstat} />
+        </View>
+      </View>
+
+      <View style={styles.menuSection}>
+        <Pressable
+          style={styles.collapsibleHeader}
+          onPress={() => setShowMoreDetails(!showMoreDetails)}
+        >
+          <ThemedText style={[styles.sectionTitle, { color: theme.textSecondary, marginBottom: 0 }]}>
+            MORE DETAILS
+          </ThemedText>
+          <Feather 
+            name={showMoreDetails ? "chevron-up" : "chevron-down"} 
+            size={20} 
+            color={theme.textSecondary} 
+          />
+        </Pressable>
+        
+        {showMoreDetails ? (
+          <View style={[styles.detailsCard, { backgroundColor: theme.cardBackground, marginTop: Spacing.sm }]}>
+            {isLoadingHome ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator color={theme.primary} />
+                <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
+                  Loading details...
+                </ThemedText>
+              </View>
+            ) : (
+              <>
+                <DetailRow label="IIN Number" value={nseDetails.iin || nseDetails.iinno} />
+                <DetailRow label="Holding Mode" value={nseDetails.holdingmode || nseDetails.holding_mode} />
+                <DetailRow label="Tax Status" value={nseDetails.taxstatus || nseDetails.tax_status} />
+                <DetailRow label="Occupation" value={nseDetails.occupation} />
+                <DetailRow label="Address" value={nseDetails.address || nseDetails.addr1} />
+                <DetailRow label="City" value={nseDetails.city} />
+                <DetailRow label="State" value={nseDetails.state} />
+                <DetailRow label="Pincode" value={nseDetails.pincode} />
+                <DetailRow label="Nominee Name" value={nseDetails.nominee || nseDetails.nomineename} />
+                <DetailRow label="Guardian Name" value={nseDetails.guardian || nseDetails.guardianname} />
+              </>
+            )}
+          </View>
+        ) : null}
       </View>
 
       <MenuSection title="Account">
@@ -210,5 +313,43 @@ const styles = StyleSheet.create({
   },
   menuSubtitle: {
     ...Typography.caption,
+  },
+  detailsCard: {
+    borderRadius: BorderRadius.sm,
+    padding: Spacing.lg,
+  },
+  detailRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: "#E5E5E5",
+  },
+  detailLabel: {
+    ...Typography.small,
+    flex: 1,
+  },
+  detailValue: {
+    ...Typography.body,
+    fontWeight: "500",
+    flex: 1,
+    textAlign: "right",
+  },
+  collapsibleHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: Spacing.xs,
+  },
+  loadingContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: Spacing.xl,
+    gap: Spacing.md,
+  },
+  loadingText: {
+    ...Typography.small,
   },
 });
