@@ -18,7 +18,7 @@ export type DashboardStackParamList = {
   SIPDetails: undefined;
   InvestmentLedger: undefined;
   InvestedNetBreakdown: undefined;
-  SOADetails: { folio: string; schemeName?: string };
+  SOADetails: { folio: string; schemeName?: string; costValue?: string; currentValue?: string };
 };
 
 const Stack = createNativeStackNavigator<DashboardStackParamList>();

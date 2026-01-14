@@ -144,7 +144,12 @@ export default function FolioDetailsScreen() {
               </View>
               
               <View style={styles.folioRow}>
-                <Pressable onPress={() => navigation.navigate('SOADetails', { folio: holding.folio, schemeName: holding.schemename })}>
+                <Pressable onPress={() => navigation.navigate('SOADetails', { 
+                    folio: holding.folio, 
+                    schemeName: holding.schemename,
+                    costValue: holding.pur,
+                    currentValue: holding.cval
+                  })}>
                   <ThemedText style={[styles.folioLabel, { color: theme.primary, textDecorationLine: 'underline' }]}>
                     Folio: {holding.folio}
                   </ThemedText>

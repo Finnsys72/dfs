@@ -1,5 +1,5 @@
 import React from "react";
-import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, Share, Platform } from "react-native";
+import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, Share, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useRoute } from "@react-navigation/native";
@@ -28,6 +28,8 @@ type SOAData = {
   balunits?: string;
   latestnav?: string;
   latestnavdate?: string;
+  costValue?: string;
+  currentValue?: string;
 };
 
 function parseNumber(value: string | number | undefined): number {
@@ -38,18 +40,16 @@ function parseNumber(value: string | number | undefined): number {
   return isNaN(num) ? 0 : num;
 }
 
-function formatCurrency(value: number): string {
-  const prefix = value < 0 ? '-' : '';
+function formatAmount(value: number): string {
   const absValue = Math.abs(value);
-  
   if (absValue >= 10000000) {
-    return `${prefix}₹${(absValue / 10000000).toFixed(2)} Cr`;
+    return `${(absValue / 10000000).toFixed(2)} Cr`;
   } else if (absValue >= 100000) {
-    return `${prefix}₹${(absValue / 100000).toFixed(2)} L`;
+    return `${(absValue / 100000).toFixed(2)} L`;
   } else if (absValue >= 1000) {
-    return `${prefix}₹${(absValue / 1000).toFixed(2)} K`;
+    return `${(absValue / 1000).toFixed(2)} K`;
   }
-  return `${prefix}₹${absValue.toFixed(2)}`;
+  return absValue.toFixed(2);
 }
 
 export default function SOADetailsScreen() {
@@ -58,7 +58,7 @@ export default function SOADetailsScreen() {
   const { theme } = useTheme();
   const { user } = useAuth();
   const route = useRoute<any>();
-  const { folio, schemeName } = route.params || {};
+  const { folio, schemeName, costValue: passedCostValue, currentValue: passedCurrentValue } = route.params || {};
 
   const { data, isLoading, isError } = useQuery<SOAData>({
     queryKey: ['/api/soa', user?.usr, folio],
@@ -84,20 +84,27 @@ export default function SOADetailsScreen() {
   const handleShare = async () => {
     try {
       const transactions = data?.transactions || [];
-      let shareText = `Statement of Account\nFolio: ${folio}\n`;
+      let shareText = `DURGA FINANCIAL SERVICES\n`;
+      shareText += `Mutual Fund Distributor | AMFI Registered\n`;
+      shareText += `Contact: +91 98765 43210 | info@durgafinancial.com\n\n`;
+      shareText += `Statement of Account for Folio #: ${folio}\n`;
       if (schemeName) shareText += `Scheme: ${schemeName}\n`;
-      shareText += `\nTransactions:\n`;
+      shareText += `\nDate | Trx Type | Trx Amt(Rs) | Units | Unit Bal\n`;
+      shareText += `${'─'.repeat(50)}\n`;
       
       transactions.forEach((txn) => {
-        shareText += `${txn.txndate} | ${txn.txnnature} | ${formatCurrency(parseNumber(txn.amount))} | ${parseNumber(txn.units).toFixed(3)} units @ ₹${parseNumber(txn.rate).toFixed(2)}\n`;
+        const amount = parseNumber(txn.amount);
+        const units = parseNumber(txn.units);
+        const balUnits = parseNumber(txn.balunits);
+        shareText += `${txn.txndate} | ${txn.txnnature} | ₹${formatAmount(amount)} | ${units.toFixed(3)} | ${balUnits.toFixed(3)}\n`;
       });
       
-      if (data?.balunits) {
-        shareText += `\nBalance Units: ${parseNumber(data.balunits).toFixed(3)}`;
-      }
-      if (data?.latestnav) {
-        shareText += `\nLatest NAV: ₹${parseNumber(data.latestnav).toFixed(2)} (${data.latestnavdate || ''})`;
-      }
+      shareText += `\n${'─'.repeat(50)}\n`;
+      const costVal = parseNumber(passedCostValue || data?.costValue);
+      const currVal = parseNumber(passedCurrentValue || data?.currentValue);
+      const nav = parseNumber(data?.latestnav);
+      shareText += `Cost Value: ₹${formatAmount(costVal)} | Current Value: ₹${formatAmount(currVal)} | Latest NAV: ₹${nav.toFixed(2)}\n\n`;
+      shareText += `Disclaimer: This is a computer generated Statement and may have any discrepancy by virtue of delayed data transfer or any technical glitch. You are requested to verify this SOA with your actual transactions and report us for any discrepancy immediately.`;
 
       await Share.share({
         message: shareText,
@@ -109,6 +116,18 @@ export default function SOADetailsScreen() {
   };
 
   const transactions = data?.transactions || [];
+  const costVal = parseNumber(passedCostValue || data?.costValue);
+  const currVal = parseNumber(passedCurrentValue || data?.currentValue);
+  const latestNav = parseNumber(data?.latestnav);
+
+  const isPositiveTransaction = (txn: Transaction): boolean => {
+    const nature = txn.txnnature?.toUpperCase() || '';
+    return nature.includes('PURCHASE') || 
+           nature.includes('SWITCH_IN') || 
+           nature.includes('SWITCH-IN') ||
+           nature.includes('DIV_REINVEST') ||
+           nature.includes('DIVIDEND REINVEST');
+  };
 
   return (
     <ScrollView
@@ -116,7 +135,7 @@ export default function SOADetailsScreen() {
       contentContainerStyle={[
         styles.content,
         {
-          paddingTop: headerHeight + Spacing.lg,
+          paddingTop: headerHeight + Spacing.sm,
           paddingBottom: insets.bottom + Spacing.xl,
         },
       ]}
@@ -136,129 +155,141 @@ export default function SOADetailsScreen() {
           </ThemedText>
         </View>
       ) : (
-        <>
-          <View style={[styles.headerCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-            <View style={styles.headerRow}>
-              <View style={{ flex: 1 }}>
-                <ThemedText style={[styles.folioLabel, { color: theme.textSecondary }]}>
-                  Folio Number
-                </ThemedText>
-                <ThemedText style={[styles.folioNumber, { color: theme.primary }]}>
-                  {folio}
-                </ThemedText>
-                {schemeName ? (
-                  <ThemedText style={[styles.schemeName, { color: theme.text }]} numberOfLines={2}>
-                    {schemeName}
-                  </ThemedText>
-                ) : null}
-              </View>
-              <Pressable 
-                onPress={handleShare}
-                style={({ pressed }) => [
-                  styles.shareButton, 
-                  { backgroundColor: theme.primary, opacity: pressed ? 0.8 : 1 }
-                ]}
-              >
-                <Feather name="share-2" size={18} color="#fff" />
-                <ThemedText style={styles.shareButtonText}>Share</ThemedText>
-              </Pressable>
+        <View style={[styles.statementCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+          {/* Company Header */}
+          <View style={[styles.companyHeader, { borderBottomColor: theme.border }]}>
+            <Image
+              source={require("../../assets/images/company-logo.png")}
+              style={styles.companyLogo}
+              resizeMode="contain"
+            />
+            <View style={styles.companyContact}>
+              <ThemedText style={[styles.companyName, { color: theme.primary }]}>
+                Durga Financial Services
+              </ThemedText>
+              <ThemedText style={[styles.companyDetails, { color: theme.textSecondary }]}>
+                Mutual Fund Distributor | AMFI Registered
+              </ThemedText>
+              <ThemedText style={[styles.companyDetails, { color: theme.textSecondary }]}>
+                +91 98765 43210 | info@durgafinancial.com
+              </ThemedText>
             </View>
-            
-            {data?.balunits ? (
-              <View style={styles.summaryRow}>
-                <View style={styles.summaryItem}>
-                  <ThemedText style={[styles.summaryLabel, { color: theme.textSecondary }]}>
-                    Balance Units
-                  </ThemedText>
-                  <ThemedText style={[styles.summaryValue, { color: theme.text }]}>
-                    {parseNumber(data.balunits).toFixed(3)}
-                  </ThemedText>
-                </View>
-                {data.latestnav ? (
-                  <View style={styles.summaryItem}>
-                    <ThemedText style={[styles.summaryLabel, { color: theme.textSecondary }]}>
-                      Latest NAV
-                    </ThemedText>
-                    <ThemedText style={[styles.summaryValue, { color: theme.text }]}>
-                      ₹{parseNumber(data.latestnav).toFixed(2)}
-                    </ThemedText>
-                  </View>
-                ) : null}
-              </View>
-            ) : null}
           </View>
 
-          <ThemedText style={[styles.sectionTitle, { color: theme.text }]}>
-            Transaction History
-          </ThemedText>
+          {/* Title Row */}
+          <View style={styles.titleSection}>
+            <ThemedText style={[styles.soaTitle, { color: theme.text }]}>
+              Statement of Account for Folio #: {folio}
+            </ThemedText>
+            {schemeName ? (
+              <ThemedText style={[styles.schemeName, { color: theme.textSecondary }]} numberOfLines={2}>
+                {schemeName}
+              </ThemedText>
+            ) : null}
+            <Pressable 
+              onPress={handleShare}
+              style={({ pressed }) => [
+                styles.shareButton, 
+                { backgroundColor: theme.primary, opacity: pressed ? 0.8 : 1 }
+              ]}
+            >
+              <Feather name="share-2" size={16} color="#fff" />
+              <ThemedText style={styles.shareButtonText}>Share / Download</ThemedText>
+            </Pressable>
+          </View>
 
+          {/* Table Header */}
+          <View style={[styles.tableHeader, { backgroundColor: theme.primary }]}>
+            <ThemedText style={[styles.tableHeaderCell, styles.dateCol]}>Date</ThemedText>
+            <ThemedText style={[styles.tableHeaderCell, styles.typeCol]}>Trx Type</ThemedText>
+            <ThemedText style={[styles.tableHeaderCell, styles.amtCol]}>Trx Amt(Rs)</ThemedText>
+            <ThemedText style={[styles.tableHeaderCell, styles.unitsCol]}>Units</ThemedText>
+            <ThemedText style={[styles.tableHeaderCell, styles.balCol]}>Unit Bal</ThemedText>
+          </View>
+
+          {/* Transaction Rows */}
           {transactions.length === 0 ? (
-            <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-              <Feather name="file-text" size={48} color={theme.textTertiary} />
-              <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
+            <View style={styles.noTransactions}>
+              <ThemedText style={[styles.noTransactionsText, { color: theme.textSecondary }]}>
                 No transactions found
               </ThemedText>
             </View>
           ) : (
             transactions.map((txn, index) => {
               const amount = parseNumber(txn.amount);
-              const isCredit = txn.txnnature?.toUpperCase().includes('PURCHASE') || 
-                               txn.txnnature?.toUpperCase().includes('SWITCH_IN') ||
-                               txn.txnnature?.toUpperCase().includes('DIV_REINVEST');
-              
+              const units = parseNumber(txn.units);
+              const balUnits = parseNumber(txn.balunits);
+              const isPositive = isPositiveTransaction(txn);
+              const rowBg = index % 2 === 0 ? theme.cardBackground : `${theme.border}40`;
+
               return (
                 <View
                   key={`${txn.txndate}-${index}`}
-                  style={[styles.txnCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+                  style={[styles.tableRow, { backgroundColor: rowBg }]}
                 >
-                  <View style={styles.txnHeader}>
-                    <ThemedText style={[styles.txnDate, { color: theme.text }]}>
-                      {txn.txndate}
-                    </ThemedText>
-                    <View style={[
-                      styles.txnBadge, 
-                      { backgroundColor: isCredit ? `${theme.success}20` : `${theme.danger}20` }
-                    ]}>
-                      <ThemedText style={[
-                        styles.txnBadgeText, 
-                        { color: isCredit ? theme.success : theme.danger }
-                      ]}>
-                        {txn.txnnature}
-                      </ThemedText>
-                    </View>
-                  </View>
-                  
-                  <View style={styles.txnDetails}>
-                    <View style={styles.txnDetailItem}>
-                      <ThemedText style={[styles.txnDetailLabel, { color: theme.textSecondary }]}>
-                        Amount
-                      </ThemedText>
-                      <ThemedText style={[styles.txnDetailValue, { color: isCredit ? theme.success : theme.danger }]}>
-                        {isCredit ? '+' : '-'}{formatCurrency(Math.abs(amount))}
-                      </ThemedText>
-                    </View>
-                    <View style={styles.txnDetailItem}>
-                      <ThemedText style={[styles.txnDetailLabel, { color: theme.textSecondary }]}>
-                        Units
-                      </ThemedText>
-                      <ThemedText style={[styles.txnDetailValue, { color: theme.text }]}>
-                        {parseNumber(txn.units).toFixed(3)}
-                      </ThemedText>
-                    </View>
-                    <View style={styles.txnDetailItem}>
-                      <ThemedText style={[styles.txnDetailLabel, { color: theme.textSecondary }]}>
-                        NAV
-                      </ThemedText>
-                      <ThemedText style={[styles.txnDetailValue, { color: theme.text }]}>
-                        ₹{parseNumber(txn.rate).toFixed(2)}
-                      </ThemedText>
-                    </View>
-                  </View>
+                  <ThemedText style={[styles.tableCell, styles.dateCol, { color: theme.text }]}>
+                    {txn.txndate}
+                  </ThemedText>
+                  <ThemedText 
+                    style={[styles.tableCell, styles.typeCol, { color: isPositive ? theme.success : theme.danger }]}
+                    numberOfLines={1}
+                  >
+                    {txn.txnnature}
+                  </ThemedText>
+                  <ThemedText style={[styles.tableCell, styles.amtCol, { color: isPositive ? theme.success : theme.danger }]}>
+                    {isPositive ? '+' : '-'}₹{formatAmount(amount)}
+                  </ThemedText>
+                  <ThemedText style={[styles.tableCell, styles.unitsCol, { color: isPositive ? theme.success : theme.danger }]}>
+                    {isPositive ? '+' : '-'}{units.toFixed(3)}
+                  </ThemedText>
+                  <ThemedText style={[styles.tableCell, styles.balCol, { color: theme.text }]}>
+                    {balUnits.toFixed(3)}
+                  </ThemedText>
                 </View>
               );
             })
           )}
-        </>
+
+          {/* Summary Row */}
+          <View style={[styles.summarySection, { backgroundColor: `${theme.primary}10`, borderTopColor: theme.border }]}>
+            <View style={styles.summaryItem}>
+              <ThemedText style={[styles.summaryLabel, { color: theme.textSecondary }]}>
+                Cost Value
+              </ThemedText>
+              <ThemedText style={[styles.summaryValue, { color: theme.text }]}>
+                ₹{formatAmount(costVal)}
+              </ThemedText>
+            </View>
+            <View style={styles.summaryDivider} />
+            <View style={styles.summaryItem}>
+              <ThemedText style={[styles.summaryLabel, { color: theme.textSecondary }]}>
+                Current Value
+              </ThemedText>
+              <ThemedText style={[styles.summaryValue, { color: currVal >= costVal ? theme.success : theme.danger }]}>
+                ₹{formatAmount(currVal)}
+              </ThemedText>
+            </View>
+            <View style={styles.summaryDivider} />
+            <View style={styles.summaryItem}>
+              <ThemedText style={[styles.summaryLabel, { color: theme.textSecondary }]}>
+                Latest NAV
+              </ThemedText>
+              <ThemedText style={[styles.summaryValue, { color: theme.text }]}>
+                ₹{latestNav.toFixed(2)}
+              </ThemedText>
+            </View>
+          </View>
+
+          {/* Disclaimer */}
+          <View style={[styles.disclaimerSection, { borderTopColor: theme.border }]}>
+            <ThemedText style={[styles.disclaimerTitle, { color: theme.textSecondary }]}>
+              Disclaimer:
+            </ThemedText>
+            <ThemedText style={[styles.disclaimerText, { color: theme.textSecondary }]}>
+              This is a computer generated Statement and may have any discrepancy by virtue of delayed data transfer or any technical glitch. You are requested to verify this SOA with your actual transactions and report us for any discrepancy immediately.
+            </ThemedText>
+          </View>
+        </View>
       )}
     </ScrollView>
   );
@@ -269,7 +300,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.md,
     gap: Spacing.md,
   },
   loadingContainer: {
@@ -293,28 +324,46 @@ const styles = StyleSheet.create({
     ...Typography.h3,
     textAlign: "center",
   },
-  headerCard: {
-    padding: Spacing.lg,
+  statementCard: {
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
+    overflow: "hidden",
+  },
+  companyHeader: {
+    flexDirection: "row",
+    padding: Spacing.md,
+    borderBottomWidth: 1,
+    alignItems: "center",
     gap: Spacing.md,
   },
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
+  companyLogo: {
+    width: 60,
+    height: 40,
   },
-  folioLabel: {
-    ...Typography.caption,
-    marginBottom: Spacing.xs,
+  companyContact: {
+    flex: 1,
   },
-  folioNumber: {
-    ...Typography.h2,
+  companyName: {
+    fontSize: 14,
     fontWeight: "700",
   },
+  companyDetails: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  titleSection: {
+    padding: Spacing.md,
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  soaTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    textAlign: "center",
+  },
   schemeName: {
-    ...Typography.body,
-    marginTop: Spacing.xs,
+    fontSize: 12,
+    textAlign: "center",
   },
   shareButton: {
     flexDirection: "row",
@@ -323,71 +372,91 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderRadius: BorderRadius.sm,
+    marginTop: Spacing.xs,
   },
   shareButtonText: {
     color: "#fff",
     fontWeight: "600",
-    fontSize: 14,
+    fontSize: 13,
   },
-  summaryRow: {
+  tableHeader: {
     flexDirection: "row",
-    gap: Spacing.xl,
-    marginTop: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
+  },
+  tableHeaderCell: {
+    color: "#fff",
+    fontSize: 10,
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  tableRow: {
+    flexDirection: "row",
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
+    borderBottomWidth: 0.5,
+    borderBottomColor: "#E2E8F0",
+  },
+  tableCell: {
+    fontSize: 10,
+    textAlign: "center",
+  },
+  dateCol: {
+    width: "18%",
+  },
+  typeCol: {
+    width: "25%",
+  },
+  amtCol: {
+    width: "22%",
+  },
+  unitsCol: {
+    width: "17%",
+  },
+  balCol: {
+    width: "18%",
+  },
+  noTransactions: {
+    padding: Spacing.xl,
+    alignItems: "center",
+  },
+  noTransactionsText: {
+    fontSize: 13,
+  },
+  summarySection: {
+    flexDirection: "row",
+    padding: Spacing.md,
+    borderTopWidth: 1,
+    alignItems: "center",
   },
   summaryItem: {
     flex: 1,
+    alignItems: "center",
+  },
+  summaryDivider: {
+    width: 1,
+    height: 30,
+    backgroundColor: "#CBD5E1",
   },
   summaryLabel: {
-    ...Typography.caption,
-    marginBottom: Spacing.xs,
+    fontSize: 10,
+    marginBottom: 2,
   },
   summaryValue: {
-    ...Typography.body,
-    fontWeight: "600",
+    fontSize: 13,
+    fontWeight: "700",
   },
-  sectionTitle: {
-    ...Typography.h3,
-    marginTop: Spacing.md,
-    marginBottom: Spacing.xs,
-  },
-  txnCard: {
+  disclaimerSection: {
     padding: Spacing.md,
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1,
-    gap: Spacing.sm,
+    borderTopWidth: 1,
   },
-  txnHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  txnDate: {
-    ...Typography.body,
+  disclaimerTitle: {
+    fontSize: 11,
     fontWeight: "600",
+    marginBottom: 4,
   },
-  txnBadge: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.xs,
-  },
-  txnBadgeText: {
-    ...Typography.caption,
-    fontWeight: "500",
-  },
-  txnDetails: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  txnDetailItem: {
-    alignItems: "center",
-    flex: 1,
-  },
-  txnDetailLabel: {
-    ...Typography.caption,
-    marginBottom: Spacing.xs,
-  },
-  txnDetailValue: {
-    ...Typography.body,
-    fontWeight: "600",
+  disclaimerText: {
+    fontSize: 10,
+    lineHeight: 14,
   },
 });
