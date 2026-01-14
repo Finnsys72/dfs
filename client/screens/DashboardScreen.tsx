@@ -615,6 +615,7 @@ export default function DashboardScreen() {
                   {formatCurrency(swpFoliosValue)}
                 </ThemedText>
               </View>
+              <View style={[styles.metricCard, { backgroundColor: 'transparent' }]} />
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                   {wtAvgDays > 365 ? 'Avg Yrs' : 'Avg Days'}
@@ -623,6 +624,7 @@ export default function DashboardScreen() {
                   {wtAvgDays > 365 ? (wtAvgDays / 365).toFixed(2) : wtAvgDays.toLocaleString()}
                 </ThemedText>
               </View>
+              <View style={[styles.metricCard, { backgroundColor: 'transparent' }]} />
             </View>
           </View>
 
