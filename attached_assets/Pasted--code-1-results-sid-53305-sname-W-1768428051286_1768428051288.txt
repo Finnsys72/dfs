@@ -1,0 +1,193 @@
+{
+    "code": 1,
+    "results": [
+        {
+            "sid": "53305",
+            "sname": "WhiteOak Capital Multi Cap Fund - Reg - Gr",
+            "stype": "MF-Multicap Fund",
+            "sdata": [
+                {
+                    "txndate": "08-Apr-2024",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "245.8490",
+                    "rate": "12.202",
+                    "amount": "2999.85"
+                },
+                {
+                    "txndate": "06-May-2024",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "243.1980",
+                    "rate": "12.335",
+                    "amount": "2999.85"
+                },
+                {
+                    "txndate": "06-Jun-2024",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "238.2160",
+                    "rate": "12.593",
+                    "amount": "2999.85"
+                },
+                {
+                    "txndate": "05-Jul-2024",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "218.0600",
+                    "rate": "13.757",
+                    "amount": "2999.85"
+                },
+                {
+                    "txndate": "06-Aug-2024",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "224.4890",
+                    "rate": "13.363",
+                    "amount": "2999.85"
+                },
+                {
+                    "txndate": "06-Sep-2024",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "209.7060",
+                    "rate": "14.305",
+                    "amount": "2999.85"
+                },
+                {
+                    "txndate": "07-Oct-2024",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "210.8260",
+                    "rate": "14.229",
+                    "amount": "2999.85"
+                },
+                {
+                    "txndate": "05-Nov-2024",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "210.4710",
+                    "rate": "14.253",
+                    "amount": "2999.85"
+                },
+                {
+                    "txndate": "05-Dec-2024",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "200.3770",
+                    "rate": "14.971",
+                    "amount": "2999.85"
+                },
+                {
+                    "txndate": "06-Jan-2025",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "206.4590",
+                    "rate": "14.53",
+                    "amount": "2999.85"
+                },
+                {
+                    "txndate": "05-Feb-2025",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "216.0340",
+                    "rate": "13.886",
+                    "amount": "2999.85"
+                },
+                {
+                    "txndate": "05-Mar-2025",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "233.2340",
+                    "rate": "12.862",
+                    "amount": "2999.85"
+                },
+                {
+                    "txndate": "07-Apr-2025",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "357.8350",
+                    "rate": "12.575",
+                    "amount": "4499.78"
+                },
+                {
+                    "txndate": "05-May-2025",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "323.8420",
+                    "rate": "13.895",
+                    "amount": "4499.78"
+                },
+                {
+                    "txndate": "05-Jun-2025",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "306.6920",
+                    "rate": "14.672",
+                    "amount": "4499.78"
+                },
+                {
+                    "txndate": "07-Jul-2025",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "298.5920",
+                    "rate": "15.07",
+                    "amount": "4499.78"
+                },
+                {
+                    "txndate": "05-Aug-2025",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "302.6890",
+                    "rate": "14.866",
+                    "amount": "4499.78"
+                },
+                {
+                    "txndate": "05-Sep-2025",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "299.9850",
+                    "rate": "15",
+                    "amount": "4499.78"
+                },
+                {
+                    "txndate": "06-Oct-2025",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "296.9560",
+                    "rate": "15.153",
+                    "amount": "4499.78"
+                },
+                {
+                    "txndate": "07-Nov-2025",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "322.5850",
+                    "rate": "15.499",
+                    "amount": "4999.75"
+                },
+                {
+                    "txndate": "08-Dec-2025",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "325.7380",
+                    "rate": "15.349",
+                    "amount": "4999.75"
+                },
+                {
+                    "txndate": "06-Jan-2026",
+                    "txntype": "SIP",
+                    "txnnature": "PURCHASE",
+                    "units": "320.7440",
+                    "rate": "15.588",
+                    "amount": "4999.75"
+                }
+            ],
+            "balunits": "5812.577",
+            "latestnav": "15.287",
+            "latestnavdate": "13-Jan-2026",
+            "costval": "82500",
+            "currval": "88857"
+        }
+    ]
+}

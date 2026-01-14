@@ -750,6 +750,220 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get wealth chart data (SOA for all folios consolidated)
+  app.get("/api/wealth-chart", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id, startDate, endDate } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      // First, get all folios from the ledger API
+      let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=0`;
+      
+      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+        ledgerUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+        ledgerUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      }
+
+      const ledgerResponse = await fetch(ledgerUrl);
+      const ledgerData = await ledgerResponse.json();
+
+      if (ledgerData.code !== 1 || !ledgerData.results) {
+        return res.status(400).json({
+          success: false,
+          message: "Failed to fetch folio list",
+        });
+      }
+
+      // Extract all unique folios
+      const folioSet = new Set<string>();
+      ledgerData.results.forEach((result: any) => {
+        if (result.data && Array.isArray(result.data)) {
+          result.data.forEach((folioItem: any) => {
+            if (folioItem.folio) {
+              folioSet.add(folioItem.folio);
+            }
+          });
+        }
+      });
+
+      const folios = Array.from(folioSet);
+      console.log(`Wealth chart: Found ${folios.length} folios`);
+
+      if (folios.length === 0) {
+        return res.json({
+          success: true,
+          chartData: [],
+          message: "No folios found",
+        });
+      }
+
+      // Fetch SOA for each folio in parallel (limit concurrency to avoid overwhelming the server)
+      const soaPromises = folios.map(async (folio) => {
+        try {
+          const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
+          const soaResponse = await fetch(soaUrl);
+          const soaData = await soaResponse.json();
+          return { folio, data: soaData };
+        } catch (err) {
+          console.error(`SOA fetch error for folio ${folio}:`, err);
+          return { folio, data: null };
+        }
+      });
+
+      const soaResults = await Promise.all(soaPromises);
+
+      // Aggregate all transactions by date
+      const transactionsByDate: Map<string, { 
+        amountAdded: number; 
+        amountWithdrawn: number;
+        unitsIncreased: number;
+        unitsDecreased: number;
+        navSum: number;
+        navCount: number;
+      }> = new Map();
+
+      // Helper to parse date string to sortable format
+      const parseDate = (dateStr: string): Date => {
+        const months: { [key: string]: number } = {
+          'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5,
+          'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11
+        };
+        const parts = dateStr.split('-');
+        if (parts.length === 3) {
+          const day = parseInt(parts[0]);
+          const month = months[parts[1]] || 0;
+          const year = parseInt(parts[2]);
+          return new Date(year, month, day);
+        }
+        return new Date(dateStr);
+      };
+
+      const parseNum = (val: string | number | undefined): number => {
+        if (val === undefined || val === null) return 0;
+        if (typeof val === 'number') return val;
+        const cleaned = val.replace(/,/g, '').trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+
+      // Track cumulative units per scheme for valuation
+      const schemeData: Map<string, { 
+        cumulativeUnits: number; 
+        latestNav: number;
+        latestNavDate: string;
+      }> = new Map();
+
+      soaResults.forEach(({ folio, data }) => {
+        if (data && data.code === 1 && data.results) {
+          data.results.forEach((scheme: any) => {
+            const sid = scheme.sid || folio;
+            const latestNav = parseNum(scheme.latestnav);
+            
+            schemeData.set(sid, {
+              cumulativeUnits: parseNum(scheme.balunits),
+              latestNav,
+              latestNavDate: scheme.latestnavdate || '',
+            });
+
+            if (scheme.sdata && Array.isArray(scheme.sdata)) {
+              scheme.sdata.forEach((txn: any) => {
+                const dateKey = txn.txndate;
+                const amount = parseNum(txn.amount);
+                const units = parseNum(txn.units);
+                const rate = parseNum(txn.rate);
+                const nature = (txn.txnnature || '').toUpperCase();
+
+                const existing = transactionsByDate.get(dateKey) || {
+                  amountAdded: 0,
+                  amountWithdrawn: 0,
+                  unitsIncreased: 0,
+                  unitsDecreased: 0,
+                  navSum: 0,
+                  navCount: 0,
+                };
+
+                if (nature === 'PURCHASE' || nature === 'SWITCH_IN' || nature === 'DIV_REINVEST') {
+                  existing.amountAdded += amount;
+                  existing.unitsIncreased += units;
+                } else if (nature === 'REDEMPTION' || nature === 'SWITCH_OUT') {
+                  existing.amountWithdrawn += amount;
+                  existing.unitsDecreased += units;
+                }
+
+                if (rate > 0) {
+                  existing.navSum += rate;
+                  existing.navCount += 1;
+                }
+
+                transactionsByDate.set(dateKey, existing);
+              });
+            }
+          });
+        }
+      });
+
+      // Sort transactions by date and calculate cumulative values
+      const sortedDates = Array.from(transactionsByDate.keys()).sort((a, b) => {
+        return parseDate(a).getTime() - parseDate(b).getTime();
+      });
+
+      let cumulativeInvested = 0;
+      const chartData: Array<{
+        date: string;
+        dateTimestamp: number;
+        amountAdded: number;
+        amountWithdrawn: number;
+        cumulativeInvested: number;
+        netChange: number;
+      }> = [];
+
+      sortedDates.forEach((dateKey) => {
+        const txn = transactionsByDate.get(dateKey)!;
+        const netChange = txn.amountAdded - txn.amountWithdrawn;
+        cumulativeInvested += netChange;
+
+        chartData.push({
+          date: dateKey,
+          dateTimestamp: parseDate(dateKey).getTime(),
+          amountAdded: txn.amountAdded,
+          amountWithdrawn: txn.amountWithdrawn,
+          cumulativeInvested,
+          netChange,
+        });
+      });
+
+      // Get total current value from all schemes
+      let totalCurrentValue = 0;
+      schemeData.forEach((scheme) => {
+        totalCurrentValue += scheme.cumulativeUnits * scheme.latestNav;
+      });
+
+      res.json({
+        success: true,
+        chartData,
+        summary: {
+          totalFolios: folios.length,
+          totalTransactions: chartData.length,
+          totalCurrentValue,
+          totalInvested: cumulativeInvested,
+        },
+      });
+    } catch (error) {
+      console.error("Wealth chart fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch wealth chart data",
+      });
+    }
+  });
+
   // Get cart items
   app.get("/api/cart", async (req, res) => {
     try {

@@ -1,4 +1,4 @@
-import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Dimensions, Pressable, Modal } from "react-native";
+import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Dimensions, Pressable, Modal, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -167,25 +167,78 @@ function DonutChart({ data, size = 160 }: { data: AssetAllocation[]; size?: numb
   );
 }
 
-function PerformanceLineChart({ theme }: { theme: any }) {
+type WealthChartProps = {
+  theme: any;
+  chartData: Array<{
+    date: string;
+    dateTimestamp: number;
+    cumulativeInvested: number;
+  }>;
+  isLoading: boolean;
+  startDate: Date;
+  endDate: Date;
+};
+
+function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate }: WealthChartProps) {
   const width = Dimensions.get('window').width - Spacing.lg * 4;
   const height = 120;
   const padding = { left: 40, right: 10, top: 10, bottom: 20 };
   const chartWidth = width - padding.left - padding.right;
   const chartHeight = height - padding.top - padding.bottom;
 
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const values = [100, 105, 103, 110, 115, 112, 118, 125, 122, 130, 128, 135];
-  
+  if (isLoading) {
+    return (
+      <View style={{ width, height, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator size="small" color={theme.primary} />
+        <Text style={{ color: theme.textSecondary, fontSize: 12, marginTop: 8 }}>
+          Loading chart data...
+        </Text>
+      </View>
+    );
+  }
+
+  // Filter data by date range
+  const filteredData = chartData.filter(d => {
+    const txnDate = d.dateTimestamp;
+    return txnDate >= startDate.getTime() && txnDate <= endDate.getTime();
+  });
+
+  if (filteredData.length === 0) {
+    return (
+      <View style={{ width, height, justifyContent: 'center', alignItems: 'center' }}>
+        <Text style={{ color: theme.textSecondary, fontSize: 12 }}>
+          No transactions in selected period
+        </Text>
+      </View>
+    );
+  }
+
+  const values = filteredData.map(d => d.cumulativeInvested);
   const minVal = Math.min(...values) * 0.95;
   const maxVal = Math.max(...values) * 1.05;
+  const range = maxVal - minVal || 1;
 
-  const points = values.map((val, i) => ({
-    x: padding.left + (i / (values.length - 1)) * chartWidth,
-    y: padding.top + chartHeight - ((val - minVal) / (maxVal - minVal)) * chartHeight,
+  const points = filteredData.map((d, i) => ({
+    x: padding.left + (i / Math.max(filteredData.length - 1, 1)) * chartWidth,
+    y: padding.top + chartHeight - ((d.cumulativeInvested - minVal) / range) * chartHeight,
+    date: d.date,
   }));
 
   const pathData = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+
+  // Generate month labels
+  const monthLabels: string[] = [];
+  const labelPositions: number[] = [];
+  const step = Math.max(1, Math.floor(filteredData.length / 4));
+  for (let i = 0; i < filteredData.length; i += step) {
+    const dateParts = filteredData[i].date.split('-');
+    if (dateParts.length >= 2) {
+      monthLabels.push(dateParts[1]); // Month name
+      labelPositions.push(i);
+    }
+  }
+
+  const isGrowth = values[values.length - 1] >= values[0];
 
   return (
     <View>
@@ -205,16 +258,16 @@ function PerformanceLineChart({ theme }: { theme: any }) {
         <Path
           d={pathData}
           fill="none"
-          stroke={theme.success}
+          stroke={isGrowth ? theme.success : theme.danger}
           strokeWidth={2}
         />
-        {points.map((p, i) => (
-          <Circle key={i} cx={p.x} cy={p.y} r={3} fill={theme.success} />
-        ))}
-        {months.filter((_, i) => i % 3 === 0).map((month, i) => (
+        {points.length <= 20 ? points.map((p, i) => (
+          <Circle key={i} cx={p.x} cy={p.y} r={3} fill={isGrowth ? theme.success : theme.danger} />
+        )) : null}
+        {monthLabels.map((month, i) => (
           <SvgText
             key={i}
-            x={padding.left + (i * 3 / (values.length - 1)) * chartWidth}
+            x={padding.left + (labelPositions[i] / Math.max(filteredData.length - 1, 1)) * chartWidth}
             y={height - 4}
             fontSize={10}
             fill={theme.textSecondary}
@@ -328,6 +381,45 @@ export default function DashboardScreen() {
   
   const currentChartPeriodLabel = CHART_PERIOD_OPTIONS.find(o => o.value === chartPeriod)?.label || 'YTD';
 
+  // Wealth chart data query
+  type WealthChartResponse = {
+    success: boolean;
+    chartData: Array<{
+      date: string;
+      dateTimestamp: number;
+      cumulativeInvested: number;
+    }>;
+  };
+
+  const { data: wealthChartData, isLoading: isWealthChartLoading } = useQuery<WealthChartResponse>({
+    queryKey: ['/api/wealth-chart', user?.usr, selectedMemberId, groupId],
+    queryFn: async () => {
+      if (!user?.usr || !user?.pwd) {
+        throw new Error("User credentials not available");
+      }
+      const baseUrl = getApiUrl();
+      const url = new URL("/api/wealth-chart", baseUrl);
+      url.searchParams.set("usr", user.usr);
+      url.searchParams.set("pwd", user.pwd);
+      
+      if (selectedMemberId === 0 || selectedMemberId === "0") {
+        if (groupId) {
+          url.searchParams.set("group_id", String(groupId));
+        }
+      } else if (selectedMemberId !== null && selectedMemberId !== undefined) {
+        url.searchParams.set("invid", String(selectedMemberId));
+      }
+      
+      const response = await fetch(url.toString());
+      if (!response.ok) {
+        throw new Error("Failed to fetch wealth chart");
+      }
+      return response.json();
+    },
+    enabled: !!user?.usr && !!user?.pwd,
+    staleTime: 300000, // Cache for 5 minutes
+  });
+
   const getChartDates = useMemo(() => {
     const endDate = new Date();
     endDate.setDate(endDate.getDate() - 1);
@@ -376,8 +468,10 @@ export default function DashboardScreen() {
     };
     
     return {
-      startDate: formatDate(startDate),
-      endDate: formatDate(endDate),
+      startDateFormatted: formatDate(startDate),
+      endDateFormatted: formatDate(endDate),
+      startDate,
+      endDate,
       isMoreThanOneYear,
     };
   }, [chartPeriod]);
@@ -729,14 +823,20 @@ export default function DashboardScreen() {
               </ThemedText>
               <Feather name="chevron-down" size={20} color={theme.textSecondary} />
             </Pressable>
-            <PerformanceLineChart theme={theme} />
+            <PerformanceLineChart 
+              theme={theme} 
+              chartData={wealthChartData?.chartData || []}
+              isLoading={isWealthChartLoading}
+              startDate={getChartDates.startDate}
+              endDate={getChartDates.endDate}
+            />
             <View style={styles.chartStatsRow}>
               <View style={styles.chartStatItem}>
                 <ThemedText style={[styles.chartStatLabel, { color: theme.textSecondary }]}>
                   Start Date
                 </ThemedText>
                 <ThemedText style={[styles.chartStatValue, { color: theme.text }]}>
-                  {getChartDates.startDate}
+                  {getChartDates.startDateFormatted}
                 </ThemedText>
               </View>
               <View style={[styles.chartStatItem, styles.chartStatCenter]}>
@@ -752,7 +852,7 @@ export default function DashboardScreen() {
                   End Date
                 </ThemedText>
                 <ThemedText style={[styles.chartStatValue, { color: theme.text }]}>
-                  {getChartDates.endDate}
+                  {getChartDates.endDateFormatted}
                 </ThemedText>
               </View>
             </View>
