@@ -416,67 +416,70 @@ export default function DashboardScreen() {
   };
 
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
-      contentContainerStyle={[
-        styles.content,
-        {
-          paddingTop: headerHeight + Spacing.xl,
-          paddingBottom: tabBarHeight + Spacing.xl,
-        },
-      ]}
-      scrollIndicatorInsets={{ bottom: insets.bottom }}
-      refreshControl={
-        <RefreshControl
-          refreshing={isRefetching}
-          onRefresh={onRefresh}
-          tintColor={theme.primary}
-        />
-      }
-    >
-      {isLoading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.primary} />
-          <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
-            Loading portfolio...
-          </ThemedText>
+    <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
+      {isGroupHead ? (
+        <View style={[styles.stickyMemberSelector, { backgroundColor: theme.backgroundRoot }]}>
+          <Pressable
+            style={[styles.memberSelector, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+            onPress={() => setShowMemberPicker(true)}
+          >
+            <View style={styles.memberSelectorContent}>
+              <Feather name={selectedMemberId === null ? "user" : selectedMemberId === 0 ? "users" : "user"} size={18} color={theme.primary} />
+              <ThemedText style={[styles.memberSelectorText, { color: theme.text }]}>
+                {selectedMemberName}
+              </ThemedText>
+            </View>
+            <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+          </Pressable>
         </View>
-      ) : isError ? (
-        <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-          <Feather name="alert-circle" size={48} color={theme.danger} />
-          <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
-            Unable to load portfolio
-          </ThemedText>
-          <ThemedText style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-            Pull down to refresh and try again.
-          </ThemedText>
-        </View>
-      ) : holdings.length === 0 ? (
-        <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-          <Feather name="briefcase" size={56} color={theme.textTertiary} />
-          <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
-            Connect your portfolio to get started
-          </ThemedText>
-          <ThemedText style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-            Your investments will appear here once you start investing.
-          </ThemedText>
-        </View>
-      ) : (
-        <>
-          {isGroupHead ? (
-            <Pressable
-              style={[styles.memberSelector, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
-              onPress={() => setShowMemberPicker(true)}
-            >
-              <View style={styles.memberSelectorContent}>
-                <Feather name={selectedMemberId === null ? "user" : selectedMemberId === 0 ? "users" : "user"} size={18} color={theme.primary} />
-                <ThemedText style={[styles.memberSelectorText, { color: theme.text }]}>
-                  {selectedMemberName}
-                </ThemedText>
-              </View>
-              <Feather name="chevron-down" size={20} color={theme.textSecondary} />
-            </Pressable>
-          ) : null}
+      ) : null}
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: Spacing.lg,
+            paddingBottom: tabBarHeight + Spacing.xl,
+          },
+        ]}
+        scrollIndicatorInsets={{ bottom: insets.bottom }}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={onRefresh}
+            tintColor={theme.primary}
+          />
+        }
+      >
+        {isLoading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={theme.primary} />
+            <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
+              Loading portfolio...
+            </ThemedText>
+          </View>
+        ) : isError ? (
+          <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+            <Feather name="alert-circle" size={48} color={theme.danger} />
+            <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
+              Unable to load portfolio
+            </ThemedText>
+            <ThemedText style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+              Pull down to refresh and try again.
+            </ThemedText>
+          </View>
+        ) : holdings.length === 0 ? (
+          <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+            <Feather name="briefcase" size={56} color={theme.textTertiary} />
+            <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
+              Connect your portfolio to get started
+            </ThemedText>
+            <ThemedText style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+              Your investments will appear here once you start investing.
+            </ThemedText>
+          </View>
+        ) : (
+          <>
 
           <View style={[styles.heroCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <ThemedText style={[styles.heroLabel, { color: theme.textSecondary }]}>
@@ -525,14 +528,20 @@ export default function DashboardScreen() {
                   {portfolioCagr}
                 </ThemedText>
               </View>
-              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
-                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                  SIP Folios Value
-                </ThemedText>
-                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                  {formatCurrency(sipFoliosValue)}
-                </ThemedText>
-              </View>
+              <Pressable 
+                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: theme.backgroundSecondary }]}
+                onPress={() => navigation.navigate('SIPDetails')}
+              >
+                <View style={styles.metricCardContent}>
+                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                    SIP Folios Value
+                  </ThemedText>
+                  <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                    {formatCurrency(sipFoliosValue)}
+                  </ThemedText>
+                </View>
+                <Feather name="chevron-right" size={20} color={theme.primary} />
+              </Pressable>
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                   Non-SIP Folios Value
@@ -800,15 +809,24 @@ export default function DashboardScreen() {
               </View>
             </Pressable>
           </Modal>
-        </>
-      )}
-    </ScrollView>
+          </>
+        )}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  stickyMemberSelector: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.sm,
   },
   content: {
     paddingHorizontal: Spacing.lg,

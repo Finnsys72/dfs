@@ -1,42 +1,62 @@
 import React from "react";
-import { View, Pressable, StyleSheet } from "react-native";
+import { View, Pressable, StyleSheet, Image } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { Feather } from "@expo/vector-icons";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { useTheme } from "@/hooks/useTheme";
-import { useAuth } from "@/contexts/AuthContext";
 import DashboardScreen from "@/screens/DashboardScreen";
 import FolioDetailsScreen from "@/screens/FolioDetailsScreen";
-import { ThemedText } from "@/components/ThemedText";
-import { BorderRadius } from "@/constants/theme";
+import SIPDetailsScreen from "@/screens/SIPDetailsScreen";
+import { Spacing, BorderRadius } from "@/constants/theme";
 
 export type DashboardStackParamList = {
   Dashboard: undefined;
   FolioDetails: undefined;
+  SIPDetails: undefined;
 };
 
 const Stack = createNativeStackNavigator<DashboardStackParamList>();
 
-function HeaderAvatar() {
+function HeaderLogo() {
+  return (
+    <Image
+      source={require("../../assets/images/company-logo.png")}
+      style={styles.logo}
+      resizeMode="contain"
+    />
+  );
+}
+
+function HeaderIcons() {
   const { theme } = useTheme();
-  const { user } = useAuth();
-  
-  const initials = user?.invname
-    ? user.invname.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
-    : 'U';
 
   return (
-    <Pressable style={({ pressed }) => [styles.avatarContainer, { opacity: pressed ? 0.7 : 1 }]}>
-      <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
-        <ThemedText style={[styles.avatarText, { color: theme.buttonText }]}>
-          {initials}
-        </ThemedText>
-      </View>
-    </Pressable>
+    <View style={styles.headerIcons}>
+      <Pressable 
+        style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}
+        onPress={() => {}}
+      >
+        <Feather name="search" size={22} color={theme.primary} />
+      </Pressable>
+      <Pressable 
+        style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}
+        onPress={() => {}}
+      >
+        <Feather name="bell" size={22} color={theme.primary} />
+      </Pressable>
+      <Pressable 
+        style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}
+        onPress={() => {}}
+      >
+        <Feather name="shopping-cart" size={22} color={theme.primary} />
+      </Pressable>
+    </View>
   );
 }
 
 export default function DashboardStackNavigator() {
-  const screenOptions = useScreenOptions({ transparent: true });
+  const screenOptions = useScreenOptions({ transparent: false });
+  const { theme } = useTheme();
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>
@@ -45,6 +65,12 @@ export default function DashboardStackNavigator() {
         component={DashboardScreen}
         options={{
           headerTitle: "",
+          headerLeft: () => <HeaderLogo />,
+          headerRight: () => <HeaderIcons />,
+          headerStyle: {
+            backgroundColor: theme.backgroundRoot,
+          },
+          headerShadowVisible: false,
         }}
       />
       <Stack.Screen
@@ -54,23 +80,34 @@ export default function DashboardStackNavigator() {
           headerTitle: "Folio Details",
         }}
       />
+      <Stack.Screen
+        name="SIPDetails"
+        component={SIPDetailsScreen}
+        options={{
+          headerTitle: "SIP Details",
+        }}
+      />
     </Stack.Navigator>
   );
 }
 
 const styles = StyleSheet.create({
-  avatarContainer: {
-    marginRight: 4,
-  },
-  avatar: {
-    width: 36,
+  logo: {
+    width: 120,
     height: 36,
+    marginLeft: Spacing.sm,
+  },
+  headerIcons: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    marginRight: Spacing.sm,
+  },
+  iconButton: {
+    width: 40,
+    height: 40,
     borderRadius: BorderRadius.full,
     justifyContent: "center",
     alignItems: "center",
-  },
-  avatarText: {
-    fontSize: 14,
-    fontWeight: "600",
   },
 });
