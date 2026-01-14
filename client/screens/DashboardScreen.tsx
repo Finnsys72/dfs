@@ -103,11 +103,11 @@ function formatCurrency(value: number): string {
   const absValue = Math.abs(value);
   
   if (absValue >= 10000000) {
-    return `${prefix}₹${(absValue / 10000000).toFixed(3)} Cr`;
+    return `${prefix}₹${(absValue / 10000000).toFixed(2)} Cr`;
   } else if (absValue >= 100000) {
-    return `${prefix}₹${(absValue / 100000).toFixed(3)} L`;
+    return `${prefix}₹${(absValue / 100000).toFixed(2)} L`;
   } else if (absValue >= 1000) {
-    return `${prefix}₹${(absValue / 1000).toFixed(3)} K`;
+    return `${prefix}₹${(absValue / 1000).toFixed(2)} K`;
   }
   return `${prefix}₹${absValue.toFixed(0)}`;
 }
@@ -591,7 +591,7 @@ export default function DashboardScreen() {
               >
                 <View style={styles.metricCardContent}>
                   <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    SIP Folios Value
+                    SIP Folios{'\n'}Value
                   </ThemedText>
                   <ThemedText style={[styles.metricValue, { color: theme.text }]}>
                     {formatCurrency(sipFoliosValue)}
@@ -615,7 +615,6 @@ export default function DashboardScreen() {
                   {formatCurrency(swpFoliosValue)}
                 </ThemedText>
               </View>
-              <View style={[styles.metricCard, { backgroundColor: 'transparent' }]} />
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                   {wtAvgDays > 365 ? 'Avg Yrs' : 'Avg Days'}
@@ -624,7 +623,6 @@ export default function DashboardScreen() {
                   {wtAvgDays > 365 ? (wtAvgDays / 365).toFixed(2) : wtAvgDays.toLocaleString()}
                 </ThemedText>
               </View>
-              <View style={[styles.metricCard, { backgroundColor: 'transparent' }]} />
             </View>
           </View>
 
