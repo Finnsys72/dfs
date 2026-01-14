@@ -120,20 +120,118 @@ RootStackNavigator
 | Switch | SWH_REG | Switch between schemes |
 | SIP | XSIP_REG | Systematic Investment Plan |
 
-## Theme Colors (Binance-Inspired Dark)
-- **Background Root**: #0B0E11
-- **Background Card**: #1E2329
-- **Primary (Gold)**: #F0B90B
-- **Success**: #0ECB81
+## Theme Colors (Professional Teal & Green)
+- **Primary (Teal)**: #0A4D68
+- **Accent (Green)**: #00C896
+- **Success**: #00C896
 - **Danger**: #F6465D
-- **Text Primary**: #EAECEF
-- **Text Secondary**: #848E9C
+- **Background Root**: #FFFFFF (light mode)
+- **Card Background**: #FFFFFF with subtle border (#E2E8F0)
+- **Text Primary**: #1A202C
+- **Text Secondary**: #718096
+- **Chart Colors**: ['#0A4D68', '#00C896', '#127BA3', '#8B5CF6', '#EC4899', '#F59E0B']
 
 ## User Preferences
-- Dark theme preferred
+- Light theme with clean white backgrounds
+- NO grey fills on cards - use white with subtle borders only
 - Professional financial app aesthetic
-- Binance-inspired design language
 - User credentials saved for convenience (not requiring re-login)
+- Inline error states with visual boxes (NOT Alert.alert - doesn't work on React Native Web)
+- Percentages must show 2 decimal places (e.g., 88.20% not 88.2%)
+
+## Dashboard Layout & Sections
+
+### Header Configuration
+- Transparent header with NO title text
+- User avatar displayed on right side of header
+- Pull-to-refresh enabled on entire dashboard
+
+### Section 1: Hero Card
+- **Label**: "Total Portfolio Value"
+- **Main Value**: Total current value (sum of all holdings' currval)
+- **Subtext Row**: Invested Cost with CAGR in brackets
+  - Shows: `₹X.XX L (+X.XX%)` format
+  - Invested Cost = sum of all holdings' purcost
+  - CAGR comes from API root level `cagr` field (NOT calculated from holdings)
+  - Color: Green if positive, red if negative
+  - Icon: trending-up or trending-down based on CAGR sign
+  - Label: "Invested Cost"
+
+### Section 2: Allocation Chart Card
+- **Title**: Dropdown selector (tap to change view)
+- **Views Available**:
+  - Asset Allocation (groups by `assettype` field)
+  - Sub Asset Allocation (groups by `schemetype` field)
+  - AMC Allocation (groups by `amc_name` field)
+- **Chart**: Donut chart (140px size, 24px stroke width)
+- **Legend**: Shows top 6 categories with name, color dot, and percentage (2 decimals)
+- **Calculation**: Sum currval by group, divide by total to get percentage
+
+### Section 3: Performance Line Chart
+- **Title**: "Performance (YTD)"
+- **Display**: Line chart showing monthly performance
+- **Note**: Currently uses placeholder data (to be connected to actual performance API)
+
+### Section 4: Stats Grid (2x2)
+1. **Folios**: Count of holdings in portfolio
+2. **Gains**: Total P&L (sum of all holdings' `pl` field)
+   - Green if positive, red if negative
+3. **Unrealised CAGR (p.a)**: From API root level `cagr` field
+4. **Risk Level**: Calculated based on equity percentage:
+   - ≥80% equity = "Aggressive"
+   - ≥60% equity = "Moderate-High"
+   - ≥40% equity = "Moderate"
+   - ≥20% equity = "Conservative"
+   - <20% equity = "Very Low"
+
+## API Data Fields & Calculations
+
+### Portfolio API Response Structure
+```json
+{
+  "success": true,
+  "cagr": "12.50%",     // Root-level CAGR (use this, not calculated)
+  "holdings": [...]      // Array of holdings
+}
+```
+
+### Holding Object Fields
+| Field | Type | Description |
+|-------|------|-------------|
+| `inv_id` | number | Investor ID |
+| `inv_name` | string | Investor name |
+| `schemename` | string | Scheme/fund name |
+| `currval` | string | Current market value (with commas, e.g., "1,00,000") |
+| `purcost` | string | Purchase/invested cost |
+| `pl` | string | Profit/Loss (gain or loss) |
+| `abs` | string | Absolute return percentage |
+| `cagr` | string | Individual holding CAGR (not used for portfolio CAGR) |
+| `xirr` | string | XIRR percentage |
+| `balunits` | number | Balance units |
+| `currnav` | string | Current NAV |
+| `folio` | string | Folio number |
+| `assettype` | string | Asset type (Equity, Debt, Hybrid, etc.) |
+| `schemetype` | string | Scheme type/category (Large Cap, Flexi Cap, etc.) |
+| `amc_id` | number | AMC identifier |
+| `amc_name` | string | AMC/Fund house name |
+
+### Value Parsing
+- All monetary values come as strings with commas (e.g., "1,00,000")
+- Use `parseNumber()` to clean: remove commas, remove %, convert to float
+- Handle undefined/null values gracefully (return 0)
+
+### Currency Formatting Rules
+| Range | Format | Example |
+|-------|--------|---------|
+| ≥1 Crore | `₹X.XX Cr` | ₹2.50 Cr |
+| ≥1 Lakh | `₹X.XX L` | ₹73.87 L |
+| ≥1000 | `₹X.XX K` | ₹25.50 K |
+| <1000 | `₹X` | ₹950 |
+
+### Percentage Formatting
+- Always show 2 decimal places
+- Prefix with + for positive values
+- Format: `+12.50%` or `-5.25%`
 
 ## External APIs
 
