@@ -8,6 +8,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface MenuItemProps {
   icon: keyof typeof Feather.glyphMap;
@@ -64,6 +65,20 @@ export default function AccountsScreen() {
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
+  const { user, logout } = useAuth();
+
+  const handleLogout = async () => {
+    await logout();
+  };
+
+  const getInitials = (name: string) => {
+    return name
+      .split(' ')
+      .map(n => n[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2);
+  };
 
   return (
     <ScrollView
@@ -79,14 +94,16 @@ export default function AccountsScreen() {
     >
       <View style={[styles.profileCard, { backgroundColor: theme.cardBackground }]}>
         <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
-          <Feather name="user" size={32} color={theme.buttonText} />
+          <ThemedText style={{ color: theme.buttonText, fontSize: 24, fontWeight: '700' }}>
+            {user?.invname ? getInitials(user.invname) : 'U'}
+          </ThemedText>
         </View>
         <View style={styles.profileInfo}>
           <ThemedText style={[styles.profileName, { color: theme.text }]}>
-            Guest User
+            {user?.invname || 'Guest User'}
           </ThemedText>
           <ThemedText style={[styles.profileEmail, { color: theme.textSecondary }]}>
-            Sign in to access your account
+            {user?.invemail || user?.usr || 'Sign in to access your account'}
           </ThemedText>
         </View>
       </View>
@@ -116,7 +133,7 @@ export default function AccountsScreen() {
       </MenuSection>
 
       <View style={[styles.menuCard, { backgroundColor: theme.cardBackground, marginTop: Spacing.xl }]}>
-        <MenuItem icon="log-out" title="Sign Out" danger />
+        <MenuItem icon="log-out" title="Sign Out" danger onPress={handleLogout} />
       </View>
     </ScrollView>
   );

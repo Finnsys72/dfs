@@ -316,10 +316,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
       
-      // Add invid parameter if provided (for member-specific or consolidated data)
-      if (invid !== undefined) {
+      // Add invid parameter only for specific member (not for consolidated/0)
+      // When invid is 0 or not provided, the API returns consolidated family data by default
+      if (invid !== undefined && String(invid) !== "0") {
         apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
       }
+      
+      console.log("Portfolio API URL:", apiUrl);
       
       const response = await fetch(apiUrl);
       const data = await response.json();
