@@ -100,11 +100,11 @@ function formatCurrency(value: number): string {
   const absValue = Math.abs(value);
   
   if (absValue >= 10000000) {
-    return `${prefix}₹${(absValue / 10000000).toFixed(2)} Cr`;
+    return `${prefix}₹${(absValue / 10000000).toFixed(3)} Cr`;
   } else if (absValue >= 100000) {
-    return `${prefix}₹${(absValue / 100000).toFixed(2)} L`;
+    return `${prefix}₹${(absValue / 100000).toFixed(3)} L`;
   } else if (absValue >= 1000) {
-    return `${prefix}₹${(absValue / 1000).toFixed(2)} K`;
+    return `${prefix}₹${(absValue / 1000).toFixed(3)} K`;
   }
   return `${prefix}₹${absValue.toFixed(0)}`;
 }
