@@ -656,73 +656,6 @@ export default function DashboardScreen() {
           <View style={[styles.chartCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <Pressable 
               style={styles.dropdownHeader}
-              onPress={() => setShowAllocationPicker(true)}
-            >
-              <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
-                {currentAllocationLabel}
-              </ThemedText>
-              <Feather name="chevron-down" size={20} color={theme.textSecondary} />
-            </Pressable>
-            <View style={styles.donutContainer}>
-              <DonutChart data={currentAllocation} size={140} />
-              <View style={styles.legendContainer}>
-                {currentAllocation.map((item, index) => (
-                  <View key={index} style={styles.legendItem}>
-                    <View style={[styles.legendDot, { backgroundColor: item.color }]} />
-                    <ThemedText style={[styles.legendLabel, { color: theme.textSecondary }]} numberOfLines={1}>
-                      {item.name}
-                    </ThemedText>
-                    <ThemedText style={[styles.legendValue, { color: theme.text }]}>
-                      {item.percentage.toFixed(2)}%
-                    </ThemedText>
-                  </View>
-                ))}
-              </View>
-            </View>
-          </View>
-
-          <Modal
-            visible={showAllocationPicker}
-            transparent
-            animationType="fade"
-            onRequestClose={() => setShowAllocationPicker(false)}
-          >
-            <Pressable 
-              style={styles.modalOverlay}
-              onPress={() => setShowAllocationPicker(false)}
-            >
-              <View style={[styles.pickerContainer, { backgroundColor: theme.cardBackground }]}>
-                {ALLOCATION_OPTIONS.map((option) => (
-                  <Pressable
-                    key={option.value}
-                    style={({ pressed }) => [
-                      styles.pickerOption,
-                      { backgroundColor: pressed ? theme.backgroundSecondary : 'transparent' },
-                      allocationType === option.value && { backgroundColor: theme.backgroundSecondary },
-                    ]}
-                    onPress={() => {
-                      setAllocationType(option.value);
-                      setShowAllocationPicker(false);
-                    }}
-                  >
-                    <ThemedText style={[
-                      styles.pickerOptionText, 
-                      { color: allocationType === option.value ? theme.primary : theme.text }
-                    ]}>
-                      {option.label}
-                    </ThemedText>
-                    {allocationType === option.value ? (
-                      <Feather name="check" size={18} color={theme.primary} />
-                    ) : null}
-                  </Pressable>
-                ))}
-              </View>
-            </Pressable>
-          </Modal>
-
-          <View style={[styles.chartCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-            <Pressable 
-              style={styles.dropdownHeader}
               onPress={() => setShowChartPeriodPicker(true)}
             >
               <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
@@ -793,6 +726,73 @@ export default function DashboardScreen() {
                       {option.label}
                     </ThemedText>
                     {chartPeriod === option.value ? (
+                      <Feather name="check" size={18} color={theme.primary} />
+                    ) : null}
+                  </Pressable>
+                ))}
+              </View>
+            </Pressable>
+          </Modal>
+
+          <View style={[styles.chartCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+            <Pressable 
+              style={styles.dropdownHeader}
+              onPress={() => setShowAllocationPicker(true)}
+            >
+              <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
+                {currentAllocationLabel}
+              </ThemedText>
+              <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+            </Pressable>
+            <View style={styles.donutContainer}>
+              <DonutChart data={currentAllocation} size={140} />
+              <View style={styles.legendContainer}>
+                {currentAllocation.map((item, index) => (
+                  <View key={index} style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: item.color }]} />
+                    <ThemedText style={[styles.legendLabel, { color: theme.textSecondary }]} numberOfLines={1}>
+                      {item.name}
+                    </ThemedText>
+                    <ThemedText style={[styles.legendValue, { color: theme.text }]}>
+                      {item.percentage.toFixed(2)}%
+                    </ThemedText>
+                  </View>
+                ))}
+              </View>
+            </View>
+          </View>
+
+          <Modal
+            visible={showAllocationPicker}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setShowAllocationPicker(false)}
+          >
+            <Pressable 
+              style={styles.modalOverlay}
+              onPress={() => setShowAllocationPicker(false)}
+            >
+              <View style={[styles.pickerContainer, { backgroundColor: theme.cardBackground }]}>
+                {ALLOCATION_OPTIONS.map((option) => (
+                  <Pressable
+                    key={option.value}
+                    style={({ pressed }) => [
+                      styles.pickerOption,
+                      { backgroundColor: pressed ? theme.backgroundSecondary : 'transparent' },
+                      allocationType === option.value && { backgroundColor: theme.backgroundSecondary },
+                    ]}
+                    onPress={() => {
+                      setAllocationType(option.value);
+                      setShowAllocationPicker(false);
+                    }}
+                  >
+                    <ThemedText style={[
+                      styles.pickerOptionText, 
+                      { color: allocationType === option.value ? theme.primary : theme.text }
+                    ]}>
+                      {option.label}
+                    </ThemedText>
+                    {allocationType === option.value ? (
                       <Feather name="check" size={18} color={theme.primary} />
                     ) : null}
                   </Pressable>
