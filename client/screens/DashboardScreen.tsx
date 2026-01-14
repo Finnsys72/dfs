@@ -185,7 +185,7 @@ type WealthChartProps = {
 function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate }: WealthChartProps) {
   const width = Dimensions.get('window').width - Spacing.lg * 4;
   const height = 140;
-  const padding = { left: 10, right: 10, top: 10, bottom: 24 };
+  const padding = { left: 36, right: 10, top: 10, bottom: 24 };
   const chartWidth = width - padding.left - padding.right;
   const chartHeight = height - padding.top - padding.bottom;
 
@@ -255,30 +255,49 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
   const totalBarsWidth = barWidth * barCount + barGap * (barCount - 1);
   const startX = padding.left + (chartWidth - totalBarsWidth) / 2;
 
-  // Compact format for bar labels
-  const formatCompact = (val: number): string => {
-    const absVal = Math.abs(val);
-    if (absVal >= 100000) return `${(val / 100000).toFixed(1)}L`;
-    if (absVal >= 1000) return `${(val / 1000).toFixed(0)}K`;
+  // Compact format for axis labels
+  const formatAxisLabel = (val: number): string => {
+    if (val >= 100000) return `${(val / 100000).toFixed(1)}L`;
+    if (val >= 1000) return `${(val / 1000).toFixed(0)}K`;
     return val.toFixed(0);
   };
+
+  // Y-axis values (0, mid, max)
+  const yAxisValues = [0, maxChange / 2, maxChange];
 
   return (
     <View>
       <Svg width={width} height={height}>
-        {/* Baseline */}
-        <Line
-          x1={padding.left}
-          y1={padding.top + chartHeight}
-          x2={width - padding.right}
-          y2={padding.top + chartHeight}
-          stroke={theme.border}
-          strokeWidth={1}
-        />
+        {/* Y-axis labels and grid lines */}
+        {yAxisValues.map((val, i) => {
+          const yPos = padding.top + chartHeight - (val / maxChange) * (chartHeight - 10);
+          return (
+            <G key={`axis-${i}`}>
+              <Line
+                x1={padding.left}
+                y1={yPos}
+                x2={width - padding.right}
+                y2={yPos}
+                stroke={theme.border}
+                strokeWidth={1}
+                strokeDasharray={i === 0 ? "0" : "4,4"}
+              />
+              <SvgText
+                x={padding.left - 4}
+                y={yPos + 3}
+                fontSize={8}
+                fill={theme.textSecondary}
+                textAnchor="end"
+              >
+                {formatAxisLabel(val)}
+              </SvgText>
+            </G>
+          );
+        })}
         
         {/* Bars */}
         {monthlyArray.map((d, i) => {
-          const barHeight = maxChange > 0 ? (Math.abs(d.netChange) / maxChange) * (chartHeight - 30) : 0;
+          const barHeight = maxChange > 0 ? (Math.abs(d.netChange) / maxChange) * (chartHeight - 10) : 0;
           const x = startX + i * (barWidth + barGap);
           const y = padding.top + chartHeight - barHeight;
           const isPositive = d.netChange >= 0;
@@ -290,17 +309,6 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
                 fill={isPositive ? theme.success : theme.danger}
                 opacity={0.85}
               />
-              {/* Value label on top of bar */}
-              <SvgText
-                x={x + barWidth / 2}
-                y={y - 4}
-                fontSize={7}
-                fill={isPositive ? theme.success : theme.danger}
-                textAnchor="middle"
-                fontWeight="600"
-              >
-                {formatCompact(d.netChange)}
-              </SvgText>
               {/* Month label */}
               <SvgText
                 x={x + barWidth / 2}
