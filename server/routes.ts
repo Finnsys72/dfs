@@ -770,6 +770,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const data = await response.json();
       
       console.log("SOA API response code:", data.code);
+      console.log("SOA API full response:", JSON.stringify(data, null, 2));
 
       if (data.code === 1 && data.results) {
         // Parse transactions from the results
