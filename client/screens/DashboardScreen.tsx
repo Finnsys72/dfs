@@ -223,13 +223,14 @@ export default function DashboardScreen() {
     selectedMemberId, 
     setSelectedMemberId, 
     selectedMemberName,
-    groupName 
+    groupName,
+    groupId
   } = useFamily();
 
   const [showMemberPicker, setShowMemberPicker] = useState(false);
 
   const { data, isLoading, isError, refetch, isRefetching } = useQuery<PortfolioResponse>({
-    queryKey: ['/api/portfolio', user?.usr, selectedMemberId],
+    queryKey: ['/api/portfolio', user?.usr, selectedMemberId, groupId],
     queryFn: async () => {
       if (!user?.usr || !user?.pwd) {
         throw new Error("User credentials not available");
@@ -238,9 +239,21 @@ export default function DashboardScreen() {
       const url = new URL("/api/portfolio", baseUrl);
       url.searchParams.set("usr", user.usr);
       url.searchParams.set("pwd", user.pwd);
-      if (selectedMemberId !== null) {
+      
+      // API call patterns:
+      // null = Group Head Self (no invid or group_id)
+      // 0 = Full Group Consolidated (send group_id)
+      // number = Specific member (send invid)
+      if (selectedMemberId === 0 || selectedMemberId === "0") {
+        // Consolidated view - send group_id
+        if (groupId) {
+          url.searchParams.set("group_id", String(groupId));
+        }
+      } else if (selectedMemberId !== null && selectedMemberId !== undefined) {
+        // Specific member - send invid
         url.searchParams.set("invid", String(selectedMemberId));
       }
+      // null = self (group head's own), don't send any extra params
       
       const response = await fetch(url.toString());
       if (!response.ok) {
@@ -383,9 +396,9 @@ export default function DashboardScreen() {
               onPress={() => setShowMemberPicker(true)}
             >
               <View style={styles.memberSelectorContent}>
-                <Feather name="users" size={18} color={theme.primary} />
+                <Feather name={selectedMemberId === null ? "user" : selectedMemberId === 0 ? "users" : "user"} size={18} color={theme.primary} />
                 <ThemedText style={[styles.memberSelectorText, { color: theme.text }]}>
-                  {selectedMemberId === 0 ? `${groupName} (Consolidated)` : selectedMemberName}
+                  {selectedMemberName}
                 </ThemedText>
               </View>
               <Feather name="chevron-down" size={20} color={theme.textSecondary} />
@@ -449,7 +462,7 @@ export default function DashboardScreen() {
                   {formatCurrency(nonSipFoliosValue)}
                 </ThemedText>
               </View>
-              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary, gridColumn: 'span 2' }]}>
+              <View style={[styles.metricCardFull, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                   SWP Portfolio Value
                 </ThemedText>
@@ -474,6 +487,30 @@ export default function DashboardScreen() {
                 <ThemedText style={[styles.pickerTitle, { color: theme.text }]}>
                   Select Member
                 </ThemedText>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.pickerOption,
+                    { backgroundColor: pressed ? theme.backgroundSecondary : 'transparent' },
+                    selectedMemberId === null && { backgroundColor: theme.backgroundSecondary },
+                  ]}
+                  onPress={() => {
+                    setSelectedMemberId(null);
+                    setShowMemberPicker(false);
+                  }}
+                >
+                  <View style={styles.memberOptionContent}>
+                    <Feather name="user" size={16} color={theme.primary} />
+                    <ThemedText style={[
+                      styles.pickerOptionText, 
+                      { color: selectedMemberId === null ? theme.primary : theme.text, marginLeft: 8 }
+                    ]}>
+                      {user?.invname || "My Portfolio"}
+                    </ThemedText>
+                  </View>
+                  {selectedMemberId === null ? (
+                    <Feather name="check" size={18} color={theme.primary} />
+                  ) : null}
+                </Pressable>
                 <Pressable
                   style={({ pressed }) => [
                     styles.pickerOption,
@@ -859,6 +896,12 @@ const styles = StyleSheet.create({
   },
   metricCard: {
     width: "48%",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.xs,
+    gap: Spacing.xs,
+  },
+  metricCardFull: {
+    width: "100%",
     padding: Spacing.md,
     borderRadius: BorderRadius.xs,
     gap: Spacing.xs,

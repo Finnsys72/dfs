@@ -45,8 +45,11 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
+    // Default to group head's own view (null means self/group head's own portfolio)
+    // User can then switch to consolidated (0) or specific member
     if (familyData?.isGroupHead && selectedMemberId === null) {
-      setSelectedMemberId(0);
+      // Default to "self" (group head's own portfolio) - represented by null
+      setSelectedMemberId(null);
     } else if (familyData?.members?.length === 1 && selectedMemberId === null) {
       setSelectedMemberId(familyData.members[0].invid);
     }
@@ -58,11 +61,17 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
   const groupId = familyData?.groupId || null;
 
   const selectedMemberName = (() => {
-    if (selectedMemberId === 0 || selectedMemberId === "0") {
-      return groupName || "Consolidated";
+    // null = group head's own portfolio (self)
+    if (selectedMemberId === null) {
+      return user?.invname || "My Portfolio";
     }
+    // 0 = consolidated group view
+    if (selectedMemberId === 0 || selectedMemberId === "0") {
+      return `${groupName} (Consolidated)` || "Consolidated";
+    }
+    // specific member
     const member = members.find((m: FamilyMember) => m.invid === selectedMemberId);
-    return member?.invname || user?.invname || "";
+    return member?.invname || "";
   })();
 
   return (
