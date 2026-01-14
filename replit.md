@@ -35,7 +35,7 @@ A professional financial advisory mobile application built with Expo/React Nativ
 
 ### Post-Login Flow
 1. After successful authentication → **Client Details Landing Page**
-   - Display all client profile fields (name, PAN, mobile, DOB, email, KYC status)
+   - Display all client profile fields (name, PAN, mobile, DOB, email)
    - **Field Editability Logic**:
      - Fields with '-' or blank value → EDITABLE (user must fill)
      - Fields with actual data (no '-') → READ-ONLY (display only)
@@ -84,8 +84,8 @@ RootStackNavigator
 
 ### Key Screens
 - **MobileOTPLoginScreen**: Phone input with country code, OTP request
-- **OTPVerificationScreen**: 6-digit OTP input with auto-focus, resend timer
-- **InvestorSelectionScreen**: List of investors for same mobile number
+- **OTPVerificationScreen**: 4-digit OTP input with auto-focus, resend timer
+- **InvestorSelectionScreen**: Radio button list of investors for same mobile number (first pre-selected)
 - **UsernamePasswordLoginScreen**: Alternative login method
 - **OrderStatusScreen**: Transaction orders with filter tabs (All, Pending, Authorized, Processed, Rejected)
 - **NSEAuthorizationScreen**: WebView for NSE gateway authorization
