@@ -26,18 +26,20 @@ export default function InvestorSelectionScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const { phoneNumber, otp, users } = route.params;
   const { login } = useAuth();
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<number>(users.length > 0 ? users[0].invid : 0);
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSelectInvestor = async (investor: InvestorUser) => {
-    setSelectedId(investor.invid);
+  const handleContinue = async () => {
+    const selectedUser = users.find(u => u.invid === selectedId);
+    if (!selectedUser) return;
+
     setIsLoading(true);
     
     try {
       const response = await apiRequest("POST", "/api/auth/verify-otp", {
         mobile: phoneNumber,
         otp: otp,
-        invid: investor.invid.toString(),
+        invid: selectedUser.invid.toString(),
       });
       
       const data = await response.json();
@@ -56,25 +58,31 @@ export default function InvestorSelectionScreen({ navigation, route }: Props) {
       Alert.alert("Error", "Unable to complete login. Please try again.");
     } finally {
       setIsLoading(false);
-      setSelectedId(null);
     }
   };
 
-  const renderInvestor = ({ item }: { item: InvestorUser }) => {
+  const renderInvestor = ({ item, index }: { item: InvestorUser; index: number }) => {
     const isSelected = selectedId === item.invid;
     
     return (
       <Pressable
         style={[
           styles.investorCard,
-          { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5E5E5" },
-          isSelected && { borderColor: "#F0B90B", borderWidth: 2 },
+          { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: isSelected ? "#0A4D68" : "#E5E5E5" },
         ]}
-        onPress={() => handleSelectInvestor(item)}
+        onPress={() => setSelectedId(item.invid)}
         disabled={isLoading}
       >
-        <View style={[styles.avatarContainer, { backgroundColor: "#FEF7E0" }]}>
-          <ThemedText style={[styles.avatarText, { color: "#F0B90B" }]}>
+        <View style={[
+          styles.radioOuter,
+          { borderColor: isSelected ? "#0A4D68" : "#C4C4C4" }
+        ]}>
+          {isSelected ? (
+            <View style={[styles.radioInner, { backgroundColor: "#0A4D68" }]} />
+          ) : null}
+        </View>
+        <View style={[styles.avatarContainer, { backgroundColor: "#E8F4F8" }]}>
+          <ThemedText style={[styles.avatarText, { color: "#0A4D68" }]}>
             {item.invname.charAt(0).toUpperCase()}
           </ThemedText>
         </View>
@@ -86,11 +94,6 @@ export default function InvestorSelectionScreen({ navigation, route }: Props) {
             ID: {item.invid}
           </ThemedText>
         </View>
-        {isSelected && isLoading ? (
-          <ActivityIndicator color="#F0B90B" />
-        ) : (
-          <Feather name="chevron-right" size={24} color="#848E9C" />
-        )}
       </Pressable>
     );
   };
@@ -127,7 +130,6 @@ export default function InvestorSelectionScreen({ navigation, route }: Props) {
           styles.content,
           {
             backgroundColor: "#FFFFFF",
-            paddingBottom: insets.bottom + Spacing.xl,
           },
         ]}
       >
@@ -145,6 +147,25 @@ export default function InvestorSelectionScreen({ navigation, route }: Props) {
           contentContainerStyle={styles.listContainer}
           showsVerticalScrollIndicator={false}
         />
+      </View>
+
+      <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.lg }]}>
+        <Pressable
+          style={[
+            styles.continueButton,
+            { backgroundColor: selectedId ? "#F0B90B" : "#E5E5E5" }
+          ]}
+          onPress={handleContinue}
+          disabled={!selectedId || isLoading}
+        >
+          {isLoading ? (
+            <ActivityIndicator color="#1E2329" />
+          ) : (
+            <ThemedText style={[styles.continueButtonText, { color: "#1E2329" }]}>
+              Continue
+            </ThemedText>
+          )}
+        </Pressable>
       </View>
     </View>
   );
@@ -173,20 +194,18 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    borderTopLeftRadius: BorderRadius.lg,
-    borderTopRightRadius: BorderRadius.lg,
     paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing["3xl"],
+    paddingTop: Spacing.xl,
   },
   title: {
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: "700",
     marginBottom: Spacing.sm,
   },
   subtitle: {
     fontSize: 14,
     lineHeight: 20,
-    marginBottom: Spacing["3xl"],
+    marginBottom: Spacing.xl,
   },
   listContainer: {
     gap: Spacing.md,
@@ -196,17 +215,30 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: Spacing.lg,
     borderRadius: BorderRadius.sm,
+    gap: Spacing.md,
   },
-  avatarContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  radioOuter: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: Spacing.lg,
+  },
+  radioInner: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+  },
+  avatarContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
   },
   avatarText: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "700",
   },
   investorInfo: {
@@ -215,9 +247,25 @@ const styles = StyleSheet.create({
   investorName: {
     fontSize: 16,
     fontWeight: "600",
-    marginBottom: Spacing.xs,
+    marginBottom: 2,
   },
   investorId: {
     fontSize: 13,
+  },
+  footer: {
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: "#E5E5E5",
+  },
+  continueButton: {
+    height: 52,
+    borderRadius: BorderRadius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  continueButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
   },
 });
