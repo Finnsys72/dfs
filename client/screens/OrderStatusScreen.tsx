@@ -42,7 +42,7 @@ const ORDER_TYPE_LABELS: Record<string, string> = {
 };
 
 const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; icon: keyof typeof Feather.glyphMap }> = {
-  pending: { label: "Pending Authorization", color: "#F0B90B", icon: "clock" },
+  pending: { label: "Pending Authorization", color: "#F59E0B", icon: "clock" },
   authorized: { label: "Authorized", color: "#0ECB81", icon: "check-circle" },
   processed: { label: "Processed", color: "#0ECB81", icon: "check" },
   rejected: { label: "Rejected", color: "#F6465D", icon: "x-circle" },

@@ -66,8 +66,8 @@ export default function ExistingUserLoginScreen({ navigation }: Props) {
             onPress={() => navigation.navigate("MobileOTPLogin")}
             testID="button-mobile-otp"
           >
-            <View style={[styles.iconContainer, { backgroundColor: "#FEF7E0" }]}>
-              <Feather name="smartphone" size={22} color="#F0B90B" />
+            <View style={[styles.iconContainer, { backgroundColor: "#E8F4F8" }]}>
+              <Feather name="smartphone" size={22} color="#0A4D68" />
             </View>
             <View style={styles.optionContent}>
               <ThemedText style={[styles.optionTitle, { color: "#1E2329" }]}>

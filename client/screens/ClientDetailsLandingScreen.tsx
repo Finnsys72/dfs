@@ -143,7 +143,7 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
               maxLength={options?.maxLength}
               testID={options?.testID}
             />
-            <Feather name="edit-2" size={16} color="#F0B90B" />
+            <Feather name="edit-2" size={16} color="#0A4D68" />
           </View>
         </View>
       );
@@ -158,7 +158,7 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
           </ThemedText>
           {options?.showEditIcon ? (
             <Pressable onPress={options?.onEditPress} style={styles.editIconButton}>
-              <Feather name="edit-2" size={14} color="#F0B90B" />
+              <Feather name="edit-2" size={14} color="#0A4D68" />
             </Pressable>
           ) : null}
         </View>
@@ -252,13 +252,13 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
         </View>
 
         <Pressable
-          style={[styles.submitButton, { backgroundColor: "#F0B90B" }]}
+          style={[styles.submitButton, { backgroundColor: "#0A4D68" }]}
           onPress={handleSubmit}
           disabled={isSubmitting}
           testID="button-submit"
         >
           {isSubmitting ? (
-            <ActivityIndicator color="#1E2329" />
+            <ActivityIndicator color="#FFFFFF" />
           ) : (
             <ThemedText style={styles.submitButtonText}>
               Confirm & Continue
@@ -382,7 +382,7 @@ const styles = StyleSheet.create({
   submitButtonText: {
     fontSize: 16,
     fontWeight: "600",
-    color: "#1E2329",
+    color: "#FFFFFF",
   },
   complianceText: {
     fontSize: 12,

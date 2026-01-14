@@ -163,7 +163,7 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
           </View>
 
           <Pressable style={styles.forgotPassword}>
-            <ThemedText style={[styles.forgotPasswordText, { color: "#F0B90B" }]}>
+            <ThemedText style={[styles.forgotPasswordText, { color: "#0A4D68" }]}>
               Forgot Password?
             </ThemedText>
           </Pressable>
@@ -179,7 +179,7 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
             style={[
               styles.loginButton,
               {
-                backgroundColor: canLogin && !isLoading ? "#F0B90B" : "#E5E5E5",
+                backgroundColor: canLogin && !isLoading ? "#0A4D68" : "#E5E5E5",
               },
             ]}
             onPress={handleLogin}
@@ -192,7 +192,7 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
               <ThemedText
                 style={[
                   styles.loginButtonText,
-                  { color: canLogin ? "#1E2329" : "#848E9C" },
+                  { color: canLogin ? "#FFFFFF" : "#848E9C" },
                 ]}
               >
                 Login

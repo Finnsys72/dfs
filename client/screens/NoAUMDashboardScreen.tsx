@@ -34,7 +34,7 @@ export default function NoAUMDashboardScreen({ navigation }: Props) {
 
       <View style={styles.content}>
         <View style={styles.iconContainer}>
-          <Feather name="pie-chart" size={80} color="#F0B90B" />
+          <Feather name="pie-chart" size={80} color="#0A4D68" />
         </View>
 
         <ThemedText style={styles.welcomeText}>
@@ -52,7 +52,7 @@ export default function NoAUMDashboardScreen({ navigation }: Props) {
         </Pressable>
 
         <Pressable style={styles.secondaryButton}>
-          <Feather name="phone" size={18} color="#F0B90B" style={styles.buttonIcon} />
+          <Feather name="phone" size={18} color="#0A4D68" style={styles.buttonIcon} />
           <ThemedText style={styles.secondaryButtonText}>Contact Your Advisor</ThemedText>
         </Pressable>
       </View>
@@ -81,7 +81,7 @@ const styles = StyleSheet.create({
   appName: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#F0B90B",
+    color: "#0A4D68",
   },
   logoutButton: {
     padding: Spacing.sm,
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
   },
   primaryButton: {
-    backgroundColor: "#F0B90B",
+    backgroundColor: "#0A4D68",
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing["3xl"],
     borderRadius: BorderRadius.xs,
@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     fontSize: 16,
     fontWeight: "600",
-    color: "#1E2329",
+    color: "#FFFFFF",
   },
   secondaryButton: {
     flexDirection: "row",
@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing["2xl"],
     borderRadius: BorderRadius.xs,
     borderWidth: 1,
-    borderColor: "#F0B90B",
+    borderColor: "#0A4D68",
     width: "100%",
   },
   buttonIcon: {
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
   secondaryButtonText: {
     fontSize: 16,
     fontWeight: "500",
-    color: "#F0B90B",
+    color: "#0A4D68",
   },
   footer: {
     alignItems: "center",

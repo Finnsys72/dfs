@@ -153,15 +153,15 @@ export default function InvestorSelectionScreen({ navigation, route }: Props) {
         <Pressable
           style={[
             styles.continueButton,
-            { backgroundColor: selectedId ? "#F0B90B" : "#E5E5E5" }
+            { backgroundColor: selectedId ? "#0A4D68" : "#E5E5E5" }
           ]}
           onPress={handleContinue}
           disabled={!selectedId || isLoading}
         >
           {isLoading ? (
-            <ActivityIndicator color="#1E2329" />
+            <ActivityIndicator color="#FFFFFF" />
           ) : (
-            <ThemedText style={[styles.continueButtonText, { color: "#1E2329" }]}>
+            <ThemedText style={[styles.continueButtonText, { color: "#FFFFFF" }]}>
               Continue
             </ThemedText>
           )}

@@ -100,8 +100,8 @@ export default function LoginScreen({ navigation }: Props) {
               style={[
                 styles.checkbox,
                 {
-                  borderColor: agreedToTerms ? "#F0B90B" : "#848E9C",
-                  backgroundColor: agreedToTerms ? "#F0B90B" : "transparent",
+                  borderColor: agreedToTerms ? "#0A4D68" : "#848E9C",
+                  backgroundColor: agreedToTerms ? "#0A4D68" : "transparent",
                 },
               ]}
             >
@@ -121,7 +121,7 @@ export default function LoginScreen({ navigation }: Props) {
             style={[
               styles.continueButton,
               {
-                backgroundColor: canContinue ? "#F0B90B" : "#E5E5E5",
+                backgroundColor: canContinue ? "#0A4D68" : "#E5E5E5",
               },
             ]}
             onPress={handleContinue}
@@ -131,7 +131,7 @@ export default function LoginScreen({ navigation }: Props) {
             <ThemedText
               style={[
                 styles.continueButtonText,
-                { color: canContinue ? "#1E2329" : "#848E9C" },
+                { color: canContinue ? "#FFFFFF" : "#848E9C" },
               ]}
             >
               Continue
@@ -139,7 +139,7 @@ export default function LoginScreen({ navigation }: Props) {
           </Pressable>
 
           <Pressable style={styles.footerLinks} onPress={() => navigation.navigate("ExistingUserLogin")}>
-            <ThemedText style={[styles.footerLink, { color: "#F0B90B" }]}>
+            <ThemedText style={[styles.footerLink, { color: "#0A4D68" }]}>
               Sign-in as an Existing User
             </ThemedText>
           </Pressable>
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   termsLink: {
-    color: "#F0B90B",
+    color: "#0A4D68",
     textDecorationLine: "underline",
   },
   continueButton: {

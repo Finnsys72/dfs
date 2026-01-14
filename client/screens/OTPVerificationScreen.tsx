@@ -213,7 +213,7 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
             style={[
               styles.continueButton,
               {
-                backgroundColor: canContinue ? "#F0B90B" : "#E5E5E5",
+                backgroundColor: canContinue ? "#0A4D68" : "#E5E5E5",
               },
             ]}
             onPress={handleVerifyOTP}
@@ -226,7 +226,7 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
               <ThemedText
                 style={[
                   styles.continueButtonText,
-                  { color: canContinue ? "#1E2329" : "#848E9C" },
+                  { color: canContinue ? "#FFFFFF" : "#848E9C" },
                 ]}
               >
                 Continue
@@ -238,7 +238,7 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
             <ThemedText
               style={[
                 styles.resendText,
-                { color: resendTimer > 0 ? "#848E9C" : "#F0B90B" },
+                { color: resendTimer > 0 ? "#848E9C" : "#0A4D68" },
               ]}
             >
               {isResending
