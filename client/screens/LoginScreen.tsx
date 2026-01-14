@@ -33,13 +33,13 @@ export default function LoginScreen({ navigation }: Props) {
   const canContinue = phoneNumber.length >= 10 && agreedToTerms;
 
   return (
-    <View style={[styles.container, { backgroundColor: "#0B0E11" }]}>
+    <View style={[styles.container, { backgroundColor: "#FFFFFF" }]}>
       <View
         style={[
           styles.header,
           {
-            paddingTop: insets.top + Spacing.md,
-            backgroundColor: "#0B0E11",
+            paddingTop: insets.top + 30,
+            backgroundColor: "#FFFFFF",
           },
         ]}
       >
@@ -48,13 +48,13 @@ export default function LoginScreen({ navigation }: Props) {
             style={styles.helpButton}
             onPress={() => {}}
           >
-            <Feather name="headphones" size={22} color="#EAECEF" />
+            <Feather name="headphones" size={22} color="#1E2329" />
           </Pressable>
           <Pressable
             style={styles.closeButton}
             onPress={() => navigation.goBack()}
           >
-            <Feather name="x" size={22} color="#EAECEF" />
+            <Feather name="x" size={22} color="#1E2329" />
           </Pressable>
         </View>
       </View>

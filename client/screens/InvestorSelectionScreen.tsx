@@ -96,13 +96,13 @@ export default function InvestorSelectionScreen({ navigation, route }: Props) {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: "#0B0E11" }]}>
+    <View style={[styles.container, { backgroundColor: "#FFFFFF" }]}>
       <View
         style={[
           styles.header,
           {
-            paddingTop: insets.top + Spacing.md,
-            backgroundColor: "#0B0E11",
+            paddingTop: insets.top + 30,
+            backgroundColor: "#FFFFFF",
           },
         ]}
       >
@@ -110,14 +110,14 @@ export default function InvestorSelectionScreen({ navigation, route }: Props) {
           style={styles.backButton}
           onPress={() => navigation.goBack()}
         >
-          <Feather name="arrow-left" size={24} color="#EAECEF" />
+          <Feather name="arrow-left" size={24} color="#1E2329" />
         </Pressable>
         <View style={styles.headerRight}>
           <Pressable
             style={styles.closeButton}
             onPress={() => navigation.popToTop()}
           >
-            <Feather name="x" size={22} color="#EAECEF" />
+            <Feather name="x" size={22} color="#1E2329" />
           </Pressable>
         </View>
       </View>

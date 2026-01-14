@@ -156,9 +156,9 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
       return (
         <View style={styles.fieldContainer}>
           <ThemedText style={styles.fieldLabel}>{label}</ThemedText>
-          <View style={[styles.inputContainer, { backgroundColor: "#2B3139" }]}>
+          <View style={[styles.inputContainer, { backgroundColor: "#FFFFFF", borderColor: "#C4C4C4" }]}>
             <TextInput
-              style={[styles.input, { color: "#EAECEF" }]}
+              style={[styles.input, { color: "#1E2329" }]}
               placeholder={options?.placeholder || `Enter ${label.toLowerCase()}`}
               placeholderTextColor="#848E9C"
               value={value}
@@ -175,9 +175,9 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
     }
 
     return (
-      <View style={styles.fieldRow}>
-        <ThemedText style={styles.fieldLabel}>{label}</ThemedText>
-        <ThemedText style={styles.fieldValue}>
+      <View style={[styles.fieldRow, { borderBottomColor: "#E5E5E5" }]}>
+        <ThemedText style={[styles.fieldLabel, { color: "#848E9C" }]}>{label}</ThemedText>
+        <ThemedText style={[styles.fieldValue, { color: "#1E2329" }]}>
           {options?.displayValue || value || "---"}
         </ThemedText>
       </View>
@@ -185,10 +185,10 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: "#0B0E11" }]}>
+    <View style={[styles.container, { backgroundColor: "#FFFFFF" }]}>
       <View style={[styles.header, { paddingTop: insets.top + Spacing.md }]}>
-        <ThemedText style={styles.headerTitle}>Confirm Your Details</ThemedText>
-        <ThemedText style={styles.headerSubtitle}>
+        <ThemedText style={[styles.headerTitle, { color: "#1E2329" }]}>Confirm Your Details</ThemedText>
+        <ThemedText style={[styles.headerSubtitle, { color: "#848E9C" }]}>
           Please verify your information before continuing
         </ThemedText>
       </View>
@@ -200,8 +200,8 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
           { paddingBottom: insets.bottom + Spacing.xl },
         ]}
       >
-        <View style={[styles.card, { backgroundColor: "#1E2329" }]}>
-          <ThemedText style={styles.sectionTitle}>Profile Information</ThemedText>
+        <View style={[styles.card, { backgroundColor: "#F8F9FA", borderWidth: 1, borderColor: "#E5E5E5" }]}>
+          <ThemedText style={[styles.sectionTitle, { color: "#1E2329" }]}>Profile Information</ThemedText>
 
           {renderField("Name", name, setName, editableFields.name, {
             placeholder: "Enter your full name",
@@ -235,45 +235,33 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
             autoCapitalize: "none",
             testID: "input-email",
           })}
-
-          <View style={styles.fieldRow}>
-            <ThemedText style={styles.fieldLabel}>KYC Status</ThemedText>
-            <View style={[
-              styles.kycBadge,
-              { backgroundColor: (clientData?.kycstat === "Y" || clientData?.kycstat === "Ok") ? "#0ECB81" : "#F6465D" }
-            ]}>
-              <ThemedText style={styles.kycText}>
-                {(clientData?.kycstat === "Y" || clientData?.kycstat === "Ok") ? "Verified" : "Pending"}
-              </ThemedText>
-            </View>
-          </View>
         </View>
 
-        <View style={[styles.card, { backgroundColor: "#1E2329" }]}>
-          <ThemedText style={styles.sectionTitle}>Communication Preferences</ThemedText>
+        <View style={[styles.card, { backgroundColor: "#F8F9FA", borderWidth: 1, borderColor: "#E5E5E5" }]}>
+          <ThemedText style={[styles.sectionTitle, { color: "#1E2329" }]}>Communication Preferences</ThemedText>
 
-          <View style={styles.preferenceRow}>
+          <View style={[styles.preferenceRow, { borderBottomColor: "#E5E5E5" }]}>
             <View style={styles.preferenceInfo}>
-              <Feather name="mail" size={18} color="#EAECEF" />
-              <ThemedText style={styles.preferenceLabel}>Email Updates</ThemedText>
+              <Feather name="mail" size={18} color="#1E2329" />
+              <ThemedText style={[styles.preferenceLabel, { color: "#1E2329" }]}>Email Updates</ThemedText>
             </View>
             <Switch
               value={emailUpdates}
               onValueChange={setEmailUpdates}
-              trackColor={{ false: "#3C4043", true: "#F0B90B" }}
+              trackColor={{ false: "#C4C4C4", true: "#F0B90B" }}
               thumbColor="#FFFFFF"
             />
           </View>
 
           <View style={[styles.preferenceRow, { borderBottomWidth: 0 }]}>
             <View style={styles.preferenceInfo}>
-              <Feather name="message-square" size={18} color="#EAECEF" />
-              <ThemedText style={styles.preferenceLabel}>SMS Updates</ThemedText>
+              <Feather name="message-square" size={18} color="#1E2329" />
+              <ThemedText style={[styles.preferenceLabel, { color: "#1E2329" }]}>SMS Updates</ThemedText>
             </View>
             <Switch
               value={smsUpdates}
               onValueChange={setSmsUpdates}
-              trackColor={{ false: "#3C4043", true: "#F0B90B" }}
+              trackColor={{ false: "#C4C4C4", true: "#F0B90B" }}
               thumbColor="#FFFFFF"
             />
           </View>

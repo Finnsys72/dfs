@@ -69,7 +69,7 @@ export default function NoAUMDashboardScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0B0E11",
+    backgroundColor: "#FFFFFF",
   },
   header: {
     flexDirection: "row",
@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
     width: 140,
     height: 140,
     borderRadius: 70,
-    backgroundColor: "#1E2329",
+    backgroundColor: "#F8F9FA",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: Spacing["2xl"],
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontWeight: "700",
-    color: "#EAECEF",
+    color: "#1E2329",
     marginBottom: Spacing.lg,
     textAlign: "center",
   },
