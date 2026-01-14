@@ -750,6 +750,76 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get SOA (Statement of Account) for a specific folio
+  app.get("/api/soa", async (req, res) => {
+    try {
+      const { usr, pwd, folio } = req.query;
+
+      if (!usr || !pwd || !folio) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials and folio number required",
+        });
+      }
+
+      const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&folio=${encodeURIComponent(folio as string)}&tojson=1&detrep=1`;
+      
+      console.log("SOA API URL:", soaUrl);
+      
+      const response = await fetch(soaUrl);
+      const data = await response.json();
+      
+      console.log("SOA API response code:", data.code);
+
+      if (data.code === 1 && data.results) {
+        // Parse transactions from the results
+        const transactions: any[] = [];
+        let balunits = 0;
+        let latestnav = "";
+        let latestnavdate = "";
+
+        data.results.forEach((result: any) => {
+          if (result.subdata && Array.isArray(result.subdata)) {
+            result.subdata.forEach((txn: any) => {
+              transactions.push({
+                txndate: txn.txndate || "",
+                txnnature: txn.txnnature || "",
+                amount: txn.amount || "0",
+                units: txn.units || "0",
+                rate: txn.rate || "0",
+                balunits: txn.balunits || "0",
+              });
+            });
+          }
+          // Get balance units and NAV from last item
+          if (result.balunits) balunits = parseFloat(result.balunits.toString().replace(/,/g, '')) || 0;
+          if (result.latestnav) latestnav = result.latestnav;
+          if (result.latestnavdate) latestnavdate = result.latestnavdate;
+        });
+
+        res.json({
+          success: true,
+          folio: folio as string,
+          transactions,
+          balunits: balunits.toString(),
+          latestnav,
+          latestnavdate,
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: "Failed to fetch statement of account",
+        });
+      }
+    } catch (error) {
+      console.error("SOA fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch statement of account",
+      });
+    }
+  });
+
   // Get wealth chart data (SOA for all folios consolidated)
   app.get("/api/wealth-chart", async (req, res) => {
     try {

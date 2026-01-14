@@ -2,6 +2,7 @@ import React from "react";
 import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
+import { useNavigation } from "@react-navigation/native";
 import { useQuery } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import { ThemedText } from "@/components/ThemedText";
@@ -56,6 +57,7 @@ export default function FolioDetailsScreen() {
   const { theme } = useTheme();
   const { user } = useAuth();
   const { selectedMemberId, groupId } = useFamily();
+  const navigation = useNavigation<any>();
 
   const { data, isLoading, isError } = useQuery<{ holdings: Holding[] }>({
     queryKey: ['/api/portfolio', user?.usr, selectedMemberId, groupId, 'folios'],
@@ -142,9 +144,11 @@ export default function FolioDetailsScreen() {
               </View>
               
               <View style={styles.folioRow}>
-                <ThemedText style={[styles.folioLabel, { color: theme.textSecondary }]}>
-                  Folio: {holding.folio}
-                </ThemedText>
+                <Pressable onPress={() => navigation.navigate('SOADetails', { folio: holding.folio, schemeName: holding.schemename })}>
+                  <ThemedText style={[styles.folioLabel, { color: theme.primary, textDecorationLine: 'underline' }]}>
+                    Folio: {holding.folio}
+                  </ThemedText>
+                </Pressable>
                 <ThemedText style={[styles.folioLabel, { color: theme.textSecondary }]}>
                   {holding.schemetype}
                 </ThemedText>

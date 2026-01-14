@@ -9,6 +9,7 @@ import FolioDetailsScreen from "@/screens/FolioDetailsScreen";
 import SIPDetailsScreen from "@/screens/SIPDetailsScreen";
 import InvestmentLedgerScreen from "@/screens/InvestmentLedgerScreen";
 import InvestedNetBreakdownScreen from "@/screens/InvestedNetBreakdownScreen";
+import SOADetailsScreen from "@/screens/SOADetailsScreen";
 import { Spacing, BorderRadius } from "@/constants/theme";
 
 export type DashboardStackParamList = {
@@ -17,6 +18,7 @@ export type DashboardStackParamList = {
   SIPDetails: undefined;
   InvestmentLedger: undefined;
   InvestedNetBreakdown: undefined;
+  SOADetails: { folio: string; schemeName?: string };
 };
 
 const Stack = createNativeStackNavigator<DashboardStackParamList>();
@@ -103,6 +105,13 @@ export default function DashboardStackNavigator() {
         component={InvestedNetBreakdownScreen}
         options={{
           headerTitle: "Invested (Net) Breakdown",
+        }}
+      />
+      <Stack.Screen
+        name="SOADetails"
+        component={SOADetailsScreen}
+        options={{
+          headerTitle: "Statement of Account",
         }}
       />
     </Stack.Navigator>
