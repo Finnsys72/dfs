@@ -519,9 +519,14 @@ export default function DashboardScreen() {
             <ThemedText style={[styles.heroLabel, { color: theme.textSecondary }]}>
               Portfolio Value
             </ThemedText>
-            <ThemedText style={[styles.heroValue, { color: theme.text }]}>
-              {formatCurrency(value)}
-            </ThemedText>
+            <View style={styles.heroValueRow}>
+              <ThemedText style={[styles.heroValue, { color: theme.text }]}>
+                {formatCurrency(value)}
+              </ThemedText>
+              <ThemedText style={[styles.heroGainLoss, { color: isGainPositive ? theme.success : theme.danger }]}>
+                {` (${unrealisedGainLoss >= 0 ? '+' : ''}${formatCurrency(unrealisedGainLoss)})`}
+              </ThemedText>
+            </View>
             
             <View style={styles.metricsGrid}>
               <Pressable 
@@ -554,18 +559,18 @@ export default function DashboardScreen() {
               </Pressable>
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                  Unrealised Gain/Loss
+                  Since Inception CAGR (%)
                 </ThemedText>
-                <ThemedText style={[styles.metricValue, { color: isGainPositive ? theme.success : theme.danger }]}>
-                  {formatCurrency(unrealisedGainLoss)}
+                <ThemedText style={[styles.metricValue, { color: isCagrPositive ? theme.success : theme.danger }]}>
+                  {portfolioCagr}
                 </ThemedText>
               </View>
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                  Unrealised CAGR (%)
+                  XIRR (%)
                 </ThemedText>
                 <ThemedText style={[styles.metricValue, { color: isCagrPositive ? theme.success : theme.danger }]}>
-                  {portfolioCagr}
+                  {portfolioXirr}
                 </ThemedText>
               </View>
               <Pressable 
@@ -891,8 +896,17 @@ const styles = StyleSheet.create({
   heroLabel: {
     ...Typography.small,
   },
+  heroValueRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    flexWrap: "wrap",
+  },
   heroValue: {
     ...Typography.hero,
+  },
+  heroGainLoss: {
+    ...Typography.body,
+    fontWeight: "600",
   },
   changeRow: {
     flexDirection: "row",
