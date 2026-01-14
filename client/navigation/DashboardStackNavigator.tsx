@@ -45,7 +45,6 @@ export default function DashboardStackNavigator() {
         component={DashboardScreen}
         options={{
           headerTitle: "",
-          headerRight: () => <HeaderAvatar />,
         }}
       />
       <Stack.Screen

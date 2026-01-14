@@ -55,10 +55,16 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
     }
   }, [familyData, selectedMemberId]);
 
-  const members = familyData?.members || [];
+  const allMembers = familyData?.members || [];
   const isGroupHead = familyData?.isGroupHead || false;
   const groupName = familyData?.groupName || null;
   const groupId = familyData?.groupId || null;
+  
+  // Filter out the group head from members list to avoid duplication
+  // The group head is shown separately as "Self (GH)" option
+  const members = isGroupHead && user?.invid 
+    ? allMembers.filter((m: FamilyMember) => m.invid !== user.invid)
+    : allMembers;
 
   const selectedMemberName = (() => {
     // null = group head's own portfolio (self)
@@ -70,8 +76,8 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
       return `${groupName} (Consolidated)` || "Consolidated";
     }
     // specific member
-    const member = members.find((m: FamilyMember) => m.invid === selectedMemberId);
-    return member?.invname || "";
+    const member = allMembers.find((m: FamilyMember) => m.invid === selectedMemberId);
+    return member ? `${member.invname} (Member)` : "";
   })();
 
   return (

@@ -633,7 +633,7 @@ export default function DashboardScreen() {
                         styles.pickerOptionText, 
                         { color: selectedMemberId === member.invid ? theme.primary : theme.text, marginLeft: 8 }
                       ]}>
-                        {member.invname}
+                        {member.invname} (Member)
                       </ThemedText>
                     </View>
                     {selectedMemberId === member.invid ? (
