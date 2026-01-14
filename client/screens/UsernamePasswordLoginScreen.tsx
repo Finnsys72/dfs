@@ -267,12 +267,13 @@ const styles = StyleSheet.create({
     height: 52,
   },
   inputIcon: {
-    marginRight: Spacing.md,
+    marginRight: Spacing.lg,
   },
   input: {
     flex: 1,
     fontSize: 16,
     height: "100%",
+    paddingLeft: Spacing.xs,
   },
   forgotPassword: {
     alignSelf: "flex-end",
