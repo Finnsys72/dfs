@@ -51,9 +51,8 @@ const maskPAN = (pan?: string) => {
 
 export default function ClientDetailsLandingScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
-  const { user, hasPortfolio, setHasPortfolio, completeProfileSetup } = useAuth();
+  const { user, completeProfileSetup } = useAuth();
   const clientData = route.params?.clientData || user;
-  const portfolioStatus = route.params?.hasPortfolio ?? hasPortfolio;
 
   const [name, setName] = useState(clientData?.invname || "");
   const [pan, setPan] = useState(clientData?.invpan || "");
@@ -103,23 +102,9 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
         }
       }
 
-      const apiUrl = new URL("/api/portfolio", getApiUrl());
-      apiUrl.searchParams.set("usr", usr);
-      apiUrl.searchParams.set("pwd", pwd);
-      
-      console.log("Fetching portfolio with:", { usr, pwd });
-      
-      const portfolioResponse = await fetch(apiUrl.toString());
-      const portfolioData = await portfolioResponse.json();
-      
-      console.log("Portfolio response:", portfolioData);
-      
-      const userHasPortfolio = portfolioData.success && portfolioData.holdings && portfolioData.holdings.length > 0;
-      await setHasPortfolio(userHasPortfolio);
       completeProfileSetup();
     } catch (error) {
       console.error("Failed to process:", error);
-      await setHasPortfolio(portfolioStatus);
       completeProfileSetup();
     } finally {
       setIsSubmitting(false);
