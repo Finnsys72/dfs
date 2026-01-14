@@ -248,8 +248,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get portfolio data (P&L)
-  app.get("/api/portfolio", async (req, res) => {
+  // Get family/group members
+  app.get("/api/family", async (req, res) => {
     try {
       const { usr, pwd } = req.query;
 
@@ -260,7 +260,66 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}`;
+      
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+
+      if (data.code === 1) {
+        const members = data.results || [];
+        const isGroupHead = members.length > 1;
+        
+        res.json({
+          success: true,
+          groupId: data.group_id,
+          groupName: data.group_name,
+          members: members.map((m: any) => ({
+            invid: m.invid,
+            invname: m.invname,
+            invpan: m.invpan,
+            invdob: m.invdob,
+            invemail: m.invemail,
+            invmob: m.invmob,
+          })),
+          isGroupHead,
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: "Failed to fetch family data",
+        });
+      }
+    } catch (error) {
+      console.error("Family fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch family data",
+      });
+    }
+  });
+
+  // Get portfolio data (P&L)
+  // Supports optional invid parameter for member-specific data
+  // If invid is provided, fetch for that specific member
+  // If invid is 0 or "0", fetch consolidated family data
+  // If invid is not provided, fetch for logged-in user
+  app.get("/api/portfolio", async (req, res) => {
+    try {
+      const { usr, pwd, invid } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
+      
+      // Add invid parameter if provided (for member-specific or consolidated data)
+      if (invid !== undefined) {
+        apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      }
       
       const response = await fetch(apiUrl);
       const data = await response.json();

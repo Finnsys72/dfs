@@ -11,6 +11,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { ThemedText } from "@/components/ThemedText";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFamily } from "@/contexts/FamilyContext";
 import { getApiUrl } from "@/lib/query-client";
 
 type Holding = {
@@ -22,6 +23,7 @@ type Holding = {
   schemename?: string;
   schemeid?: string;
   amc_id?: string;
+  amc_name?: string;
   pur?: string;
   sin?: string;
   days?: string;
@@ -211,9 +213,19 @@ export default function DashboardScreen() {
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const { user } = useAuth();
+  const { 
+    isGroupHead, 
+    members, 
+    selectedMemberId, 
+    setSelectedMemberId, 
+    selectedMemberName,
+    groupName 
+  } = useFamily();
+
+  const [showMemberPicker, setShowMemberPicker] = useState(false);
 
   const { data, isLoading, isError, refetch, isRefetching } = useQuery<PortfolioResponse>({
-    queryKey: ['/api/portfolio', user?.usr],
+    queryKey: ['/api/portfolio', user?.usr, selectedMemberId],
     queryFn: async () => {
       if (!user?.usr || !user?.pwd) {
         throw new Error("User credentials not available");
@@ -222,6 +234,9 @@ export default function DashboardScreen() {
       const url = new URL("/api/portfolio", baseUrl);
       url.searchParams.set("usr", user.usr);
       url.searchParams.set("pwd", user.pwd);
+      if (selectedMemberId !== null) {
+        url.searchParams.set("invid", String(selectedMemberId));
+      }
       
       const response = await fetch(url.toString());
       if (!response.ok) {
@@ -241,13 +256,18 @@ export default function DashboardScreen() {
   const [showAllocationPicker, setShowAllocationPicker] = useState(false);
 
   const holdings = data?.holdings || [];
+  const summary = data?.summary;
   const portfolioCagr = data?.cagr || "0%";
+  const portfolioXirr = data?.xirr || "0%";
   
-  const totalValue = holdings.reduce((sum, h) => sum + parseNumber(h.currval), 0);
-  const totalInvested = holdings.reduce((sum, h) => sum + parseNumber(h.purcost), 0);
-  const totalGain = holdings.reduce((sum, h) => sum + parseNumber(h.pl), 0);
-  const overallReturn = totalInvested > 0 ? ((totalGain / totalInvested) * 100) : 0;
-  const holdingsCount = holdings.length;
+  const totalValue = summary?.currentValue || 0;
+  const netInvestment = summary?.netInvestment || 0;
+  const totalGain = summary?.netGain || 0;
+  const absoluteReturn = summary?.absoluteReturn || 0;
+  const wtAvgDays = summary?.wtAvgDays || 0;
+  const totalPurchase = summary?.totalPurchase || 0;
+  const totalRedemption = summary?.totalRedemption || 0;
+  const holdingsCount = summary?.holdingsCount || holdings.length;
   const isPositive = totalGain >= 0;
   const cagrValue = parseNumber(portfolioCagr);
   const isCagrPositive = cagrValue >= 0;
@@ -255,9 +275,9 @@ export default function DashboardScreen() {
   const buildAllocation = useCallback((groupByField: 'assettype' | 'schemetype' | 'amc_name') => {
     const allocationMap = new Map<string, number>();
     holdings.forEach(h => {
-      const key = (h[groupByField] as string) || 'Other';
+      const key = h[groupByField] || 'Other';
       const current = allocationMap.get(key) || 0;
-      allocationMap.set(key, current + parseNumber(h.currval));
+      allocationMap.set(key, current + parseNumber(h.cval));
     });
 
     const total = Array.from(allocationMap.values()).reduce((a, b) => a + b, 0);
@@ -350,27 +370,165 @@ export default function DashboardScreen() {
         </View>
       ) : (
         <>
+          {isGroupHead ? (
+            <Pressable
+              style={[styles.memberSelector, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+              onPress={() => setShowMemberPicker(true)}
+            >
+              <View style={styles.memberSelectorContent}>
+                <Feather name="users" size={18} color={theme.primary} />
+                <ThemedText style={[styles.memberSelectorText, { color: theme.text }]}>
+                  {selectedMemberId === 0 ? `${groupName} (Consolidated)` : selectedMemberName}
+                </ThemedText>
+              </View>
+              <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+            </Pressable>
+          ) : null}
+
           <View style={[styles.heroCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <ThemedText style={[styles.heroLabel, { color: theme.textSecondary }]}>
-              Total Portfolio Value
+              Current Market Value
             </ThemedText>
             <ThemedText style={[styles.heroValue, { color: theme.text }]}>
               {formatCurrency(totalValue)}
             </ThemedText>
-            <View style={styles.changeRow}>
-              <Feather 
-                name={isCagrPositive ? "trending-up" : "trending-down"} 
-                size={16} 
-                color={isCagrPositive ? theme.success : theme.danger} 
-              />
-              <ThemedText style={[styles.changeText, { color: isCagrPositive ? theme.success : theme.danger }]}>
-                {formatCurrency(totalInvested)} ({isCagrPositive ? '+' : ''}{portfolioCagr})
-              </ThemedText>
-              <ThemedText style={[styles.changeLabel, { color: theme.textSecondary }]}>
-                Invested Cost
-              </ThemedText>
+            
+            <View style={styles.heroStatsRow}>
+              <View style={styles.heroStatItem}>
+                <ThemedText style={[styles.heroStatLabel, { color: theme.textSecondary }]}>
+                  Net Gain
+                </ThemedText>
+                <ThemedText style={[styles.heroStatValue, { color: isPositive ? theme.success : theme.danger }]}>
+                  {formatCurrency(totalGain)}
+                </ThemedText>
+              </View>
+              <View style={styles.heroStatItem}>
+                <ThemedText style={[styles.heroStatLabel, { color: theme.textSecondary }]}>
+                  WT Avg Days
+                </ThemedText>
+                <ThemedText style={[styles.heroStatValue, { color: theme.text }]}>
+                  {wtAvgDays}
+                </ThemedText>
+              </View>
+              <View style={styles.heroStatItem}>
+                <ThemedText style={[styles.heroStatLabel, { color: theme.textSecondary }]}>
+                  Abs. Return
+                </ThemedText>
+                <ThemedText style={[styles.heroStatValue, { color: isPositive ? theme.success : theme.danger }]}>
+                  {formatPercent(absoluteReturn)}
+                </ThemedText>
+              </View>
+            </View>
+
+            <View style={[styles.heroDivider, { backgroundColor: theme.border }]} />
+
+            <View style={styles.heroStatsRow}>
+              <View style={styles.heroStatItem}>
+                <ThemedText style={[styles.heroStatLabel, { color: theme.textSecondary }]}>
+                  Portfolio XIRR
+                </ThemedText>
+                <ThemedText style={[styles.heroStatValue, { color: isCagrPositive ? theme.success : theme.danger }]}>
+                  {portfolioXirr}
+                </ThemedText>
+              </View>
+              <View style={styles.heroStatItem}>
+                <ThemedText style={[styles.heroStatLabel, { color: theme.textSecondary }]}>
+                  Net Investment
+                </ThemedText>
+                <ThemedText style={[styles.heroStatValue, { color: theme.text }]}>
+                  {formatCurrency(netInvestment)}
+                </ThemedText>
+              </View>
+            </View>
+
+            <View style={[styles.investmentBreakdown, { backgroundColor: theme.backgroundSecondary }]}>
+              <View style={styles.breakdownRow}>
+                <ThemedText style={[styles.breakdownLabel, { color: theme.textSecondary }]}>
+                  Total Purchase
+                </ThemedText>
+                <ThemedText style={[styles.breakdownValue, { color: theme.text }]}>
+                  {formatCurrency(totalPurchase)}
+                </ThemedText>
+              </View>
+              <View style={styles.breakdownRow}>
+                <ThemedText style={[styles.breakdownLabel, { color: theme.textSecondary }]}>
+                  Total Redemption
+                </ThemedText>
+                <ThemedText style={[styles.breakdownValue, { color: theme.danger }]}>
+                  -{formatCurrency(totalRedemption)}
+                </ThemedText>
+              </View>
             </View>
           </View>
+
+          <Modal
+            visible={showMemberPicker}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setShowMemberPicker(false)}
+          >
+            <Pressable 
+              style={styles.modalOverlay}
+              onPress={() => setShowMemberPicker(false)}
+            >
+              <View style={[styles.pickerContainer, { backgroundColor: theme.cardBackground }]}>
+                <ThemedText style={[styles.pickerTitle, { color: theme.text }]}>
+                  Select Member
+                </ThemedText>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.pickerOption,
+                    { backgroundColor: pressed ? theme.backgroundSecondary : 'transparent' },
+                    selectedMemberId === 0 && { backgroundColor: theme.backgroundSecondary },
+                  ]}
+                  onPress={() => {
+                    setSelectedMemberId(0);
+                    setShowMemberPicker(false);
+                  }}
+                >
+                  <View style={styles.memberOptionContent}>
+                    <Feather name="users" size={16} color={theme.primary} />
+                    <ThemedText style={[
+                      styles.pickerOptionText, 
+                      { color: selectedMemberId === 0 ? theme.primary : theme.text, marginLeft: 8 }
+                    ]}>
+                      {groupName} (Consolidated)
+                    </ThemedText>
+                  </View>
+                  {selectedMemberId === 0 ? (
+                    <Feather name="check" size={18} color={theme.primary} />
+                  ) : null}
+                </Pressable>
+                {members.map((member) => (
+                  <Pressable
+                    key={member.invid}
+                    style={({ pressed }) => [
+                      styles.pickerOption,
+                      { backgroundColor: pressed ? theme.backgroundSecondary : 'transparent' },
+                      selectedMemberId === member.invid && { backgroundColor: theme.backgroundSecondary },
+                    ]}
+                    onPress={() => {
+                      setSelectedMemberId(member.invid);
+                      setShowMemberPicker(false);
+                    }}
+                  >
+                    <View style={styles.memberOptionContent}>
+                      <Feather name="user" size={16} color={theme.textSecondary} />
+                      <ThemedText style={[
+                        styles.pickerOptionText, 
+                        { color: selectedMemberId === member.invid ? theme.primary : theme.text, marginLeft: 8 }
+                      ]}>
+                        {member.invname}
+                      </ThemedText>
+                    </View>
+                    {selectedMemberId === member.invid ? (
+                      <Feather name="check" size={18} color={theme.primary} />
+                    ) : null}
+                  </Pressable>
+                ))}
+              </View>
+            </Pressable>
+          </Modal>
 
           <View style={[styles.chartCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <Pressable 
@@ -628,5 +786,70 @@ const styles = StyleSheet.create({
   },
   pickerOptionText: {
     ...Typography.body,
+  },
+  pickerTitle: {
+    ...Typography.h4,
+    padding: Spacing.lg,
+    paddingBottom: Spacing.sm,
+  },
+  memberSelector: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+  },
+  memberSelectorContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  memberSelectorText: {
+    ...Typography.body,
+    fontWeight: "600",
+  },
+  memberOptionContent: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  heroStatsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: Spacing.sm,
+  },
+  heroStatItem: {
+    flex: 1,
+    alignItems: "center",
+  },
+  heroStatLabel: {
+    ...Typography.caption,
+    marginBottom: Spacing.xs,
+  },
+  heroStatValue: {
+    ...Typography.body,
+    fontWeight: "700",
+  },
+  heroDivider: {
+    height: 1,
+    marginVertical: Spacing.md,
+  },
+  investmentBreakdown: {
+    marginTop: Spacing.md,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.xs,
+    gap: Spacing.sm,
+  },
+  breakdownRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  breakdownLabel: {
+    ...Typography.small,
+  },
+  breakdownValue: {
+    ...Typography.body,
+    fontWeight: "600",
   },
 });
