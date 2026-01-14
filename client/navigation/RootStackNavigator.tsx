@@ -14,12 +14,15 @@ export type RootStackParamList = {
   ClientDetailsLanding: {
     hasPortfolio: boolean;
     clientData?: {
+      invid?: number;
       invname?: string;
       invpan?: string;
       invemail?: string;
       invmobile?: string;
       invdob?: string;
       kycstat?: string;
+      usr?: string;
+      pwd?: string;
     };
   };
   MainTabs: undefined;
@@ -58,12 +61,15 @@ export default function RootStackNavigator() {
           initialParams={{ 
             hasPortfolio, 
             clientData: user ? {
+              invid: user.invid,
               invname: user.invname,
               invpan: user.invpan,
               invemail: user.invemail,
               invmobile: user.invmobile,
               invdob: user.invdob,
               kycstat: user.kycstat,
+              usr: user.usr,
+              pwd: user.pwd,
             } : undefined
           }}
         />

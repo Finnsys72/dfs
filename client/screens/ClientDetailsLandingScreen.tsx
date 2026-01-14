@@ -51,7 +51,7 @@ const maskPAN = (pan?: string) => {
 
 export default function ClientDetailsLandingScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
-  const { user, hasPortfolio, setHasPortfolio } = useAuth();
+  const { user, hasPortfolio, setHasPortfolio, completeProfileSetup } = useAuth();
   const clientData = route.params?.clientData || user;
   const portfolioStatus = route.params?.hasPortfolio ?? hasPortfolio;
 
@@ -107,36 +107,20 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
       apiUrl.searchParams.set("usr", usr);
       apiUrl.searchParams.set("pwd", pwd);
       
+      console.log("Fetching portfolio with:", { usr, pwd });
+      
       const portfolioResponse = await fetch(apiUrl.toString());
       const portfolioData = await portfolioResponse.json();
       
-      const userHasPortfolio = portfolioData.success && portfolioData.holdings && portfolioData.holdings.length > 0;
-      setHasPortfolio(userHasPortfolio);
+      console.log("Portfolio response:", portfolioData);
       
-      if (userHasPortfolio) {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: "MainTabs" }],
-        });
-      } else {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: "NoAUMDashboard" }],
-        });
-      }
+      const userHasPortfolio = portfolioData.success && portfolioData.holdings && portfolioData.holdings.length > 0;
+      await setHasPortfolio(userHasPortfolio);
+      completeProfileSetup();
     } catch (error) {
       console.error("Failed to process:", error);
-      if (portfolioStatus) {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: "MainTabs" }],
-        });
-      } else {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: "NoAUMDashboard" }],
-        });
-      }
+      await setHasPortfolio(portfolioStatus);
+      completeProfileSetup();
     } finally {
       setIsSubmitting(false);
     }
