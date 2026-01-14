@@ -583,7 +583,7 @@ export default function DashboardScreen() {
                       styles.pickerOptionText, 
                       { color: selectedMemberId === null ? theme.primary : theme.text, marginLeft: 8 }
                     ]}>
-                      {user?.invname || "My Portfolio"}
+                      {user?.invname || "My Portfolio"} (GH)
                     </ThemedText>
                   </View>
                   {selectedMemberId === null ? (

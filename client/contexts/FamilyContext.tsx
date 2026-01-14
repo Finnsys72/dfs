@@ -63,7 +63,7 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
   const selectedMemberName = (() => {
     // null = group head's own portfolio (self)
     if (selectedMemberId === null) {
-      return user?.invname || "My Portfolio";
+      return `${user?.invname || "My Portfolio"} (GH)`;
     }
     // 0 = consolidated group view
     if (selectedMemberId === 0 || selectedMemberId === "0") {
