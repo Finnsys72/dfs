@@ -4,18 +4,17 @@
 A professional financial advisory mobile application built with Expo/React Native for comprehensive portfolio management and transaction capabilities.
 
 ## Project Status
-- **Current Phase**: Authentication & API Integration
-- **Last Updated**: January 12, 2026
+- **Current Phase**: Dashboard Enhancement & Family Portfolio
+- **Last Updated**: January 14, 2026
 - **Compliance**: AMFI Registered Mutual Fund Distributor
 
 ## Recent Changes
-- Implemented dual authentication (Mobile OTP + Username/Password)
-- Created AuthContext for persistent user session storage
-- Added portfolio API endpoints (P&L, folio-wise breakdown)
-- Added cart management API endpoints (get/add/delete/checkout)
-- Implemented 6-tab navigation structure
-- Created Order Status screen under Reports & MIS
-- Added NSE Authorization WebView for transaction authorization
+- **Family/Group Portfolio Feature**: Added ability to view portfolios for individual family members or consolidated group view
+- Created FamilyContext for managing family member data and selection
+- Updated portfolio API to use `svc=portfolio&rep=f` for detailed transaction data
+- Dashboard redesign with new hero section showing: Current Market Value, Net Gain, WT Avg Days, Absolute Return, XIRR, Net Investment breakdown
+- Added member dropdown selector for Group Heads to switch between consolidated and individual views
+- Backend calculations: Net Investment, Net Gain, Absolute Return, Weighted Average Days
 
 ## Authentication System
 
@@ -98,8 +97,15 @@ RootStackNavigator
 - `POST /api/auth/verify-otp` - Verify OTP and login
 - `POST /api/auth/login` - Username/password login
 
+### Family/Group
+- `GET /api/family?usr=&pwd=` - Fetch family group members
+  - Returns: groupId, groupName, members[], isGroupHead
+  - If isGroupHead=true, user can view consolidated or individual member portfolios
+
 ### Portfolio
-- `GET /api/portfolio?usr=&pwd=` - Fetch P&L holdings data
+- `GET /api/portfolio?usr=&pwd=&invid=` - Fetch portfolio data with detailed transaction info
+  - invid=0 or omitted: Consolidated group data (for group heads)
+  - invid=<member_id>: Individual member's portfolio
 - `GET /api/portfolio/folio?usr=&pwd=` - Fetch folio-wise breakdown
 
 ### Cart Management
