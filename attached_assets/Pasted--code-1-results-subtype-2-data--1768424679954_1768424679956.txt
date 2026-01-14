@@ -1,0 +1,226 @@
+{
+    "code": 1,
+    "results": [
+        {
+            "subtype": 2,
+            "data": [
+                {
+                    "folio": "1000502248",
+                    "subdata": [
+                        {
+                            "folio": "1000502248",
+                            "actualfolio": "CM_1000502248",
+                            "assettype": "Equity",
+                            "schemetype": "Multicap Fund",
+                            "invname": "Aadvik Jain",
+                            "schemename": "WhiteOak Capital Multi Cap Fund - Reg - Gr",
+                            "schemeid": "53305",
+                            "amc_id": "59",
+                            "sip": "false",
+                            "stp": "false",
+                            "swp": "false",
+                            "pur": "82,495.91",
+                            "sin": "0.00",
+                            "days": "291",
+                            "red": "0.00",
+                            "sout": "0.00",
+                            "divr": "0.00",
+                            "dtpi": "0.00",
+                            "divp": "0.00",
+                            "dtpo": "0.00",
+                            "cval": "88,856.86",
+                            "abs": "7.71%"
+                        }
+                    ],
+                    "totinvest": "82,495.91",
+                    "totdivr": "0.00",
+                    "totdtpi": "0.00",
+                    "totred": "0.00",
+                    "totdivp": "0.00",
+                    "totdtpo": "0.00",
+                    "totcval": "88,856.86"
+                },
+                {
+                    "folio": "1001115811",
+                    "subdata": [
+                        {
+                            "folio": "1001115811",
+                            "actualfolio": "CM_1001115811",
+                            "assettype": "Equity",
+                            "schemetype": "Large & Mid Cap Fund",
+                            "invname": "Aadvik Jain",
+                            "schemename": "Mahindra Manulife Large & Midcap Fund - Reg - Gr",
+                            "schemeid": "49226",
+                            "amc_id": "58",
+                            "sip": "false",
+                            "stp": "false",
+                            "swp": "false",
+                            "pur": "68,996.55",
+                            "sin": "0.00",
+                            "days": "394",
+                            "red": "0.00",
+                            "sout": "0.00",
+                            "divr": "0.00",
+                            "dtpi": "0.00",
+                            "divp": "0.00",
+                            "dtpo": "0.00",
+                            "cval": "71,836.22",
+                            "abs": "4.12%"
+                        }
+                    ],
+                    "totinvest": "68,996.55",
+                    "totdivr": "0.00",
+                    "totdtpi": "0.00",
+                    "totred": "0.00",
+                    "totdivp": "0.00",
+                    "totdtpo": "0.00",
+                    "totcval": "71,836.22"
+                },
+                {
+                    "folio": "1001115814",
+                    "subdata": [
+                        {
+                            "folio": "1001115814",
+                            "actualfolio": "CM_1001115814",
+                            "assettype": "Equity",
+                            "schemetype": "Midcap Fund",
+                            "invname": "Aadvik Jain",
+                            "schemename": "Mahindra Manulife Mid Cap Fund - Reg - Gr",
+                            "schemeid": "46986",
+                            "amc_id": "58",
+                            "sip": "false",
+                            "stp": "false",
+                            "swp": "false",
+                            "pur": "34,498.31",
+                            "sin": "0.00",
+                            "days": "393",
+                            "red": "0.00",
+                            "sout": "0.00",
+                            "divr": "0.00",
+                            "dtpi": "0.00",
+                            "divp": "0.00",
+                            "dtpo": "0.00",
+                            "cval": "36,359.48",
+                            "abs": "5.39%"
+                        }
+                    ],
+                    "totinvest": "34,498.31",
+                    "totdivr": "0.00",
+                    "totdtpi": "0.00",
+                    "totred": "0.00",
+                    "totdivp": "0.00",
+                    "totdtpo": "0.00",
+                    "totcval": "36,359.48"
+                },
+                {
+                    "folio": "10165820/19",
+                    "subdata": [
+                        {
+                            "folio": "10165820/19",
+                            "actualfolio": "CM_10165820/19",
+                            "assettype": "Equity",
+                            "schemetype": "Large & Mid Cap Fund",
+                            "invname": "Aadvik Jain",
+                            "schemename": "Helios Large & Mid Cap Fund - Reg - Gr",
+                            "schemeid": "55274",
+                            "amc_id": "65",
+                            "sip": "false",
+                            "stp": "false",
+                            "swp": "false",
+                            "pur": "14,999.25",
+                            "sin": "0.00",
+                            "days": "39",
+                            "red": "0.00",
+                            "sout": "0.00",
+                            "divr": "0.00",
+                            "dtpi": "0.00",
+                            "divp": "0.00",
+                            "dtpo": "0.00",
+                            "cval": "14,704.97",
+                            "abs": "-1.96%"
+                        }
+                    ],
+                    "totinvest": "14,999.25",
+                    "totdivr": "0.00",
+                    "totdtpi": "0.00",
+                    "totred": "0.00",
+                    "totdivp": "0.00",
+                    "totdtpo": "0.00",
+                    "totcval": "14,704.97"
+                },
+                {
+                    "folio": "91021144055",
+                    "subdata": [
+                        {
+                            "folio": "91021144055",
+                            "actualfolio": "KR_91021144055",
+                            "assettype": "Equity",
+                            "schemetype": "Smallcap Fund",
+                            "invname": "Aadvik Jain",
+                            "schemename": "EDELWEISS SMALL CAP FUND  - Reg - Gr",
+                            "schemeid": "48204",
+                            "amc_id": "40",
+                            "sip": "false",
+                            "stp": "false",
+                            "swp": "false",
+                            "pur": "34,498.31",
+                            "sin": "0.00",
+                            "days": "394",
+                            "red": "0.00",
+                            "sout": "0.00",
+                            "divr": "0.00",
+                            "dtpi": "0.00",
+                            "divp": "0.00",
+                            "dtpo": "0.00",
+                            "cval": "35,198.96",
+                            "abs": "2.03%"
+                        }
+                    ],
+                    "totinvest": "34,498.31",
+                    "totdivr": "0.00",
+                    "totdtpi": "0.00",
+                    "totred": "0.00",
+                    "totdivp": "0.00",
+                    "totdtpo": "0.00",
+                    "totcval": "35,198.96"
+                },
+                {
+                    "folio": "9108061996",
+                    "subdata": [
+                        {
+                            "folio": "9108061996",
+                            "actualfolio": "KR_9108061996",
+                            "assettype": "Equity",
+                            "schemetype": "Flexi-cap Fund",
+                            "invname": "Aadvik Jain",
+                            "schemename": "BOI Flexi Cap Fund - Reg- Gr",
+                            "schemeid": "49890",
+                            "amc_id": "41",
+                            "sip": "false",
+                            "stp": "false",
+                            "swp": "false",
+                            "pur": "94,495.31",
+                            "sin": "0.00",
+                            "days": "315",
+                            "red": "0.00",
+                            "sout": "0.00",
+                            "divr": "0.00",
+                            "dtpi": "0.00",
+                            "divp": "0.00",
+                            "dtpo": "0.00",
+                            "cval": "96,747.30",
+                            "abs": "2.38%"
+                        }
+                    ],
+                    "totinvest": "94,495.31",
+                    "totdivr": "0.00",
+                    "totdtpi": "0.00",
+                    "totred": "0.00",
+                    "totdivp": "0.00",
+                    "totdtpo": "0.00",
+                    "totcval": "96,747.30"
+                }
+            ]
+        }
+    ]
+}

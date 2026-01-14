@@ -11,15 +11,51 @@ import { useFamily } from "@/contexts/FamilyContext";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 import { getApiUrl } from "@/lib/query-client";
 
-type LedgerEntry = {
-  date?: string;
-  schemename?: string;
-  amc_name?: string;
+type Scheme = {
   folio?: string;
-  trxntype?: string;
-  amount?: string;
-  units?: string;
-  nav?: string;
+  actualfolio?: string;
+  assettype?: string;
+  schemetype?: string;
+  invname?: string;
+  schemename?: string;
+  schemeid?: string;
+  amc_id?: string;
+  sip?: string;
+  stp?: string;
+  swp?: string;
+  pur?: string;
+  sin?: string;
+  days?: string;
+  red?: string;
+  sout?: string;
+  divr?: string;
+  divp?: string;
+  cval?: string;
+  abs?: string;
+};
+
+type FolioData = {
+  folio: string;
+  totinvest: string;
+  totcval: string;
+  totdivr: string;
+  totred: string;
+  totdivp: string;
+  totdtpi: string;
+  totdtpo: string;
+  schemes: Scheme[];
+};
+
+type LedgerResponse = {
+  success: boolean;
+  folios: FolioData[];
+  summary: {
+    totalInvested: number;
+    totalCurrentValue: number;
+    totalDividendReinvested: number;
+    totalRedemption: number;
+    folioCount: number;
+  };
 };
 
 function parseNumber(value: string | number | undefined): number {
@@ -35,9 +71,9 @@ function formatCurrency(value: number): string {
   const absValue = Math.abs(value);
   
   if (absValue >= 10000000) {
-    return `${prefix}₹${(absValue / 10000000).toFixed(2)} Cr`;
+    return `${prefix}₹${(absValue / 10000000).toFixed(3)} Cr`;
   } else if (absValue >= 100000) {
-    return `${prefix}₹${(absValue / 100000).toFixed(2)} L`;
+    return `${prefix}₹${(absValue / 100000).toFixed(3)} L`;
   } else if (absValue >= 1000) {
     return `${prefix}₹${(absValue / 1000).toFixed(2)} K`;
   }
@@ -51,7 +87,7 @@ export default function InvestmentLedgerScreen() {
   const { user } = useAuth();
   const { selectedMemberId, groupId } = useFamily();
 
-  const { data, isLoading, isError } = useQuery<{ ledger: LedgerEntry[], totalInvested: number }>({
+  const { data, isLoading, isError } = useQuery<LedgerResponse>({
     queryKey: ['/api/ledger', user?.usr, selectedMemberId, groupId],
     queryFn: async () => {
       if (!user?.usr || !user?.pwd) {
@@ -79,8 +115,8 @@ export default function InvestmentLedgerScreen() {
     enabled: !!user?.usr && !!user?.pwd,
   });
 
-  const ledger = data?.ledger || [];
-  const totalInvested = data?.totalInvested || 0;
+  const folios = data?.folios || [];
+  const summary = data?.summary;
 
   return (
     <ScrollView
@@ -95,11 +131,29 @@ export default function InvestmentLedgerScreen() {
     >
       <View style={[styles.summaryCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
         <ThemedText style={[styles.summaryLabel, { color: theme.textSecondary }]}>
-          Total Cost
+          Total Cost (Invested)
         </ThemedText>
         <ThemedText style={[styles.summaryValue, { color: theme.text }]}>
-          {formatCurrency(totalInvested)}
+          {formatCurrency(summary?.totalInvested || 0)}
         </ThemedText>
+        <View style={styles.summaryRow}>
+          <View style={styles.summaryItem}>
+            <ThemedText style={[styles.summaryItemLabel, { color: theme.textSecondary }]}>
+              Current Value
+            </ThemedText>
+            <ThemedText style={[styles.summaryItemValue, { color: theme.success }]}>
+              {formatCurrency(summary?.totalCurrentValue || 0)}
+            </ThemedText>
+          </View>
+          <View style={styles.summaryItem}>
+            <ThemedText style={[styles.summaryItemLabel, { color: theme.textSecondary }]}>
+              Folios
+            </ThemedText>
+            <ThemedText style={[styles.summaryItemValue, { color: theme.text }]}>
+              {summary?.folioCount || 0}
+            </ThemedText>
+          </View>
+        </View>
       </View>
 
       {isLoading ? (
@@ -116,89 +170,131 @@ export default function InvestmentLedgerScreen() {
             Unable to load investment ledger
           </ThemedText>
         </View>
-      ) : ledger.length === 0 ? (
+      ) : folios.length === 0 ? (
         <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
           <Feather name="file-text" size={48} color={theme.textTertiary} />
           <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
-            No transactions found
+            No investments found
           </ThemedText>
           <ThemedText style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-            Your investment transactions will appear here.
+            Your investment details will appear here.
           </ThemedText>
         </View>
       ) : (
-        ledger.map((entry, index) => {
-          const amount = parseNumber(entry.amount);
-          const isPurchase = entry.trxntype?.toLowerCase().includes('pur') || 
-                            entry.trxntype?.toLowerCase().includes('sip') ||
-                            amount > 0;
-          
-          return (
-            <View
-              key={`${entry.folio}-${entry.date}-${index}`}
-              style={[styles.ledgerCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
-            >
-              <View style={styles.ledgerHeader}>
-                <ThemedText style={[styles.schemeName, { color: theme.text }]} numberOfLines={2}>
-                  {entry.schemename}
-                </ThemedText>
-                <View style={[
-                  styles.typeBadge, 
-                  { backgroundColor: isPurchase ? theme.success + '20' : theme.danger + '20' }
-                ]}>
-                  <ThemedText style={[
-                    styles.typeBadgeText, 
-                    { color: isPurchase ? theme.success : theme.danger }
-                  ]}>
-                    {entry.trxntype || (isPurchase ? 'Purchase' : 'Redemption')}
-                  </ThemedText>
-                </View>
-              </View>
-              
-              <ThemedText style={[styles.amcName, { color: theme.textSecondary }]}>
-                {entry.amc_name}
-              </ThemedText>
-              
-              <View style={styles.ledgerRow}>
-                <ThemedText style={[styles.ledgerLabel, { color: theme.textSecondary }]}>
-                  {entry.date}
-                </ThemedText>
-                <ThemedText style={[styles.ledgerLabel, { color: theme.textSecondary }]}>
-                  Folio: {entry.folio}
+        folios.map((folio, folioIndex) => (
+          <View
+            key={`folio-${folio.folio}-${folioIndex}`}
+            style={[styles.folioCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+          >
+            <View style={styles.folioHeader}>
+              <View style={styles.folioTitleRow}>
+                <Feather name="folder" size={18} color={theme.primary} />
+                <ThemedText style={[styles.folioNumber, { color: theme.primary }]}>
+                  Folio: {folio.folio}
                 </ThemedText>
               </View>
-              
-              <View style={[styles.divider, { backgroundColor: theme.border }]} />
-              
-              <View style={styles.metricsRow}>
-                <View style={styles.metricItem}>
-                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    Amount
-                  </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: isPurchase ? theme.success : theme.danger }]}>
-                    {isPurchase ? '+' : ''}{formatCurrency(amount)}
-                  </ThemedText>
-                </View>
-                <View style={styles.metricItem}>
-                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    Units
-                  </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                    {entry.units || '-'}
-                  </ThemedText>
-                </View>
-                <View style={styles.metricItem}>
-                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    NAV
-                  </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                    {entry.nav || '-'}
-                  </ThemedText>
-                </View>
+              <View style={styles.folioTotals}>
+                <ThemedText style={[styles.folioTotalLabel, { color: theme.textSecondary }]}>
+                  Invested: {formatCurrency(parseNumber(folio.totinvest))}
+                </ThemedText>
+                <ThemedText style={[styles.folioTotalLabel, { color: theme.success }]}>
+                  Value: {formatCurrency(parseNumber(folio.totcval))}
+                </ThemedText>
               </View>
             </View>
-          );
-        })
+            
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
+            
+            {folio.schemes.map((scheme, schemeIndex) => {
+              const purVal = parseNumber(scheme.pur);
+              const cvalVal = parseNumber(scheme.cval);
+              const gain = cvalVal - purVal;
+              const isPositive = gain >= 0;
+              
+              return (
+                <View
+                  key={`scheme-${scheme.schemeid}-${schemeIndex}`}
+                  style={[
+                    styles.schemeItem,
+                    schemeIndex < folio.schemes.length - 1 && styles.schemeItemBorder,
+                    { borderBottomColor: theme.border }
+                  ]}
+                >
+                  <View style={styles.schemeHeader}>
+                    <ThemedText style={[styles.schemeName, { color: theme.text }]} numberOfLines={2}>
+                      {scheme.schemename}
+                    </ThemedText>
+                    <View style={[styles.assetBadge, { backgroundColor: theme.backgroundSecondary }]}>
+                      <ThemedText style={[styles.assetBadgeText, { color: theme.textSecondary }]}>
+                        {scheme.assettype}
+                      </ThemedText>
+                    </View>
+                  </View>
+                  
+                  <ThemedText style={[styles.schemeType, { color: theme.textSecondary }]}>
+                    {scheme.schemetype}
+                  </ThemedText>
+                  
+                  <View style={styles.schemeMetrics}>
+                    <View style={styles.metricItem}>
+                      <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                        Purchase
+                      </ThemedText>
+                      <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                        {formatCurrency(purVal)}
+                      </ThemedText>
+                    </View>
+                    <View style={styles.metricItem}>
+                      <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                        Current
+                      </ThemedText>
+                      <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                        {formatCurrency(cvalVal)}
+                      </ThemedText>
+                    </View>
+                    <View style={styles.metricItem}>
+                      <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                        Gain/Loss
+                      </ThemedText>
+                      <ThemedText style={[styles.metricValue, { color: isPositive ? theme.success : theme.danger }]}>
+                        {isPositive ? '+' : ''}{formatCurrency(gain)}
+                      </ThemedText>
+                    </View>
+                    <View style={styles.metricItem}>
+                      <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                        Abs %
+                      </ThemedText>
+                      <ThemedText style={[styles.metricValue, { color: isPositive ? theme.success : theme.danger }]}>
+                        {scheme.abs || '-'}
+                      </ThemedText>
+                    </View>
+                  </View>
+                  
+                  <View style={styles.schemeFlags}>
+                    <ThemedText style={[styles.flagText, { color: theme.textSecondary }]}>
+                      Days: {scheme.days || '-'}
+                    </ThemedText>
+                    {scheme.sip === 'true' ? (
+                      <View style={[styles.flagBadge, { backgroundColor: theme.primary + '20' }]}>
+                        <ThemedText style={[styles.flagBadgeText, { color: theme.primary }]}>SIP</ThemedText>
+                      </View>
+                    ) : null}
+                    {scheme.swp === 'true' ? (
+                      <View style={[styles.flagBadge, { backgroundColor: theme.accent + '20' }]}>
+                        <ThemedText style={[styles.flagBadgeText, { color: theme.accent }]}>SWP</ThemedText>
+                      </View>
+                    ) : null}
+                    {scheme.stp === 'true' ? (
+                      <View style={[styles.flagBadge, { backgroundColor: theme.textSecondary + '20' }]}>
+                        <ThemedText style={[styles.flagBadgeText, { color: theme.textSecondary }]}>STP</ThemedText>
+                      </View>
+                    ) : null}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        ))
       )}
     </ScrollView>
   );
@@ -227,14 +323,34 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
     borderWidth: 2,
     alignItems: "center",
+    gap: Spacing.md,
   },
   summaryLabel: {
     ...Typography.small,
-    marginBottom: Spacing.xs,
   },
   summaryValue: {
     ...Typography.hero,
     fontWeight: "700",
+  },
+  summaryRow: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    width: "100%",
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(0,0,0,0.05)",
+  },
+  summaryItem: {
+    alignItems: "center",
+  },
+  summaryItemLabel: {
+    ...Typography.caption,
+    marginBottom: Spacing.xs,
+  },
+  summaryItemValue: {
+    ...Typography.h4,
+    fontWeight: "600",
   },
   emptyState: {
     padding: Spacing["3xl"],
@@ -251,13 +367,42 @@ const styles = StyleSheet.create({
     ...Typography.body,
     textAlign: "center",
   },
-  ledgerCard: {
+  folioCard: {
     padding: Spacing.lg,
     borderRadius: BorderRadius.sm,
     borderWidth: 2,
+  },
+  folioHeader: {
     gap: Spacing.sm,
   },
-  ledgerHeader: {
+  folioTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  folioNumber: {
+    ...Typography.h4,
+    fontWeight: "700",
+  },
+  folioTotals: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  folioTotalLabel: {
+    ...Typography.small,
+  },
+  divider: {
+    height: 1,
+    marginVertical: Spacing.md,
+  },
+  schemeItem: {
+    paddingVertical: Spacing.md,
+    gap: Spacing.sm,
+  },
+  schemeItemBorder: {
+    borderBottomWidth: 1,
+  },
+  schemeHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
@@ -268,33 +413,22 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     flex: 1,
   },
-  typeBadge: {
+  assetBadge: {
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs,
     borderRadius: BorderRadius.xs,
   },
-  typeBadgeText: {
-    ...Typography.small,
-    fontWeight: "600",
+  assetBadgeText: {
+    ...Typography.caption,
+    fontWeight: "500",
   },
-  amcName: {
+  schemeType: {
     ...Typography.small,
   },
-  ledgerRow: {
+  schemeMetrics: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
-  },
-  ledgerLabel: {
-    ...Typography.small,
-  },
-  divider: {
-    height: 1,
-    marginVertical: Spacing.xs,
-  },
-  metricsRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
+    marginTop: Spacing.xs,
   },
   metricItem: {
     alignItems: "center",
@@ -302,10 +436,28 @@ const styles = StyleSheet.create({
   },
   metricLabel: {
     ...Typography.caption,
-    marginBottom: Spacing.xs,
+    marginBottom: 2,
   },
   metricValue: {
-    ...Typography.body,
+    ...Typography.small,
     fontWeight: "700",
+  },
+  schemeFlags: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    marginTop: Spacing.xs,
+  },
+  flagText: {
+    ...Typography.caption,
+  },
+  flagBadge: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.xs,
+  },
+  flagBadgeText: {
+    ...Typography.caption,
+    fontWeight: "600",
   },
 });

@@ -603,6 +603,103 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get investment ledger (svc=portfolio with rep=f)
+  // This API returns folio-wise data with nested subdata for schemes
+  app.get("/api/ledger", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=0`;
+      
+      // If invid is provided and not 0, get specific member's data
+      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      }
+      // If group_id is provided, get consolidated group data
+      else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      }
+      
+      console.log("Ledger API URL:", apiUrl);
+      
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      
+      console.log("Ledger API response code:", data.code);
+
+      const parseNum = (val: string | number | undefined): number => {
+        if (val === undefined || val === null) return 0;
+        if (typeof val === 'number') return val;
+        const cleaned = val.replace(/,/g, '').replace(/%/g, '').trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+
+      if (data.code === 1 && data.results) {
+        // Process the results - each item has folio with subdata containing schemes
+        const folios: any[] = [];
+        let grandTotalInvest = 0;
+        let grandTotalCval = 0;
+        let grandTotalDivr = 0;
+        let grandTotalRed = 0;
+
+        data.results.forEach((result: any) => {
+          if (result.data && Array.isArray(result.data)) {
+            result.data.forEach((folioItem: any) => {
+              const folioData = {
+                folio: folioItem.folio,
+                totinvest: folioItem.totinvest,
+                totcval: folioItem.totcval,
+                totdivr: folioItem.totdivr,
+                totred: folioItem.totred,
+                totdivp: folioItem.totdivp,
+                totdtpi: folioItem.totdtpi,
+                totdtpo: folioItem.totdtpo,
+                schemes: folioItem.subdata || [],
+              };
+              
+              folios.push(folioData);
+              grandTotalInvest += parseNum(folioItem.totinvest);
+              grandTotalCval += parseNum(folioItem.totcval);
+              grandTotalDivr += parseNum(folioItem.totdivr);
+              grandTotalRed += parseNum(folioItem.totred);
+            });
+          }
+        });
+
+        res.json({
+          success: true,
+          folios,
+          summary: {
+            totalInvested: grandTotalInvest,
+            totalCurrentValue: grandTotalCval,
+            totalDividendReinvested: grandTotalDivr,
+            totalRedemption: grandTotalRed,
+            folioCount: folios.length,
+          },
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: "Failed to fetch investment ledger",
+        });
+      }
+    } catch (error) {
+      console.error("Ledger fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch investment ledger",
+      });
+    }
+  });
+
   // Get cart items
   app.get("/api/cart", async (req, res) => {
     try {
