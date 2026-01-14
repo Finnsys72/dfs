@@ -173,6 +173,9 @@ type WealthChartProps = {
     date: string;
     dateTimestamp: number;
     cumulativeInvested: number;
+    amountAdded?: number;
+    amountWithdrawn?: number;
+    netChange?: number;
   }>;
   isLoading: boolean;
   startDate: Date;
@@ -181,8 +184,8 @@ type WealthChartProps = {
 
 function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate }: WealthChartProps) {
   const width = Dimensions.get('window').width - Spacing.lg * 4;
-  const height = 120;
-  const padding = { left: 40, right: 10, top: 10, bottom: 20 };
+  const height = 140;
+  const padding = { left: 10, right: 10, top: 10, bottom: 24 };
   const chartWidth = width - padding.left - padding.right;
   const chartHeight = height - padding.top - padding.bottom;
 
@@ -213,69 +216,85 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
     );
   }
 
-  const values = filteredData.map(d => d.cumulativeInvested);
-  const minVal = Math.min(...values) * 0.95;
-  const maxVal = Math.max(...values) * 1.05;
-  const range = maxVal - minVal || 1;
+  // Group data by month for cleaner bar chart
+  const monthlyData: Map<string, { added: number; withdrawn: number; cumulative: number; label: string }> = new Map();
+  
+  filteredData.forEach(d => {
+    const dateParts = d.date.split('-');
+    if (dateParts.length >= 3) {
+      const monthKey = `${dateParts[1]}-${dateParts[2]}`; // e.g. "Apr-2024"
+      const existing = monthlyData.get(monthKey) || { added: 0, withdrawn: 0, cumulative: 0, label: dateParts[1] };
+      existing.added += d.amountAdded || 0;
+      existing.withdrawn += d.amountWithdrawn || 0;
+      existing.cumulative = d.cumulativeInvested;
+      monthlyData.set(monthKey, existing);
+    }
+  });
 
-  const points = filteredData.map((d, i) => ({
-    x: padding.left + (i / Math.max(filteredData.length - 1, 1)) * chartWidth,
-    y: padding.top + chartHeight - ((d.cumulativeInvested - minVal) / range) * chartHeight,
-    date: d.date,
+  const monthlyArray = Array.from(monthlyData.entries()).map(([key, data]) => ({
+    key,
+    ...data,
+    netChange: data.added - data.withdrawn
   }));
 
-  const pathData = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
-
-  // Generate month labels
-  const monthLabels: string[] = [];
-  const labelPositions: number[] = [];
-  const step = Math.max(1, Math.floor(filteredData.length / 4));
-  for (let i = 0; i < filteredData.length; i += step) {
-    const dateParts = filteredData[i].date.split('-');
-    if (dateParts.length >= 2) {
-      monthLabels.push(dateParts[1]); // Month name
-      labelPositions.push(i);
-    }
+  if (monthlyArray.length === 0) {
+    return (
+      <View style={{ width, height, justifyContent: 'center', alignItems: 'center' }}>
+        <Text style={{ color: theme.textSecondary, fontSize: 12 }}>
+          No transactions in selected period
+        </Text>
+      </View>
+    );
   }
 
-  const isGrowth = values[values.length - 1] >= values[0];
+  const maxChange = Math.max(...monthlyArray.map(d => Math.abs(d.netChange)));
+  const barCount = monthlyArray.length;
+  const barGap = 4;
+  const maxBarWidth = 24;
+  const barWidth = Math.min(maxBarWidth, (chartWidth - barGap * (barCount - 1)) / barCount);
+  const totalBarsWidth = barWidth * barCount + barGap * (barCount - 1);
+  const startX = padding.left + (chartWidth - totalBarsWidth) / 2;
 
   return (
     <View>
       <Svg width={width} height={height}>
-        {[0, 0.5, 1].map((ratio, i) => (
-          <Line
-            key={i}
-            x1={padding.left}
-            y1={padding.top + (1 - ratio) * chartHeight}
-            x2={width - padding.right}
-            y2={padding.top + (1 - ratio) * chartHeight}
-            stroke={theme.border}
-            strokeWidth={1}
-            strokeDasharray="4,4"
-          />
-        ))}
-        <Path
-          d={pathData}
-          fill="none"
-          stroke={isGrowth ? theme.success : theme.danger}
-          strokeWidth={2}
+        {/* Baseline */}
+        <Line
+          x1={padding.left}
+          y1={padding.top + chartHeight}
+          x2={width - padding.right}
+          y2={padding.top + chartHeight}
+          stroke={theme.border}
+          strokeWidth={1}
         />
-        {points.length <= 20 ? points.map((p, i) => (
-          <Circle key={i} cx={p.x} cy={p.y} r={3} fill={isGrowth ? theme.success : theme.danger} />
-        )) : null}
-        {monthLabels.map((month, i) => (
-          <SvgText
-            key={i}
-            x={padding.left + (labelPositions[i] / Math.max(filteredData.length - 1, 1)) * chartWidth}
-            y={height - 4}
-            fontSize={10}
-            fill={theme.textSecondary}
-            textAnchor="middle"
-          >
-            {month}
-          </SvgText>
-        ))}
+        
+        {/* Bars */}
+        {monthlyArray.map((d, i) => {
+          const barHeight = maxChange > 0 ? (Math.abs(d.netChange) / maxChange) * (chartHeight - 10) : 0;
+          const x = startX + i * (barWidth + barGap);
+          const y = padding.top + chartHeight - barHeight;
+          const isPositive = d.netChange >= 0;
+          
+          return (
+            <G key={d.key}>
+              <Path
+                d={`M ${x} ${padding.top + chartHeight} L ${x} ${y + 4} Q ${x} ${y} ${x + 4} ${y} L ${x + barWidth - 4} ${y} Q ${x + barWidth} ${y} ${x + barWidth} ${y + 4} L ${x + barWidth} ${padding.top + chartHeight} Z`}
+                fill={isPositive ? theme.success : theme.danger}
+                opacity={0.85}
+              />
+              {/* Month label */}
+              <SvgText
+                x={x + barWidth / 2}
+                y={height - 6}
+                fontSize={8}
+                fill={theme.textSecondary}
+                textAnchor="middle"
+              >
+                {d.label}
+              </SvgText>
+            </G>
+          );
+        })}
       </Svg>
     </View>
   );
@@ -376,7 +395,7 @@ export default function DashboardScreen() {
 
   const [allocationType, setAllocationType] = useState<AllocationViewType>('subasset');
   const [showAllocationPicker, setShowAllocationPicker] = useState(false);
-  const [chartPeriod, setChartPeriod] = useState<ChartPeriodType>('ytd');
+  const [chartPeriod, setChartPeriod] = useState<ChartPeriodType>('all');
   const [showChartPeriodPicker, setShowChartPeriodPicker] = useState(false);
   
   const currentChartPeriodLabel = CHART_PERIOD_OPTIONS.find(o => o.value === chartPeriod)?.label || 'YTD';
@@ -388,6 +407,9 @@ export default function DashboardScreen() {
       date: string;
       dateTimestamp: number;
       cumulativeInvested: number;
+      amountAdded: number;
+      amountWithdrawn: number;
+      netChange: number;
     }>;
   };
 
