@@ -7,12 +7,14 @@ import { useTheme } from "@/hooks/useTheme";
 import DashboardScreen from "@/screens/DashboardScreen";
 import FolioDetailsScreen from "@/screens/FolioDetailsScreen";
 import SIPDetailsScreen from "@/screens/SIPDetailsScreen";
+import InvestmentLedgerScreen from "@/screens/InvestmentLedgerScreen";
 import { Spacing, BorderRadius } from "@/constants/theme";
 
 export type DashboardStackParamList = {
   Dashboard: undefined;
   FolioDetails: undefined;
   SIPDetails: undefined;
+  InvestmentLedger: undefined;
 };
 
 const Stack = createNativeStackNavigator<DashboardStackParamList>();
@@ -85,6 +87,13 @@ export default function DashboardStackNavigator() {
         component={SIPDetailsScreen}
         options={{
           headerTitle: "SIP Details",
+        }}
+      />
+      <Stack.Screen
+        name="InvestmentLedger"
+        component={InvestmentLedgerScreen}
+        options={{
+          headerTitle: "Investment Ledger",
         }}
       />
     </Stack.Navigator>
