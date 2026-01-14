@@ -283,6 +283,36 @@ export default function DashboardScreen() {
     staleTime: 60000,
   });
 
+  // Separate query for Invested (Net) using svc=portfolio&rep=f&retperc=0
+  const { data: ledgerData } = useQuery<{ summary?: { investedNet?: number } }>({
+    queryKey: ['/api/ledger', user?.usr, selectedMemberId, groupId, 'investedNet'],
+    queryFn: async () => {
+      if (!user?.usr || !user?.pwd) {
+        throw new Error("User credentials not available");
+      }
+      const baseUrl = getApiUrl();
+      const url = new URL("/api/ledger", baseUrl);
+      url.searchParams.set("usr", user.usr);
+      url.searchParams.set("pwd", user.pwd);
+      
+      if (selectedMemberId === 0 || selectedMemberId === "0") {
+        if (groupId) {
+          url.searchParams.set("group_id", String(groupId));
+        }
+      } else if (selectedMemberId !== null && selectedMemberId !== undefined) {
+        url.searchParams.set("invid", String(selectedMemberId));
+      }
+      
+      const response = await fetch(url.toString());
+      if (!response.ok) {
+        throw new Error("Failed to fetch ledger");
+      }
+      return response.json();
+    },
+    enabled: !!user?.usr && !!user?.pwd,
+    staleTime: 60000,
+  });
+
   const onRefresh = useCallback(() => {
     refetch();
   }, [refetch]);
@@ -354,7 +384,8 @@ export default function DashboardScreen() {
   const portfolioXirr = data?.xirr || "0%";
   
   // New summary fields from updated API
-  const investedNet = summary?.investedNet || 0;  // pur + divr - red - divp
+  // investedNet comes from /api/ledger (svc=portfolio&rep=f&retperc=0)
+  const investedNet = ledgerData?.summary?.investedNet || 0;  // pur + divr - red - divp
   const value = summary?.value || 0;
   const unrealisedGainLoss = summary?.unrealisedGainLoss || 0;
   const sipFoliosValue = summary?.sipFoliosValue || 0;
