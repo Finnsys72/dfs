@@ -27,7 +27,7 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const { phoneNumber } = route.params;
   const { login } = useAuth();
-  const [otp, setOtp] = useState(["", "", "", "", "", ""]);
+  const [otp, setOtp] = useState(["", "", "", ""]);
   const [resendTimer, setResendTimer] = useState(30);
   const [isLoading, setIsLoading] = useState(false);
   const [isResending, setIsResending] = useState(false);
@@ -45,7 +45,7 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
     newOtp[index] = value;
     setOtp(newOtp);
 
-    if (value && index < 5) {
+    if (value && index < 3) {
       inputRefs.current[index + 1]?.focus();
     }
   };
@@ -58,7 +58,7 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
 
   const handleVerifyOTP = async () => {
     const otpCode = otp.join("");
-    if (otpCode.length !== 6) return;
+    if (otpCode.length !== 4) return;
 
     setIsLoading(true);
     try {
@@ -108,7 +108,7 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
       
       if (data.success) {
         setResendTimer(30);
-        setOtp(["", "", "", "", "", ""]);
+        setOtp(["", "", "", ""]);
         Alert.alert("Success", "OTP sent successfully");
       } else {
         Alert.alert("Error", data.message || "Failed to resend OTP");
@@ -166,7 +166,7 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
           </ThemedText>
 
           <ThemedText style={[styles.subtitle, { color: "#848E9C" }]}>
-            A 6-digit code has been sent to {maskedPhone}. Please enter it within the next 30 minutes.
+            A 4-digit code has been sent to {maskedPhone}. Please enter it within the next 30 minutes.
           </ThemedText>
 
           <View style={styles.inputSection}>
@@ -174,20 +174,30 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
               Verification Code
             </ThemedText>
             <View style={styles.otpContainer}>
-              <View style={[styles.otpInputWrapper, { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5E5E5" }]}>
+              <View style={styles.otpBoxRow}>
                 {otp.map((digit, index) => (
-                  <TextInput
+                  <View
                     key={index}
-                    ref={(ref) => { inputRefs.current[index] = ref; }}
-                    style={[styles.otpInput, { color: "#1E2329" }]}
-                    value={digit}
-                    onChangeText={(value) => handleOtpChange(value.slice(-1), index)}
-                    onKeyPress={({ nativeEvent }) => handleKeyPress(nativeEvent.key, index)}
-                    keyboardType="number-pad"
-                    maxLength={1}
-                    editable={!isLoading}
-                    testID={`input-otp-${index}`}
-                  />
+                    style={[
+                      styles.otpBox,
+                      {
+                        borderColor: digit ? "#0A4D68" : "#C4C4C4",
+                        borderWidth: digit ? 2 : 1,
+                      },
+                    ]}
+                  >
+                    <TextInput
+                      ref={(ref) => { inputRefs.current[index] = ref; }}
+                      style={[styles.otpInput, { color: "#1E2329" }]}
+                      value={digit}
+                      onChangeText={(value) => handleOtpChange(value.slice(-1), index)}
+                      onKeyPress={({ nativeEvent }) => handleKeyPress(nativeEvent.key, index)}
+                      keyboardType="number-pad"
+                      maxLength={1}
+                      editable={!isLoading}
+                      testID={`input-otp-${index}`}
+                    />
+                  </View>
                 ))}
               </View>
               <View style={styles.codeSentBadge}>
@@ -301,19 +311,25 @@ const styles = StyleSheet.create({
   otpContainer: {
     gap: Spacing.sm,
   },
-  otpInputWrapper: {
+  otpBoxRow: {
     flexDirection: "row",
-    borderRadius: BorderRadius.xs,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    justifyContent: "space-between",
+    justifyContent: "center",
+    gap: Spacing.md,
+  },
+  otpBox: {
+    width: 56,
+    height: 56,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: "#FFFFFF",
+    justifyContent: "center",
+    alignItems: "center",
   },
   otpInput: {
     fontSize: 24,
     fontWeight: "600",
-    width: 32,
+    width: "100%",
     textAlign: "center",
-    height: 40,
+    height: "100%",
   },
   codeSentBadge: {
     flexDirection: "row",
