@@ -2,6 +2,7 @@ import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Dimens
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -217,6 +218,7 @@ export default function DashboardScreen() {
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const { user } = useAuth();
+  const navigation = useNavigation<any>();
   const { 
     isGroupHead, 
     members, 
@@ -269,7 +271,7 @@ export default function DashboardScreen() {
     refetch();
   }, [refetch]);
 
-  const [allocationType, setAllocationType] = useState<AllocationViewType>('asset');
+  const [allocationType, setAllocationType] = useState<AllocationViewType>('subasset');
   const [showAllocationPicker, setShowAllocationPicker] = useState(false);
 
   const holdings = data?.holdings || [];
@@ -422,14 +424,20 @@ export default function DashboardScreen() {
                   {formatCurrency(cost)}
                 </ThemedText>
               </View>
-              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
-                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                  Value
-                </ThemedText>
+              <Pressable 
+                style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}
+                onPress={() => navigation.navigate('FolioDetails')}
+              >
+                <View style={styles.metricCardHeader}>
+                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                    Folios
+                  </ThemedText>
+                  <Feather name="chevron-right" size={16} color={theme.textSecondary} />
+                </View>
                 <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                  {formatCurrency(value)}
+                  {holdingsCount}
                 </ThemedText>
-              </View>
+              </Pressable>
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                   Unrealised Gain/Loss
@@ -866,6 +874,11 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.xs,
     gap: Spacing.xs,
     justifyContent: "space-between",
+  },
+  metricCardHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   metricCardFull: {
     width: "100%",

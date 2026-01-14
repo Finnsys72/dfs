@@ -5,11 +5,13 @@ import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
 import DashboardScreen from "@/screens/DashboardScreen";
+import FolioDetailsScreen from "@/screens/FolioDetailsScreen";
 import { ThemedText } from "@/components/ThemedText";
 import { BorderRadius } from "@/constants/theme";
 
 export type DashboardStackParamList = {
   Dashboard: undefined;
+  FolioDetails: undefined;
 };
 
 const Stack = createNativeStackNavigator<DashboardStackParamList>();
@@ -44,6 +46,13 @@ export default function DashboardStackNavigator() {
         options={{
           headerTitle: "",
           headerRight: () => <HeaderAvatar />,
+        }}
+      />
+      <Stack.Screen
+        name="FolioDetails"
+        component={FolioDetailsScreen}
+        options={{
+          headerTitle: "Folio Details",
         }}
       />
     </Stack.Navigator>
