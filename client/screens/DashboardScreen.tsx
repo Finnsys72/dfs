@@ -395,7 +395,7 @@ export default function DashboardScreen() {
 
   const [allocationType, setAllocationType] = useState<AllocationViewType>('subasset');
   const [showAllocationPicker, setShowAllocationPicker] = useState(false);
-  const [chartPeriod, setChartPeriod] = useState<ChartPeriodType>('all');
+  const [chartPeriod, setChartPeriod] = useState<ChartPeriodType>('6m');
   const [showChartPeriodPicker, setShowChartPeriodPicker] = useState(false);
   
   const currentChartPeriodLabel = CHART_PERIOD_OPTIONS.find(o => o.value === chartPeriod)?.label || 'YTD';
