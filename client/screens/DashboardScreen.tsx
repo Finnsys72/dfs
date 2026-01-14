@@ -65,6 +65,19 @@ const ALLOCATION_OPTIONS: { value: AllocationViewType; label: string }[] = [
   { value: 'amc', label: 'AMC Allocation' },
 ];
 
+type ChartPeriodType = 'ytd' | '3m' | '6m' | '1y' | '3y' | '5y' | '10y' | 'all';
+
+const CHART_PERIOD_OPTIONS: { value: ChartPeriodType; label: string }[] = [
+  { value: 'ytd', label: 'YTD' },
+  { value: '3m', label: '3 Months' },
+  { value: '6m', label: '6 Months' },
+  { value: '1y', label: '1 Year' },
+  { value: '3y', label: '3 Years' },
+  { value: '5y', label: '5 Years' },
+  { value: '10y', label: '10 Years' },
+  { value: 'all', label: 'All' },
+];
+
 type PortfolioResponse = {
   success: boolean;
   holdings?: Holding[];
@@ -273,6 +286,10 @@ export default function DashboardScreen() {
 
   const [allocationType, setAllocationType] = useState<AllocationViewType>('subasset');
   const [showAllocationPicker, setShowAllocationPicker] = useState(false);
+  const [chartPeriod, setChartPeriod] = useState<ChartPeriodType>('ytd');
+  const [showChartPeriodPicker, setShowChartPeriodPicker] = useState(false);
+  
+  const currentChartPeriodLabel = CHART_PERIOD_OPTIONS.find(o => o.value === chartPeriod)?.label || 'YTD';
 
   const holdings = data?.holdings || [];
   const summary = data?.summary;
@@ -642,11 +659,59 @@ export default function DashboardScreen() {
           </Modal>
 
           <View style={[styles.chartCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-            <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
-              Performance (YTD)
-            </ThemedText>
+            <Pressable 
+              style={styles.dropdownHeader}
+              onPress={() => setShowChartPeriodPicker(true)}
+            >
+              <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
+                Your Wealth Chart ({currentChartPeriodLabel})
+              </ThemedText>
+              <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+            </Pressable>
             <PerformanceLineChart theme={theme} />
           </View>
+
+          <Modal
+            visible={showChartPeriodPicker}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setShowChartPeriodPicker(false)}
+          >
+            <Pressable 
+              style={styles.modalOverlay}
+              onPress={() => setShowChartPeriodPicker(false)}
+            >
+              <View style={[styles.pickerContainer, { backgroundColor: theme.cardBackground }]}>
+                <ThemedText style={[styles.pickerTitle, { color: theme.text }]}>
+                  Select Period
+                </ThemedText>
+                {CHART_PERIOD_OPTIONS.map((option) => (
+                  <Pressable
+                    key={option.value}
+                    style={({ pressed }) => [
+                      styles.pickerOption,
+                      { backgroundColor: pressed ? theme.backgroundSecondary : 'transparent' },
+                      chartPeriod === option.value && { backgroundColor: theme.backgroundSecondary },
+                    ]}
+                    onPress={() => {
+                      setChartPeriod(option.value);
+                      setShowChartPeriodPicker(false);
+                    }}
+                  >
+                    <ThemedText style={[
+                      styles.pickerOptionText, 
+                      { color: chartPeriod === option.value ? theme.primary : theme.text }
+                    ]}>
+                      {option.label}
+                    </ThemedText>
+                    {chartPeriod === option.value ? (
+                      <Feather name="check" size={18} color={theme.primary} />
+                    ) : null}
+                  </Pressable>
+                ))}
+              </View>
+            </Pressable>
+          </Modal>
         </>
       )}
     </ScrollView>
