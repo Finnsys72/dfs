@@ -141,10 +141,6 @@ export default function FolioDetailsScreen() {
                 </View>
               </View>
               
-              <ThemedText style={[styles.amcName, { color: theme.textSecondary }]}>
-                {holding.amc_name}
-              </ThemedText>
-              
               <View style={styles.folioRow}>
                 <ThemedText style={[styles.folioLabel, { color: theme.textSecondary }]}>
                   Folio: {holding.folio}
@@ -157,6 +153,14 @@ export default function FolioDetailsScreen() {
               <View style={[styles.divider, { backgroundColor: theme.border }]} />
               
               <View style={styles.metricsRow}>
+                <View style={styles.metricItem}>
+                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                    Cost Value
+                  </ThemedText>
+                  <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                    {formatCurrency(parseNumber(holding.pur))}
+                  </ThemedText>
+                </View>
                 <View style={styles.metricItem}>
                   <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                     Current Value
@@ -262,11 +266,13 @@ const styles = StyleSheet.create({
   },
   metricsRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
+    rowGap: Spacing.md,
   },
   metricItem: {
     alignItems: "center",
-    flex: 1,
+    width: "25%",
   },
   metricLabel: {
     ...Typography.caption,
