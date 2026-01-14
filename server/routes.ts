@@ -298,14 +298,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get masters data (asset types, scheme types)
+  // master_typ=2 for asset types, =3 for scheme types
+  app.get("/api/masters", async (req, res) => {
+    try {
+      const { type } = req.query;
+      const masterType = type === "schemetype" ? "3" : "2";
+      
+      const apiUrl = `https://www.armfintech.com/mftools/json/api.master.php?master_typ=${masterType}`;
+      console.log("Masters API URL:", apiUrl);
+      
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      
+      if (data && Array.isArray(data)) {
+        res.json({
+          success: true,
+          masters: data,
+        });
+      } else {
+        res.json({
+          success: true,
+          masters: [],
+        });
+      }
+    } catch (error) {
+      console.error("Masters fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch masters data",
+      });
+    }
+  });
+
   // Get portfolio data (P&L)
-  // Supports optional invid parameter for member-specific data
-  // If invid is provided, fetch for that specific member
-  // If invid is 0 or "0", fetch consolidated family data
-  // If invid is not provided, fetch for logged-in user
+  // API call patterns based on user clarification:
+  // 1. Group Head Self: No invid or group_id - just usr/pwd
+  // 2. Family Member: Add invid=member_id
+  // 3. Full Group (Consolidated): Add group_id=groupId
   app.get("/api/portfolio", async (req, res) => {
     try {
-      const { usr, pwd, invid } = req.query;
+      const { usr, pwd, invid, group_id } = req.query;
 
       if (!usr || !pwd) {
         return res.status(400).json({
@@ -316,11 +349,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
       
-      // Add invid parameter only for specific member (not for consolidated/0)
-      // When invid is 0 or not provided, the API returns consolidated family data by default
-      if (invid !== undefined && String(invid) !== "0") {
+      // If invid is provided and not 0, get specific member's P&L
+      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
         apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
       }
+      // If group_id is provided, get consolidated group P&L
+      else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      }
+      // Otherwise (no invid/group_id), get group head's own P&L
       
       console.log("Portfolio API URL:", apiUrl);
       
@@ -336,11 +373,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (data.code === 1 && portfolioData) {
         // Flatten subdata from all folios for holdings list
         const holdings: any[] = [];
+        let totalCost = 0;           // sum of purcost
+        let totalValue = 0;          // sum of currval
+        let totalPL = 0;             // sum of pl (unrealised gain/loss)
+        let sipFoliosValue = 0;      // sum of currval where sip=true
+        let nonSipFoliosValue = 0;   // sum of currval where sip=false
+        let swpFoliosValue = 0;      // sum of currval where swp=true
         let totalPurchase = 0;
         let totalSwitchIn = 0;
         let totalRedemption = 0;
         let totalSwitchOut = 0;
-        let totalCurrentValue = 0;
         let totalDays = 0;
         let holdingsCount = 0;
 
@@ -352,13 +394,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return isNaN(num) ? 0 : num;
         };
 
+        const isTruthy = (val: any): boolean => {
+          if (val === true || val === "true" || val === "1" || val === 1 || val === "Y" || val === "Yes") return true;
+          return false;
+        };
+
         // Handle both nested (data with subdata) and flat (results) structures
         const processHolding = (item: any) => {
+          const cvalVal = parseNum(item.cval || item.currval);
+          const purVal = parseNum(item.pur || item.purcost);
+          const plVal = parseNum(item.pl);
+          const sinVal = parseNum(item.sin);
+          const redVal = parseNum(item.red);
+          const soutVal = parseNum(item.sout);
+          const daysVal = parseNum(item.days);
+          
           holdings.push({
             folio: item.folio,
             actualfolio: item.actualfolio,
             assettype: item.assettype,
+            assettypeid: item.assettypeid,
             schemetype: item.schemetype,
+            schemetypeid: item.schemetypeid,
             invname: item.invname || item.inv_name,
             schemename: item.schemename,
             schemeid: item.schemeid,
@@ -383,18 +440,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
             currnav: item.currnav,
           });
 
-          const purVal = parseNum(item.pur || item.purcost);
-          const sinVal = parseNum(item.sin);
-          const redVal = parseNum(item.red);
-          const soutVal = parseNum(item.sout);
-          const cvalVal = parseNum(item.cval || item.currval);
-          const daysVal = parseNum(item.days);
-
+          // Accumulate totals
+          totalCost += purVal;
+          totalValue += cvalVal;
+          totalPL += plVal;
           totalPurchase += purVal;
           totalSwitchIn += sinVal;
           totalRedemption += redVal;
           totalSwitchOut += soutVal;
-          totalCurrentValue += cvalVal;
+          
+          // SIP/Non-SIP/SWP calculations
+          if (isTruthy(item.sip)) {
+            sipFoliosValue += cvalVal;
+          } else {
+            nonSipFoliosValue += cvalVal;
+          }
+          
+          if (isTruthy(item.swp)) {
+            swpFoliosValue += cvalVal;
+          }
           
           if (cvalVal > 0) {
             totalDays += daysVal * cvalVal;
@@ -413,28 +477,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
 
         // Weighted average days
-        const wtAvgDays = totalCurrentValue > 0 ? Math.round(totalDays / totalCurrentValue) : 0;
+        const wtAvgDays = totalValue > 0 ? Math.round(totalDays / totalValue) : 0;
         
         // Net Investment = Purchase + Switch In - Redemption - Switch Out
         const netInvestment = totalPurchase + totalSwitchIn - totalRedemption - totalSwitchOut;
         
-        // Net Gain = Current Value - Net Investment
-        const netGain = totalCurrentValue - netInvestment;
-        
-        // Absolute Return = (Net Gain / Net Investment) * 100
-        const absoluteReturn = netInvestment > 0 ? (netGain / netInvestment) * 100 : 0;
+        // Unrealised Gain/Loss = sum of pl (already calculated as totalPL)
+        // Absolute Return = (Unrealised Gain/Loss / Cost) * 100
+        const absoluteReturn = totalCost > 0 ? (totalPL / totalCost) * 100 : 0;
 
         res.json({
           success: true,
           holdings,
           summary: {
-            currentValue: totalCurrentValue,
+            cost: totalCost,                      // sum of purcost
+            value: totalValue,                    // sum of currval
+            unrealisedGainLoss: totalPL,          // sum of pl
+            sipFoliosValue,                       // sum of currval where sip=true
+            nonSipFoliosValue,                    // sum of currval where sip=false
+            swpFoliosValue,                       // sum of currval where swp=true
             totalPurchase,
             totalSwitchIn,
             totalRedemption,
             totalSwitchOut,
             netInvestment,
-            netGain,
             absoluteReturn,
             wtAvgDays,
             holdingsCount,

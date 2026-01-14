@@ -40,13 +40,17 @@ type Holding = {
 };
 
 type PortfolioSummary = {
-  currentValue: number;
+  cost: number;
+  value: number;
+  unrealisedGainLoss: number;
+  sipFoliosValue: number;
+  nonSipFoliosValue: number;
+  swpFoliosValue: number;
   totalPurchase: number;
   totalSwitchIn: number;
   totalRedemption: number;
   totalSwitchOut: number;
   netInvestment: number;
-  netGain: number;
   absoluteReturn: number;
   wtAvgDays: number;
   holdingsCount: number;
@@ -260,15 +264,18 @@ export default function DashboardScreen() {
   const portfolioCagr = data?.cagr || "0%";
   const portfolioXirr = data?.xirr || "0%";
   
-  const totalValue = summary?.currentValue || 0;
+  // New summary fields from updated API
+  const cost = summary?.cost || 0;
+  const value = summary?.value || 0;
+  const unrealisedGainLoss = summary?.unrealisedGainLoss || 0;
+  const sipFoliosValue = summary?.sipFoliosValue || 0;
+  const nonSipFoliosValue = summary?.nonSipFoliosValue || 0;
+  const swpFoliosValue = summary?.swpFoliosValue || 0;
   const netInvestment = summary?.netInvestment || 0;
-  const totalGain = summary?.netGain || 0;
   const absoluteReturn = summary?.absoluteReturn || 0;
   const wtAvgDays = summary?.wtAvgDays || 0;
-  const totalPurchase = summary?.totalPurchase || 0;
-  const totalRedemption = summary?.totalRedemption || 0;
   const holdingsCount = summary?.holdingsCount || holdings.length;
-  const isPositive = totalGain >= 0;
+  const isGainPositive = unrealisedGainLoss >= 0;
   const cagrValue = parseNumber(portfolioCagr);
   const isCagrPositive = cagrValue >= 0;
 
@@ -387,75 +394,67 @@ export default function DashboardScreen() {
 
           <View style={[styles.heroCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <ThemedText style={[styles.heroLabel, { color: theme.textSecondary }]}>
-              Current Market Value
+              Portfolio Value
             </ThemedText>
             <ThemedText style={[styles.heroValue, { color: theme.text }]}>
-              {formatCurrency(totalValue)}
+              {formatCurrency(value)}
             </ThemedText>
             
-            <View style={styles.heroStatsRow}>
-              <View style={styles.heroStatItem}>
-                <ThemedText style={[styles.heroStatLabel, { color: theme.textSecondary }]}>
-                  Net Gain
+            <View style={styles.metricsGrid}>
+              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
+                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                  Cost
                 </ThemedText>
-                <ThemedText style={[styles.heroStatValue, { color: isPositive ? theme.success : theme.danger }]}>
-                  {formatCurrency(totalGain)}
-                </ThemedText>
-              </View>
-              <View style={styles.heroStatItem}>
-                <ThemedText style={[styles.heroStatLabel, { color: theme.textSecondary }]}>
-                  WT Avg Days
-                </ThemedText>
-                <ThemedText style={[styles.heroStatValue, { color: theme.text }]}>
-                  {wtAvgDays}
+                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                  {formatCurrency(cost)}
                 </ThemedText>
               </View>
-              <View style={styles.heroStatItem}>
-                <ThemedText style={[styles.heroStatLabel, { color: theme.textSecondary }]}>
-                  Abs. Return
+              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
+                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                  Value
                 </ThemedText>
-                <ThemedText style={[styles.heroStatValue, { color: isPositive ? theme.success : theme.danger }]}>
-                  {formatPercent(absoluteReturn)}
-                </ThemedText>
-              </View>
-            </View>
-
-            <View style={[styles.heroDivider, { backgroundColor: theme.border }]} />
-
-            <View style={styles.heroStatsRow}>
-              <View style={styles.heroStatItem}>
-                <ThemedText style={[styles.heroStatLabel, { color: theme.textSecondary }]}>
-                  Portfolio XIRR
-                </ThemedText>
-                <ThemedText style={[styles.heroStatValue, { color: isCagrPositive ? theme.success : theme.danger }]}>
-                  {portfolioXirr}
+                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                  {formatCurrency(value)}
                 </ThemedText>
               </View>
-              <View style={styles.heroStatItem}>
-                <ThemedText style={[styles.heroStatLabel, { color: theme.textSecondary }]}>
-                  Net Investment
+              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
+                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                  Unrealised Gain/Loss
                 </ThemedText>
-                <ThemedText style={[styles.heroStatValue, { color: theme.text }]}>
-                  {formatCurrency(netInvestment)}
-                </ThemedText>
-              </View>
-            </View>
-
-            <View style={[styles.investmentBreakdown, { backgroundColor: theme.backgroundSecondary }]}>
-              <View style={styles.breakdownRow}>
-                <ThemedText style={[styles.breakdownLabel, { color: theme.textSecondary }]}>
-                  Total Purchase
-                </ThemedText>
-                <ThemedText style={[styles.breakdownValue, { color: theme.text }]}>
-                  {formatCurrency(totalPurchase)}
+                <ThemedText style={[styles.metricValue, { color: isGainPositive ? theme.success : theme.danger }]}>
+                  {formatCurrency(unrealisedGainLoss)}
                 </ThemedText>
               </View>
-              <View style={styles.breakdownRow}>
-                <ThemedText style={[styles.breakdownLabel, { color: theme.textSecondary }]}>
-                  Total Redemption
+              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
+                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                  Unrealised CAGR (%)
                 </ThemedText>
-                <ThemedText style={[styles.breakdownValue, { color: theme.danger }]}>
-                  -{formatCurrency(totalRedemption)}
+                <ThemedText style={[styles.metricValue, { color: isCagrPositive ? theme.success : theme.danger }]}>
+                  {portfolioCagr}
+                </ThemedText>
+              </View>
+              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
+                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                  SIP Folios Value
+                </ThemedText>
+                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                  {formatCurrency(sipFoliosValue)}
+                </ThemedText>
+              </View>
+              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
+                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                  Non-SIP Folios Value
+                </ThemedText>
+                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                  {formatCurrency(nonSipFoliosValue)}
+                </ThemedText>
+              </View>
+              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary, gridColumn: 'span 2' }]}>
+                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                  SWP Portfolio Value
+                </ThemedText>
+                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                  {formatCurrency(swpFoliosValue)}
                 </ThemedText>
               </View>
             </View>
@@ -617,8 +616,8 @@ export default function DashboardScreen() {
               <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
                 Gains
               </ThemedText>
-              <ThemedText style={[styles.statValue, { color: isPositive ? theme.success : theme.danger }]}>
-                {formatCurrency(totalGain)}
+              <ThemedText style={[styles.statValue, { color: isGainPositive ? theme.success : theme.danger }]}>
+                {formatCurrency(unrealisedGainLoss)}
               </ThemedText>
             </View>
             <View style={[styles.statCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
@@ -851,5 +850,24 @@ const styles = StyleSheet.create({
   breakdownValue: {
     ...Typography.body,
     fontWeight: "600",
+  },
+  metricsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+    marginTop: Spacing.lg,
+  },
+  metricCard: {
+    width: "48%",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.xs,
+    gap: Spacing.xs,
+  },
+  metricLabel: {
+    ...Typography.caption,
+  },
+  metricValue: {
+    ...Typography.body,
+    fontWeight: "700",
   },
 });
