@@ -827,7 +827,7 @@ const styles = StyleSheet.create({
   heroCard: {
     padding: Spacing.xl,
     borderRadius: BorderRadius.sm,
-    borderWidth: 1.5,
+    borderWidth: 2,
     gap: Spacing.sm,
   },
   heroLabel: {
@@ -852,7 +852,7 @@ const styles = StyleSheet.create({
   chartCard: {
     padding: Spacing.lg,
     borderRadius: BorderRadius.sm,
-    borderWidth: 1.5,
+    borderWidth: 2,
     gap: Spacing.md,
   },
   chartTitle: {
@@ -985,7 +985,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     padding: Spacing.lg,
     borderRadius: BorderRadius.sm,
-    borderWidth: 1.5,
+    borderWidth: 2,
   },
   memberSelectorContent: {
     flexDirection: "row",
