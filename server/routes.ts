@@ -314,7 +314,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
       
       // Add invid parameter only for specific member (not for consolidated/0)
       // When invid is 0 or not provided, the API returns consolidated family data by default
