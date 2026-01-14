@@ -153,7 +153,7 @@ export default function FolioDetailsScreen() {
               <View style={[styles.divider, { backgroundColor: theme.border }]} />
               
               <View style={styles.metricsRow}>
-                <View style={styles.metricItem}>
+                <View style={styles.metricItemHalf}>
                   <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                     Cost Value
                   </ThemedText>
@@ -161,7 +161,7 @@ export default function FolioDetailsScreen() {
                     {formatCurrency(parseNumber(holding.pur))}
                   </ThemedText>
                 </View>
-                <View style={styles.metricItem}>
+                <View style={styles.metricItemHalf}>
                   <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                     Current Value
                   </ThemedText>
@@ -169,7 +169,9 @@ export default function FolioDetailsScreen() {
                     {formatCurrency(currentValue)}
                   </ThemedText>
                 </View>
-                <View style={styles.metricItem}>
+              </View>
+              <View style={styles.metricsRow}>
+                <View style={styles.metricItemHalf}>
                   <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                     Gain/Loss
                   </ThemedText>
@@ -177,9 +179,9 @@ export default function FolioDetailsScreen() {
                     {formatCurrency(pl)}
                   </ThemedText>
                 </View>
-                <View style={styles.metricItem}>
+                <View style={styles.metricItemHalf}>
                   <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    CAGR{'\n'}(Since Starting)
+                    CAGR (Since Starting)
                   </ThemedText>
                   <ThemedText style={[styles.metricValue, { color: parseNumber(holding.xirr) >= 0 ? theme.success : theme.danger }]}>
                     {holding.xirr || '-'}
@@ -296,13 +298,12 @@ const styles = StyleSheet.create({
   },
   metricsRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
     justifyContent: "space-between",
-    rowGap: Spacing.md,
+    marginBottom: Spacing.sm,
   },
-  metricItem: {
+  metricItemHalf: {
     alignItems: "center",
-    width: "25%",
+    width: "48%",
   },
   metricLabel: {
     ...Typography.caption,
