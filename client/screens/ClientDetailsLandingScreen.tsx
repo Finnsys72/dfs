@@ -45,8 +45,8 @@ const isFieldEditable = (value?: string): boolean => {
 };
 
 const maskPAN = (pan?: string) => {
-  if (!pan || pan.length < 4 || pan === "-") return "";
-  return pan.substring(0, 4) + "XX" + pan.substring(pan.length - 2);
+  if (!pan || pan.length < 10 || pan === "-") return "";
+  return pan.substring(0, 5) + "XXX" + pan.substring(pan.length - 2);
 };
 
 export default function ClientDetailsLandingScreen({ navigation, route }: Props) {
@@ -63,6 +63,7 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
   const [emailUpdates, setEmailUpdates] = useState(true);
   const [smsUpdates, setSmsUpdates] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isEmailEditing, setIsEmailEditing] = useState(false);
 
   const editableFields = useMemo(() => ({
     name: isFieldEditable(clientData?.invname),
@@ -72,22 +73,25 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
     dob: isFieldEditable(clientData?.invdob),
   }), [clientData]);
 
-  const hasEditableFields = Object.values(editableFields).some(Boolean);
+  const hasEditableFields = Object.values(editableFields).some(Boolean) || isEmailEditing;
 
   const handleSubmit = async () => {
     setIsSubmitting(true);
     
     try {
+      const usr = clientData?.usr || user?.usr || "";
+      const pwd = clientData?.pwd || user?.pwd || "";
+
       if (hasEditableFields) {
         const apiUrl = new URL("/api/investor/update", getApiUrl());
         const response = await fetch(apiUrl.toString(), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            invid: clientData?.invid,
+            invid: clientData?.invid || user?.invid,
             invname: editableFields.name ? name : undefined,
             invpan: editableFields.pan ? pan : undefined,
-            invemail: editableFields.email ? email : undefined,
+            invemail: (editableFields.email || isEmailEditing) ? email : undefined,
             invmobile: editableFields.mobile ? mobile : undefined,
             invdob: editableFields.dob ? dob : undefined,
           }),
@@ -100,8 +104,8 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
       }
 
       const apiUrl = new URL("/api/portfolio", getApiUrl());
-      apiUrl.searchParams.set("usr", clientData?.usr || "");
-      apiUrl.searchParams.set("pwd", clientData?.pwd || "");
+      apiUrl.searchParams.set("usr", usr);
+      apiUrl.searchParams.set("pwd", pwd);
       
       const portfolioResponse = await fetch(apiUrl.toString());
       const portfolioData = await portfolioResponse.json();
@@ -150,6 +154,8 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
       autoCapitalize?: "none" | "sentences" | "words" | "characters";
       testID?: string;
       displayValue?: string;
+      showEditIcon?: boolean;
+      onEditPress?: () => void;
     }
   ) => {
     if (isEditable) {
@@ -177,16 +183,23 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
     return (
       <View style={[styles.fieldRow, { borderBottomColor: "#E5E5E5" }]}>
         <ThemedText style={[styles.fieldLabel, { color: "#848E9C" }]}>{label}</ThemedText>
-        <ThemedText style={[styles.fieldValue, { color: "#1E2329" }]}>
-          {options?.displayValue || value || "---"}
-        </ThemedText>
+        <View style={styles.fieldValueRow}>
+          <ThemedText style={[styles.fieldValue, { color: "#1E2329" }]}>
+            {options?.displayValue || value || "---"}
+          </ThemedText>
+          {options?.showEditIcon ? (
+            <Pressable onPress={options?.onEditPress} style={styles.editIconButton}>
+              <Feather name="edit-2" size={14} color="#F0B90B" />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
     );
   };
 
   return (
     <View style={[styles.container, { backgroundColor: "#FFFFFF" }]}>
-      <View style={[styles.header, { paddingTop: insets.top + Spacing.md }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 50 }]}>
         <ThemedText style={[styles.headerTitle, { color: "#1E2329" }]}>Confirm Your Details</ThemedText>
         <ThemedText style={[styles.headerSubtitle, { color: "#848E9C" }]}>
           Please verify your information before continuing
@@ -209,7 +222,7 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
           })}
 
           {renderField("PAN", pan, setPan, editableFields.pan, {
-            placeholder: "Enter PAN (e.g., ABCDE1234F)",
+            placeholder: "Enter PAN (e.g., AGWPK1234M)",
             maxLength: 10,
             autoCapitalize: "characters",
             testID: "input-pan",
@@ -229,11 +242,13 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
             displayValue: clientData?.invmobile ? `+91 ${clientData.invmobile}` : undefined,
           })}
 
-          {renderField("Email", email, setEmail, editableFields.email, {
+          {renderField("Email", email, setEmail, editableFields.email || isEmailEditing, {
             keyboardType: "email-address",
             placeholder: "Enter email address",
             autoCapitalize: "none",
             testID: "input-email",
+            showEditIcon: !editableFields.email && !isEmailEditing,
+            onEditPress: () => setIsEmailEditing(true),
           })}
         </View>
 
@@ -248,7 +263,7 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
             <Switch
               value={emailUpdates}
               onValueChange={setEmailUpdates}
-              trackColor={{ false: "#C4C4C4", true: "#F0B90B" }}
+              trackColor={{ false: "#C4C4C4", true: "#0A4D68" }}
               thumbColor="#FFFFFF"
             />
           </View>
@@ -261,7 +276,7 @@ export default function ClientDetailsLandingScreen({ navigation, route }: Props)
             <Switch
               value={smsUpdates}
               onValueChange={setSmsUpdates}
-              trackColor={{ false: "#C4C4C4", true: "#F0B90B" }}
+              trackColor={{ false: "#C4C4C4", true: "#0A4D68" }}
               thumbColor="#FFFFFF"
             />
           </View>
@@ -301,7 +316,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 22,
     fontWeight: "700",
-    color: "#EAECEF",
+    color: "#1E2329",
     textAlign: "center",
   },
   headerSubtitle: {
@@ -325,7 +340,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: "600",
-    color: "#EAECEF",
+    color: "#1E2329",
     marginBottom: Spacing.lg,
   },
   fieldContainer: {
@@ -337,7 +352,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: Spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: "#2B3139",
+    borderBottomColor: "#E5E5E5",
   },
   fieldLabel: {
     fontSize: 14,
@@ -347,7 +362,15 @@ const styles = StyleSheet.create({
   fieldValue: {
     fontSize: 15,
     fontWeight: "500",
-    color: "#EAECEF",
+    color: "#1E2329",
+  },
+  fieldValueRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  editIconButton: {
+    padding: 4,
   },
   inputContainer: {
     flexDirection: "row",
@@ -356,22 +379,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     height: 48,
     borderWidth: 1,
-    borderColor: "#3C4043",
+    borderColor: "#C4C4C4",
   },
   input: {
     flex: 1,
     fontSize: 15,
     height: "100%",
-  },
-  kycBadge: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.xs,
-  },
-  kycText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#FFFFFF",
   },
   preferenceRow: {
     flexDirection: "row",
@@ -379,7 +392,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: Spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: "#2B3139",
+    borderBottomColor: "#E5E5E5",
   },
   preferenceInfo: {
     flexDirection: "row",
@@ -388,7 +401,7 @@ const styles = StyleSheet.create({
   },
   preferenceLabel: {
     fontSize: 15,
-    color: "#EAECEF",
+    color: "#1E2329",
   },
   submitButton: {
     height: 52,
