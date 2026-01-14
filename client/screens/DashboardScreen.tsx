@@ -567,10 +567,10 @@ export default function DashboardScreen() {
               </View>
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                  XIRR (%)
+                  Unrealised CAGR (%)
                 </ThemedText>
                 <ThemedText style={[styles.metricValue, { color: isCagrPositive ? theme.success : theme.danger }]}>
-                  {portfolioXirr}
+                  {portfolioCagr}
                 </ThemedText>
               </View>
               <Pressable 
