@@ -639,41 +639,6 @@ export default function DashboardScreen() {
             </ThemedText>
             <PerformanceLineChart theme={theme} />
           </View>
-
-          <View style={styles.statsGrid}>
-            <View style={[styles.statCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-              <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
-                Folios
-              </ThemedText>
-              <ThemedText style={[styles.statValue, { color: theme.text }]}>
-                {holdingsCount}
-              </ThemedText>
-            </View>
-            <View style={[styles.statCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-              <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
-                Gains
-              </ThemedText>
-              <ThemedText style={[styles.statValue, { color: isGainPositive ? theme.success : theme.danger }]}>
-                {formatCurrency(unrealisedGainLoss)}
-              </ThemedText>
-            </View>
-            <View style={[styles.statCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-              <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
-                Unrealised CAGR (p.a)
-              </ThemedText>
-              <ThemedText style={[styles.statValue, { color: isCagrPositive ? theme.success : theme.danger }]}>
-                {isCagrPositive ? '+' : ''}{portfolioCagr}
-              </ThemedText>
-            </View>
-            <View style={[styles.statCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-              <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
-                Risk Level
-              </ThemedText>
-              <ThemedText style={[styles.statValue, { color: theme.primary }]}>
-                {getRiskLevel()}
-              </ThemedText>
-            </View>
-          </View>
         </>
       )}
     </ScrollView>
