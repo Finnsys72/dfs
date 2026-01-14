@@ -841,7 +841,7 @@ export default function DashboardScreen() {
               onPress={() => setShowChartPeriodPicker(true)}
             >
               <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
-                Your Wealth Chart ({currentChartPeriodLabel})
+                Your Savings Pattern ({currentChartPeriodLabel})
               </ThemedText>
               <Feather name="chevron-down" size={20} color={theme.textSecondary} />
             </Pressable>
