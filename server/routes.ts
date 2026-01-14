@@ -629,7 +629,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=0`;
+      // Note: NOT using retperc=0 so we get consxirr (Since Inception CAGR) in response
+      // This may be slower for larger portfolios but returns the full data
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
       
       // If invid is provided and not 0, get specific member's data
       if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
@@ -710,6 +712,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Grand total investedNet = totalPurchase + totalDivr - totalRed - totalDivp
         const grandInvestedNet = grandTotalPurchase + grandTotalDivr - grandTotalRed - grandTotalDivp;
 
+        // Extract consxirr (Since Inception CAGR) from the last result item
+        let sinceInceptionCagr = "0%";
+        if (data.results && data.results.length > 0) {
+          const lastResult = data.results[data.results.length - 1];
+          if (lastResult.consxirr) {
+            sinceInceptionCagr = lastResult.consxirr;
+          }
+        }
+
         res.json({
           success: true,
           folios,
@@ -722,6 +733,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             investedNet: grandInvestedNet,
             folioCount: folios.length,
           },
+          sinceInceptionCagr,
         });
       } else {
         res.status(400).json({

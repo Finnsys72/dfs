@@ -283,9 +283,13 @@ export default function DashboardScreen() {
     staleTime: 60000,
   });
 
-  // Separate query for Invested (Net) using svc=portfolio&rep=f&retperc=0
-  const { data: ledgerData } = useQuery<{ summary?: { investedNet?: number } }>({
-    queryKey: ['/api/ledger', user?.usr, selectedMemberId, groupId, 'investedNet'],
+  // Separate query for Invested (Net) and Since Inception CAGR using svc=portfolio&rep=f
+  // This API is slower but returns consxirr (Since Inception CAGR)
+  const { data: ledgerData, isLoading: isLedgerLoading } = useQuery<{ 
+    summary?: { investedNet?: number }; 
+    sinceInceptionCagr?: string;
+  }>({
+    queryKey: ['/api/ledger', user?.usr, selectedMemberId, groupId],
     queryFn: async () => {
       if (!user?.usr || !user?.pwd) {
         throw new Error("User credentials not available");
@@ -310,7 +314,7 @@ export default function DashboardScreen() {
       return response.json();
     },
     enabled: !!user?.usr && !!user?.pwd,
-    staleTime: 60000,
+    staleTime: 300000, // Cache for 5 minutes for better UX
   });
 
   const onRefresh = useCallback(() => {
@@ -537,9 +541,13 @@ export default function DashboardScreen() {
                   <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                     Invested (Net)
                   </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                    {formatCurrency(investedNet)}
-                  </ThemedText>
+                  {isLedgerLoading ? (
+                    <ActivityIndicator size="small" color={theme.primary} />
+                  ) : (
+                    <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                      {formatCurrency(investedNet)}
+                    </ThemedText>
+                  )}
                 </View>
                 <Feather name="chevron-right" size={20} color={theme.primary} />
               </Pressable>
@@ -561,9 +569,13 @@ export default function DashboardScreen() {
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                   Since Inception CAGR (%)
                 </ThemedText>
-                <ThemedText style={[styles.metricValue, { color: isCagrPositive ? theme.success : theme.danger }]}>
-                  {portfolioCagr}
-                </ThemedText>
+                {isLedgerLoading ? (
+                  <ActivityIndicator size="small" color={theme.primary} />
+                ) : (
+                  <ThemedText style={[styles.metricValue, { color: parseFloat(ledgerData?.sinceInceptionCagr || "0") >= 0 ? theme.success : theme.danger }]}>
+                    {ledgerData?.sinceInceptionCagr || "0%"}
+                  </ThemedText>
+                )}
               </View>
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
