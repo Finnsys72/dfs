@@ -1,5 +1,5 @@
 import React from "react";
-import { View, ScrollView, StyleSheet, ActivityIndicator } from "react-native";
+import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useQuery } from "@tanstack/react-query";
@@ -186,6 +186,36 @@ export default function FolioDetailsScreen() {
                   </ThemedText>
                 </View>
               </View>
+              
+              <View style={styles.actionButtonsRow}>
+                <Pressable 
+                  style={({ pressed }) => [
+                    styles.actionButton, 
+                    { backgroundColor: theme.success, opacity: pressed ? 0.8 : 1 }
+                  ]}
+                >
+                  <Feather name="plus-circle" size={14} color="#fff" />
+                  <ThemedText style={styles.actionButtonText}>Buy</ThemedText>
+                </Pressable>
+                <Pressable 
+                  style={({ pressed }) => [
+                    styles.actionButton, 
+                    { backgroundColor: theme.danger, opacity: pressed ? 0.8 : 1 }
+                  ]}
+                >
+                  <Feather name="minus-circle" size={14} color="#fff" />
+                  <ThemedText style={styles.actionButtonText}>Sell</ThemedText>
+                </Pressable>
+                <Pressable 
+                  style={({ pressed }) => [
+                    styles.actionButton, 
+                    { backgroundColor: theme.primary, opacity: pressed ? 0.8 : 1 }
+                  ]}
+                >
+                  <Feather name="repeat" size={14} color="#fff" />
+                  <ThemedText style={styles.actionButtonText}>Switch</ThemedText>
+                </Pressable>
+              </View>
             </View>
           );
         })
@@ -282,5 +312,25 @@ const styles = StyleSheet.create({
   metricValue: {
     ...Typography.body,
     fontWeight: "700",
+  },
+  actionButtonsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+  },
+  actionButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.xs,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+  },
+  actionButtonText: {
+    color: "#fff",
+    fontWeight: "600",
+    fontSize: 13,
   },
 });
