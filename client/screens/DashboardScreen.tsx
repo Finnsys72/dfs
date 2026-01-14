@@ -14,22 +14,40 @@ import { useAuth } from "@/contexts/AuthContext";
 import { getApiUrl } from "@/lib/query-client";
 
 type Holding = {
-  inv_id?: number;
-  inv_name?: string;
-  schemename?: string;
-  currval?: string;
-  purcost?: string;
-  pl?: string;
-  abs?: string;
-  cagr?: string;
-  xirr?: string;
-  balunits?: number;
-  currnav?: string;
   folio?: string;
+  actualfolio?: string;
   assettype?: string;
   schemetype?: string;
-  amc_id?: number;
-  amc_name?: string;
+  invname?: string;
+  schemename?: string;
+  schemeid?: string;
+  amc_id?: string;
+  pur?: string;
+  sin?: string;
+  days?: string;
+  red?: string;
+  sout?: string;
+  divr?: string;
+  divp?: string;
+  cval?: string;
+  abs?: string;
+  xirr?: string;
+  sip?: string;
+  stp?: string;
+  swp?: string;
+};
+
+type PortfolioSummary = {
+  currentValue: number;
+  totalPurchase: number;
+  totalSwitchIn: number;
+  totalRedemption: number;
+  totalSwitchOut: number;
+  netInvestment: number;
+  netGain: number;
+  absoluteReturn: number;
+  wtAvgDays: number;
+  holdingsCount: number;
 };
 
 type AllocationViewType = 'asset' | 'subasset' | 'amc';
@@ -43,7 +61,9 @@ const ALLOCATION_OPTIONS: { value: AllocationViewType; label: string }[] = [
 type PortfolioResponse = {
   success: boolean;
   holdings?: Holding[];
+  summary?: PortfolioSummary;
   cagr?: string;
+  xirr?: string;
   message?: string;
 };
 

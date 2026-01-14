@@ -260,16 +260,107 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
       
       const response = await fetch(apiUrl);
       const data = await response.json();
 
-      if (data.code === 1 && data.results) {
+      if (data.code === 1 && data.data) {
+        // Flatten subdata from all folios for holdings list
+        const holdings: any[] = [];
+        let totalPurchase = 0;
+        let totalSwitchIn = 0;
+        let totalRedemption = 0;
+        let totalSwitchOut = 0;
+        let totalCurrentValue = 0;
+        let totalDays = 0;
+        let holdingsCount = 0;
+
+        const parseNum = (val: string | number | undefined): number => {
+          if (val === undefined || val === null) return 0;
+          if (typeof val === 'number') return val;
+          const cleaned = val.replace(/,/g, '').replace(/%/g, '').trim();
+          const num = parseFloat(cleaned);
+          return isNaN(num) ? 0 : num;
+        };
+
+        data.data.forEach((folio: any) => {
+          if (folio.subdata && Array.isArray(folio.subdata)) {
+            folio.subdata.forEach((scheme: any) => {
+              holdings.push({
+                folio: scheme.folio,
+                actualfolio: scheme.actualfolio,
+                assettype: scheme.assettype,
+                schemetype: scheme.schemetype,
+                invname: scheme.invname,
+                schemename: scheme.schemename,
+                schemeid: scheme.schemeid,
+                amc_id: scheme.amc_id,
+                pur: scheme.pur,
+                sin: scheme.sin,
+                days: scheme.days,
+                red: scheme.red,
+                sout: scheme.sout,
+                divr: scheme.divr,
+                divp: scheme.divp,
+                cval: scheme.cval,
+                abs: scheme.abs,
+                xirr: scheme.xirr,
+                sip: scheme.sip,
+                stp: scheme.stp,
+                swp: scheme.swp,
+              });
+
+              const purVal = parseNum(scheme.pur);
+              const sinVal = parseNum(scheme.sin);
+              const redVal = parseNum(scheme.red);
+              const soutVal = parseNum(scheme.sout);
+              const cvalVal = parseNum(scheme.cval);
+              const daysVal = parseNum(scheme.days);
+
+              totalPurchase += purVal;
+              totalSwitchIn += sinVal;
+              totalRedemption += redVal;
+              totalSwitchOut += soutVal;
+              totalCurrentValue += cvalVal;
+              
+              if (cvalVal > 0) {
+                totalDays += daysVal * cvalVal;
+                holdingsCount++;
+              }
+            });
+          }
+        });
+
+        // Weighted average days
+        const wtAvgDays = totalCurrentValue > 0 ? Math.round(totalDays / totalCurrentValue) : 0;
+        
+        // Net Investment = Purchase + Switch In - Redemption - Switch Out
+        const netInvestment = totalPurchase + totalSwitchIn - totalRedemption - totalSwitchOut;
+        
+        // Net Gain = Current Value - Net Investment
+        const netGain = totalCurrentValue - netInvestment;
+        
+        // Absolute Return = (Net Gain / Net Investment) * 100
+        const absoluteReturn = netInvestment > 0 ? (netGain / netInvestment) * 100 : 0;
+
         res.json({
           success: true,
-          holdings: data.results,
+          holdings,
+          summary: {
+            currentValue: totalCurrentValue,
+            totalPurchase,
+            totalSwitchIn,
+            totalRedemption,
+            totalSwitchOut,
+            netInvestment,
+            netGain,
+            absoluteReturn,
+            wtAvgDays,
+            holdingsCount,
+          },
           cagr: data.cagr || null,
+          xirr: data.xirr || null,
         });
       } else {
         res.status(400).json({
