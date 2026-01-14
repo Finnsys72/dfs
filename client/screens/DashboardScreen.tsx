@@ -863,15 +863,22 @@ export default function DashboardScreen() {
               </View>
               <View style={[styles.chartStatItem, styles.chartStatCenter]}>
                 <ThemedText style={[styles.chartStatLabel, { color: theme.textSecondary }]}>
-                  {getChartDates.isMoreThanOneYear ? 'CAGR' : 'Wealth Growth'}
+                  Net Invested
                 </ThemedText>
-                <ThemedText style={[styles.chartStatValue, { color: isCagrPositive ? theme.success : theme.danger }]}>
-                  {getChartDates.isMoreThanOneYear ? portfolioCagr : `${absoluteReturn >= 0 ? '+' : ''}${absoluteReturn.toFixed(2)}%`}
+                <ThemedText style={[styles.chartStatValue, { color: theme.success }]}>
+                  {(() => {
+                    const chartData = wealthChartData?.chartData || [];
+                    const startTs = getChartDates.startDate.getTime();
+                    const endTs = getChartDates.endDate.getTime();
+                    const filtered = chartData.filter(d => d.dateTimestamp >= startTs && d.dateTimestamp <= endTs);
+                    const totalNetInvested = filtered.reduce((sum, d) => sum + (d.netChange || 0), 0);
+                    return formatCurrency(totalNetInvested);
+                  })()}
                 </ThemedText>
               </View>
               <View style={[styles.chartStatItem, styles.chartStatRight]}>
                 <ThemedText style={[styles.chartStatLabel, { color: theme.textSecondary }]}>
-                  End Date
+                  Curr Date
                 </ThemedText>
                 <ThemedText style={[styles.chartStatValue, { color: theme.text }]}>
                   {getChartDates.endDateFormatted}
