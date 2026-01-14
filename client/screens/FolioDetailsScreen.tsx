@@ -181,7 +181,7 @@ export default function FolioDetailsScreen() {
                   <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                     CAGR{'\n'}(Since Starting)
                   </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                  <ThemedText style={[styles.metricValue, { color: parseNumber(holding.xirr) >= 0 ? theme.success : theme.danger }]}>
                     {holding.xirr || '-'}
                   </ThemedText>
                 </View>
