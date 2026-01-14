@@ -179,7 +179,7 @@ export default function FolioDetailsScreen() {
                 </View>
                 <View style={styles.metricItem}>
                   <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    XIRR
+                    CAGR{'\n'}(Since Starting)
                   </ThemedText>
                   <ThemedText style={[styles.metricValue, { color: theme.text }]}>
                     {holding.xirr || '-'}
@@ -277,6 +277,7 @@ const styles = StyleSheet.create({
   metricLabel: {
     ...Typography.caption,
     marginBottom: Spacing.xs,
+    textAlign: "center",
   },
   metricValue: {
     ...Typography.body,
