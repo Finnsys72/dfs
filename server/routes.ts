@@ -326,8 +326,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const response = await fetch(apiUrl);
       const data = await response.json();
+      
+      console.log("Portfolio API response code:", data.code);
+      console.log("Portfolio API response keys:", Object.keys(data));
 
-      if (data.code === 1 && data.data) {
+      // API may return "data" or "results" depending on rep parameter
+      const portfolioData = data.data || data.results;
+      
+      if (data.code === 1 && portfolioData) {
         // Flatten subdata from all folios for holdings list
         const holdings: any[] = [];
         let totalPurchase = 0;

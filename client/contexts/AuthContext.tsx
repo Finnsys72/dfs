@@ -14,15 +14,23 @@ export type UserData = {
   hasPortfolio?: boolean;
 };
 
+export type CachedPortfolioData = {
+  data: any[];
+  timestamp: number;
+};
+
 type AuthContextType = {
   user: UserData | null;
   isLoading: boolean;
   hasPortfolio: boolean;
   needsProfileSetup: boolean;
-  login: (userData: UserData, hasPortfolio?: boolean, skipProfileSetup?: boolean) => Promise<void>;
+  cachedPortfolioData: CachedPortfolioData | null;
+  login: (userData: UserData, hasPortfolio?: boolean, skipProfileSetup?: boolean, portfolioData?: any[]) => Promise<void>;
   logout: () => Promise<void>;
   setHasPortfolio: (value: boolean) => Promise<void>;
   completeProfileSetup: () => void;
+  setCachedPortfolioData: (data: any[]) => void;
+  clearCachedPortfolioData: () => void;
   isAuthenticated: boolean;
 };
 
@@ -36,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [hasPortfolio, setHasPortfolioState] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [needsProfileSetup, setNeedsProfileSetup] = useState(false);
+  const [cachedPortfolioData, setCachedPortfolioDataState] = useState<CachedPortfolioData | null>(null);
 
   useEffect(() => {
     loadStoredUser();
@@ -56,17 +65,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const login = async (userData: UserData, portfolioStatus: boolean = true, skipProfileSetup: boolean = false) => {
+  const login = async (userData: UserData, portfolioStatus: boolean = true, skipProfileSetup: boolean = false, portfolioData?: any[]) => {
     try {
       await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(userData));
       await AsyncStorage.setItem(PORTFOLIO_STATUS_KEY, portfolioStatus.toString());
       setUser(userData);
       setHasPortfolioState(portfolioStatus);
       setNeedsProfileSetup(!skipProfileSetup);
+      // Cache portfolio data from login to avoid double API call
+      if (portfolioData && portfolioData.length > 0) {
+        setCachedPortfolioDataState({
+          data: portfolioData,
+          timestamp: Date.now(),
+        });
+      }
     } catch (error) {
       console.error("Failed to store user data:", error);
       throw error;
     }
+  };
+
+  const setCachedPortfolioData = (data: any[]) => {
+    setCachedPortfolioDataState({
+      data,
+      timestamp: Date.now(),
+    });
+  };
+
+  const clearCachedPortfolioData = () => {
+    setCachedPortfolioDataState(null);
   };
 
   const completeProfileSetup = () => {
@@ -102,10 +129,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         hasPortfolio,
         needsProfileSetup,
+        cachedPortfolioData,
         login,
         logout,
         setHasPortfolio,
         completeProfileSetup,
+        setCachedPortfolioData,
+        clearCachedPortfolioData,
         isAuthenticated: !!user,
       }}
     >

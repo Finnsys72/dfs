@@ -53,7 +53,8 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
       if (data.success) {
         const hasPortfolio = data.code === 1;
         setErrorMessage(null);
-        await login(data.user, hasPortfolio, true);
+        // Pass portfolioData from login response to avoid double API call
+        await login(data.user, hasPortfolio, true, data.portfolioData);
       } else {
         const msg = data.code === -1 
           ? `Code -1: Login Error - ${data.message || "Invalid username or password"}`
