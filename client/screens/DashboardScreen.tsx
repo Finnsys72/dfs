@@ -291,6 +291,60 @@ export default function DashboardScreen() {
   
   const currentChartPeriodLabel = CHART_PERIOD_OPTIONS.find(o => o.value === chartPeriod)?.label || 'YTD';
 
+  const getChartDates = useMemo(() => {
+    const endDate = new Date();
+    endDate.setDate(endDate.getDate() - 1);
+    
+    let startDate = new Date();
+    let isMoreThanOneYear = false;
+    
+    switch (chartPeriod) {
+      case 'ytd':
+        startDate = new Date(endDate.getFullYear(), 0, 1);
+        const ytdMonths = (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24 * 30);
+        isMoreThanOneYear = ytdMonths > 12;
+        break;
+      case '3m':
+        startDate.setMonth(startDate.getMonth() - 3);
+        isMoreThanOneYear = false;
+        break;
+      case '6m':
+        startDate.setMonth(startDate.getMonth() - 6);
+        isMoreThanOneYear = false;
+        break;
+      case '1y':
+        startDate.setFullYear(startDate.getFullYear() - 1);
+        isMoreThanOneYear = false;
+        break;
+      case '3y':
+        startDate.setFullYear(startDate.getFullYear() - 3);
+        isMoreThanOneYear = true;
+        break;
+      case '5y':
+        startDate.setFullYear(startDate.getFullYear() - 5);
+        isMoreThanOneYear = true;
+        break;
+      case '10y':
+        startDate.setFullYear(startDate.getFullYear() - 10);
+        isMoreThanOneYear = true;
+        break;
+      case 'all':
+        startDate = new Date(2010, 0, 1);
+        isMoreThanOneYear = true;
+        break;
+    }
+    
+    const formatDate = (d: Date) => {
+      return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    };
+    
+    return {
+      startDate: formatDate(startDate),
+      endDate: formatDate(endDate),
+      isMoreThanOneYear,
+    };
+  }, [chartPeriod]);
+
   const holdings = data?.holdings || [];
   const summary = data?.summary;
   const portfolioCagr = data?.cagr || "0%";
@@ -442,18 +496,18 @@ export default function DashboardScreen() {
                 </ThemedText>
               </View>
               <Pressable 
-                style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}
+                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: theme.backgroundSecondary }]}
                 onPress={() => navigation.navigate('FolioDetails')}
               >
-                <View style={styles.metricCardHeader}>
+                <View style={styles.metricCardContent}>
                   <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                     Folios
                   </ThemedText>
-                  <Feather name="chevron-right" size={16} color={theme.textSecondary} />
+                  <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                    {holdingsCount}
+                  </ThemedText>
                 </View>
-                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                  {holdingsCount}
-                </ThemedText>
+                <Feather name="chevron-right" size={20} color={theme.primary} />
               </Pressable>
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
@@ -669,6 +723,32 @@ export default function DashboardScreen() {
               <Feather name="chevron-down" size={20} color={theme.textSecondary} />
             </Pressable>
             <PerformanceLineChart theme={theme} />
+            <View style={styles.chartStatsRow}>
+              <View style={styles.chartStatItem}>
+                <ThemedText style={[styles.chartStatLabel, { color: theme.textSecondary }]}>
+                  Start Date
+                </ThemedText>
+                <ThemedText style={[styles.chartStatValue, { color: theme.text }]}>
+                  {getChartDates.startDate}
+                </ThemedText>
+              </View>
+              <View style={[styles.chartStatItem, styles.chartStatCenter]}>
+                <ThemedText style={[styles.chartStatLabel, { color: theme.textSecondary }]}>
+                  {getChartDates.isMoreThanOneYear ? 'CAGR' : 'Absolute Return'}
+                </ThemedText>
+                <ThemedText style={[styles.chartStatValue, { color: isCagrPositive ? theme.success : theme.danger }]}>
+                  {getChartDates.isMoreThanOneYear ? portfolioCagr : `${absoluteReturn >= 0 ? '+' : ''}${absoluteReturn.toFixed(2)}%`}
+                </ThemedText>
+              </View>
+              <View style={[styles.chartStatItem, styles.chartStatRight]}>
+                <ThemedText style={[styles.chartStatLabel, { color: theme.textSecondary }]}>
+                  End Date
+                </ThemedText>
+                <ThemedText style={[styles.chartStatValue, { color: theme.text }]}>
+                  {getChartDates.endDate}
+                </ThemedText>
+              </View>
+            </View>
           </View>
 
           <Modal
@@ -769,6 +849,31 @@ const styles = StyleSheet.create({
   },
   chartTitle: {
     ...Typography.h4,
+  },
+  chartStatsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(0,0,0,0.05)",
+  },
+  chartStatItem: {
+    flex: 1,
+  },
+  chartStatCenter: {
+    alignItems: "center",
+  },
+  chartStatRight: {
+    alignItems: "flex-end",
+  },
+  chartStatLabel: {
+    ...Typography.caption,
+    marginBottom: Spacing.xs,
+  },
+  chartStatValue: {
+    ...Typography.body,
+    fontWeight: "600",
   },
   donutContainer: {
     flexDirection: "row",
@@ -939,6 +1044,15 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.xs,
     gap: Spacing.xs,
     justifyContent: "space-between",
+  },
+  metricCardClickable: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  metricCardContent: {
+    flex: 1,
+    gap: Spacing.xs,
   },
   metricCardHeader: {
     flexDirection: "row",
