@@ -693,7 +693,7 @@ export default function DashboardScreen() {
               </View>
               <View style={[styles.chartStatItem, styles.chartStatCenter]}>
                 <ThemedText style={[styles.chartStatLabel, { color: theme.textSecondary }]}>
-                  {getChartDates.isMoreThanOneYear ? 'CAGR' : 'Absolute Return'}
+                  {getChartDates.isMoreThanOneYear ? 'CAGR' : 'Wealth Growth'}
                 </ThemedText>
                 <ThemedText style={[styles.chartStatValue, { color: isCagrPositive ? theme.success : theme.danger }]}>
                   {getChartDates.isMoreThanOneYear ? portfolioCagr : `${absoluteReturn >= 0 ? '+' : ''}${absoluteReturn.toFixed(2)}%`}
