@@ -535,7 +535,7 @@ export default function DashboardScreen() {
             <View style={styles.metricsGrid}>
               <Pressable 
                 style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: theme.backgroundSecondary }]}
-                onPress={() => navigation.navigate('InvestmentLedger')}
+                onPress={() => navigation.navigate('InvestedNetBreakdown')}
               >
                 <View style={styles.metricCardContent}>
                   <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
