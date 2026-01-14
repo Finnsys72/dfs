@@ -250,10 +250,18 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
   const maxChange = Math.max(...monthlyArray.map(d => Math.abs(d.netChange)));
   const barCount = monthlyArray.length;
   const barGap = 4;
-  const maxBarWidth = 24;
+  const maxBarWidth = 28;
   const barWidth = Math.min(maxBarWidth, (chartWidth - barGap * (barCount - 1)) / barCount);
   const totalBarsWidth = barWidth * barCount + barGap * (barCount - 1);
   const startX = padding.left + (chartWidth - totalBarsWidth) / 2;
+
+  // Compact format for bar labels
+  const formatCompact = (val: number): string => {
+    const absVal = Math.abs(val);
+    if (absVal >= 100000) return `${(val / 100000).toFixed(1)}L`;
+    if (absVal >= 1000) return `${(val / 1000).toFixed(0)}K`;
+    return val.toFixed(0);
+  };
 
   return (
     <View>
@@ -270,7 +278,7 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
         
         {/* Bars */}
         {monthlyArray.map((d, i) => {
-          const barHeight = maxChange > 0 ? (Math.abs(d.netChange) / maxChange) * (chartHeight - 10) : 0;
+          const barHeight = maxChange > 0 ? (Math.abs(d.netChange) / maxChange) * (chartHeight - 30) : 0;
           const x = startX + i * (barWidth + barGap);
           const y = padding.top + chartHeight - barHeight;
           const isPositive = d.netChange >= 0;
@@ -282,6 +290,17 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
                 fill={isPositive ? theme.success : theme.danger}
                 opacity={0.85}
               />
+              {/* Value label on top of bar */}
+              <SvgText
+                x={x + barWidth / 2}
+                y={y - 4}
+                fontSize={7}
+                fill={isPositive ? theme.success : theme.danger}
+                textAnchor="middle"
+                fontWeight="600"
+              >
+                {formatCompact(d.netChange)}
+              </SvgText>
               {/* Month label */}
               <SvgText
                 x={x + barWidth / 2}
