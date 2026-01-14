@@ -399,6 +399,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return false;
         };
 
+        // Calculate days from start date (stdt) to today
+        const calculateDaysFromStdt = (stdt: string | undefined): number => {
+          if (!stdt) return 0;
+          try {
+            // Parse date in format DD-MMM-YYYY or DD/MM/YYYY or similar
+            const today = new Date();
+            let startDate: Date | null = null;
+            
+            // Try parsing different date formats
+            if (stdt.includes('-')) {
+              // Format: DD-MMM-YYYY (e.g., 15-Jan-2024)
+              const parts = stdt.split('-');
+              if (parts.length === 3) {
+                const months: { [key: string]: number } = {
+                  'jan': 0, 'feb': 1, 'mar': 2, 'apr': 3, 'may': 4, 'jun': 5,
+                  'jul': 6, 'aug': 7, 'sep': 8, 'oct': 9, 'nov': 10, 'dec': 11
+                };
+                const day = parseInt(parts[0]);
+                const month = months[parts[1].toLowerCase()];
+                const year = parseInt(parts[2]);
+                if (!isNaN(day) && month !== undefined && !isNaN(year)) {
+                  startDate = new Date(year, month, day);
+                }
+              }
+            }
+            
+            // Fallback: try Date.parse
+            if (!startDate || isNaN(startDate.getTime())) {
+              startDate = new Date(stdt);
+            }
+            
+            if (startDate && !isNaN(startDate.getTime())) {
+              const diffTime = today.getTime() - startDate.getTime();
+              const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+              return diffDays > 0 ? diffDays : 0;
+            }
+          } catch (e) {
+            // Ignore parsing errors
+          }
+          return 0;
+        };
+
         // Handle both nested (data with subdata) and flat (results) structures
         const processHolding = (item: any) => {
           const cvalVal = parseNum(item.cval || item.currval);
@@ -407,7 +449,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const sinVal = parseNum(item.sin);
           const redVal = parseNum(item.red);
           const soutVal = parseNum(item.sout);
-          const daysVal = parseNum(item.days);
+          // Use days from API if available, otherwise calculate from stdt
+          const daysVal = item.days ? parseNum(item.days) : calculateDaysFromStdt(item.stdt);
           
           holdings.push({
             folio: item.folio,
