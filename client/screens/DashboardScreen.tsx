@@ -541,12 +541,20 @@ export default function DashboardScreen() {
                   {formatCurrency(nonSipFoliosValue)}
                 </ThemedText>
               </View>
-              <View style={[styles.metricCardFull, { backgroundColor: theme.backgroundSecondary }]}>
+              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                   SWP Portfolio Value
                 </ThemedText>
                 <ThemedText style={[styles.metricValue, { color: theme.text }]}>
                   {formatCurrency(swpFoliosValue)}
+                </ThemedText>
+              </View>
+              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
+                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                  Avg Days
+                </ThemedText>
+                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                  {wtAvgDays.toLocaleString()}
                 </ThemedText>
               </View>
             </View>
