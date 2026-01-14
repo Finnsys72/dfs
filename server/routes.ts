@@ -773,29 +773,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log("SOA API full response:", JSON.stringify(data, null, 2));
 
       if (data.code === 1 && data.results) {
-        // Parse transactions from the results
+        // Parse transactions from the results - transactions are in sdata not subdata
         const transactions: any[] = [];
         let balunits = 0;
         let latestnav = "";
         let latestnavdate = "";
+        let costval = "";
+        let currval = "";
+        let runningBalance = 0;
 
         data.results.forEach((result: any) => {
-          if (result.subdata && Array.isArray(result.subdata)) {
-            result.subdata.forEach((txn: any) => {
+          // Transactions are in sdata array
+          if (result.sdata && Array.isArray(result.sdata)) {
+            result.sdata.forEach((txn: any) => {
+              const units = parseFloat((txn.units || "0").toString().replace(/,/g, '')) || 0;
+              runningBalance += units;
               transactions.push({
                 txndate: txn.txndate || "",
                 txnnature: txn.txnnature || "",
                 amount: txn.amount || "0",
                 units: txn.units || "0",
                 rate: txn.rate || "0",
-                balunits: txn.balunits || "0",
+                balunits: runningBalance.toFixed(4),
               });
             });
           }
-          // Get balance units and NAV from last item
+          // Get summary from result
           if (result.balunits) balunits = parseFloat(result.balunits.toString().replace(/,/g, '')) || 0;
           if (result.latestnav) latestnav = result.latestnav;
           if (result.latestnavdate) latestnavdate = result.latestnavdate;
+          if (result.costval) costval = result.costval;
+          if (result.currval) currval = result.currval;
         });
 
         res.json({
@@ -805,6 +813,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           balunits: balunits.toString(),
           latestnav,
           latestnavdate,
+          costValue: costval,
+          currentValue: currval,
         });
       } else {
         res.status(400).json({

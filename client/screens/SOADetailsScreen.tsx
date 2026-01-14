@@ -163,7 +163,7 @@ export default function SOADetailsScreen() {
               style={styles.companyLogo}
               resizeMode="contain"
             />
-            <View style={styles.companyContact}>
+            <View style={styles.companyInfo}>
               <ThemedText style={[styles.companyName, { color: theme.primary }]}>
                 Durga Financial Services
               </ThemedText>
@@ -330,18 +330,18 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   companyHeader: {
-    flexDirection: "row",
+    flexDirection: "column",
     padding: Spacing.md,
     borderBottomWidth: 1,
     alignItems: "center",
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
   companyLogo: {
-    width: 60,
-    height: 40,
+    width: 100,
+    height: 60,
   },
-  companyContact: {
-    flex: 1,
+  companyInfo: {
+    alignItems: "center",
   },
   companyName: {
     fontSize: 14,
