@@ -663,9 +663,15 @@ export default function DashboardScreen() {
           <>
 
           <View style={[styles.heroCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-            <ThemedText style={[styles.heroLabel, { color: theme.textSecondary }]}>
-              Portfolio Value
-            </ThemedText>
+            <Pressable 
+              style={styles.heroHeaderRow}
+              onPress={() => navigation.navigate('FolioDetails')}
+            >
+              <ThemedText style={[styles.heroLabel, { color: theme.textSecondary }]}>
+                Portfolio Value
+              </ThemedText>
+              <Feather name="chevron-right" size={20} color={theme.primary} />
+            </Pressable>
             <View style={styles.heroValueRow}>
               <ThemedText style={[styles.heroValue, { color: theme.text }]}>
                 {formatCurrency(value)}
@@ -694,20 +700,14 @@ export default function DashboardScreen() {
                 </View>
                 <Feather name="chevron-right" size={20} color={theme.primary} />
               </Pressable>
-              <Pressable 
-                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: theme.backgroundSecondary }]}
-                onPress={() => navigation.navigate('FolioDetails')}
-              >
-                <View style={styles.metricCardContent}>
-                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    Folios
-                  </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                    {holdingsCount}
-                  </ThemedText>
-                </View>
-                <Feather name="chevron-right" size={20} color={theme.primary} />
-              </Pressable>
+              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
+                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                  Avg Yrs
+                </ThemedText>
+                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                  {wtAvgDays > 365 ? (wtAvgDays / 365).toFixed(2) : (wtAvgDays / 365).toFixed(2)}
+                </ThemedText>
+              </View>
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                   Since Inception CAGR (%)
@@ -756,14 +756,6 @@ export default function DashboardScreen() {
                 </ThemedText>
                 <ThemedText style={[styles.metricValue, { color: theme.text }]}>
                   {formatCurrency(swpFoliosValue)}
-                </ThemedText>
-              </View>
-              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
-                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                  {wtAvgDays > 365 ? 'Avg Yrs' : 'Avg Days'}
-                </ThemedText>
-                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                  {wtAvgDays > 365 ? (wtAvgDays / 365).toFixed(2) : wtAvgDays.toLocaleString()}
                 </ThemedText>
               </View>
             </View>
@@ -1063,6 +1055,11 @@ const styles = StyleSheet.create({
   },
   heroLabel: {
     ...Typography.small,
+  },
+  heroHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   heroValueRow: {
     flexDirection: "row",
