@@ -3,7 +3,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { useTheme } from "@/hooks/useTheme";
@@ -89,28 +88,33 @@ export default function AccountsScreen() {
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const { user, logout } = useAuth();
-  const [showMoreDetails, setShowMoreDetails] = useState(false);
 
-  const { data: homeData, isLoading: isLoadingHome } = useQuery({
-    queryKey: ['/api/investor/home', user?.usr],
+  // Fetch family data which includes full investor details (PAN, mobile, email, DOB)
+  const { data: familyData, isLoading: isLoadingFamily } = useQuery({
+    queryKey: ['/api/family', user?.usr],
     queryFn: async () => {
       if (!user?.usr || !user?.pwd) {
         throw new Error("User credentials not available");
       }
       const baseUrl = getApiUrl();
-      const url = new URL("/api/investor/home", baseUrl);
+      const url = new URL("/api/family", baseUrl);
       url.searchParams.set("usr", user.usr);
       url.searchParams.set("pwd", user.pwd);
       
       const response = await fetch(url.toString());
       if (!response.ok) {
-        throw new Error("Failed to fetch investor details");
+        throw new Error("Failed to fetch family details");
       }
       return response.json();
     },
     enabled: !!user?.usr && !!user?.pwd,
     staleTime: 300000,
   });
+
+  // Find the current user's details from family members
+  const currentMemberDetails = familyData?.members?.find(
+    (m: any) => m.invid === user?.invid || m.invname === user?.invname
+  ) || {};
 
   const handleLogout = async () => {
     await logout();
@@ -125,7 +129,12 @@ export default function AccountsScreen() {
       .slice(0, 2);
   };
 
-  const nseDetails = homeData?.nseDetails || {};
+  // Use family data for investor details, fall back to user context
+  const invName = currentMemberDetails.invname || user?.invname;
+  const invPan = currentMemberDetails.invpan || user?.invpan;
+  const invMobile = currentMemberDetails.invmob || currentMemberDetails.invmobile || user?.invmobile;
+  const invEmail = currentMemberDetails.invemail || user?.invemail;
+  const invDob = currentMemberDetails.invdob || user?.invdob;
 
   return (
     <ScrollView
@@ -160,55 +169,23 @@ export default function AccountsScreen() {
           KEY DETAILS
         </ThemedText>
         <View style={[styles.detailsCard, { backgroundColor: theme.cardBackground }]}>
-          <DetailRow label="Full Name" value={user?.invname} />
-          <DetailRow label="PAN" value={maskPAN(user?.invpan)} />
-          <DetailRow label="Mobile" value={user?.invmobile} />
-          <DetailRow label="Email" value={user?.invemail} />
-          <DetailRow label="Date of Birth" value={user?.invdob} />
-          <DetailRow label="KYC Status" value={user?.kycstat} />
+          {isLoadingFamily ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator color={theme.primary} />
+              <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
+                Loading details...
+              </ThemedText>
+            </View>
+          ) : (
+            <>
+              <DetailRow label="Full Name" value={invName} />
+              <DetailRow label="PAN" value={maskPAN(invPan)} />
+              <DetailRow label="Mobile" value={invMobile} />
+              <DetailRow label="Email" value={invEmail} />
+              <DetailRow label="Date of Birth" value={invDob} />
+            </>
+          )}
         </View>
-      </View>
-
-      <View style={styles.menuSection}>
-        <Pressable
-          style={styles.collapsibleHeader}
-          onPress={() => setShowMoreDetails(!showMoreDetails)}
-        >
-          <ThemedText style={[styles.sectionTitle, { color: theme.textSecondary, marginBottom: 0 }]}>
-            MORE DETAILS
-          </ThemedText>
-          <Feather 
-            name={showMoreDetails ? "chevron-up" : "chevron-down"} 
-            size={20} 
-            color={theme.textSecondary} 
-          />
-        </Pressable>
-        
-        {showMoreDetails ? (
-          <View style={[styles.detailsCard, { backgroundColor: theme.cardBackground, marginTop: Spacing.sm }]}>
-            {isLoadingHome ? (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator color={theme.primary} />
-                <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
-                  Loading details...
-                </ThemedText>
-              </View>
-            ) : (
-              <>
-                <DetailRow label="IIN Number" value={nseDetails.iin || nseDetails.iinno} />
-                <DetailRow label="Holding Mode" value={nseDetails.holdingmode || nseDetails.holding_mode} />
-                <DetailRow label="Tax Status" value={nseDetails.taxstatus || nseDetails.tax_status} />
-                <DetailRow label="Occupation" value={nseDetails.occupation} />
-                <DetailRow label="Address" value={nseDetails.address || nseDetails.addr1} />
-                <DetailRow label="City" value={nseDetails.city} />
-                <DetailRow label="State" value={nseDetails.state} />
-                <DetailRow label="Pincode" value={nseDetails.pincode} />
-                <DetailRow label="Nominee Name" value={nseDetails.nominee || nseDetails.nomineename} />
-                <DetailRow label="Guardian Name" value={nseDetails.guardian || nseDetails.guardianname} />
-              </>
-            )}
-          </View>
-        ) : null}
       </View>
 
       <MenuSection title="Account">
