@@ -4,6 +4,52 @@ import { createServer, type Server } from "node:http";
 const NSE_API_BASE = "http://api.finnsysonline.com:81";
 const PORTFOLIO_API_BASE = "https://portfolio.honeymoneydhani.com/finnsys/app";
 
+// In-memory cache for slow APIs
+interface CacheEntry {
+  data: any;
+  timestamp: number;
+  expiresAt: number;
+}
+
+const apiCache = new Map<string, CacheEntry>();
+const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+function getCacheKey(prefix: string, params: Record<string, any>): string {
+  const sortedParams = Object.keys(params)
+    .filter(k => params[k] !== undefined && params[k] !== null)
+    .sort()
+    .map(k => `${k}=${params[k]}`)
+    .join('&');
+  return `${prefix}:${sortedParams}`;
+}
+
+function getFromCache(key: string): any | null {
+  const entry = apiCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    apiCache.delete(key);
+    return null;
+  }
+  return entry.data;
+}
+
+function setCache(key: string, data: any): void {
+  const now = Date.now();
+  apiCache.set(key, {
+    data,
+    timestamp: now,
+    expiresAt: now + CACHE_TTL_MS,
+  });
+}
+
+function invalidateUserCache(usr: string): void {
+  for (const key of apiCache.keys()) {
+    if (key.includes(`usr=${usr}`) || key.includes(`log=${usr}`)) {
+      apiCache.delete(key);
+    }
+  }
+}
+
 // Device info for API calls
 const DEVICE_INFO = {
   dtyp: "I",
@@ -345,6 +391,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           success: false,
           message: "User credentials required",
         });
+      }
+
+      // Check cache first
+      const cacheKey = getCacheKey('portfolio', { usr, invid, group_id });
+      const cachedData = getFromCache(cacheKey);
+      if (cachedData) {
+        console.log("Portfolio API: Returning cached data");
+        res.set('X-Cache', 'HIT');
+        return res.json(cachedData);
       }
 
       let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
