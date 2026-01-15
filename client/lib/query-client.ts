@@ -63,13 +63,22 @@ export const getQueryFn: <T>(options: {
     return await res.json();
   };
 
+// Cache times for different query types
+export const CACHE_TIMES = {
+  portfolio: 5 * 60 * 1000,  // 5 minutes - matches server cache
+  ledger: 5 * 60 * 1000,     // 5 minutes
+  family: 10 * 60 * 1000,    // 10 minutes (rarely changes)
+  default: 60 * 1000,        // 1 minute for other queries
+};
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
       refetchOnWindowFocus: false,
-      staleTime: Infinity,
+      staleTime: CACHE_TIMES.default,  // Show cached data while refetching
+      gcTime: 30 * 60 * 1000,          // Keep in cache for 30 minutes
       retry: false,
     },
     mutations: {
@@ -77,3 +86,23 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+// Helper to invalidate cache after transactions
+export async function invalidatePortfolioCache(usr: string): Promise<void> {
+  // Invalidate server cache
+  const baseUrl = getApiUrl();
+  try {
+    await fetch(new URL("/api/cache/invalidate", baseUrl), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ usr }),
+    });
+  } catch (e) {
+    console.error("Failed to invalidate server cache:", e);
+  }
+  
+  // Invalidate client cache
+  queryClient.invalidateQueries({ queryKey: ["/api/portfolio"] });
+  queryClient.invalidateQueries({ queryKey: ["/api/ledger"] });
+  queryClient.invalidateQueries({ queryKey: ["/api/wealth-chart"] });
+}

@@ -84,6 +84,25 @@ function getDateRange() {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Cache invalidation endpoint - call after transactions
+  app.post("/api/cache/invalidate", async (req, res) => {
+    const { usr } = req.body;
+    if (usr) {
+      invalidateUserCache(usr);
+      console.log(`Cache invalidated for user: ${usr}`);
+    }
+    res.json({ success: true, message: "Cache invalidated" });
+  });
+
+  // Cache stats endpoint (for debugging)
+  app.get("/api/cache/stats", async (req, res) => {
+    const stats = {
+      entries: apiCache.size,
+      keys: Array.from(apiCache.keys()).map(k => k.split(':')[0]),
+    };
+    res.json(stats);
+  });
+
   app.get("/api/orders", async (req, res) => {
     try {
       const { from_date, to_date } = getDateRange();
@@ -594,7 +613,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Absolute Return = (Unrealised Gain/Loss / Cost) * 100
         const absoluteReturn = totalCost > 0 ? (totalPL / totalCost) * 100 : 0;
 
-        res.json({
+        const responseData = {
           success: true,
           holdings,
           summary: {
@@ -618,7 +637,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           },
           cagr: data.cagr || null,
           xirr: data.xirr || null,
-        });
+        };
+        
+        // Cache the response
+        setCache(cacheKey, responseData);
+        res.set('X-Cache', 'MISS');
+        res.json(responseData);
       } else {
         res.status(400).json({
           success: false,
@@ -682,6 +706,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           success: false,
           message: "User credentials required",
         });
+      }
+
+      // Check cache first
+      const cacheKey = getCacheKey('ledger', { usr, invid, group_id });
+      const cachedData = getFromCache(cacheKey);
+      if (cachedData) {
+        console.log("Ledger API: Returning cached data");
+        res.set('X-Cache', 'HIT');
+        return res.json(cachedData);
       }
 
       // Note: NOT using retperc=0 so we get consxirr (Since Inception CAGR) in response
@@ -776,7 +809,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
 
-        res.json({
+        const responseData = {
           success: true,
           folios,
           summary: {
@@ -789,7 +822,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
             folioCount: folios.length,
           },
           sinceInceptionCagr,
-        });
+        };
+        
+        // Cache the response
+        setCache(cacheKey, responseData);
+        res.set('X-Cache', 'MISS');
+        res.json(responseData);
       } else {
         res.status(400).json({
           success: false,
