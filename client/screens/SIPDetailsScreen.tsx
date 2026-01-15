@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useLayoutEffect } from "react";
 import { View, ScrollView, StyleSheet, ActivityIndicator, TextInput, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -318,6 +318,12 @@ export default function SIPDetailsScreen() {
   });
 
   const sipData = data?.sipData || [];
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerTitle: `SIP Report (${sipData.length})`,
+    });
+  }, [navigation, sipData.length]);
 
   const uniqueAMCs = useMemo(() => {
     const amcs = [...new Set(sipData.map(s => s.amc).filter(Boolean))];
