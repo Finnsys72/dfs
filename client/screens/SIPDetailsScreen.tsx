@@ -1,9 +1,11 @@
-import React from "react";
-import { View, ScrollView, StyleSheet, ActivityIndicator } from "react-native";
+import React, { useState, useMemo } from "react";
+import { View, ScrollView, StyleSheet, ActivityIndicator, TextInput, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useQuery } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
+import Svg, { Path, G, Text as SvgText } from "react-native-svg";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
@@ -33,6 +35,8 @@ type SIPData = {
   xirr?: string;
 };
 
+const CHART_COLORS = ['#0A4D68', '#00C896', '#127BA3', '#8B5CF6', '#EC4899', '#F59E0B', '#10B981', '#6366F1'];
+
 function parseNumber(value: string | number | undefined): number {
   if (value === undefined || value === null) return 0;
   if (typeof value === 'number') return value;
@@ -55,7 +59,81 @@ function formatCurrency(value: number): string {
   return `${prefix}₹${absValue.toFixed(0)}`;
 }
 
-function SIPCard({ sip }: { sip: SIPData }) {
+function DonutChart({ data, title, size = 120 }: { data: { name: string; value: number; color: string }[]; title: string; size?: number }) {
+  const { theme } = useTheme();
+  const total = data.reduce((sum, d) => sum + d.value, 0);
+  if (total === 0) return null;
+
+  const strokeWidth = 20;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const center = size / 2;
+
+  let currentOffset = 0;
+  const segments = data.map((item, index) => {
+    const percentage = item.value / total;
+    const strokeDasharray = `${circumference * percentage} ${circumference * (1 - percentage)}`;
+    const rotation = currentOffset * 360 - 90;
+    currentOffset += percentage;
+    return { ...item, strokeDasharray, rotation, percentage };
+  });
+
+  return (
+    <View style={styles.chartContainer}>
+      <ThemedText style={[styles.chartTitle, { color: theme.text }]}>{title}</ThemedText>
+      <View style={styles.chartContent}>
+        <Svg width={size} height={size}>
+          <G>
+            {segments.map((segment, index) => (
+              <Path
+                key={index}
+                d={`M ${center} ${strokeWidth / 2} A ${radius} ${radius} 0 ${segment.percentage > 0.5 ? 1 : 0} 1 ${center + radius * Math.cos((segment.rotation + segment.percentage * 360) * Math.PI / 180 + Math.PI / 2)} ${center + radius * Math.sin((segment.rotation + segment.percentage * 360) * Math.PI / 180 + Math.PI / 2)}`}
+                fill="none"
+                stroke={segment.color}
+                strokeWidth={strokeWidth}
+                strokeDasharray={segment.strokeDasharray}
+                strokeDashoffset={0}
+                transform={`rotate(${segment.rotation} ${center} ${center})`}
+              />
+            ))}
+          </G>
+        </Svg>
+        <View style={styles.legendContainer}>
+          {segments.slice(0, 4).map((item, index) => (
+            <View key={index} style={styles.legendItem}>
+              <View style={[styles.legendDot, { backgroundColor: item.color }]} />
+              <ThemedText style={[styles.legendText, { color: theme.textSecondary }]} numberOfLines={1}>
+                {item.name} ({(item.percentage * 100).toFixed(0)}%)
+              </ThemedText>
+            </View>
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function FilterPill({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const { theme } = useTheme();
+  return (
+    <Pressable
+      style={[
+        styles.filterPill,
+        { 
+          backgroundColor: selected ? theme.primary : theme.backgroundSecondary,
+          borderColor: selected ? theme.primary : theme.border,
+        }
+      ]}
+      onPress={onPress}
+    >
+      <ThemedText style={[styles.filterPillText, { color: selected ? '#FFFFFF' : theme.text }]}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+function SIPCard({ sip, onFolioPress }: { sip: SIPData; onFolioPress: () => void }) {
   const { theme } = useTheme();
   const currentValue = parseNumber(sip.currval);
   const xirrValue = parseNumber(sip.xirr);
@@ -81,55 +159,36 @@ function SIPCard({ sip }: { sip: SIPData }) {
         </View>
       </View>
       
-      <ThemedText style={[styles.amcName, { color: theme.textSecondary }]}>
-        {sip.amc}
-      </ThemedText>
-
-      {sip.invname ? (
-        <View style={styles.investorRow}>
-          <Feather name="user" size={12} color={theme.textSecondary} />
-          <ThemedText style={[styles.investorName, { color: theme.textSecondary }]}>
-            {sip.invname}
+      <View style={styles.tagRow}>
+        <View style={[styles.tag, { backgroundColor: theme.primary + '15' }]}>
+          <ThemedText style={[styles.tagText, { color: theme.primary }]}>
+            {sip.asset_type}
           </ThemedText>
         </View>
-      ) : null}
-      
-      <View style={styles.detailsGrid}>
-        <View style={styles.detailItem}>
-          <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
-            Folio
-          </ThemedText>
-          <ThemedText style={[styles.detailValue, { color: theme.text }]}>
-            {sip.folio}
-          </ThemedText>
-        </View>
-        <View style={styles.detailItem}>
-          <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
-            Type
-          </ThemedText>
-          <ThemedText style={[styles.detailValue, { color: theme.text }]}>
+        <View style={[styles.tag, { backgroundColor: theme.accent + '15' }]}>
+          <ThemedText style={[styles.tagText, { color: theme.accent }]}>
             {sip.scheme_type}
           </ThemedText>
         </View>
       </View>
 
-      <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
       <View style={styles.detailsGrid}>
+        <View style={styles.detailItem}>
+          <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
+            Folio
+          </ThemedText>
+          <Pressable onPress={onFolioPress}>
+            <ThemedText style={[styles.detailValueLink, { color: theme.primary }]}>
+              {sip.folio}
+            </ThemedText>
+          </Pressable>
+        </View>
         <View style={styles.detailItem}>
           <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
             SIP Amount
           </ThemedText>
-          <ThemedText style={[styles.detailValue, { color: theme.primary }]}>
+          <ThemedText style={[styles.detailValue, { color: theme.success }]}>
             {formatCurrency(installmentAmount)}
-          </ThemedText>
-        </View>
-        <View style={styles.detailItem}>
-          <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
-            Debit Day
-          </ThemedText>
-          <ThemedText style={[styles.detailValue, { color: theme.text }]}>
-            {sip.debit_day || '-'}
           </ThemedText>
         </View>
       </View>
@@ -145,15 +204,13 @@ function SIPCard({ sip }: { sip: SIPData }) {
         </View>
         <View style={styles.detailItem}>
           <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
-            Total Installments
+            Debit Day
           </ThemedText>
           <ThemedText style={[styles.detailValue, { color: theme.text }]}>
-            {sip.tot_inst || '-'}
+            {sip.debit_day || '-'}
           </ThemedText>
         </View>
       </View>
-
-      <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
       <View style={styles.detailsGrid}>
         <View style={styles.detailItem}>
@@ -169,7 +226,26 @@ function SIPCard({ sip }: { sip: SIPData }) {
             Account
           </ThemedText>
           <ThemedText style={[styles.detailValue, { color: theme.text }]}>
-            ****{sip.bank_ac_no ? sip.bank_ac_no.slice(-4) : '-'}
+            {sip.bank_ac_no || '-'}
+          </ThemedText>
+        </View>
+      </View>
+
+      <View style={styles.detailsGrid}>
+        <View style={styles.detailItem}>
+          <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
+            Total Installments
+          </ThemedText>
+          <ThemedText style={[styles.detailValue, { color: theme.text }]}>
+            {sip.tot_inst || '-'}
+          </ThemedText>
+        </View>
+        <View style={styles.detailItem}>
+          <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
+            Balance Units
+          </ThemedText>
+          <ThemedText style={[styles.detailValue, { color: theme.text }]}>
+            {parseNumber(sip.balunits).toFixed(2)}
           </ThemedText>
         </View>
       </View>
@@ -183,14 +259,6 @@ function SIPCard({ sip }: { sip: SIPData }) {
           </ThemedText>
           <ThemedText style={[styles.metricValue, { color: theme.text }]}>
             {formatCurrency(currentValue)}
-          </ThemedText>
-        </View>
-        <View style={styles.metricItem}>
-          <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-            Units
-          </ThemedText>
-          <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-            {parseNumber(sip.balunits).toFixed(2)}
           </ThemedText>
         </View>
         <View style={styles.metricItem}>
@@ -209,9 +277,16 @@ function SIPCard({ sip }: { sip: SIPData }) {
 export default function SIPDetailsScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
+  const navigation = useNavigation<any>();
   const { theme } = useTheme();
   const { user } = useAuth();
-  const { selectedMemberId, groupId } = useFamily();
+  const { selectedMemberId, groupId, isGroupHead } = useFamily();
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedAMC, setSelectedAMC] = useState<string | null>(null);
+  const [selectedName, setSelectedName] = useState<string | null>(null);
+
+  const isConsolidatedView = selectedMemberId === 0 || selectedMemberId === "0";
 
   const { data, isLoading, isError } = useQuery<{ sipData: SIPData[], stpData: any[] }>({
     queryKey: ['/api/sip', user?.usr, selectedMemberId, groupId],
@@ -243,9 +318,65 @@ export default function SIPDetailsScreen() {
   });
 
   const sipData = data?.sipData || [];
-  const activeSIPs = sipData.filter(s => s.status === 'Active');
-  const totalSipValue = sipData.reduce((sum, s) => sum + parseNumber(s.currval), 0);
+
+  const uniqueAMCs = useMemo(() => {
+    const amcs = [...new Set(sipData.map(s => s.amc).filter(Boolean))];
+    return amcs.sort();
+  }, [sipData]);
+
+  const uniqueNames = useMemo(() => {
+    const names = [...new Set(sipData.map(s => s.invname).filter(Boolean))];
+    return names.sort();
+  }, [sipData]);
+
+  const filteredData = useMemo(() => {
+    return sipData.filter(sip => {
+      if (searchQuery) {
+        const query = searchQuery.toLowerCase();
+        const matchesSearch = 
+          sip.scheme_name?.toLowerCase().includes(query) ||
+          sip.folio?.toLowerCase().includes(query) ||
+          sip.bank_name?.toLowerCase().includes(query);
+        if (!matchesSearch) return false;
+      }
+      if (selectedAMC && sip.amc !== selectedAMC) return false;
+      if (selectedName && sip.invname !== selectedName) return false;
+      return true;
+    });
+  }, [sipData, searchQuery, selectedAMC, selectedName]);
+
+  const assetAllocationData = useMemo(() => {
+    const groups: Record<string, number> = {};
+    filteredData.forEach(sip => {
+      const type = sip.asset_type || 'Other';
+      groups[type] = (groups[type] || 0) + parseNumber(sip.currval);
+    });
+    return Object.entries(groups)
+      .map(([name, value], index) => ({ name, value, color: CHART_COLORS[index % CHART_COLORS.length] }))
+      .sort((a, b) => b.value - a.value);
+  }, [filteredData]);
+
+  const schemeTypeData = useMemo(() => {
+    const groups: Record<string, number> = {};
+    filteredData.forEach(sip => {
+      const type = sip.scheme_type || 'Other';
+      groups[type] = (groups[type] || 0) + parseNumber(sip.currval);
+    });
+    return Object.entries(groups)
+      .map(([name, value], index) => ({ name, value, color: CHART_COLORS[(index + 2) % CHART_COLORS.length] }))
+      .sort((a, b) => b.value - a.value);
+  }, [filteredData]);
+
+  const activeSIPs = filteredData.filter(s => s.status === 'Active');
+  const totalSipValue = filteredData.reduce((sum, s) => sum + parseNumber(s.currval), 0);
   const totalMonthlyAmount = activeSIPs.reduce((sum, s) => sum + parseNumber(s.installment), 0);
+
+  const handleFolioPress = (sip: SIPData) => {
+    navigation.navigate('SOADetails', {
+      folio: sip.actualfolio || sip.folio,
+      schemeName: sip.scheme_name,
+    });
+  };
 
   return (
     <ScrollView
@@ -258,6 +389,68 @@ export default function SIPDetailsScreen() {
         },
       ]}
     >
+      <View style={[styles.searchContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+        <Feather name="search" size={18} color={theme.textSecondary} />
+        <TextInput
+          style={[styles.searchInput, { color: theme.text }]}
+          placeholder="Search schemes, folios..."
+          placeholderTextColor={theme.textTertiary}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+        />
+        {searchQuery.length > 0 ? (
+          <Pressable onPress={() => setSearchQuery('')}>
+            <Feather name="x" size={18} color={theme.textSecondary} />
+          </Pressable>
+        ) : null}
+      </View>
+
+      {isConsolidatedView && isGroupHead && uniqueNames.length > 1 ? (
+        <View style={styles.filterSection}>
+          <ThemedText style={[styles.filterLabel, { color: theme.textSecondary }]}>
+            Filter by Member
+          </ThemedText>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
+            <FilterPill 
+              label="All" 
+              selected={selectedName === null} 
+              onPress={() => setSelectedName(null)} 
+            />
+            {uniqueNames.map((name) => (
+              <FilterPill 
+                key={name} 
+                label={name || ''} 
+                selected={selectedName === name} 
+                onPress={() => setSelectedName(selectedName === name ? null : name!)} 
+              />
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+
+      {uniqueAMCs.length > 1 ? (
+        <View style={styles.filterSection}>
+          <ThemedText style={[styles.filterLabel, { color: theme.textSecondary }]}>
+            Filter by AMC
+          </ThemedText>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
+            <FilterPill 
+              label="All" 
+              selected={selectedAMC === null} 
+              onPress={() => setSelectedAMC(null)} 
+            />
+            {uniqueAMCs.map((amc) => (
+              <FilterPill 
+                key={amc} 
+                label={amc || ''} 
+                selected={selectedAMC === amc} 
+                onPress={() => setSelectedAMC(selectedAMC === amc ? null : amc!)} 
+              />
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+
       <View style={[styles.summaryCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
         <View style={styles.summaryRow}>
           <View style={styles.summaryItem}>
@@ -287,6 +480,13 @@ export default function SIPDetailsScreen() {
         </View>
       </View>
 
+      {filteredData.length > 0 ? (
+        <View style={[styles.chartsRow, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+          <DonutChart data={assetAllocationData} title="Asset Allocation" size={110} />
+          <DonutChart data={schemeTypeData} title="Scheme Types" size={110} />
+        </View>
+      ) : null}
+
       {isLoading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={theme.primary} />
@@ -301,19 +501,25 @@ export default function SIPDetailsScreen() {
             Unable to load SIP folios
           </ThemedText>
         </View>
-      ) : sipData.length === 0 ? (
+      ) : filteredData.length === 0 ? (
         <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
           <Feather name="repeat" size={48} color={theme.textTertiary} />
           <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
-            No SIP folios found
+            {sipData.length === 0 ? 'No SIP folios found' : 'No matching SIPs'}
           </ThemedText>
           <ThemedText style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-            Start a SIP to see your systematic investments here.
+            {sipData.length === 0 
+              ? 'Start a SIP to see your systematic investments here.'
+              : 'Try adjusting your search or filters.'}
           </ThemedText>
         </View>
       ) : (
-        sipData.map((sip, index) => (
-          <SIPCard key={`${sip.folio}-${index}`} sip={sip} />
+        filteredData.map((sip, index) => (
+          <SIPCard 
+            key={`${sip.folio}-${index}`} 
+            sip={sip} 
+            onFolioPress={() => handleFolioPress(sip)}
+          />
         ))
       )}
     </ScrollView>
@@ -327,6 +533,41 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.lg,
     gap: Spacing.md,
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    gap: Spacing.sm,
+  },
+  searchInput: {
+    flex: 1,
+    ...Typography.body,
+    paddingVertical: 4,
+  },
+  filterSection: {
+    gap: Spacing.xs,
+  },
+  filterLabel: {
+    ...Typography.caption,
+    marginLeft: Spacing.xs,
+  },
+  filterScroll: {
+    flexGrow: 0,
+  },
+  filterPill: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1,
+    marginRight: Spacing.xs,
+  },
+  filterPillText: {
+    ...Typography.small,
+    fontWeight: '500',
   },
   loadingContainer: {
     flex: 1,
@@ -356,8 +597,46 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   summaryValue: {
-    ...Typography.h3,
+    ...Typography.h4,
     fontWeight: "700",
+  },
+  chartsRow: {
+    flexDirection: 'row',
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    justifyContent: 'space-around',
+  },
+  chartContainer: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  chartTitle: {
+    ...Typography.small,
+    fontWeight: '600',
+    marginBottom: Spacing.sm,
+    textAlign: 'center',
+  },
+  chartContent: {
+    alignItems: 'center',
+  },
+  legendContainer: {
+    marginTop: Spacing.sm,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 2,
+  },
+  legendDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  legendText: {
+    ...Typography.caption,
+    maxWidth: 100,
   },
   emptyState: {
     padding: Spacing["3xl"],
@@ -400,17 +679,19 @@ const styles = StyleSheet.create({
     ...Typography.small,
     fontWeight: "600",
   },
-  amcName: {
-    ...Typography.small,
+  tagRow: {
+    flexDirection: 'row',
+    gap: Spacing.xs,
+    flexWrap: 'wrap',
   },
-  investorRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
+  tag: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.xs,
   },
-  investorName: {
-    ...Typography.small,
-    fontStyle: "italic",
+  tagText: {
+    ...Typography.caption,
+    fontWeight: '500',
   },
   detailsGrid: {
     flexDirection: "row",
@@ -426,6 +707,11 @@ const styles = StyleSheet.create({
   detailValue: {
     ...Typography.body,
     fontWeight: "500",
+  },
+  detailValueLink: {
+    ...Typography.body,
+    fontWeight: "600",
+    textDecorationLine: 'underline',
   },
   divider: {
     height: 1,
