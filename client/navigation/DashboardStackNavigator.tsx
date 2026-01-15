@@ -55,16 +55,16 @@ function HeaderIcons() {
         <Feather name="bell" size={22} color={theme.primary} />
       </Pressable>
       <Pressable 
-        style={({ pressed }) => [styles.rmButton, { opacity: pressed ? 0.7 : 1, borderColor: theme.primary }]}
-        onPress={() => navigation.navigate('YourRM')}
-      >
-        <Text style={[styles.rmText, { color: theme.primary }]}>RM</Text>
-      </Pressable>
-      <Pressable 
         style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}
         onPress={() => {}}
       >
         <Feather name="shopping-cart" size={22} color={theme.primary} />
+      </Pressable>
+      <Pressable 
+        style={({ pressed }) => [styles.rmButton, { opacity: pressed ? 0.7 : 1, borderColor: theme.primary }]}
+        onPress={() => navigation.navigate('YourRM')}
+      >
+        <Text style={[styles.rmText, { color: theme.primary }]}>RM</Text>
       </Pressable>
     </View>
   );
