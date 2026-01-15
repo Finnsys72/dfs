@@ -150,7 +150,7 @@ export default function FolioDetailsScreen() {
                     costValue: holding.pur,
                     currentValue: holding.cval
                   })}>
-                  <ThemedText style={[styles.folioLabel, { color: theme.primary, textDecorationLine: 'underline' }]}>
+                  <ThemedText style={[styles.folioLabel, { color: theme.primary }]}>
                     Folio: {holding.folio}
                   </ThemedText>
                 </Pressable>
