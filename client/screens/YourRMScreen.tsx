@@ -243,6 +243,7 @@ const styles = StyleSheet.create({
   bioText: {
     ...Typography.body,
     lineHeight: 22,
+    textAlign: "justify",
   },
   actionsContainer: {
     gap: Spacing.md,
