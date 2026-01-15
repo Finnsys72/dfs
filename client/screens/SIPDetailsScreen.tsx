@@ -5,7 +5,6 @@ import { useHeaderHeight } from "@react-navigation/elements";
 import { useQuery } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
-import Svg, { Path, G, Text as SvgText } from "react-native-svg";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
@@ -59,55 +58,41 @@ function formatCurrency(value: number): string {
   return `${prefix}₹${absValue.toFixed(0)}`;
 }
 
-function DonutChart({ data, title, size = 120 }: { data: { name: string; value: number; color: string }[]; title: string; size?: number }) {
+function HorizontalBarChart({ data, title }: { data: { name: string; value: number; color: string }[]; title: string }) {
   const { theme } = useTheme();
   const total = data.reduce((sum, d) => sum + d.value, 0);
   if (total === 0) return null;
 
-  const strokeWidth = 20;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const center = size / 2;
-
-  let currentOffset = 0;
-  const segments = data.map((item, index) => {
-    const percentage = item.value / total;
-    const strokeDasharray = `${circumference * percentage} ${circumference * (1 - percentage)}`;
-    const rotation = currentOffset * 360 - 90;
-    currentOffset += percentage;
-    return { ...item, strokeDasharray, rotation, percentage };
-  });
+  const sortedData = [...data].sort((a, b) => b.value - a.value).slice(0, 5);
 
   return (
-    <View style={styles.chartContainer}>
+    <View style={styles.barChartContainer}>
       <ThemedText style={[styles.chartTitle, { color: theme.text }]}>{title}</ThemedText>
-      <View style={styles.chartContent}>
-        <Svg width={size} height={size}>
-          <G>
-            {segments.map((segment, index) => (
-              <Path
-                key={index}
-                d={`M ${center} ${strokeWidth / 2} A ${radius} ${radius} 0 ${segment.percentage > 0.5 ? 1 : 0} 1 ${center + radius * Math.cos((segment.rotation + segment.percentage * 360) * Math.PI / 180 + Math.PI / 2)} ${center + radius * Math.sin((segment.rotation + segment.percentage * 360) * Math.PI / 180 + Math.PI / 2)}`}
-                fill="none"
-                stroke={segment.color}
-                strokeWidth={strokeWidth}
-                strokeDasharray={segment.strokeDasharray}
-                strokeDashoffset={0}
-                transform={`rotate(${segment.rotation} ${center} ${center})`}
-              />
-            ))}
-          </G>
-        </Svg>
-        <View style={styles.legendContainer}>
-          {segments.slice(0, 4).map((item, index) => (
-            <View key={index} style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: item.color }]} />
-              <ThemedText style={[styles.legendText, { color: theme.textSecondary }]} numberOfLines={1}>
-                {item.name} ({(item.percentage * 100).toFixed(0)}%)
-              </ThemedText>
+      <View style={styles.barsContainer}>
+        {sortedData.map((item, index) => {
+          const percentage = (item.value / total) * 100;
+          return (
+            <View key={index} style={styles.barRow}>
+              <View style={styles.barLabelRow}>
+                <View style={[styles.legendDot, { backgroundColor: item.color }]} />
+                <ThemedText style={[styles.barLabel, { color: theme.text }]} numberOfLines={1}>
+                  {item.name}
+                </ThemedText>
+                <ThemedText style={[styles.barPercentage, { color: theme.textSecondary }]}>
+                  {percentage.toFixed(0)}%
+                </ThemedText>
+              </View>
+              <View style={[styles.barTrack, { backgroundColor: theme.backgroundSecondary }]}>
+                <View 
+                  style={[
+                    styles.barFill, 
+                    { backgroundColor: item.color, width: `${percentage}%` }
+                  ]} 
+                />
+              </View>
             </View>
-          ))}
-        </View>
+          );
+        })}
       </View>
     </View>
   );
@@ -280,7 +265,7 @@ export default function SIPDetailsScreen() {
   const navigation = useNavigation<any>();
   const { theme } = useTheme();
   const { user } = useAuth();
-  const { selectedMemberId, groupId, isGroupHead } = useFamily();
+  const { selectedMemberId, groupId, isGroupHead, selectedMemberName } = useFamily();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAMC, setSelectedAMC] = useState<string | null>(null);
@@ -395,6 +380,13 @@ export default function SIPDetailsScreen() {
         },
       ]}
     >
+      <View style={[styles.investorHeader, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+        <Feather name="user" size={18} color={theme.primary} />
+        <ThemedText style={[styles.investorHeaderText, { color: theme.text }]}>
+          {selectedMemberName}
+        </ThemedText>
+      </View>
+
       <View style={[styles.searchContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
         <Feather name="search" size={18} color={theme.textSecondary} />
         <TextInput
@@ -487,9 +479,10 @@ export default function SIPDetailsScreen() {
       </View>
 
       {filteredData.length > 0 ? (
-        <View style={[styles.chartsRow, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-          <DonutChart data={assetAllocationData} title="Asset Allocation" size={110} />
-          <DonutChart data={schemeTypeData} title="Scheme Types" size={110} />
+        <View style={[styles.chartsSection, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+          <HorizontalBarChart data={assetAllocationData} title="Asset Allocation" />
+          <View style={[styles.chartDivider, { backgroundColor: theme.border }]} />
+          <HorizontalBarChart data={schemeTypeData} title="Scheme Types" />
         </View>
       ) : null}
 
@@ -606,34 +599,62 @@ const styles = StyleSheet.create({
     ...Typography.h4,
     fontWeight: "700",
   },
-  chartsRow: {
+  investorHeader: {
     flexDirection: 'row',
+    alignItems: 'center',
     padding: Spacing.md,
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
-    justifyContent: 'space-around',
+    gap: Spacing.sm,
   },
-  chartContainer: {
-    alignItems: 'center',
-    flex: 1,
+  investorHeaderText: {
+    ...Typography.body,
+    fontWeight: '600',
+  },
+  chartsSection: {
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    gap: Spacing.md,
+  },
+  chartDivider: {
+    height: 1,
+  },
+  barChartContainer: {
+    gap: Spacing.sm,
   },
   chartTitle: {
     ...Typography.small,
     fontWeight: '600',
-    marginBottom: Spacing.sm,
-    textAlign: 'center',
+    marginBottom: Spacing.xs,
   },
-  chartContent: {
-    alignItems: 'center',
+  barsContainer: {
+    gap: Spacing.sm,
   },
-  legendContainer: {
-    marginTop: Spacing.sm,
+  barRow: {
+    gap: 4,
   },
-  legendItem: {
+  barLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginBottom: 2,
+    gap: Spacing.xs,
+  },
+  barLabel: {
+    ...Typography.small,
+    flex: 1,
+  },
+  barPercentage: {
+    ...Typography.small,
+    fontWeight: '600',
+  },
+  barTrack: {
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  barFill: {
+    height: '100%',
+    borderRadius: 4,
   },
   legendDot: {
     width: 8,
