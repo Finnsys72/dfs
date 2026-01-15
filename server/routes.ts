@@ -1325,10 +1325,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Update investor details (for incomplete profiles with '-' in fields)
+  // Update investor details (profile editing)
+  // Uses svc=updateinvestor with all profile fields
   app.post("/api/investor/update", async (req, res) => {
     try {
-      const { invid, invname, invpan, invemail, invmobile, invdob } = req.body;
+      const { 
+        invid, usr, pwd,
+        invname, invpan, invemail, invdob, gender,
+        add1, add2, add3, city, state, pincode
+      } = req.body;
 
       if (!invid) {
         return res.status(400).json({
@@ -1343,11 +1348,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         invid: invid.toString(),
       });
 
+      // Add credentials if provided
+      if (usr) params.append("log", usr);
+      if (pwd) params.append("pwd", pwd);
+
+      // Add all editable fields
       if (invname) params.append("invname", invname);
       if (invpan) params.append("invpan", invpan);
       if (invemail) params.append("invemail", invemail);
-      if (invmobile) params.append("invmobile", invmobile);
       if (invdob) params.append("invdob", invdob);
+      if (gender) params.append("gender", gender);
+      if (add1) params.append("add1", add1);
+      if (add2) params.append("add2", add2);
+      if (add3) params.append("add3", add3);
+      if (city) params.append("city", city);
+      if (state) params.append("state", state);
+      if (pincode) params.append("pincode", pincode);
 
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
       console.log("Updating investor:", apiUrl);
@@ -1356,21 +1372,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const data = await response.json();
 
       if (data.code === 1) {
+        // Invalidate cache for this user's details
+        if (usr) {
+          invalidateUserCache(usr);
+        }
         res.json({
           success: true,
-          message: "Investor details updated successfully",
+          message: "Profile updated successfully",
         });
       } else {
         res.status(400).json({
           success: false,
-          message: data.message || "Failed to update investor details",
+          message: data.message || "Failed to update profile",
         });
       }
     } catch (error) {
       console.error("Update investor error:", error);
       res.status(500).json({
         success: false,
-        message: "Unable to update investor details",
+        message: "Unable to update profile",
       });
     }
   });
