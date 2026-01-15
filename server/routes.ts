@@ -396,6 +396,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get SIP/STP data
+  // Uses svc=sipstp&rep=1
+  // Same member/group logic as portfolio API
+  app.get("/api/sip", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      // Check cache first
+      const cacheKey = getCacheKey('sip', { usr, invid, group_id });
+      const cachedData = getFromCache(cacheKey);
+      if (cachedData) {
+        console.log("SIP API: Returning cached data");
+        res.set('X-Cache', 'HIT');
+        return res.json(cachedData);
+      }
+
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=sipstp&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=1`;
+      
+      // If invid is provided and not 0, get specific member's SIP data
+      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      }
+      // If group_id is provided, get consolidated group SIP data
+      else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      }
+      
+      console.log("SIP API URL:", apiUrl);
+      
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+
+      if (data.code === 1) {
+        const result = {
+          success: true,
+          sipData: data.sipdata || [],
+          stpData: data.stpdata || [],
+        };
+        
+        setCache(cacheKey, result);
+        res.set('X-Cache', 'MISS');
+        res.json(result);
+      } else {
+        res.status(400).json({
+          success: false,
+          message: data.message || "Failed to fetch SIP data",
+        });
+      }
+    } catch (error) {
+      console.error("SIP fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch SIP data",
+      });
+    }
+  });
+
   // Get portfolio data (P&L)
   // API call patterns based on user clarification:
   // 1. Group Head Self: No invid or group_id - just usr/pwd

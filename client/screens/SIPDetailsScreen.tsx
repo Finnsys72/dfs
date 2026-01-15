@@ -11,21 +11,26 @@ import { useFamily } from "@/contexts/FamilyContext";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 import { getApiUrl } from "@/lib/query-client";
 
-type Holding = {
+type SIPData = {
+  invname?: string;
+  amc_id?: string;
+  amc?: string;
+  scheme_id?: string;
+  scheme_name?: string;
   folio?: string;
-  schemename?: string;
-  amc_name?: string;
-  assettype?: string;
-  schemetype?: string;
-  pur?: string;
-  cval?: string;
-  pl?: string;
-  abs?: string;
+  actualfolio?: string;
+  asset_type?: string;
+  scheme_type?: string;
+  status?: string;
+  bank_ac_no?: string;
+  bank_name?: string;
+  start_date?: string;
+  debit_day?: string;
+  installment?: string;
+  tot_inst?: string;
+  balunits?: string;
+  currval?: string;
   xirr?: string;
-  balunits?: number;
-  currnav?: string;
-  sip?: string;
-  swp?: string;
 };
 
 function parseNumber(value: string | number | undefined): number {
@@ -50,6 +55,157 @@ function formatCurrency(value: number): string {
   return `${prefix}₹${absValue.toFixed(0)}`;
 }
 
+function SIPCard({ sip }: { sip: SIPData }) {
+  const { theme } = useTheme();
+  const currentValue = parseNumber(sip.currval);
+  const xirrValue = parseNumber(sip.xirr);
+  const isPositiveXirr = xirrValue >= 0;
+  const installmentAmount = parseNumber(sip.installment);
+
+  return (
+    <View style={[styles.folioCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+      <View style={styles.folioHeader}>
+        <ThemedText style={[styles.schemeName, { color: theme.text }]} numberOfLines={2}>
+          {sip.scheme_name}
+        </ThemedText>
+        <View style={[
+          styles.statusBadge, 
+          { backgroundColor: sip.status === 'Active' ? theme.success + '20' : theme.textTertiary + '20' }
+        ]}>
+          <ThemedText style={[
+            styles.statusBadgeText, 
+            { color: sip.status === 'Active' ? theme.success : theme.textTertiary }
+          ]}>
+            {sip.status}
+          </ThemedText>
+        </View>
+      </View>
+      
+      <ThemedText style={[styles.amcName, { color: theme.textSecondary }]}>
+        {sip.amc}
+      </ThemedText>
+
+      {sip.invname ? (
+        <View style={styles.investorRow}>
+          <Feather name="user" size={12} color={theme.textSecondary} />
+          <ThemedText style={[styles.investorName, { color: theme.textSecondary }]}>
+            {sip.invname}
+          </ThemedText>
+        </View>
+      ) : null}
+      
+      <View style={styles.detailsGrid}>
+        <View style={styles.detailItem}>
+          <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
+            Folio
+          </ThemedText>
+          <ThemedText style={[styles.detailValue, { color: theme.text }]}>
+            {sip.folio}
+          </ThemedText>
+        </View>
+        <View style={styles.detailItem}>
+          <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
+            Type
+          </ThemedText>
+          <ThemedText style={[styles.detailValue, { color: theme.text }]}>
+            {sip.scheme_type}
+          </ThemedText>
+        </View>
+      </View>
+
+      <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+      <View style={styles.detailsGrid}>
+        <View style={styles.detailItem}>
+          <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
+            SIP Amount
+          </ThemedText>
+          <ThemedText style={[styles.detailValue, { color: theme.primary }]}>
+            {formatCurrency(installmentAmount)}
+          </ThemedText>
+        </View>
+        <View style={styles.detailItem}>
+          <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
+            Debit Day
+          </ThemedText>
+          <ThemedText style={[styles.detailValue, { color: theme.text }]}>
+            {sip.debit_day || '-'}
+          </ThemedText>
+        </View>
+      </View>
+
+      <View style={styles.detailsGrid}>
+        <View style={styles.detailItem}>
+          <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
+            Start Date
+          </ThemedText>
+          <ThemedText style={[styles.detailValue, { color: theme.text }]}>
+            {sip.start_date || '-'}
+          </ThemedText>
+        </View>
+        <View style={styles.detailItem}>
+          <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
+            Total Installments
+          </ThemedText>
+          <ThemedText style={[styles.detailValue, { color: theme.text }]}>
+            {sip.tot_inst || '-'}
+          </ThemedText>
+        </View>
+      </View>
+
+      <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+      <View style={styles.detailsGrid}>
+        <View style={styles.detailItem}>
+          <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
+            Bank
+          </ThemedText>
+          <ThemedText style={[styles.detailValue, { color: theme.text }]} numberOfLines={1}>
+            {sip.bank_name || '-'}
+          </ThemedText>
+        </View>
+        <View style={styles.detailItem}>
+          <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
+            Account
+          </ThemedText>
+          <ThemedText style={[styles.detailValue, { color: theme.text }]}>
+            ****{sip.bank_ac_no ? sip.bank_ac_no.slice(-4) : '-'}
+          </ThemedText>
+        </View>
+      </View>
+
+      <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+      <View style={styles.metricsRow}>
+        <View style={styles.metricItem}>
+          <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+            Current Value
+          </ThemedText>
+          <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+            {formatCurrency(currentValue)}
+          </ThemedText>
+        </View>
+        <View style={styles.metricItem}>
+          <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+            Units
+          </ThemedText>
+          <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+            {parseNumber(sip.balunits).toFixed(2)}
+          </ThemedText>
+        </View>
+        <View style={styles.metricItem}>
+          <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+            XIRR
+          </ThemedText>
+          <ThemedText style={[styles.metricValue, { color: isPositiveXirr ? theme.success : theme.danger }]}>
+            {sip.xirr || '-'}
+          </ThemedText>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 export default function SIPDetailsScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -57,14 +213,14 @@ export default function SIPDetailsScreen() {
   const { user } = useAuth();
   const { selectedMemberId, groupId } = useFamily();
 
-  const { data, isLoading, isError } = useQuery<{ holdings: Holding[] }>({
-    queryKey: ['/api/portfolio', user?.usr, selectedMemberId, groupId, 'sip'],
+  const { data, isLoading, isError } = useQuery<{ sipData: SIPData[], stpData: any[] }>({
+    queryKey: ['/api/sip', user?.usr, selectedMemberId, groupId],
     queryFn: async () => {
       if (!user?.usr || !user?.pwd) {
         throw new Error("User credentials not available");
       }
       const baseUrl = getApiUrl();
-      const url = new URL("/api/portfolio", baseUrl);
+      const url = new URL("/api/sip", baseUrl);
       url.searchParams.set("usr", user.usr);
       url.searchParams.set("pwd", user.pwd);
       
@@ -78,21 +234,18 @@ export default function SIPDetailsScreen() {
       
       const response = await fetch(url.toString());
       if (!response.ok) {
-        throw new Error("Failed to fetch portfolio");
+        throw new Error("Failed to fetch SIP data");
       }
       return response.json();
     },
     enabled: !!user?.usr && !!user?.pwd,
+    staleTime: 300000,
   });
 
-  const allHoldings = data?.holdings || [];
-  const sipHoldings = allHoldings.filter((h) => {
-    const sipVal = h.sip?.toLowerCase();
-    return sipVal === 'y' || sipVal === 'yes' || sipVal === '1' || sipVal === 'true';
-  });
-
-  const totalSipValue = sipHoldings.reduce((sum, h) => sum + parseNumber(h.cval), 0);
-  const totalSipGain = sipHoldings.reduce((sum, h) => sum + parseNumber(h.pl), 0);
+  const sipData = data?.sipData || [];
+  const activeSIPs = sipData.filter(s => s.status === 'Active');
+  const totalSipValue = sipData.reduce((sum, s) => sum + parseNumber(s.currval), 0);
+  const totalMonthlyAmount = activeSIPs.reduce((sum, s) => sum + parseNumber(s.installment), 0);
 
   return (
     <ScrollView
@@ -117,18 +270,18 @@ export default function SIPDetailsScreen() {
           </View>
           <View style={styles.summaryItem}>
             <ThemedText style={[styles.summaryLabel, { color: theme.textSecondary }]}>
-              Total Gain/Loss
+              Monthly SIP
             </ThemedText>
-            <ThemedText style={[styles.summaryValue, { color: totalSipGain >= 0 ? theme.success : theme.danger }]}>
-              {formatCurrency(totalSipGain)}
+            <ThemedText style={[styles.summaryValue, { color: theme.primary }]}>
+              {formatCurrency(totalMonthlyAmount)}
             </ThemedText>
           </View>
           <View style={styles.summaryItem}>
             <ThemedText style={[styles.summaryLabel, { color: theme.textSecondary }]}>
-              SIP Folios
+              Active SIPs
             </ThemedText>
-            <ThemedText style={[styles.summaryValue, { color: theme.text }]}>
-              {sipHoldings.length}
+            <ThemedText style={[styles.summaryValue, { color: theme.success }]}>
+              {activeSIPs.length}
             </ThemedText>
           </View>
         </View>
@@ -148,7 +301,7 @@ export default function SIPDetailsScreen() {
             Unable to load SIP folios
           </ThemedText>
         </View>
-      ) : sipHoldings.length === 0 ? (
+      ) : sipData.length === 0 ? (
         <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
           <Feather name="repeat" size={48} color={theme.textTertiary} />
           <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
@@ -159,71 +312,9 @@ export default function SIPDetailsScreen() {
           </ThemedText>
         </View>
       ) : (
-        sipHoldings.map((holding, index) => {
-          const currentValue = parseNumber(holding.cval);
-          const pl = parseNumber(holding.pl);
-          const isPositive = pl >= 0;
-          
-          return (
-            <View
-              key={`${holding.folio}-${index}`}
-              style={[styles.folioCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
-            >
-              <View style={styles.folioHeader}>
-                <ThemedText style={[styles.schemeName, { color: theme.text }]} numberOfLines={2}>
-                  {holding.schemename}
-                </ThemedText>
-                <View style={[styles.sipBadge, { backgroundColor: theme.primary }]}>
-                  <ThemedText style={[styles.sipBadgeText, { color: '#FFFFFF' }]}>
-                    SIP
-                  </ThemedText>
-                </View>
-              </View>
-              
-              <ThemedText style={[styles.amcName, { color: theme.textSecondary }]}>
-                {holding.amc_name}
-              </ThemedText>
-              
-              <View style={styles.folioRow}>
-                <ThemedText style={[styles.folioLabel, { color: theme.textSecondary }]}>
-                  Folio: {holding.folio}
-                </ThemedText>
-                <ThemedText style={[styles.folioLabel, { color: theme.textSecondary }]}>
-                  {holding.schemetype}
-                </ThemedText>
-              </View>
-              
-              <View style={[styles.divider, { backgroundColor: theme.border }]} />
-              
-              <View style={styles.metricsRow}>
-                <View style={styles.metricItem}>
-                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    Current Value
-                  </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                    {formatCurrency(currentValue)}
-                  </ThemedText>
-                </View>
-                <View style={styles.metricItem}>
-                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    Gain/Loss
-                  </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: isPositive ? theme.success : theme.danger }]}>
-                    {formatCurrency(pl)}
-                  </ThemedText>
-                </View>
-                <View style={styles.metricItem}>
-                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    XIRR
-                  </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                    {holding.xirr || '-'}
-                  </ThemedText>
-                </View>
-              </View>
-            </View>
-          );
-        })
+        sipData.map((sip, index) => (
+          <SIPCard key={`${sip.folio}-${index}`} sip={sip} />
+        ))
       )}
     </ScrollView>
   );
@@ -250,7 +341,7 @@ const styles = StyleSheet.create({
   summaryCard: {
     padding: Spacing.lg,
     borderRadius: BorderRadius.sm,
-    borderWidth: 2,
+    borderWidth: 1,
   },
   summaryRow: {
     flexDirection: "row",
@@ -265,7 +356,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   summaryValue: {
-    ...Typography.h4,
+    ...Typography.h3,
     fontWeight: "700",
   },
   emptyState: {
@@ -286,7 +377,7 @@ const styles = StyleSheet.create({
   folioCard: {
     padding: Spacing.lg,
     borderRadius: BorderRadius.sm,
-    borderWidth: 2,
+    borderWidth: 1,
     gap: Spacing.sm,
   },
   folioHeader: {
@@ -300,25 +391,41 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     flex: 1,
   },
-  sipBadge: {
+  statusBadge: {
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs,
     borderRadius: BorderRadius.xs,
   },
-  sipBadgeText: {
+  statusBadgeText: {
     ...Typography.small,
     fontWeight: "600",
   },
   amcName: {
     ...Typography.small,
   },
-  folioRow: {
+  investorRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  investorName: {
+    ...Typography.small,
+    fontStyle: "italic",
+  },
+  detailsGrid: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
   },
-  folioLabel: {
-    ...Typography.small,
+  detailItem: {
+    flex: 1,
+  },
+  detailLabel: {
+    ...Typography.caption,
+    marginBottom: 2,
+  },
+  detailValue: {
+    ...Typography.body,
+    fontWeight: "500",
   },
   divider: {
     height: 1,
