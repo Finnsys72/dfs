@@ -24,7 +24,7 @@ function maskPAN(pan?: string): string {
   return `${pan.slice(0, 4)}****${pan.slice(-2)}`;
 }
 
-function MemberCard({ member }: { member: FamilyMember }) {
+function MemberCard({ member, isGroupHead }: { member: FamilyMember; isGroupHead?: boolean }) {
   const { theme } = useTheme();
   
   const getInitials = (name: string) => {
@@ -44,9 +44,18 @@ function MemberCard({ member }: { member: FamilyMember }) {
         </ThemedText>
       </View>
       <View style={styles.memberInfo}>
-        <ThemedText style={[styles.memberName, { color: theme.text }]}>
-          {member.invname}
-        </ThemedText>
+        <View style={styles.nameRow}>
+          <ThemedText style={[styles.memberName, { color: theme.text }]}>
+            {member.invname}
+          </ThemedText>
+          {isGroupHead ? (
+            <View style={[styles.groupHeadBadge, { backgroundColor: theme.accent + "20" }]}>
+              <ThemedText style={[styles.groupHeadText, { color: theme.accent }]}>
+                Gr Head
+              </ThemedText>
+            </View>
+          ) : null}
+        </View>
         <View style={styles.memberDetails}>
           <View style={styles.detailRow}>
             <Feather name="credit-card" size={12} color={theme.textSecondary} />
@@ -162,7 +171,11 @@ export default function FamilyMembersScreen() {
       ) : (
         <View style={styles.membersList}>
           {members.map((member) => (
-            <MemberCard key={member.invid} member={member} />
+            <MemberCard 
+              key={member.invid} 
+              member={member} 
+              isGroupHead={member.invname === groupName}
+            />
           ))}
         </View>
       )}
@@ -251,10 +264,25 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: Spacing.xs,
   },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    marginBottom: 4,
+  },
   memberName: {
     ...Typography.body,
     fontWeight: "600",
-    marginBottom: 4,
+  },
+  groupHeadBadge: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.xs,
+  },
+  groupHeadText: {
+    ...Typography.caption,
+    fontWeight: "600",
+    fontSize: 10,
   },
   memberDetails: {
     flexDirection: "row",
