@@ -376,9 +376,12 @@ export default function SIPDetailsScreen() {
         styles.content,
         {
           paddingTop: headerHeight + Spacing.lg,
-          paddingBottom: insets.bottom + Spacing.xl,
+          paddingBottom: insets.bottom + Spacing.xl + 20,
         },
       ]}
+      showsVerticalScrollIndicator={true}
+      scrollIndicatorInsets={{ bottom: insets.bottom }}
+      bounces={true}
     >
       <View style={[styles.investorHeader, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
         <Feather name="user" size={18} color={theme.primary} />
