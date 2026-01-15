@@ -211,7 +211,7 @@ function SIPCard({ sip, onFolioPress }: { sip: SIPData; onFolioPress: () => void
             Account
           </ThemedText>
           <ThemedText style={[styles.detailValue, { color: theme.text }]}>
-            {sip.bank_ac_no || '-'}
+            {sip.bank_ac_no ? `xxxxxx${sip.bank_ac_no.slice(-4)}` : '-'}
           </ThemedText>
         </View>
       </View>
@@ -683,7 +683,7 @@ const styles = StyleSheet.create({
   folioCard: {
     padding: Spacing.lg,
     borderRadius: BorderRadius.sm,
-    borderWidth: 1,
+    borderWidth: 2,
     gap: Spacing.sm,
   },
   folioHeader: {
