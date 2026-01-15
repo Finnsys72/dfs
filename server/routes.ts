@@ -1424,6 +1424,78 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get investor profile details for editing
+  // Uses svc=getinvestordetails
+  app.get("/api/investor/details", async (req, res) => {
+    try {
+      const { usr, pwd } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      const cacheKey = getCacheKey("investor-details", { usr });
+      const cachedData = getFromCache(cacheKey);
+      
+      if (cachedData) {
+        res.setHeader("X-Cache", "HIT");
+        return res.json(cachedData);
+      }
+
+      const params = new URLSearchParams({
+        svc: "getinvestordetails",
+        log: usr as string,
+        pwd: pwd as string,
+      });
+
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
+      console.log("Investor details API URL:", apiUrl);
+
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+
+      if (data.code === 1 && data.results && data.results.length > 0) {
+        const details = data.results[0];
+        const result = {
+          success: true,
+          details: {
+            joiningDate: details.adddate || "",
+            name: details.name || "",
+            add1: details.add1 || "",
+            add2: details.add2 || "",
+            add3: details.add3 || "",
+            city: details.city || "",
+            state: details.state || "",
+            pincode: details.pincode || "",
+            dob: details.dob || "",
+            mobile: details.mobile || "",
+            email: details.email || "",
+            gender: details.gender || "",
+            pan: details.pan || "",
+          },
+        };
+        
+        setCache(cacheKey, result);
+        res.setHeader("X-Cache", "MISS");
+        res.json(result);
+      } else {
+        res.status(400).json({
+          success: false,
+          message: data.message || "Failed to fetch investor details",
+        });
+      }
+    } catch (error) {
+      console.error("Investor details fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch investor details",
+      });
+    }
+  });
+
   // Login with username and password (existing users only)
   // Uses svc=pandl response as auth status:
   // -1: Login Error, 0: No Portfolio (No AUM), 1: Success
