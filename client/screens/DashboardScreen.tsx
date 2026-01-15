@@ -752,7 +752,7 @@ export default function DashboardScreen() {
               </View>
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                  SWP Portfolio Value
+                  SWP Folio Value
                 </ThemedText>
                 <ThemedText style={[styles.metricValue, { color: theme.text }]}>
                   {formatCurrency(swpFoliosValue)}
