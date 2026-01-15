@@ -27,6 +27,8 @@ type Holding = {
   currnav?: string;
   sip?: string;
   swp?: string;
+  days?: number;
+  stdt?: string;
 };
 
 function parseNumber(value: string | number | undefined): number {
@@ -198,34 +200,11 @@ export default function FolioDetailsScreen() {
                 </View>
               </View>
               
-              <View style={styles.actionButtonsRow}>
-                <Pressable 
-                  style={({ pressed }) => [
-                    styles.actionButton, 
-                    { backgroundColor: theme.success, opacity: pressed ? 0.8 : 1 }
-                  ]}
-                >
-                  <Feather name="plus-circle" size={14} color="#fff" />
-                  <ThemedText style={styles.actionButtonText}>Buy</ThemedText>
-                </Pressable>
-                <Pressable 
-                  style={({ pressed }) => [
-                    styles.actionButton, 
-                    { backgroundColor: theme.danger, opacity: pressed ? 0.8 : 1 }
-                  ]}
-                >
-                  <Feather name="minus-circle" size={14} color="#fff" />
-                  <ThemedText style={styles.actionButtonText}>Sell</ThemedText>
-                </Pressable>
-                <Pressable 
-                  style={({ pressed }) => [
-                    styles.actionButton, 
-                    { backgroundColor: theme.primary, opacity: pressed ? 0.8 : 1 }
-                  ]}
-                >
-                  <Feather name="repeat" size={14} color="#fff" />
-                  <ThemedText style={styles.actionButtonText}>Switch</ThemedText>
-                </Pressable>
+              <View style={[styles.folioAgeRow, { backgroundColor: theme.backgroundSecondary }]}>
+                <Feather name="calendar" size={16} color={theme.primary} />
+                <ThemedText style={[styles.folioAgeText, { color: theme.text }]}>
+                  Age of this Folio: {holding.days ? (holding.days / 365).toFixed(2) : '0.00'} Yrs
+                </ThemedText>
               </View>
             </View>
           );
@@ -323,24 +302,17 @@ const styles = StyleSheet.create({
     ...Typography.body,
     fontWeight: "700",
   },
-  actionButtonsRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: Spacing.sm,
-    marginTop: Spacing.sm,
-  },
-  actionButton: {
-    flex: 1,
+  folioAgeRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: Spacing.xs,
-    paddingVertical: Spacing.sm,
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+    paddingVertical: Spacing.md,
     borderRadius: BorderRadius.sm,
   },
-  actionButtonText: {
-    color: "#fff",
+  folioAgeText: {
+    ...Typography.body,
     fontWeight: "600",
-    fontSize: 13,
   },
 });
