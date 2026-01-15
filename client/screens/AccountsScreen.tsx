@@ -1,7 +1,9 @@
-import { View, ScrollView, StyleSheet, Pressable, ActivityIndicator, TextInput, Alert } from "react-native";
+import { View, ScrollView, StyleSheet, Pressable, ActivityIndicator, TextInput } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
@@ -11,6 +13,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { getApiUrl } from "@/lib/query-client";
+import { AccountsStackParamList } from "@/navigation/AccountsStackNavigator";
 
 interface MenuItemProps {
   icon: keyof typeof Feather.glyphMap;
@@ -111,6 +114,7 @@ export default function AccountsScreen() {
   const { theme } = useTheme();
   const { user, logout } = useAuth();
   const queryClient = useQueryClient();
+  const navigation = useNavigation<NativeStackNavigationProp<AccountsStackParamList>>();
   
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({
@@ -440,6 +444,15 @@ export default function AccountsScreen() {
           )}
         </View>
       </View>
+
+      <MenuSection title="Account">
+        <MenuItem 
+          icon="users" 
+          title="Family Members" 
+          subtitle="View linked accounts" 
+          onPress={() => navigation.navigate("FamilyMembers")}
+        />
+      </MenuSection>
 
       <MenuSection title="Preferences">
         <MenuItem icon="bell" title="Notifications" subtitle="Manage alerts and updates" />
