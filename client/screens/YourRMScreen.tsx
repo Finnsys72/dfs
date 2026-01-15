@@ -47,6 +47,8 @@ export default function YourRMScreen() {
           paddingBottom: insets.bottom + Spacing.xl,
         },
       ]}
+      showsVerticalScrollIndicator={true}
+      scrollIndicatorInsets={{ right: 1 }}
     >
       <View style={[styles.profileCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
         <View style={styles.profileHeader}>
