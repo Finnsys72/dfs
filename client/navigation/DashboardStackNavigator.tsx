@@ -1,6 +1,7 @@
 import React from "react";
-import { View, Pressable, StyleSheet, Image } from "react-native";
+import { View, Pressable, StyleSheet, Image, Text } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { useTheme } from "@/hooks/useTheme";
@@ -10,7 +11,8 @@ import SIPDetailsScreen from "@/screens/SIPDetailsScreen";
 import InvestmentLedgerScreen from "@/screens/InvestmentLedgerScreen";
 import InvestedNetBreakdownScreen from "@/screens/InvestedNetBreakdownScreen";
 import SOADetailsScreen from "@/screens/SOADetailsScreen";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import YourRMScreen from "@/screens/YourRMScreen";
+import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 
 export type DashboardStackParamList = {
   Dashboard: undefined;
@@ -19,6 +21,7 @@ export type DashboardStackParamList = {
   InvestmentLedger: undefined;
   InvestedNetBreakdown: undefined;
   SOADetails: { folio: string; schemeName?: string; costValue?: string; currentValue?: string };
+  YourRM: undefined;
 };
 
 const Stack = createNativeStackNavigator<DashboardStackParamList>();
@@ -35,6 +38,7 @@ function HeaderLogo() {
 
 function HeaderIcons() {
   const { theme } = useTheme();
+  const navigation = useNavigation<any>();
 
   return (
     <View style={styles.headerIcons}>
@@ -49,6 +53,12 @@ function HeaderIcons() {
         onPress={() => {}}
       >
         <Feather name="bell" size={22} color={theme.primary} />
+      </Pressable>
+      <Pressable 
+        style={({ pressed }) => [styles.rmButton, { opacity: pressed ? 0.7 : 1, borderColor: theme.primary }]}
+        onPress={() => navigation.navigate('YourRM')}
+      >
+        <Text style={[styles.rmText, { color: theme.primary }]}>RM</Text>
       </Pressable>
       <Pressable 
         style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}
@@ -114,6 +124,13 @@ export default function DashboardStackNavigator() {
           headerTitle: "Statement of Account",
         }}
       />
+      <Stack.Screen
+        name="YourRM"
+        component={YourRMScreen}
+        options={{
+          headerTitle: "Your RM",
+        }}
+      />
     </Stack.Navigator>
   );
 }
@@ -136,5 +153,17 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.full,
     justifyContent: "center",
     alignItems: "center",
+  },
+  rmButton: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.xs,
+    borderWidth: 1.5,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  rmText: {
+    fontSize: 12,
+    fontWeight: "700",
   },
 });
