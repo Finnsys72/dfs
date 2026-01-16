@@ -37,9 +37,12 @@ type Holding = {
 
 function getFolioTags(holding: Holding): string[] {
   const tags: string[] = [];
-  if (holding.sip === 'Y' || holding.sip === 'Yes') tags.push('SIP');
-  if (holding.stp === 'Y' || holding.stp === 'Yes') tags.push('STP');
-  if (holding.swp === 'Y' || holding.swp === 'Yes') tags.push('SWP');
+  const sipVal = String(holding.sip || '').toLowerCase();
+  const stpVal = String(holding.stp || '').toLowerCase();
+  const swpVal = String(holding.swp || '').toLowerCase();
+  if (sipVal === 'y' || sipVal === 'yes' || sipVal === 'true') tags.push('SIP');
+  if (stpVal === 'y' || stpVal === 'yes' || stpVal === 'true') tags.push('STP');
+  if (swpVal === 'y' || swpVal === 'yes' || swpVal === 'true') tags.push('SWP');
   return tags;
 }
 
