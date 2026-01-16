@@ -278,16 +278,9 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
               {holding.schemename}
             </ThemedText>
           </Pressable>
-          <View style={styles.headerRight}>
-            <Pressable onPress={handleCartPress} style={styles.cartIconButton}>
-              <Feather name="shopping-cart" size={20} color={theme.primary} />
-            </Pressable>
-            <View style={[styles.assetBadge, { backgroundColor: theme.backgroundSecondary }]}>
-              <ThemedText style={[styles.assetBadgeText, { color: theme.textSecondary }]}>
-                {holding.assettype || 'Other'}
-              </ThemedText>
-            </View>
-          </View>
+          <Pressable onPress={handleCartPress} style={styles.cartIconButton}>
+            <Feather name="shopping-cart" size={20} color={theme.primary} />
+          </Pressable>
         </View>
         
         <View style={styles.folioRow}>
@@ -329,8 +322,11 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
               </View>
             )}
           </View>
-          <ThemedText style={[styles.folioLabel, { color: theme.textSecondary }]}>
-            {holding.schemetype}
+        </View>
+        
+        <View style={styles.assetTypeRow}>
+          <ThemedText style={[styles.assetTypeLabel, { color: theme.textSecondary }]}>
+            {holding.assettype || 'Other'} - {holding.schemetype ? holding.schemetype.replace(/^MF-/i, '').replace(/-/g, ' ') : ''}
           </ThemedText>
         </View>
         
@@ -735,6 +731,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   folioLabel: {
+    ...Typography.small,
+  },
+  assetTypeRow: {
+    marginTop: Spacing.xs,
+  },
+  assetTypeLabel: {
     ...Typography.small,
   },
   folioWithTags: {
