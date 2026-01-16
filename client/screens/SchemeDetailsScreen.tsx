@@ -346,7 +346,7 @@ export default function SchemeDetailsScreen() {
               1 Day NAV Change
             </ThemedText>
             <ThemedText style={[styles.infoValue, { color: (scheme.navChangePercent1D || 0) >= 0 ? theme.success : theme.danger }]}>
-              {scheme.navChange1D !== null ? `${scheme.navChange1D >= 0 ? "+" : ""}${scheme.navChange1D.toFixed(4)}` : "-"} ({scheme.navChangePercent1D !== null ? `${scheme.navChangePercent1D >= 0 ? "+" : ""}${scheme.navChangePercent1D.toFixed(2)}%` : "-"})
+              {scheme.navChange1D !== null ? `${scheme.navChange1D >= 0 ? "+" : ""}${scheme.navChange1D.toFixed(2)}` : "-"} ({scheme.navChangePercent1D !== null ? `${scheme.navChangePercent1D >= 0 ? "+" : ""}${scheme.navChangePercent1D.toFixed(2)}%` : "-"})
             </ThemedText>
           </View>
         </View>
@@ -375,7 +375,7 @@ export default function SchemeDetailsScreen() {
               Current NAV
             </ThemedText>
             <ThemedText style={[styles.infoValue, { color: theme.text }]}>
-              {scheme.nav ? `₹${parseFloat(scheme.nav).toFixed(4)}` : "-"}
+              {scheme.nav ? `₹${parseFloat(scheme.nav).toFixed(2)}` : "-"}
             </ThemedText>
           </View>
         </View>
