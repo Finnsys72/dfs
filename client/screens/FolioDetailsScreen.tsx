@@ -288,44 +288,11 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
         </View>
         
         <View style={styles.folioRow}>
-          <View style={styles.folioWithTags}>
-            <Pressable onPress={onFolioPress}>
-              <ThemedText style={[styles.folioLabel, { color: theme.primary }]}>
-                Folio: {holding.folio}
-              </ThemedText>
-            </Pressable>
-            {getFolioTags(holding).length > 0 && (
-              <View style={styles.folioTagsRow}>
-                {getFolioTags(holding).map((tag) => (
-                  <View 
-                    key={tag} 
-                    style={[
-                      styles.folioTag, 
-                      { 
-                        backgroundColor: tag === 'SIP' ? theme.success + '20' : 
-                                        tag === 'STP' ? theme.primary + '20' : 
-                                        theme.warning + '20',
-                        borderColor: tag === 'SIP' ? theme.success : 
-                                    tag === 'STP' ? theme.primary : 
-                                    theme.warning,
-                      }
-                    ]}
-                  >
-                    <ThemedText style={[
-                      styles.folioTagText, 
-                      { 
-                        color: tag === 'SIP' ? theme.success : 
-                              tag === 'STP' ? theme.primary : 
-                              theme.warning 
-                      }
-                    ]}>
-                      {tag}
-                    </ThemedText>
-                  </View>
-                ))}
-              </View>
-            )}
-          </View>
+          <Pressable onPress={onFolioPress}>
+            <ThemedText style={[styles.folioLabel, { color: theme.primary }]}>
+              Folio: {holding.folio}
+            </ThemedText>
+          </Pressable>
         </View>
         
         <View style={styles.assetTypeRow}>
