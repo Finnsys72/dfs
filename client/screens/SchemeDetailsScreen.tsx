@@ -465,7 +465,7 @@ export default function SchemeDetailsScreen() {
           <View style={styles.noChartData}>
             <Feather name="bar-chart-2" size={48} color={theme.textTertiary} />
             <ThemedText style={[styles.noChartText, { color: theme.textSecondary }]}>
-              Not enough data for this period
+              No records for this chosen period
             </ThemedText>
           </View>
         )}
