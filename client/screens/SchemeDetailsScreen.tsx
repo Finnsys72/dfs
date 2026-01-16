@@ -138,6 +138,27 @@ function getRiskColor(riskName: string, theme: any): string {
   return theme.textSecondary;
 }
 
+function getAmcAbbreviation(amcName: string): string {
+  if (!amcName) return "MF";
+  const words = amcName.replace(/Mutual Fund/gi, "").trim().split(/\s+/);
+  if (words.length >= 2) {
+    return (words[0][0] + words[1][0]).toUpperCase();
+  }
+  return amcName.substring(0, 2).toUpperCase();
+}
+
+function getAmcColor(amcName: string): string {
+  const colors = [
+    "#0A4D68", "#00C896", "#6366F1", "#EC4899", "#F59E0B", 
+    "#10B981", "#8B5CF6", "#EF4444", "#3B82F6", "#14B8A6"
+  ];
+  let hash = 0;
+  for (let i = 0; i < amcName.length; i++) {
+    hash = amcName.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return colors[Math.abs(hash) % colors.length];
+}
+
 export default function SchemeDetailsScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -278,9 +299,24 @@ export default function SchemeDetailsScreen() {
       ]}
     >
       <View style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-        <ThemedText style={[styles.schemeName, { color: theme.text }]}>
-          {toTitleCase(scheme.schemeName)}
-        </ThemedText>
+        <View style={styles.schemeHeader}>
+          <View style={[styles.amcIcon, { backgroundColor: getAmcColor(scheme.amcName || "") }]}>
+            <ThemedText style={styles.amcIconText}>
+              {getAmcAbbreviation(scheme.amcName || "")}
+            </ThemedText>
+          </View>
+          <View style={styles.schemeNameContainer}>
+            <ThemedText style={[styles.schemeName, { color: theme.text }]}>
+              {toTitleCase(scheme.schemeName)}
+            </ThemedText>
+          </View>
+          <Pressable 
+            style={[styles.cartIconButton, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}
+            onPress={() => {}}
+          >
+            <Feather name="shopping-cart" size={18} color={theme.primary} />
+          </Pressable>
+        </View>
         
         <View style={styles.infoRow}>
           <View style={styles.infoItem}>
@@ -1006,10 +1042,38 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
   },
+  schemeHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  amcIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  amcIconText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  schemeNameContainer: {
+    flex: 1,
+  },
   schemeName: {
     ...Typography.h3,
     fontWeight: "700",
-    marginBottom: Spacing.md,
+  },
+  cartIconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    justifyContent: "center",
+    alignItems: "center",
   },
   infoRow: {
     flexDirection: "row",
