@@ -667,9 +667,16 @@ export default function DashboardScreen() {
               style={styles.heroHeaderRow}
               onPress={() => navigation.navigate('FolioDetails')}
             >
-              <ThemedText style={[styles.heroLabel, { color: theme.textSecondary }]}>
-                Portfolio Value
-              </ThemedText>
+              <View style={styles.heroLabelRow}>
+                <ThemedText style={[styles.heroLabel, { color: theme.textSecondary }]}>
+                  Portfolio Value
+                </ThemedText>
+                {investedNet > 0 ? (
+                  <ThemedText style={[styles.heroAbsReturn, { color: ((value - investedNet) / investedNet) >= 0 ? theme.success : theme.danger }]}>
+                    {` (${((value - investedNet) / investedNet) >= 0 ? '+' : ''}${(((value - investedNet) / investedNet) * 100).toFixed(2)}% Abs)`}
+                  </ThemedText>
+                ) : null}
+              </View>
               <Feather name="chevron-right" size={20} color={theme.primary} />
             </Pressable>
             <View style={styles.heroValueRow}>
@@ -1055,6 +1062,14 @@ const styles = StyleSheet.create({
   },
   heroLabel: {
     ...Typography.small,
+  },
+  heroLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  heroAbsReturn: {
+    fontSize: 13,
+    fontWeight: '600',
   },
   heroHeaderRow: {
     flexDirection: 'row',
