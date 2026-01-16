@@ -372,7 +372,7 @@ export default function SchemeDetailsScreen() {
           </View>
           <View style={styles.bottomInfoItem}>
             <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>
-              Current NAV
+              NAV as on: {scheme.navDate ? formatDate(scheme.navDate) : "-"}
             </ThemedText>
             <ThemedText style={[styles.infoValue, { color: theme.text }]}>
               {scheme.nav ? `₹${parseFloat(scheme.nav).toFixed(2)}` : "-"}
