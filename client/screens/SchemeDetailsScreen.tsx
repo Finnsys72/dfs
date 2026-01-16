@@ -412,27 +412,53 @@ export default function SchemeDetailsScreen() {
         </View>
 
         {PERIODS_BY_CATEGORY[selectedCategory].length > 1 && (
-          <View style={styles.periodTabs}>
-            {PERIODS_BY_CATEGORY[selectedCategory].map(period => (
-              <Pressable
-                key={period}
-                style={[
-                  styles.periodTab,
-                  { borderColor: selectedPeriod === period ? theme.primary : theme.border },
-                  selectedPeriod === period && { backgroundColor: theme.primary + "15" },
-                ]}
-                onPress={() => setSelectedPeriod(period)}
-              >
-                <ThemedText
+          <View style={styles.periodTabsRow}>
+            <Pressable
+              style={[styles.periodNavButton, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+              onPress={() => {
+                const periods = PERIODS_BY_CATEGORY[selectedCategory];
+                const currentIndex = periods.indexOf(selectedPeriod);
+                if (currentIndex > 0) {
+                  setSelectedPeriod(periods[currentIndex - 1]);
+                }
+              }}
+            >
+              <Feather name="chevron-left" size={20} color={theme.primary} />
+            </Pressable>
+            <View style={styles.periodTabs}>
+              {PERIODS_BY_CATEGORY[selectedCategory].map(period => (
+                <Pressable
+                  key={period}
                   style={[
-                    styles.periodTabText,
-                    { color: selectedPeriod === period ? theme.primary : theme.textSecondary },
+                    styles.periodTab,
+                    { borderColor: selectedPeriod === period ? theme.primary : theme.border },
+                    selectedPeriod === period && { backgroundColor: theme.primary + "15" },
                   ]}
+                  onPress={() => setSelectedPeriod(period)}
                 >
-                  {period}
-                </ThemedText>
-              </Pressable>
-            ))}
+                  <ThemedText
+                    style={[
+                      styles.periodTabText,
+                      { color: selectedPeriod === period ? theme.primary : theme.textSecondary },
+                    ]}
+                  >
+                    {period}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable
+              style={[styles.periodNavButton, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+              onPress={() => {
+                const periods = PERIODS_BY_CATEGORY[selectedCategory];
+                const currentIndex = periods.indexOf(selectedPeriod);
+                if (currentIndex < periods.length - 1) {
+                  setSelectedPeriod(periods[currentIndex + 1]);
+                }
+              }}
+            >
+              <Feather name="chevron-right" size={20} color={theme.primary} />
+            </Pressable>
           </View>
         )}
 
@@ -1153,9 +1179,23 @@ const styles = StyleSheet.create({
     ...Typography.small,
     fontWeight: "600",
   },
-  periodTabs: {
+  periodTabsRow: {
     flexDirection: "row",
+    alignItems: "center",
     marginBottom: Spacing.md,
+    gap: Spacing.sm,
+  },
+  periodNavButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  periodTabs: {
+    flex: 1,
+    flexDirection: "row",
     gap: Spacing.xs,
   },
   periodTab: {
