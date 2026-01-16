@@ -390,7 +390,9 @@ export default function SchemeDetailsScreen() {
               Inception Date
             </ThemedText>
             <ThemedText style={[styles.infoValue, { color: theme.text }]}>
-              {formatDate(scheme.inceptionDate)} {scheme.schemeAge ? `(Age: ${scheme.schemeAge.toFixed(1)} Yrs)` : ""}
+              {scheme.navHistory && scheme.navHistory.length > 0 
+                ? formatDate(scheme.navHistory[scheme.navHistory.length - 1].date)
+                : formatDate(scheme.inceptionDate)} {scheme.schemeAge ? `(Age: ${scheme.schemeAge.toFixed(1)} Yrs)` : ""}
             </ThemedText>
           </View>
         </View>
@@ -1087,7 +1089,9 @@ export default function SchemeDetailsScreen() {
               Fund Inception Date
             </ThemedText>
             <ThemedText style={[styles.snapshotValue, { color: theme.text }]}>
-              {scheme?.inceptionDate ? formatDate(scheme.inceptionDate) : "Not Available"}
+              {scheme?.navHistory && scheme.navHistory.length > 0 
+                ? formatDate(scheme.navHistory[scheme.navHistory.length - 1].date)
+                : (scheme?.inceptionDate ? formatDate(scheme.inceptionDate) : "Not Available")}
             </ThemedText>
             {scheme?.schemeAge ? (
               <ThemedText style={[styles.snapshotSubValue, { color: theme.textTertiary }]}>
