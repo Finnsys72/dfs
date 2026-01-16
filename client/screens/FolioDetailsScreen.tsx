@@ -27,12 +27,21 @@ type Holding = {
   balunits?: number;
   currnav?: string;
   sip?: string;
+  stp?: string;
   swp?: string;
   days?: number;
   stdt?: string;
   invid?: string;
   invname?: string;
 };
+
+function getFolioTags(holding: Holding): string[] {
+  const tags: string[] = [];
+  if (holding.sip === 'Y' || holding.sip === 'Yes') tags.push('SIP');
+  if (holding.stp === 'Y' || holding.stp === 'Yes') tags.push('STP');
+  if (holding.swp === 'Y' || holding.swp === 'Yes') tags.push('SWP');
+  return tags;
+}
 
 function parseNumber(value: string | number | undefined): number {
   if (value === undefined || value === null) return 0;
@@ -262,11 +271,44 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
         </View>
         
         <View style={styles.folioRow}>
-          <Pressable onPress={onFolioPress}>
-            <ThemedText style={[styles.folioLabel, { color: theme.primary }]}>
-              Folio: {holding.folio}
-            </ThemedText>
-          </Pressable>
+          <View style={styles.folioWithTags}>
+            <Pressable onPress={onFolioPress}>
+              <ThemedText style={[styles.folioLabel, { color: theme.primary }]}>
+                Folio: {holding.folio}
+              </ThemedText>
+            </Pressable>
+            {getFolioTags(holding).length > 0 && (
+              <View style={styles.folioTagsRow}>
+                {getFolioTags(holding).map((tag) => (
+                  <View 
+                    key={tag} 
+                    style={[
+                      styles.folioTag, 
+                      { 
+                        backgroundColor: tag === 'SIP' ? theme.success + '20' : 
+                                        tag === 'STP' ? theme.primary + '20' : 
+                                        theme.warning + '20',
+                        borderColor: tag === 'SIP' ? theme.success : 
+                                    tag === 'STP' ? theme.primary : 
+                                    theme.warning,
+                      }
+                    ]}
+                  >
+                    <ThemedText style={[
+                      styles.folioTagText, 
+                      { 
+                        color: tag === 'SIP' ? theme.success : 
+                              tag === 'STP' ? theme.primary : 
+                              theme.warning 
+                      }
+                    ]}>
+                      {tag}
+                    </ThemedText>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
           <ThemedText style={[styles.folioLabel, { color: theme.textSecondary }]}>
             {holding.schemetype}
           </ThemedText>
@@ -671,6 +713,24 @@ const styles = StyleSheet.create({
   },
   folioLabel: {
     ...Typography.small,
+  },
+  folioWithTags: {
+    flexDirection: "column",
+    gap: Spacing.xs,
+  },
+  folioTagsRow: {
+    flexDirection: "row",
+    gap: Spacing.xs,
+  },
+  folioTag: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.xs,
+    borderWidth: 1,
+  },
+  folioTagText: {
+    fontSize: 10,
+    fontWeight: "600",
   },
   divider: {
     height: 1,
