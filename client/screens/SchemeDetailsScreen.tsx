@@ -870,14 +870,83 @@ export default function SchemeDetailsScreen() {
                 </View>
               </ScrollView>
             </View>
-            <View style={[styles.calcResultBox, { backgroundColor: theme.backgroundSecondary }]}>
-              <ThemedText style={[styles.calcResultLabel, { color: theme.textSecondary }]}>
-                Total Investment
-              </ThemedText>
-              <ThemedText style={[styles.calcResultValue, { color: theme.text }]}>
-                {formatCurrencyValue(parseInt(lumpsumAmount || "0"))}
-              </ThemedText>
-            </View>
+            {(() => {
+              const investment = parseInt(lumpsumAmount || "0");
+              const annualReturn = chartData?.returnValue && chartData.isCAGR ? chartData.returnValue : 12;
+              const rate = annualReturn / 100;
+              const years = lumpsumYears;
+              const finalValue = investment * Math.pow(1 + rate, years);
+              const finalMultiplier = finalValue / investment;
+              
+              const milestones: { year: number; multiplier: number; label: string }[] = [];
+              milestones.push({ year: 0, multiplier: 1, label: "1x" });
+              
+              for (let mult = 2; mult <= Math.floor(finalMultiplier); mult++) {
+                const yearsToReach = Math.log(mult) / Math.log(1 + rate);
+                if (yearsToReach <= years) {
+                  milestones.push({ year: yearsToReach, multiplier: mult, label: `${mult}x` });
+                }
+              }
+              
+              milestones.push({ year: years, multiplier: finalMultiplier, label: `${finalMultiplier.toFixed(1)}x` });
+              
+              const maxBarHeight = 80;
+              const chartWidth = 280;
+              
+              return (
+                <View style={[styles.calcResultBox, { backgroundColor: theme.backgroundSecondary }]}>
+                  <View style={styles.lumpsumChartContainer}>
+                    <View style={[styles.lumpsumChartArea, { height: maxBarHeight + 30 }]}>
+                      {milestones.map((milestone, index) => {
+                        const barHeight = (milestone.multiplier / finalMultiplier) * maxBarHeight;
+                        const leftPos = years > 0 ? (milestone.year / years) * chartWidth : 0;
+                        return (
+                          <View 
+                            key={index} 
+                            style={[
+                              styles.lumpsumBarContainer, 
+                              { left: leftPos }
+                            ]}
+                          >
+                            <ThemedText style={[styles.lumpsumBarLabel, { color: theme.primary }]}>
+                              {milestone.label}
+                            </ThemedText>
+                            <View 
+                              style={[
+                                styles.lumpsumBar, 
+                                { 
+                                  height: barHeight, 
+                                  backgroundColor: index === milestones.length - 1 ? theme.success : theme.primary 
+                                }
+                              ]} 
+                            />
+                          </View>
+                        );
+                      })}
+                    </View>
+                    <View style={[styles.lumpsumAxisLine, { backgroundColor: theme.border, width: chartWidth }]} />
+                    <View style={[styles.lumpsumAxisLabels, { width: chartWidth }]}>
+                      <ThemedText style={[styles.lumpsumAxisLabel, { color: theme.textTertiary }]}>0</ThemedText>
+                      <ThemedText style={[styles.lumpsumAxisLabel, { color: theme.textTertiary }]}>{years}Y</ThemedText>
+                    </View>
+                  </View>
+                  <View style={styles.calcMetricsRow}>
+                    <View style={styles.calcMetricItem}>
+                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>Investment</ThemedText>
+                      <ThemedText style={[styles.calcMetricValue, { color: theme.text }]}>{formatCurrencyValue(investment)}</ThemedText>
+                    </View>
+                    <View style={styles.calcMetricItem}>
+                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>Final Value</ThemedText>
+                      <ThemedText style={[styles.calcMetricValue, { color: theme.text }]}>{formatCurrencyValue(finalValue)}</ThemedText>
+                    </View>
+                    <View style={styles.calcMetricItem}>
+                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>CAGR</ThemedText>
+                      <ThemedText style={[styles.calcMetricValue, { color: theme.success }]}>{annualReturn.toFixed(2)}%</ThemedText>
+                    </View>
+                  </View>
+                </View>
+              );
+            })()}
           </View>
         ) : calcType === "sip_lumpsum" ? (
           <View style={styles.calcInputs}>
@@ -1787,6 +1856,41 @@ const styles = StyleSheet.create({
   calcMetricValue: {
     ...Typography.body,
     fontWeight: "600",
+  },
+  lumpsumChartContainer: {
+    alignItems: "center",
+    marginBottom: Spacing.md,
+  },
+  lumpsumChartArea: {
+    position: "relative",
+    width: 280,
+    justifyContent: "flex-end",
+  },
+  lumpsumBarContainer: {
+    position: "absolute",
+    bottom: 0,
+    alignItems: "center",
+  },
+  lumpsumBar: {
+    width: 4,
+    borderRadius: 2,
+  },
+  lumpsumBarLabel: {
+    ...Typography.caption,
+    fontWeight: "600",
+    marginBottom: 2,
+  },
+  lumpsumAxisLine: {
+    height: 1,
+    marginTop: Spacing.xs,
+  },
+  lumpsumAxisLabels: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 2,
+  },
+  lumpsumAxisLabel: {
+    ...Typography.caption,
   },
   riskMetricsGrid: {
     flexDirection: "row",
