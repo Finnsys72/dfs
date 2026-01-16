@@ -540,7 +540,7 @@ export default function ScreenerScreen() {
                       style={[
                         styles.periodChip,
                         {
-                          backgroundColor: isSelected ? theme.primaryLight : "transparent",
+                          backgroundColor: isSelected ? theme.primary : "transparent",
                           borderColor: isSelected ? theme.primary : theme.border,
                         },
                       ]}
@@ -550,7 +550,7 @@ export default function ScreenerScreen() {
                         style={[
                           styles.periodChipText,
                           {
-                            color: isSelected ? theme.primary : theme.textSecondary,
+                            color: isSelected ? "#FFFFFF" : theme.textSecondary,
                             fontWeight: isSelected ? "600" : "400",
                           },
                         ]}
