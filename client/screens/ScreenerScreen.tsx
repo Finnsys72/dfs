@@ -168,7 +168,7 @@ export default function ScreenerScreen() {
   const [selectedProduct, setSelectedProduct] = useState<ProductType>("mutual_funds");
   const [selectedAmc, setSelectedAmc] = useState("all");
   const [selectedAssetType, setSelectedAssetType] = useState("1"); // Default to Equity
-  const [selectedSubAssetType, setSelectedSubAssetType] = useState("all");
+  const [selectedSubAssetType, setSelectedSubAssetType] = useState("trending");
   const [selectedFundStyle, setSelectedFundStyle] = useState<FundStyle>("active");
   const inputRef = useRef<TextInput>(null);
 
@@ -235,7 +235,10 @@ export default function ScreenerScreen() {
   }, [assetTypeData]);
 
   const subAssetTypeOptions: DropdownOption[] = useMemo(() => {
-    const options: DropdownOption[] = [{ id: "all", label: "All Categories" }];
+    const options: DropdownOption[] = [
+      { id: "trending", label: "Trending" },
+      { id: "all", label: "All Categories" },
+    ];
     if (subAssetTypeData?.data) {
       subAssetTypeData.data.forEach(sat => {
         options.push({ id: sat.subAssetId, label: sat.subAssetName });
@@ -252,7 +255,7 @@ export default function ScreenerScreen() {
   // Reset sub-asset type when asset type changes
   const handleAssetTypeChange = (id: string) => {
     setSelectedAssetType(id);
-    setSelectedSubAssetType("all");
+    setSelectedSubAssetType("trending");
   };
 
   return (
