@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from "react";
-import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, Dimensions, TextInput } from "react-native";
+import React, { useState, useMemo, useEffect, useRef } from "react";
+import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, Dimensions, TextInput, Animated as RNAnimated } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useRoute } from "@react-navigation/native";
@@ -927,6 +927,30 @@ export default function SchemeDetailsScreen() {
 }
 
 function NAVChart({ data, width, height, theme }: { data: { date: Date; nav: number }[]; width: number; height: number; theme: any }) {
+  const animatedValue = useRef(new RNAnimated.Value(0)).current;
+  const [animProgress, setAnimProgress] = useState(0);
+
+  useEffect(() => {
+    animatedValue.setValue(0);
+    setAnimProgress(0);
+    const animation = RNAnimated.timing(animatedValue, {
+      toValue: 1,
+      duration: 1200,
+      useNativeDriver: false,
+    });
+    
+    const listener = animatedValue.addListener(({ value }) => {
+      setAnimProgress(value);
+    });
+    
+    animation.start();
+    
+    return () => {
+      animatedValue.removeListener(listener);
+      animation.stop();
+    };
+  }, [data]);
+
   if (data.length < 2) return null;
 
   const padding = { top: 20, right: 10, bottom: 30, left: 50 };
@@ -940,7 +964,10 @@ function NAVChart({ data, width, height, theme }: { data: { date: Date; nav: num
   const xScale = (i: number) => padding.left + (i / (data.length - 1)) * chartWidth;
   const yScale = (nav: number) => padding.top + chartHeight - ((nav - minNav) / navRange) * chartHeight;
 
-  const pathD = data
+  const visiblePoints = Math.max(2, Math.floor(data.length * animProgress));
+  const visibleData = data.slice(0, visiblePoints);
+
+  const pathD = visibleData
     .map((d, i) => `${i === 0 ? "M" : "L"} ${xScale(i)} ${yScale(d.nav)}`)
     .join(" ");
 
@@ -948,6 +975,8 @@ function NAVChart({ data, width, height, theme }: { data: { date: Date; nav: num
   const lineColor = isPositive ? theme.success : theme.danger;
 
   const yLabels = [minNav, (minNav + maxNav) / 2, maxNav].map(v => v.toFixed(2));
+  
+  const showEndCircle = animProgress >= 0.98;
 
   return (
     <Svg width={width} height={height}>
@@ -980,7 +1009,9 @@ function NAVChart({ data, width, height, theme }: { data: { date: Date; nav: num
       <Path d={pathD} stroke={lineColor} strokeWidth={2} fill="none" />
 
       <Circle cx={xScale(0)} cy={yScale(data[0].nav)} r={4} fill={lineColor} />
-      <Circle cx={xScale(data.length - 1)} cy={yScale(data[data.length - 1].nav)} r={4} fill={lineColor} />
+      {showEndCircle ? (
+        <Circle cx={xScale(data.length - 1)} cy={yScale(data[data.length - 1].nav)} r={4} fill={lineColor} />
+      ) : null}
 
       <SvgText
         x={padding.left}
