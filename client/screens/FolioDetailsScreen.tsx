@@ -332,20 +332,20 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
             </View>
             <View style={styles.cartModalOptions}>
               <Pressable 
-                style={[styles.cartModalOption, { borderColor: theme.primary, backgroundColor: theme.backgroundSecondary }]}
+                style={[styles.cartModalOption, { borderColor: theme.primary, backgroundColor: theme.primary }]}
                 onPress={() => handleSelectType('lumpsum')}
               >
-                <Feather name="dollar-sign" size={28} color={theme.primary} />
-                <ThemedText style={[styles.cartModalOptionText, { color: theme.primary }]}>
+                <Feather name="dollar-sign" size={28} color="#FFFFFF" />
+                <ThemedText style={[styles.cartModalOptionText, { color: "#FFFFFF" }]}>
                   Lumpsum
                 </ThemedText>
               </Pressable>
               <Pressable 
-                style={[styles.cartModalOption, { borderColor: theme.success, backgroundColor: theme.backgroundSecondary }]}
+                style={[styles.cartModalOption, { borderColor: theme.success, backgroundColor: theme.success }]}
                 onPress={() => handleSelectType('sip')}
               >
-                <Feather name="repeat" size={28} color={theme.success} />
-                <ThemedText style={[styles.cartModalOptionText, { color: theme.success }]}>
+                <Feather name="repeat" size={28} color="#FFFFFF" />
+                <ThemedText style={[styles.cartModalOptionText, { color: "#FFFFFF" }]}>
                   SIP
                 </ThemedText>
               </Pressable>

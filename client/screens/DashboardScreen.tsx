@@ -765,7 +765,7 @@ export default function DashboardScreen() {
                   <ActivityIndicator size="small" color={theme.primary} />
                 ) : (
                   <ThemedText style={[styles.metricValue, { color: parseFloat(ledgerData?.sinceInceptionCagr || "0") >= 0 ? theme.success : theme.danger }]}>
-                    {ledgerData?.sinceInceptionCagr || "0%"}
+                    {ledgerData?.sinceInceptionCagr || "0%"} p.a.
                   </ThemedText>
                 )}
               </View>
@@ -774,7 +774,7 @@ export default function DashboardScreen() {
                   Unrealised CAGR (%)
                 </ThemedText>
                 <ThemedText style={[styles.metricValue, { color: isCagrPositive ? theme.success : theme.danger }]}>
-                  {portfolioCagr}
+                  {portfolioCagr} p.a.
                 </ThemedText>
               </View>
               <Pressable 

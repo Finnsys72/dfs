@@ -334,13 +334,13 @@ function SIPCard({ sip, onFolioPress, userCredentials, selectedMemberId }: {
                   </Pressable>
                 </View>
                 <View style={styles.cartModalOptions}>
-                  <Pressable style={[styles.cartModalOption, { backgroundColor: theme.primaryLight, borderColor: theme.primary }]} onPress={() => handleSelectType("lumpsum")}>
-                    <Feather name="dollar-sign" size={24} color={theme.primary} />
-                    <ThemedText style={[styles.cartModalOptionText, { color: theme.primary }]}>Lumpsum</ThemedText>
+                  <Pressable style={[styles.cartModalOption, { backgroundColor: theme.primary, borderColor: theme.primary }]} onPress={() => handleSelectType("lumpsum")}>
+                    <Feather name="dollar-sign" size={24} color="#FFFFFF" />
+                    <ThemedText style={[styles.cartModalOptionText, { color: "#FFFFFF" }]}>Lumpsum</ThemedText>
                   </Pressable>
-                  <Pressable style={[styles.cartModalOption, { backgroundColor: "#E8FFF5", borderColor: theme.success }]} onPress={() => handleSelectType("sip")}>
-                    <Feather name="refresh-cw" size={24} color={theme.success} />
-                    <ThemedText style={[styles.cartModalOptionText, { color: theme.success }]}>SIP</ThemedText>
+                  <Pressable style={[styles.cartModalOption, { backgroundColor: theme.success, borderColor: theme.success }]} onPress={() => handleSelectType("sip")}>
+                    <Feather name="refresh-cw" size={24} color="#FFFFFF" />
+                    <ThemedText style={[styles.cartModalOptionText, { color: "#FFFFFF" }]}>SIP</ThemedText>
                   </Pressable>
                 </View>
               </View>
