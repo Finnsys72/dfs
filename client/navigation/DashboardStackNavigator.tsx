@@ -132,6 +132,26 @@ function HeaderIcons() {
   );
 }
 
+function getYesterdayDate(): string {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const day = yesterday.getDate().toString().padStart(2, '0');
+  const month = (yesterday.getMonth() + 1).toString().padStart(2, '0');
+  const year = yesterday.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
+function HeaderLeft() {
+  const { theme } = useTheme();
+  return (
+    <View style={styles.headerLeft}>
+      <Text style={[styles.asOnText, { color: theme.textSecondary }]}>
+        As on: {getYesterdayDate()}
+      </Text>
+    </View>
+  );
+}
+
 export default function DashboardStackNavigator() {
   const screenOptions = useScreenOptions({ transparent: false });
   const { theme } = useTheme();
@@ -143,6 +163,7 @@ export default function DashboardStackNavigator() {
         component={DashboardScreen}
         options={{
           headerTitle: "",
+          headerLeft: () => <HeaderLeft />,
           headerRight: () => <HeaderIcons />,
           headerStyle: {
             backgroundColor: theme.backgroundRoot,
@@ -306,5 +327,12 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "600",
     color: "#000",
+  },
+  headerLeft: {
+    marginLeft: Spacing.sm,
+  },
+  asOnText: {
+    fontSize: 12,
+    fontWeight: "500",
   },
 });
