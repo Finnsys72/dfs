@@ -2155,6 +2155,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get Finnsys scheme by scheme name (for SIP and Folio screens)
+  app.get("/api/screener/finnsys-scheme-by-name", async (req, res) => {
+    try {
+      const { schemeName } = req.query;
+      
+      if (!schemeName) {
+        return res.status(400).json({ success: false, message: "schemeName required" });
+      }
+      
+      const { like } = await import("drizzle-orm");
+      const { db } = await import("./db");
+      const { schemeMaster } = await import("@shared/schema");
+      
+      const searchName = (schemeName as string).replace(/\s+/g, '%');
+      const scheme = await db
+        .select()
+        .from(schemeMaster)
+        .where(like(schemeMaster.schemeName, `%${searchName}%`))
+        .limit(1);
+      
+      if (scheme.length === 0) {
+        return res.json({ success: false, message: "Scheme not found" });
+      }
+      
+      res.json({ success: true, data: scheme[0] });
+    } catch (error) {
+      console.error("Error fetching Finnsys scheme by name:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch scheme" });
+    }
+  });
+
   // Get Finnsys scheme by mapping code
   app.get("/api/screener/finnsys-scheme", async (req, res) => {
     try {
