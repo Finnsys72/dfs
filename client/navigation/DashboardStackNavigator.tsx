@@ -34,16 +34,6 @@ export type DashboardStackParamList = {
 
 const Stack = createNativeStackNavigator<DashboardStackParamList>();
 
-function HeaderLogo() {
-  return (
-    <Image
-      source={require("../../assets/images/company-logo.png")}
-      style={styles.logo}
-      resizeMode="contain"
-    />
-  );
-}
-
 function HeaderIcons() {
   const { theme } = useTheme();
   const navigation = useNavigation<any>();
@@ -153,7 +143,6 @@ export default function DashboardStackNavigator() {
         component={DashboardScreen}
         options={{
           headerTitle: "",
-          headerLeft: () => <HeaderLogo />,
           headerRight: () => <HeaderIcons />,
           headerStyle: {
             backgroundColor: theme.backgroundRoot,
