@@ -1,8 +1,7 @@
 import React from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
-import { BlurView } from "expo-blur";
-import { Platform, StyleSheet } from "react-native";
+import { useTheme } from "@/hooks/useTheme";
 
 import DashboardStackNavigator from "@/navigation/DashboardStackNavigator";
 import TargetsStackNavigator from "@/navigation/TargetsStackNavigator";
@@ -10,7 +9,6 @@ import ScreenerStackNavigator from "@/navigation/ScreenerStackNavigator";
 import PortfolioXRayStackNavigator from "@/navigation/PortfolioXRayStackNavigator";
 import ReportsStackNavigator from "@/navigation/ReportsStackNavigator";
 import AccountsStackNavigator from "@/navigation/AccountsStackNavigator";
-import { useTheme } from "@/hooks/useTheme";
 
 export type MainTabParamList = {
   DashboardTab: undefined;
@@ -24,7 +22,7 @@ export type MainTabParamList = {
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export default function MainTabNavigator() {
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
 
   return (
     <Tab.Navigator
@@ -34,22 +32,16 @@ export default function MainTabNavigator() {
         tabBarInactiveTintColor: theme.tabIconDefault,
         tabBarStyle: {
           position: "absolute",
-          backgroundColor: Platform.select({
-            ios: "transparent",
-            android: theme.backgroundRoot,
-          }),
-          borderTopWidth: 0,
-          elevation: 0,
+          backgroundColor: theme.backgroundSecondary,
+          borderTopWidth: 1,
+          borderTopColor: theme.border,
+          elevation: 8,
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: -2 },
+          shadowOpacity: 0.05,
+          shadowRadius: 4,
         },
-        tabBarBackground: () =>
-          Platform.OS === "ios" ? (
-            <BlurView
-              intensity={100}
-              tint={isDark ? "dark" : "light"}
-              style={StyleSheet.absoluteFill}
-            />
-          ) : null,
-        headerShown: false,
+                headerShown: false,
         tabBarLabelStyle: {
           fontSize: 10,
           fontWeight: "500",
