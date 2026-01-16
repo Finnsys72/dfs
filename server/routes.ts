@@ -2155,6 +2155,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get Finnsys scheme by mapping code
+  app.get("/api/screener/finnsys-scheme", async (req, res) => {
+    try {
+      const { mappingCode } = req.query;
+      
+      if (!mappingCode) {
+        return res.status(400).json({ success: false, message: "mappingCode required" });
+      }
+      
+      const { eq } = await import("drizzle-orm");
+      const { db } = await import("./db");
+      const { schemeMaster } = await import("@shared/schema");
+      
+      const scheme = await db
+        .select()
+        .from(schemeMaster)
+        .where(eq(schemeMaster.mappingCode, mappingCode as string))
+        .limit(1);
+      
+      if (scheme.length === 0) {
+        return res.json({ success: false, message: "Scheme not found" });
+      }
+      
+      res.json({ success: true, data: scheme[0] });
+    } catch (error) {
+      console.error("Error fetching Finnsys scheme:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch scheme" });
+    }
+  });
+
+  // Add to cart (Lumpsum or SIP)
+  app.post("/api/cart/add", async (req, res) => {
+    try {
+      const {
+        svc,
+        login,
+        pwd,
+        invid,
+        sub_txn_type,
+        amc_code,
+        amc_name,
+        prod_code,
+        prod_name,
+        txn_amount,
+      } = req.body;
+      
+      if (!login || !pwd || !invid || !prod_code || !txn_amount) {
+        return res.status(400).json({ success: false, message: "Missing required fields" });
+      }
+      
+      const serviceName = svc || "addcartlumpsum";
+      const finnsysUrl = `https://portfolio.honeymoneydhani.com/finnsys/app/master.service.asp?svc=${serviceName}&log=${encodeURIComponent(login)}&pwd=${encodeURIComponent(pwd)}&invid=${invid}&sub_txn_type=${sub_txn_type || "N"}&amc_code=${encodeURIComponent(amc_code || "")}&amc_name=${encodeURIComponent(amc_name || "")}&prod_code=${encodeURIComponent(prod_code)}&prod_name=${encodeURIComponent(prod_name || "")}&txn_amount=${txn_amount}`;
+      
+      const response = await fetch(finnsysUrl);
+      const data = await response.json();
+      
+      if (data.code === 1) {
+        res.json({ success: true, data: data.results });
+      } else {
+        res.json({ success: false, message: data.error || "Failed to add to cart" });
+      }
+    } catch (error) {
+      console.error("Error adding to cart:", error);
+      res.status(500).json({ success: false, message: "Failed to add to cart" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

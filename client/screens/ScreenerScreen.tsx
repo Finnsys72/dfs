@@ -1,15 +1,17 @@
-import { View, StyleSheet, TextInput, Pressable, ScrollView, Modal, TouchableWithoutFeedback, FlatList, ActivityIndicator } from "react-native";
+import { View, StyleSheet, TextInput, Pressable, ScrollView, Modal, TouchableWithoutFeedback, FlatList, ActivityIndicator, Alert, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
 import { useState, useRef, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useTheme } from "@/hooks/useTheme";
 import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
-import { getApiUrl } from "@/lib/query-client";
+import { getApiUrl, apiRequest } from "@/lib/query-client";
+import { useFamily } from "@/contexts/FamilyContext";
+import { useAuth } from "@/contexts/AuthContext";
 
 type ProductType = "mutual_funds" | "sif" | "aif" | "pms" | "fds";
 type FundStyle = "all" | "active" | "passive";
@@ -216,9 +218,32 @@ function FilterDropdown({
   );
 }
 
-function SchemeCard({ scheme, period, returnType }: { scheme: Scheme; period: string; returnType: "Abs" | "CAGR" }) {
+interface FinnsysScheme {
+  schmId: string;
+  amcCode: string;
+  amcId: string;
+  amcName: string;
+  schemeName: string;
+  platformSchemeCode: string;
+  nseSchemeCode: string;
+}
+
+function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredentials }: { 
+  scheme: Scheme; 
+  period: string; 
+  returnType: "Abs" | "CAGR";
+  selectedMemberId: string | null;
+  userCredentials: { login: string; pwd: string } | null;
+}) {
   const { theme } = useTheme();
+  const queryClient = useQueryClient();
   const [showCartModal, setShowCartModal] = useState(false);
+  const [showAmountModal, setShowAmountModal] = useState(false);
+  const [investmentType, setInvestmentType] = useState<"lumpsum" | "sip">("lumpsum");
+  const [amount, setAmount] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  
   const amcAbbr = getAmcAbbreviation(scheme.amcName);
   const amcColor = getAmcColor(scheme.amcName);
   
@@ -228,7 +253,71 @@ function SchemeCard({ scheme, period, returnType }: { scheme: Scheme; period: st
 
   const handleSelectType = (type: "lumpsum" | "sip") => {
     setShowCartModal(false);
-    console.log(`Selected ${type} for scheme: ${scheme.schemeName}`);
+    setInvestmentType(type);
+    setAmount("");
+    setErrorMessage(null);
+    setShowAmountModal(true);
+  };
+
+  const handleAddToCart = async () => {
+    if (!amount || parseInt(amount) <= 0) {
+      setErrorMessage("Please enter a valid amount");
+      return;
+    }
+
+    if (!selectedMemberId || !userCredentials) {
+      setErrorMessage("Please select a member to invest for");
+      return;
+    }
+
+    setIsLoading(true);
+    setErrorMessage(null);
+
+    try {
+      const finnsysSchemeUrl = new URL("/api/screener/finnsys-scheme", getApiUrl());
+      finnsysSchemeUrl.searchParams.set("mappingCode", scheme.mappingCode);
+      
+      const finnsysResponse = await fetch(finnsysSchemeUrl.toString());
+      const finnsysData = await finnsysResponse.json();
+
+      if (!finnsysData.success || !finnsysData.data) {
+        setErrorMessage("Oops! It seems this scheme is not yet in our distribution list. No worry - We will get back to you soon to activate this scheme for your transaction.");
+        setIsLoading(false);
+        return;
+      }
+
+      const finnsysScheme: FinnsysScheme = finnsysData.data;
+      
+      const svc = investmentType === "lumpsum" ? "addcartlumpsum" : "addcartsip";
+      const cartUrl = new URL("/api/cart/add", getApiUrl());
+      
+      const response = await apiRequest("POST", cartUrl.toString(), {
+        svc,
+        login: userCredentials.login,
+        pwd: userCredentials.pwd,
+        invid: selectedMemberId,
+        sub_txn_type: "N",
+        amc_code: finnsysScheme.amcCode || finnsysScheme.amcId,
+        amc_name: finnsysScheme.amcName,
+        prod_code: finnsysScheme.platformSchemeCode,
+        prod_name: finnsysScheme.schemeName,
+        txn_amount: parseInt(amount).toString(),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        setShowAmountModal(false);
+        setAmount("");
+        queryClient.invalidateQueries({ queryKey: ["/api/cart"] });
+      } else {
+        setErrorMessage(result.message || "Failed to add to cart");
+      }
+    } catch (error) {
+      setErrorMessage("Failed to add to cart. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -286,13 +375,72 @@ function SchemeCard({ scheme, period, returnType }: { scheme: Scheme; period: st
                     </ThemedText>
                   </Pressable>
                   <Pressable
-                    style={[styles.cartModalOption, { backgroundColor: theme.successLight, borderColor: theme.success }]}
+                    style={[styles.cartModalOption, { backgroundColor: "#E8FFF5", borderColor: theme.success }]}
                     onPress={() => handleSelectType("sip")}
                   >
                     <Feather name="refresh-cw" size={24} color={theme.success} />
                     <ThemedText style={[styles.cartModalOptionText, { color: theme.success }]}>
                       SIP
                     </ThemedText>
+                  </Pressable>
+                </View>
+              </View>
+            </TouchableWithoutFeedback>
+          </View>
+        </TouchableWithoutFeedback>
+      </Modal>
+
+      <Modal
+        visible={showAmountModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowAmountModal(false)}
+      >
+        <TouchableWithoutFeedback onPress={() => setShowAmountModal(false)}>
+          <View style={styles.cartModalOverlay}>
+            <TouchableWithoutFeedback>
+              <View style={[styles.cartModalContent, { backgroundColor: theme.cardBackground }]}>
+                <View style={[styles.cartModalHeader, { borderBottomColor: theme.border }]}>
+                  <ThemedText style={[styles.cartModalTitle, { color: theme.text }]}>
+                    {investmentType === "lumpsum" ? "Lumpsum" : "SIP"} Investment
+                  </ThemedText>
+                  <Pressable onPress={() => setShowAmountModal(false)}>
+                    <Feather name="x" size={24} color={theme.text} />
+                  </Pressable>
+                </View>
+                <View style={styles.amountModalBody}>
+                  <ThemedText style={[styles.amountSchemeText, { color: theme.textSecondary }]} numberOfLines={2}>
+                    {toTitleCase(scheme.schemeName)}
+                  </ThemedText>
+                  <View style={styles.amountInputContainer}>
+                    <ThemedText style={[styles.amountPrefix, { color: theme.text }]}>₹</ThemedText>
+                    <TextInput
+                      style={[styles.amountInput, { color: theme.text, borderColor: theme.border }]}
+                      placeholder="Enter amount"
+                      placeholderTextColor={theme.textTertiary}
+                      keyboardType="numeric"
+                      value={amount}
+                      onChangeText={(text) => setAmount(text.replace(/[^0-9]/g, ""))}
+                    />
+                  </View>
+                  {errorMessage ? (
+                    <View style={[styles.errorBox, { backgroundColor: "#FEE2E2", borderColor: "#EF4444" }]}>
+                      <Feather name="alert-circle" size={16} color="#EF4444" />
+                      <ThemedText style={[styles.errorText, { color: "#DC2626" }]}>
+                        {errorMessage}
+                      </ThemedText>
+                    </View>
+                  ) : null}
+                  <Pressable
+                    style={[styles.addToCartButton, { backgroundColor: theme.primary }]}
+                    onPress={handleAddToCart}
+                    disabled={isLoading}
+                  >
+                    {isLoading ? (
+                      <ActivityIndicator color="#FFFFFF" size="small" />
+                    ) : (
+                      <ThemedText style={styles.addToCartButtonText}>Add to Cart</ThemedText>
+                    )}
                   </Pressable>
                 </View>
               </View>
@@ -324,6 +472,8 @@ function ComingSoonState({ productLabel }: { productLabel: string }) {
 export default function ScreenerScreen() {
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
+  const { selectedMemberId, members } = useFamily();
+  const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<ProductType>("mutual_funds");
   const [selectedAmc, setSelectedAmc] = useState("all");
@@ -334,6 +484,12 @@ export default function ScreenerScreen() {
   const [selectedShortTermPeriod, setSelectedShortTermPeriod] = useState<ShortTermPeriod>("3M");
   const [selectedLongTermPeriod, setSelectedLongTermPeriod] = useState<LongTermPeriod>("5Y");
   const inputRef = useRef<TextInput>(null);
+
+  // Get selected member ID for cart - use selectedMemberId from context, or user's own invid
+  const cartMemberId = selectedMemberId !== null && selectedMemberId !== 0 
+    ? String(selectedMemberId) 
+    : user?.invid ? String(user.invid) : null;
+  const userCreds = user?.usr && user?.pwd ? { login: user.usr, pwd: user.pwd } : null;
 
   const selectedProductInfo = PRODUCT_TYPES.find(p => p.id === selectedProduct);
   const isShortTerm = selectedViewType === "short_term";
@@ -515,7 +671,13 @@ export default function ScreenerScreen() {
   }, [schemesWithReturns, searchQuery]);
 
   const renderSchemeItem = ({ item }: { item: Scheme }) => (
-    <SchemeCard scheme={item} period={currentPeriod} returnType={currentReturnType} />
+    <SchemeCard 
+      scheme={item} 
+      period={currentPeriod} 
+      returnType={currentReturnType}
+      selectedMemberId={cartMemberId}
+      userCredentials={userCreds}
+    />
   );
 
   return (
@@ -978,6 +1140,54 @@ const styles = StyleSheet.create({
   },
   cartModalOptionText: {
     fontSize: 14,
+    fontWeight: "600",
+  },
+  amountModalBody: {
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  amountSchemeText: {
+    fontSize: 14,
+    textAlign: "center",
+  },
+  amountInputContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  amountPrefix: {
+    fontSize: 20,
+    fontWeight: "600",
+  },
+  amountInput: {
+    flex: 1,
+    height: 48,
+    borderWidth: 1,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.md,
+    fontSize: 18,
+  },
+  errorBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    gap: Spacing.sm,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 13,
+  },
+  addToCartButton: {
+    height: 48,
+    borderRadius: BorderRadius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addToCartButtonText: {
+    color: "#FFFFFF",
+    fontSize: 16,
     fontWeight: "600",
   },
   loadingContainer: {
