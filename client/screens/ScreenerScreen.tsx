@@ -301,12 +301,13 @@ function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredenti
   };
 
   const handleAddToCart = async () => {
-    const txnAmount = investmentType === "lumpsum" ? amount : amount;
-    const sipAmt = investmentType === "sip" ? sipAmount : "";
-    
     if (investmentType === "lumpsum") {
       if (!amount || parseInt(amount) <= 0) {
         setErrorMessage("Please enter a valid amount");
+        return;
+      }
+      if (parseInt(amount) < 5000) {
+        setErrorMessage("Minimum Lumpsum investment is ₹5,000");
         return;
       }
     } else {
@@ -314,8 +315,16 @@ function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredenti
         setErrorMessage("Please enter a valid initial purchase amount");
         return;
       }
+      if (parseInt(amount) < 1000) {
+        setErrorMessage("Minimum initial purchase amount is ₹1,000");
+        return;
+      }
       if (!sipAmount || parseInt(sipAmount) <= 0) {
         setErrorMessage("Please enter a valid SIP installment amount");
+        return;
+      }
+      if (parseInt(sipAmount) < 500) {
+        setErrorMessage("Minimum SIP installment amount is ₹500");
         return;
       }
       if (!sipDay || parseInt(sipDay) < 1 || parseInt(sipDay) > 31) {
