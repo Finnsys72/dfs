@@ -63,7 +63,7 @@ interface Scheme {
   navDate: string;
   mappingCode: string;
   riskName: string;
-  returnValue?: number;
+  returnValue?: number | null;
 }
 
 interface DropdownOption {
@@ -344,6 +344,37 @@ export default function ScreenerScreen() {
     staleTime: 5 * 60 * 1000,
   });
 
+  // Fetch returns for schemes
+  const { data: returnsData, isLoading: returnsLoading } = useQuery<{ success: boolean; returns: Record<string, number | null> }>({
+    queryKey: ["/api/screener/batch-returns", schemesData?.data?.map(s => s.mappingCode), currentPeriod, selectedViewType],
+    queryFn: async () => {
+      const schemes = schemesData?.data || [];
+      if (schemes.length === 0) return { success: true, returns: {} };
+      
+      const mappingCodes = schemes
+        .filter(s => s.mappingCode)
+        .map(s => s.mappingCode);
+      
+      if (mappingCodes.length === 0) return { success: true, returns: {} };
+      
+      const url = new URL("/api/screener/batch-returns", getApiUrl());
+      const response = await fetch(url.toString(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mappingCodes,
+          period: currentPeriod,
+          viewType: selectedViewType,
+        }),
+      });
+      
+      if (!response.ok) return { success: false, returns: {} };
+      return response.json();
+    },
+    enabled: !!schemesData?.data && schemesData.data.length > 0,
+    staleTime: 5 * 60 * 1000,
+  });
+
   const amcOptions: DropdownOption[] = useMemo(() => {
     const options: DropdownOption[] = [{ id: "all", label: "All AMCs" }];
     if (amcData?.data) {
@@ -387,8 +418,17 @@ export default function ScreenerScreen() {
     setSelectedSubAssetType("trending");
   };
 
+  const schemesWithReturns = useMemo(() => {
+    const schemes = schemesData?.data || [];
+    const returns = returnsData?.returns || {};
+    return schemes.map(scheme => ({
+      ...scheme,
+      returnValue: scheme.mappingCode ? returns[scheme.mappingCode] : undefined,
+    }));
+  }, [schemesData, returnsData]);
+
   const filteredSchemes = useMemo(() => {
-    let schemes = schemesData?.data || [];
+    let schemes = schemesWithReturns;
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
       schemes = schemes.filter(s => 
@@ -396,9 +436,13 @@ export default function ScreenerScreen() {
         s.amcName?.toLowerCase().includes(query)
       );
     }
-    schemes.sort((a, b) => (b.returnValue || 0) - (a.returnValue || 0));
+    schemes.sort((a, b) => {
+      const aReturn = a.returnValue ?? -Infinity;
+      const bReturn = b.returnValue ?? -Infinity;
+      return bReturn - aReturn;
+    });
     return schemes;
-  }, [schemesData, searchQuery]);
+  }, [schemesWithReturns, searchQuery]);
 
   const renderSchemeItem = ({ item }: { item: Scheme }) => (
     <SchemeCard scheme={item} period={currentPeriod} returnType={currentReturnType} />
@@ -586,7 +630,7 @@ export default function ScreenerScreen() {
             </View>
           ) : null}
 
-          {schemesLoading ? (
+          {schemesLoading || returnsLoading ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color={theme.primary} />
               <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>

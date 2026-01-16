@@ -1869,46 +1869,264 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get NAV history for returns calculation
-  app.get("/api/screener/nav-history", async (req, res) => {
+  // Calculate returns for a single scheme
+  app.get("/api/screener/scheme-returns", async (req, res) => {
     try {
-      const { mappingCode, period } = req.query;
+      const { mappingCode, period, viewType } = req.query;
       
       if (!mappingCode) {
         return res.status(400).json({ success: false, message: "mappingCode required" });
       }
       
-      // Calculate date range based on period
-      const endDate = new Date();
-      const startDate = new Date();
-      
-      switch (period) {
-        case "1D": startDate.setDate(endDate.getDate() - 2); break;
-        case "3M": startDate.setMonth(endDate.getMonth() - 3); break;
-        case "6M": startDate.setMonth(endDate.getMonth() - 6); break;
-        case "1Y": startDate.setFullYear(endDate.getFullYear() - 1); break;
-        case "3Y": startDate.setFullYear(endDate.getFullYear() - 3); break;
-        case "5Y": startDate.setFullYear(endDate.getFullYear() - 5); break;
-        case "10Y": startDate.setFullYear(endDate.getFullYear() - 10); break;
-        case "15Y": startDate.setFullYear(endDate.getFullYear() - 15); break;
-        case "20Y": startDate.setFullYear(endDate.getFullYear() - 20); break;
-        default: startDate.setMonth(endDate.getMonth() - 3);
-      }
-      
-      const formatDate = (d: Date) => `${d.getDate().toString().padStart(2, '0')}-${(d.getMonth() + 1).toString().padStart(2, '0')}-${d.getFullYear()}`;
-      
-      const mfapiUrl = `https://api.mfapi.in/mf/${mappingCode}?startDate=${formatDate(startDate)}&endDate=${formatDate(endDate)}`;
-      
+      // Fetch full NAV history from MFAPI
+      const mfapiUrl = `https://api.mfapi.in/mf/${mappingCode}`;
       const response = await fetch(mfapiUrl);
       if (!response.ok) {
-        return res.json({ success: false, message: "Failed to fetch NAV history" });
+        return res.json({ success: false, returnValue: null });
       }
       
       const data = await response.json();
-      res.json({ success: true, data: data.data || [] });
+      const navHistory = data.data || [];
+      
+      if (navHistory.length === 0) {
+        return res.json({ success: false, returnValue: null });
+      }
+      
+      // NAV history is sorted newest first (date format: DD-MM-YYYY)
+      const parseDate = (dateStr: string) => {
+        const [day, month, year] = dateStr.split("-").map(Number);
+        return new Date(year, month - 1, day);
+      };
+      
+      // Get end NAV: yesterday's NAV or latest available within last 7 days
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const yesterday = new Date(today);
+      yesterday.setDate(yesterday.getDate() - 1);
+      const sevenDaysAgo = new Date(today);
+      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+      
+      let endNav: number | null = null;
+      let endNavDate: Date | null = null;
+      
+      for (const entry of navHistory) {
+        const entryDate = parseDate(entry.date);
+        if (entryDate <= yesterday && entryDate >= sevenDaysAgo) {
+          endNav = parseFloat(entry.nav);
+          endNavDate = entryDate;
+          break;
+        }
+      }
+      
+      if (endNav === null || endNavDate === null) {
+        return res.json({ success: false, returnValue: null });
+      }
+      
+      // Calculate start date based on period
+      let startDate = new Date(endNavDate);
+      let years = 0;
+      const isCAGR = viewType === "long_term" || (viewType === "ytd" && period === "CAGR");
+      
+      if (viewType === "ytd") {
+        // YTD: first NAV of January this year
+        startDate = new Date(today.getFullYear(), 0, 1);
+      } else {
+        switch (period) {
+          case "1D": 
+            startDate.setDate(startDate.getDate() - 1); 
+            break;
+          case "3M": 
+            startDate.setMonth(startDate.getMonth() - 3); 
+            break;
+          case "6M": 
+            startDate.setMonth(startDate.getMonth() - 6); 
+            break;
+          case "1Y": 
+            startDate.setFullYear(startDate.getFullYear() - 1);
+            years = 1;
+            break;
+          case "3Y": 
+            startDate.setFullYear(startDate.getFullYear() - 3);
+            years = 3;
+            break;
+          case "5Y": 
+            startDate.setFullYear(startDate.getFullYear() - 5);
+            years = 5;
+            break;
+          case "10Y": 
+            startDate.setFullYear(startDate.getFullYear() - 10);
+            years = 10;
+            break;
+          case "15Y": 
+            startDate.setFullYear(startDate.getFullYear() - 15);
+            years = 15;
+            break;
+          case "20Y": 
+            startDate.setFullYear(startDate.getFullYear() - 20);
+            years = 20;
+            break;
+          default: 
+            startDate.setMonth(startDate.getMonth() - 3);
+        }
+      }
+      
+      // Find start NAV (closest to start date, within 7 days after)
+      let beginNav: number | null = null;
+      let beginNavDate: Date | null = null;
+      const maxSearchDate = new Date(startDate);
+      maxSearchDate.setDate(maxSearchDate.getDate() + 7);
+      
+      // Search backwards from oldest to find closest NAV to start date
+      for (let i = navHistory.length - 1; i >= 0; i--) {
+        const entry = navHistory[i];
+        const entryDate = parseDate(entry.date);
+        if (entryDate >= startDate && entryDate <= maxSearchDate) {
+          beginNav = parseFloat(entry.nav);
+          beginNavDate = entryDate;
+          break;
+        }
+      }
+      
+      if (beginNav === null || beginNav === 0) {
+        return res.json({ success: false, returnValue: null });
+      }
+      
+      let returnValue: number;
+      
+      if (isCAGR && years > 0) {
+        // CAGR = ((End NAV / Begin NAV) ^ (1/years) - 1) * 100
+        returnValue = (Math.pow(endNav / beginNav, 1 / years) - 1) * 100;
+      } else {
+        // Absolute Return = ((End NAV - Begin NAV) / Begin NAV) * 100
+        returnValue = ((endNav - beginNav) / beginNav) * 100;
+      }
+      
+      res.json({ success: true, returnValue: Math.round(returnValue * 100) / 100 });
     } catch (error) {
-      console.error("Error fetching NAV history:", error);
-      res.status(500).json({ success: false, message: "Failed to fetch NAV history" });
+      console.error("Error calculating scheme returns:", error);
+      res.json({ success: false, returnValue: null });
+    }
+  });
+
+  // Batch calculate returns for multiple schemes
+  app.post("/api/screener/batch-returns", async (req, res) => {
+    try {
+      const { mappingCodes, period, viewType } = req.body;
+      
+      if (!mappingCodes || !Array.isArray(mappingCodes)) {
+        return res.status(400).json({ success: false, message: "mappingCodes array required" });
+      }
+      
+      const results: Record<string, number | null> = {};
+      
+      // Process in parallel with concurrency limit
+      const batchSize = 10;
+      for (let i = 0; i < mappingCodes.length; i += batchSize) {
+        const batch = mappingCodes.slice(i, i + batchSize);
+        const promises = batch.map(async (code: string) => {
+          try {
+            const mfapiUrl = `https://api.mfapi.in/mf/${code}`;
+            const response = await fetch(mfapiUrl);
+            if (!response.ok) {
+              return { code, returnValue: null };
+            }
+            
+            const data = await response.json();
+            const navHistory = data.data || [];
+            
+            if (navHistory.length === 0) {
+              return { code, returnValue: null };
+            }
+            
+            const parseDate = (dateStr: string) => {
+              const [day, month, year] = dateStr.split("-").map(Number);
+              return new Date(year, month - 1, day);
+            };
+            
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+            const sevenDaysAgo = new Date(today);
+            sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+            
+            let endNav: number | null = null;
+            let endNavDate: Date | null = null;
+            
+            for (const entry of navHistory) {
+              const entryDate = parseDate(entry.date);
+              if (entryDate <= yesterday && entryDate >= sevenDaysAgo) {
+                endNav = parseFloat(entry.nav);
+                endNavDate = entryDate;
+                break;
+              }
+            }
+            
+            if (endNav === null || endNavDate === null) {
+              return { code, returnValue: null };
+            }
+            
+            let startDate = new Date(endNavDate);
+            let years = 0;
+            const isCAGR = viewType === "long_term" || (viewType === "ytd" && period === "CAGR");
+            
+            if (viewType === "ytd") {
+              startDate = new Date(today.getFullYear(), 0, 1);
+            } else {
+              switch (period) {
+                case "1D": startDate.setDate(startDate.getDate() - 1); break;
+                case "3M": startDate.setMonth(startDate.getMonth() - 3); break;
+                case "6M": startDate.setMonth(startDate.getMonth() - 6); break;
+                case "1Y": startDate.setFullYear(startDate.getFullYear() - 1); years = 1; break;
+                case "3Y": startDate.setFullYear(startDate.getFullYear() - 3); years = 3; break;
+                case "5Y": startDate.setFullYear(startDate.getFullYear() - 5); years = 5; break;
+                case "10Y": startDate.setFullYear(startDate.getFullYear() - 10); years = 10; break;
+                case "15Y": startDate.setFullYear(startDate.getFullYear() - 15); years = 15; break;
+                case "20Y": startDate.setFullYear(startDate.getFullYear() - 20); years = 20; break;
+                default: startDate.setMonth(startDate.getMonth() - 3);
+              }
+            }
+            
+            let beginNav: number | null = null;
+            const maxSearchDate = new Date(startDate);
+            maxSearchDate.setDate(maxSearchDate.getDate() + 7);
+            
+            for (let j = navHistory.length - 1; j >= 0; j--) {
+              const entry = navHistory[j];
+              const entryDate = parseDate(entry.date);
+              if (entryDate >= startDate && entryDate <= maxSearchDate) {
+                beginNav = parseFloat(entry.nav);
+                break;
+              }
+            }
+            
+            if (beginNav === null || beginNav === 0) {
+              return { code, returnValue: null };
+            }
+            
+            let returnValue: number;
+            if (isCAGR && years > 0) {
+              returnValue = (Math.pow(endNav / beginNav, 1 / years) - 1) * 100;
+            } else {
+              returnValue = ((endNav - beginNav) / beginNav) * 100;
+            }
+            
+            return { code, returnValue: Math.round(returnValue * 100) / 100 };
+          } catch (err) {
+            return { code, returnValue: null };
+          }
+        });
+        
+        const batchResults = await Promise.all(promises);
+        batchResults.forEach(({ code, returnValue }) => {
+          results[code] = returnValue;
+        });
+      }
+      
+      res.json({ success: true, returns: results });
+    } catch (error) {
+      console.error("Error calculating batch returns:", error);
+      res.status(500).json({ success: false, message: "Failed to calculate returns" });
     }
   });
 
