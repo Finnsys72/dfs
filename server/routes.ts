@@ -2155,6 +2155,90 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get scheme details with NAV history for Scheme Details page
+  app.get("/api/screener/scheme-details", async (req, res) => {
+    try {
+      const { schmId } = req.query;
+      
+      if (!schmId) {
+        return res.status(400).json({ success: false, message: "schmId required" });
+      }
+      
+      const { eq } = await import("drizzle-orm");
+      const { db } = await import("./db");
+      const { schemeMaster } = await import("@shared/schema");
+      
+      // Fetch scheme from database
+      const schemeResult = await db
+        .select()
+        .from(schemeMaster)
+        .where(eq(schemeMaster.schmId, schmId as string))
+        .limit(1);
+      
+      if (schemeResult.length === 0) {
+        return res.json({ success: false, message: "Scheme not found" });
+      }
+      
+      const scheme = schemeResult[0];
+      
+      // Fetch NAV history from MFAPI for chart
+      let navHistory: { date: string; nav: string }[] = [];
+      let inceptionDate: string | null = null;
+      let schemeAge: number | null = null;
+      
+      if (scheme.mappingCode) {
+        try {
+          const mfapiUrl = `https://api.mfapi.in/mf/${scheme.mappingCode}`;
+          const response = await fetch(mfapiUrl);
+          if (response.ok) {
+            const mfData = await response.json();
+            navHistory = mfData.data || [];
+            
+            // Get inception date from oldest NAV entry
+            if (navHistory.length > 0) {
+              const oldestEntry = navHistory[navHistory.length - 1];
+              inceptionDate = oldestEntry.date; // Format: DD-MM-YYYY
+              
+              // Calculate scheme age in years
+              const [day, month, year] = oldestEntry.date.split("-").map(Number);
+              const inceptionDateObj = new Date(year, month - 1, day);
+              const today = new Date();
+              const diffTime = today.getTime() - inceptionDateObj.getTime();
+              schemeAge = Math.round((diffTime / (1000 * 60 * 60 * 24 * 365)) * 100) / 100;
+            }
+          }
+        } catch (navError) {
+          console.error("Error fetching NAV history:", navError);
+        }
+      }
+      
+      // Calculate 1-day NAV change
+      let navChange1D: number | null = null;
+      let navChangePercent1D: number | null = null;
+      if (navHistory.length >= 2) {
+        const currentNav = parseFloat(navHistory[0].nav);
+        const prevNav = parseFloat(navHistory[1].nav);
+        navChange1D = Math.round((currentNav - prevNav) * 10000) / 10000;
+        navChangePercent1D = Math.round(((currentNav - prevNav) / prevNav) * 10000) / 100;
+      }
+      
+      res.json({
+        success: true,
+        data: {
+          ...scheme,
+          inceptionDate,
+          schemeAge,
+          navHistory: navHistory.slice(0, 1000), // Limit to 1000 entries for performance
+          navChange1D,
+          navChangePercent1D,
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching scheme details:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch scheme details" });
+    }
+  });
+
   // Get Finnsys scheme by scheme name (for SIP and Folio screens)
   app.get("/api/screener/finnsys-scheme-by-name", async (req, res) => {
     try {
