@@ -291,18 +291,16 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
           </Pressable>
         </View>
         
-        <View style={styles.folioRow}>
-          <Pressable onPress={onFolioPress}>
-            <ThemedText style={[styles.folioLabel, { color: theme.primary }]}>
-              Folio: {holding.folio}
-            </ThemedText>
-          </Pressable>
-        </View>
-        
-        <View style={styles.assetTypeRow}>
+        <View style={styles.assetFolioRow}>
           <ThemedText style={[styles.assetTypeLabel, { color: theme.textSecondary }]}>
             {holding.assettype || 'Other'} - {holding.schemetype ? holding.schemetype.replace(/^MF-/i, '').replace(/-/g, ' ') : ''}
           </ThemedText>
+          <Pressable onPress={onFolioPress} style={styles.folioLinkButton}>
+            <ThemedText style={[styles.folioLabel, { color: theme.primary }]}>
+              Folio: {holding.folio}
+            </ThemedText>
+            <Feather name="chevron-right" size={16} color={theme.primary} />
+          </Pressable>
         </View>
         
         <View style={[styles.divider, { backgroundColor: theme.border }]} />
@@ -708,6 +706,17 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+  },
+  assetFolioRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: Spacing.xs,
+  },
+  folioLinkButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
   },
   folioLabel: {
     ...Typography.small,
