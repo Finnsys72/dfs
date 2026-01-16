@@ -1117,11 +1117,9 @@ export default function ScreenerScreen() {
                 <ThemedText style={[styles.statsText, { color: theme.text }]}>
                   Total No(s) = {totalSchemes}
                 </ThemedText>
-                {categoryAverage !== null ? (
-                  <ThemedText style={[styles.statsText, { color: categoryAverage >= 0 ? theme.success : theme.danger }]}>
-                    Category Avg: {categoryAverage >= 0 ? "+" : ""}{categoryAverage.toFixed(2)}%
-                  </ThemedText>
-                ) : null}
+                <ThemedText style={[styles.statsText, { color: categoryAverage !== null ? (categoryAverage >= 0 ? theme.success : theme.danger) : theme.textSecondary }]}>
+                  Category Avg: {categoryAverage !== null ? `${categoryAverage >= 0 ? "+" : ""}${categoryAverage.toFixed(2)}%` : "--"}
+                </ThemedText>
               </View>
               <FlatList
                 data={paginatedSchemes}
