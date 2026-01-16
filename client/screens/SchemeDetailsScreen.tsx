@@ -92,6 +92,12 @@ interface SchemeData {
   navChange1D: number | null;
   navChangePercent1D: number | null;
   riskMetrics?: RiskMetrics;
+  fundManager?: string;
+  fundManagerExp?: number;
+  aum?: string;
+  aumDate?: string;
+  expenseRatio?: string;
+  fundObjective?: string;
 }
 
 function toTitleCase(str: string): string {
@@ -796,6 +802,95 @@ export default function SchemeDetailsScreen() {
           </ThemedText>
         </View>
       </View>
+
+      <View style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+        <ThemedText style={[styles.cardTitle, { color: theme.text }]}>
+          Other Snapshot
+        </ThemedText>
+        
+        <View style={styles.snapshotGrid}>
+          <View style={styles.snapshotItem}>
+            <ThemedText style={[styles.snapshotLabel, { color: theme.textSecondary }]}>
+              Fund Manager
+            </ThemedText>
+            <ThemedText style={[styles.snapshotValue, { color: theme.text }]}>
+              {scheme?.fundManager || "Not Available"}
+            </ThemedText>
+            {scheme?.fundManagerExp ? (
+              <ThemedText style={[styles.snapshotSubValue, { color: theme.textTertiary }]}>
+                {scheme.fundManagerExp} years experience
+              </ThemedText>
+            ) : null}
+          </View>
+          
+          <View style={styles.snapshotItem}>
+            <ThemedText style={[styles.snapshotLabel, { color: theme.textSecondary }]}>
+              Fund AUM
+            </ThemedText>
+            <ThemedText style={[styles.snapshotValue, { color: theme.text }]}>
+              {scheme?.aum || "Not Available"}
+            </ThemedText>
+            {scheme?.aumDate ? (
+              <ThemedText style={[styles.snapshotSubValue, { color: theme.textTertiary }]}>
+                as on {scheme.aumDate}
+              </ThemedText>
+            ) : null}
+          </View>
+          
+          <View style={styles.snapshotItem}>
+            <ThemedText style={[styles.snapshotLabel, { color: theme.textSecondary }]}>
+              Expense Ratio
+            </ThemedText>
+            <ThemedText style={[styles.snapshotValue, { color: theme.text }]}>
+              {scheme?.expenseRatio ? `${scheme.expenseRatio}%` : "Not Available"}
+            </ThemedText>
+          </View>
+          
+          <View style={styles.snapshotItem}>
+            <ThemedText style={[styles.snapshotLabel, { color: theme.textSecondary }]}>
+              Risk Degree
+            </ThemedText>
+            <ThemedText style={[styles.snapshotValue, { color: getRiskColor(scheme?.riskName || "", theme) }]}>
+              {scheme?.riskName ? toTitleCase(scheme.riskName) : "Not Available"}
+            </ThemedText>
+          </View>
+          
+          <View style={styles.snapshotItem}>
+            <ThemedText style={[styles.snapshotLabel, { color: theme.textSecondary }]}>
+              Fund Inception Date
+            </ThemedText>
+            <ThemedText style={[styles.snapshotValue, { color: theme.text }]}>
+              {scheme?.inceptionDate ? formatDate(scheme.inceptionDate) : "Not Available"}
+            </ThemedText>
+            {scheme?.schemeAge ? (
+              <ThemedText style={[styles.snapshotSubValue, { color: theme.textTertiary }]}>
+                {scheme.schemeAge.toFixed(1)} years old
+              </ThemedText>
+            ) : null}
+          </View>
+          
+          <View style={[styles.snapshotItem, styles.snapshotItemFull]}>
+            <ThemedText style={[styles.snapshotLabel, { color: theme.textSecondary }]}>
+              Fund Objective
+            </ThemedText>
+            <ThemedText style={[styles.snapshotObjective, { color: theme.text }]}>
+              {scheme?.fundObjective || "The scheme aims to generate long-term capital appreciation by investing in a diversified portfolio of securities."}
+            </ThemedText>
+          </View>
+        </View>
+      </View>
+
+      <View style={[styles.disclaimerCard, { backgroundColor: theme.warning + "15", borderColor: theme.warning }]}>
+        <View style={styles.disclaimerHeader}>
+          <Feather name="alert-triangle" size={18} color={theme.warning} />
+          <ThemedText style={[styles.disclaimerTitle, { color: theme.warning }]}>
+            Disclaimer
+          </ThemedText>
+        </View>
+        <ThemedText style={[styles.disclaimerText, { color: theme.textSecondary }]}>
+          Mutual Fund investments are subject to market risks, read all scheme related documents carefully. The NAVs of the schemes may go up or down depending upon the factors and forces affecting the securities market including the fluctuations in the interest rates. The past performance of the mutual funds is not necessarily indicative of future performance of the schemes. The Mutual Fund is not guaranteeing or assuring any dividend under any of the schemes and the same is subject to the availability and adequacy of distributable surplus. Investors are requested to review the prospectus carefully and obtain expert professional advice with regard to specific legal, tax and financial implications of the investment/participation in the scheme.
+        </ThemedText>
+      </View>
     </ScrollView>
   );
 }
@@ -1140,5 +1235,53 @@ const styles = StyleSheet.create({
   riskMetricDesc: {
     ...Typography.caption,
     textAlign: "center",
+  },
+  snapshotGrid: {
+    gap: Spacing.md,
+  },
+  snapshotItem: {
+    marginBottom: Spacing.sm,
+  },
+  snapshotItemFull: {
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: "#E5E7EB",
+  },
+  snapshotLabel: {
+    ...Typography.caption,
+    fontWeight: "600",
+    marginBottom: Spacing.xs,
+  },
+  snapshotValue: {
+    ...Typography.body,
+    fontWeight: "600",
+  },
+  snapshotSubValue: {
+    ...Typography.caption,
+    marginTop: 2,
+  },
+  snapshotObjective: {
+    ...Typography.body,
+    lineHeight: 22,
+  },
+  disclaimerCard: {
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+  },
+  disclaimerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  disclaimerTitle: {
+    ...Typography.body,
+    fontWeight: "700",
+  },
+  disclaimerText: {
+    ...Typography.small,
+    lineHeight: 20,
   },
 });
