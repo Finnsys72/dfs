@@ -1362,6 +1362,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get notifications
+  app.get("/api/notifications", async (req, res) => {
+    try {
+      const { usr, pwd } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "Login credentials required",
+        });
+      }
+
+      const params = new URLSearchParams({
+        ...DEVICE_INFO,
+        log: usr as string,
+        pwd: pwd as string,
+        svc: "notiflist",
+        tojson: "1",
+      });
+
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
+      console.log("Fetching notifications from:", apiUrl);
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      console.log("Notifications API response:", JSON.stringify(data).substring(0, 500));
+
+      if (data.code === 1) {
+        res.json({
+          success: true,
+          notifications: data.results || [],
+        });
+      } else {
+        res.json({
+          success: true,
+          notifications: [],
+        });
+      }
+    } catch (error) {
+      console.error("Notifications fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch notifications",
+      });
+    }
+  });
+
   // Submit cart (place order)
   app.post("/api/cart/checkout", async (req, res) => {
     try {

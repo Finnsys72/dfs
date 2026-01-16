@@ -17,6 +17,7 @@ import InvestedNetBreakdownScreen from "@/screens/InvestedNetBreakdownScreen";
 import SOADetailsScreen from "@/screens/SOADetailsScreen";
 import YourRMScreen from "@/screens/YourRMScreen";
 import CartScreen from "@/screens/CartScreen";
+import NotificationsScreen from "@/screens/NotificationsScreen";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 
 export type DashboardStackParamList = {
@@ -28,6 +29,7 @@ export type DashboardStackParamList = {
   SOADetails: { folio: string; schemeName?: string; costValue?: string; currentValue?: string };
   YourRM: undefined;
   Cart: undefined;
+  Notifications: undefined;
 };
 
 const Stack = createNativeStackNavigator<DashboardStackParamList>();
@@ -79,7 +81,26 @@ function HeaderIcons() {
     staleTime: 30 * 1000, // 30 seconds
   });
 
+  // Fetch notifications for unread count
+  const { data: notifData } = useQuery<{ success: boolean; notifications: any[] }>({
+    queryKey: ["/api/notifications", user?.usr],
+    queryFn: async () => {
+      if (!user?.usr || !user?.pwd) return { success: true, notifications: [] };
+      const url = new URL("/api/notifications", getApiUrl());
+      url.searchParams.set("usr", user.usr);
+      url.searchParams.set("pwd", user.pwd);
+      const response = await fetch(url.toString());
+      if (!response.ok) return { success: true, notifications: [] };
+      return response.json();
+    },
+    enabled: !!user?.usr && !!user?.pwd,
+    staleTime: 60 * 1000, // 1 minute
+  });
+
   const cartCount = cartData?.items?.length || 0;
+  const unreadNotifCount = (notifData?.notifications || [])
+    .slice(0, 3)
+    .filter((n: any) => n.isread === 0 || n.isread === "0").length;
 
   return (
     <View style={styles.headerIcons}>
@@ -91,9 +112,14 @@ function HeaderIcons() {
       </Pressable>
       <Pressable 
         style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}
-        onPress={() => {}}
+        onPress={() => navigation.navigate('Notifications')}
       >
         <Feather name="bell" size={22} color={theme.primary} />
+        {unreadNotifCount > 0 ? (
+          <View style={[styles.cartBadge, { backgroundColor: theme.danger }]}>
+            <Text style={styles.cartBadgeText}>{unreadNotifCount}</Text>
+          </View>
+        ) : null}
       </Pressable>
       <Pressable 
         style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}
@@ -182,6 +208,13 @@ export default function DashboardStackNavigator() {
         component={CartScreen}
         options={{
           headerTitle: "My Cart",
+        }}
+      />
+      <Stack.Screen
+        name="Notifications"
+        component={NotificationsScreen}
+        options={{
+          headerTitle: "Notifications",
         }}
       />
     </Stack.Navigator>
