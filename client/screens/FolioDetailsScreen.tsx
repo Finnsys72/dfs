@@ -100,6 +100,7 @@ interface FolioCardProps {
 function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }: FolioCardProps) {
   const { theme } = useTheme();
   const queryClient = useQueryClient();
+  const navigation = useNavigation<any>();
   
   const [showCartModal, setShowCartModal] = useState(false);
   const [showAmountModal, setShowAmountModal] = useState(false);
@@ -120,6 +121,23 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
   
   const handleCartPress = () => {
     setShowCartModal(true);
+  };
+
+  const handleSchemePress = async () => {
+    try {
+      const baseUrl = getApiUrl();
+      const schemeUrl = new URL("/api/screener/finnsys-scheme-by-name", baseUrl);
+      schemeUrl.searchParams.set("schemeName", holding.schemename || '');
+      
+      const schemeResponse = await fetch(schemeUrl.toString());
+      const schemeData = await schemeResponse.json();
+      
+      if (schemeData.success && schemeData.data?.schmId) {
+        navigation.navigate('SchemeDetails', { schmId: schemeData.data.schmId });
+      }
+    } catch (error) {
+      console.error("Error fetching scheme details:", error);
+    }
   };
   
   const handleSelectType = (type: 'lumpsum' | 'sip') => {
@@ -255,9 +273,11 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
     <>
       <View style={[styles.folioCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
         <View style={styles.folioHeader}>
-          <ThemedText style={[styles.schemeName, { color: theme.text }]} numberOfLines={2}>
-            {holding.schemename}
-          </ThemedText>
+          <Pressable onPress={handleSchemePress} style={styles.schemeNamePressable}>
+            <ThemedText style={[styles.schemeName, { color: theme.primary }]} numberOfLines={2}>
+              {holding.schemename}
+            </ThemedText>
+          </Pressable>
           <View style={styles.headerRight}>
             <Pressable onPress={handleCartPress} style={styles.cartIconButton}>
               <Feather name="shopping-cart" size={20} color={theme.primary} />
@@ -695,6 +715,9 @@ const styles = StyleSheet.create({
   schemeName: {
     ...Typography.body,
     fontWeight: "600",
+    flex: 1,
+  },
+  schemeNamePressable: {
     flex: 1,
   },
   assetBadge: {
