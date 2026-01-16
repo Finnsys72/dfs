@@ -167,7 +167,7 @@ export default function ScreenerScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<ProductType>("mutual_funds");
   const [selectedAmc, setSelectedAmc] = useState("all");
-  const [selectedAssetType, setSelectedAssetType] = useState("E"); // Default to Equity
+  const [selectedAssetType, setSelectedAssetType] = useState("1"); // Default to Equity
   const [selectedSubAssetType, setSelectedSubAssetType] = useState("all");
   const [selectedFundStyle, setSelectedFundStyle] = useState<FundStyle>("active");
   const inputRef = useRef<TextInput>(null);
