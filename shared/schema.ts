@@ -22,6 +22,24 @@ export const insertAmcMasterSchema = createInsertSchema(amcMaster).omit({
 export type InsertAmcMaster = z.infer<typeof insertAmcMasterSchema>;
 export type AmcMaster = typeof amcMaster.$inferSelect;
 
+// Asset Type Master Table
+export const assetTypeMaster = pgTable("asset_type_master", {
+  id: serial("id").primaryKey(),
+  assetTypeId: text("asset_type_id").notNull().unique(),
+  assetTypeName: text("asset_type_name").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertAssetTypeMasterSchema = createInsertSchema(assetTypeMaster).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertAssetTypeMaster = z.infer<typeof insertAssetTypeMasterSchema>;
+export type AssetTypeMaster = typeof assetTypeMaster.$inferSelect;
+
 export const users = pgTable("users", {
   id: varchar("id")
     .primaryKey()
