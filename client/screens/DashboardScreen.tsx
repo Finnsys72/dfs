@@ -247,29 +247,51 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
     );
   }
 
-  const maxChange = Math.max(...monthlyArray.map(d => Math.abs(d.netChange)));
+  const maxPositive = Math.max(0, ...monthlyArray.map(d => d.netChange));
+  const maxNegative = Math.min(0, ...monthlyArray.map(d => d.netChange));
+  const maxRange = Math.max(Math.abs(maxPositive), Math.abs(maxNegative)) || 1;
+  
   const barCount = monthlyArray.length;
   const barWidth = 4;
   const totalBarSpace = chartWidth - barWidth;
   const barGap = barCount > 1 ? totalBarSpace / (barCount - 1) : 0;
   const startX = padding.left;
+  
+  // Baseline is in the middle if there are both positive and negative values
+  const hasNegative = maxNegative < 0;
+  const hasPositive = maxPositive > 0;
+  const baselineY = hasNegative && hasPositive 
+    ? padding.top + chartHeight / 2 
+    : hasNegative 
+      ? padding.top 
+      : padding.top + chartHeight;
 
   // Compact format for axis labels
   const formatAxisLabel = (val: number): string => {
-    if (val >= 100000) return `${(val / 100000).toFixed(1)}L`;
-    if (val >= 1000) return `${(val / 1000).toFixed(0)}K`;
+    if (Math.abs(val) >= 100000) return `${(val / 100000).toFixed(1)}L`;
+    if (Math.abs(val) >= 1000) return `${(val / 1000).toFixed(0)}K`;
     return val.toFixed(0);
   };
 
-  // Y-axis values (0, mid, max)
-  const yAxisValues = [0, maxChange / 2, maxChange];
+  // Y-axis values based on data range
+  const yAxisValues = hasNegative && hasPositive 
+    ? [-maxRange, 0, maxRange] 
+    : hasNegative 
+      ? [-maxRange, -maxRange / 2, 0]
+      : [0, maxRange / 2, maxRange];
 
   return (
     <View>
       <Svg width={width} height={height}>
         {/* Y-axis labels and grid lines */}
         {yAxisValues.map((val, i) => {
-          const yPos = padding.top + chartHeight - (val / maxChange) * (chartHeight - 10);
+          // Calculate Y position based on value
+          const yPos = hasNegative && hasPositive
+            ? baselineY - (val / maxRange) * (chartHeight / 2 - 5)
+            : hasNegative
+              ? padding.top + chartHeight - ((val + maxRange) / maxRange) * (chartHeight - 10)
+              : padding.top + chartHeight - (val / maxRange) * (chartHeight - 10);
+          const isZeroLine = val === 0;
           return (
             <G key={`axis-${i}`}>
               <Line
@@ -277,9 +299,9 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
                 y1={yPos}
                 x2={width - padding.right}
                 y2={yPos}
-                stroke={theme.border}
-                strokeWidth={1}
-                strokeDasharray={i === 0 ? "0" : "4,4"}
+                stroke={isZeroLine ? theme.textTertiary : theme.border}
+                strokeWidth={isZeroLine ? 1.5 : 1}
+                strokeDasharray={isZeroLine ? "0" : "4,4"}
               />
               <SvgText
                 x={padding.left - 4}
@@ -296,15 +318,37 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
         
         {/* Bars */}
         {monthlyArray.map((d, i) => {
-          const barHeight = maxChange > 0 ? (Math.abs(d.netChange) / maxChange) * (chartHeight - 10) : 0;
           const x = startX + i * barGap;
-          const y = padding.top + chartHeight - barHeight;
           const isPositive = d.netChange >= 0;
+          const absValue = Math.abs(d.netChange);
+          
+          // Calculate bar height based on layout type
+          let barHeight: number;
+          let barY: number;
+          
+          if (hasNegative && hasPositive) {
+            // Bi-directional: bars go up or down from middle baseline
+            barHeight = (absValue / maxRange) * (chartHeight / 2 - 5);
+            barY = isPositive ? baselineY - barHeight : baselineY;
+          } else if (hasNegative) {
+            // All negative: bars go down from top
+            barHeight = (absValue / maxRange) * (chartHeight - 10);
+            barY = padding.top;
+          } else {
+            // All positive: bars go up from bottom
+            barHeight = (absValue / maxRange) * (chartHeight - 10);
+            barY = padding.top + chartHeight - barHeight;
+          }
+          
+          // Draw bar path (rounded top for positive, rounded bottom for negative)
+          const barPath = isPositive || !hasNegative
+            ? `M ${x} ${barY + barHeight} L ${x} ${barY + 2} Q ${x} ${barY} ${x + 2} ${barY} L ${x + barWidth - 2} ${barY} Q ${x + barWidth} ${barY} ${x + barWidth} ${barY + 2} L ${x + barWidth} ${barY + barHeight} Z`
+            : `M ${x} ${barY} L ${x} ${barY + barHeight - 2} Q ${x} ${barY + barHeight} ${x + 2} ${barY + barHeight} L ${x + barWidth - 2} ${barY + barHeight} Q ${x + barWidth} ${barY + barHeight} ${x + barWidth} ${barY + barHeight - 2} L ${x + barWidth} ${barY} Z`;
           
           return (
             <G key={d.key}>
               <Path
-                d={`M ${x} ${padding.top + chartHeight} L ${x} ${y + 2} Q ${x} ${y} ${x + 2} ${y} L ${x + barWidth - 2} ${y} Q ${x + barWidth} ${y} ${x + barWidth} ${y + 2} L ${x + barWidth} ${padding.top + chartHeight} Z`}
+                d={barPath}
                 fill={isPositive ? theme.success : theme.danger}
                 opacity={0.85}
               />
