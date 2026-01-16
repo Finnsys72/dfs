@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFamily } from "@/contexts/FamilyContext";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 import { getApiUrl, apiRequest } from "@/lib/query-client";
 
@@ -58,12 +59,47 @@ export default function CartScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const { user } = useAuth();
+  const { selectedMemberId, selectedMemberName, isGroupHead } = useFamily();
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
 
+  // Determine the invid to use for cart operations
+  // null = group head's own portfolio, 0 = consolidated, number = specific member
+  const getInvid = (): string => {
+    if (selectedMemberId === null) {
+      // Group head's own portfolio - use their invid
+      return user?.invid?.toString() || "";
+    }
+    if (selectedMemberId === 0 || selectedMemberId === "0") {
+      // Consolidated view - use 0
+      return "0";
+    }
+    // Specific member
+    return selectedMemberId.toString();
+  };
+
+  const invid = getInvid();
+
+  const cartQueryUrl = (() => {
+    if (!user?.usr || !user?.pwd) return null;
+    const url = new URL("/api/cart", getApiUrl());
+    url.searchParams.set("usr", user.usr);
+    url.searchParams.set("pwd", user.pwd);
+    if (invid) {
+      url.searchParams.set("invid", invid);
+    }
+    return url.toString();
+  })();
+
   const { data: cartData, isLoading, refetch } = useQuery<{ success: boolean; items: CartItem[] }>({
-    queryKey: ["/api/cart", { usr: user?.usr, pwd: user?.pwd }],
-    enabled: !!user?.usr && !!user?.pwd,
+    queryKey: ["/api/cart", user?.usr, invid],
+    queryFn: async () => {
+      if (!cartQueryUrl) throw new Error("No cart URL");
+      const response = await fetch(cartQueryUrl);
+      if (!response.ok) throw new Error("Failed to fetch cart");
+      return response.json();
+    },
+    enabled: !!cartQueryUrl,
   });
 
   const deleteMutation = useMutation({
@@ -71,6 +107,7 @@ export default function CartScreen() {
       const url = new URL(`/api/cart/${cartId}`, getApiUrl());
       url.searchParams.set("usr", user?.usr || "");
       url.searchParams.set("pwd", user?.pwd || "");
+      url.searchParams.set("invid", invid);
       return apiRequest("DELETE", url.toString());
     },
     onSuccess: () => {
@@ -283,6 +320,15 @@ export default function CartScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[theme.primary]} />
         }
       >
+        {isGroupHead ? (
+          <View style={[styles.memberBanner, { backgroundColor: theme.primary + "10", borderColor: theme.primary + "30" }]}>
+            <Feather name="user" size={16} color={theme.primary} />
+            <ThemedText style={[styles.memberBannerText, { color: theme.primary }]}>
+              Showing cart for: {selectedMemberName}
+            </ThemedText>
+          </View>
+        ) : null}
+
         {items.length === 0 ? (
           <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <Feather name="shopping-cart" size={64} color={theme.textTertiary} />
@@ -349,6 +395,18 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: Spacing.md,
     ...Typography.body,
+  },
+  memberBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+  },
+  memberBannerText: {
+    ...Typography.body,
+    fontWeight: "600",
   },
   headerRow: {
     flexDirection: "row",

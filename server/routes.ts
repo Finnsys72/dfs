@@ -1311,16 +1311,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Delete from cart
+  // Delete from cart - uses svc=deletecart with del parameter for comma-separated cart IDs
   app.delete("/api/cart/:cartId", async (req, res) => {
     try {
       const { cartId } = req.params;
       const { usr, pwd, invid } = req.query;
 
-      if (!cartId || !usr || !pwd) {
+      if (!cartId || !usr || !pwd || !invid) {
         return res.status(400).json({
           success: false,
-          message: "Cart ID and login credentials required",
+          message: "Cart ID, login credentials, and investor ID required",
         });
       }
 
@@ -1328,28 +1328,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ...DEVICE_INFO,
         log: usr as string,
         pwd: pwd as string,
-        svc: "delcart",
-        cartid: cartId,
+        svc: "deletecart",
+        del: cartId,
+        invid: invid as string,
         tojson: "1",
       });
 
-      if (invid) {
-        params.set("invid", invid as string);
-      }
-
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
+      console.log("Deleting cart item(s):", apiUrl);
       const response = await fetch(apiUrl);
       const data = await response.json();
+      console.log("Delete cart response:", JSON.stringify(data).substring(0, 500));
 
-      if (data.code === 1) {
+      // After deletion, the API returns the same response as getcart
+      if (data.code === 1 || data.code === 0) {
         res.json({
           success: true,
           message: "Item removed from cart",
+          items: data.results || [],
         });
       } else {
         res.status(400).json({
           success: false,
-          message: "Failed to remove from cart",
+          message: data.message || "Failed to remove from cart",
         });
       }
     } catch (error) {
