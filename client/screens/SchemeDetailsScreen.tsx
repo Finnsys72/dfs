@@ -233,6 +233,12 @@ export default function SchemeDetailsScreen() {
 
     if (filteredData.length < 2) return null;
 
+    // Check if the first data point is within 7 days of requested start date
+    // If not, it means the fund didn't exist at that time
+    const firstDataDate = filteredData[0].date;
+    const daysDiff = (firstDataDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24);
+    if (daysDiff > 7) return null;
+
     const startNav = filteredData[0].nav;
     const endNav = filteredData[filteredData.length - 1].nav;
     const diffDays = (filteredData[filteredData.length - 1].date.getTime() - filteredData[0].date.getTime()) / (1000 * 60 * 60 * 24);
