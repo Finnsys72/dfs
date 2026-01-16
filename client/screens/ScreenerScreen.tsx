@@ -1,16 +1,19 @@
-import { View, FlatList, StyleSheet, TextInput, Pressable, ScrollView } from "react-native";
+import { View, StyleSheet, TextInput, Pressable, ScrollView, Modal, TouchableWithoutFeedback } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import { useTheme } from "@/hooks/useTheme";
 import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
+import { getApiUrl } from "@/lib/query-client";
 
 type ProductType = "mutual_funds" | "sif" | "aif" | "pms" | "stocks" | "fds";
+type FundStyle = "all" | "active" | "passive";
 
 const PRODUCT_TYPES: { id: ProductType; label: string; available: boolean }[] = [
   { id: "mutual_funds", label: "Mutual Funds", available: true },
@@ -20,6 +23,109 @@ const PRODUCT_TYPES: { id: ProductType; label: string; available: boolean }[] = 
   { id: "stocks", label: "Stocks", available: false },
   { id: "fds", label: "FDs", available: false },
 ];
+
+const FUND_STYLES: { id: FundStyle; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "active", label: "Active" },
+  { id: "passive", label: "Passive" },
+];
+
+interface DropdownOption {
+  id: string;
+  label: string;
+}
+
+function FilterDropdown({ 
+  label, 
+  value, 
+  options, 
+  onSelect,
+  testID,
+}: { 
+  label: string; 
+  value: string; 
+  options: DropdownOption[]; 
+  onSelect: (id: string) => void;
+  testID?: string;
+}) {
+  const { theme } = useTheme();
+  const [isOpen, setIsOpen] = useState(false);
+  
+  const selectedOption = options.find(o => o.id === value);
+
+  return (
+    <View style={styles.filterDropdownWrapper}>
+      <ThemedText style={[styles.filterLabel, { color: theme.textSecondary }]}>{label}</ThemedText>
+      <Pressable
+        onPress={() => setIsOpen(true)}
+        style={[styles.filterDropdown, { borderColor: theme.border, backgroundColor: theme.inputBackground }]}
+        testID={testID}
+      >
+        <ThemedText 
+          style={[styles.filterDropdownText, { color: theme.text }]}
+          numberOfLines={1}
+        >
+          {selectedOption?.label || "Select"}
+        </ThemedText>
+        <Feather name="chevron-down" size={16} color={theme.textSecondary} />
+      </Pressable>
+      
+      <Modal
+        visible={isOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsOpen(false)}
+      >
+        <TouchableWithoutFeedback onPress={() => setIsOpen(false)}>
+          <View style={styles.modalOverlay}>
+            <TouchableWithoutFeedback>
+              <View style={[styles.modalContent, { backgroundColor: theme.cardBackground }]}>
+                <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+                  <ThemedText style={[styles.modalTitle, { color: theme.text }]}>{label}</ThemedText>
+                  <Pressable onPress={() => setIsOpen(false)}>
+                    <Feather name="x" size={24} color={theme.text} />
+                  </Pressable>
+                </View>
+                <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
+                  {options.map((option) => {
+                    const isSelected = option.id === value;
+                    return (
+                      <Pressable
+                        key={option.id}
+                        onPress={() => {
+                          onSelect(option.id);
+                          setIsOpen(false);
+                        }}
+                        style={[
+                          styles.modalOption,
+                          { borderBottomColor: theme.border },
+                          isSelected && { backgroundColor: theme.primaryLight },
+                        ]}
+                      >
+                        <ThemedText 
+                          style={[
+                            styles.modalOptionText, 
+                            { color: isSelected ? theme.primary : theme.text },
+                            isSelected && { fontWeight: "600" },
+                          ]}
+                        >
+                          {option.label}
+                        </ThemedText>
+                        {isSelected ? (
+                          <Feather name="check" size={20} color={theme.primary} />
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            </TouchableWithoutFeedback>
+          </View>
+        </TouchableWithoutFeedback>
+      </Modal>
+    </View>
+  );
+}
 
 function EmptyState() {
   const { theme } = useTheme();
@@ -32,7 +138,7 @@ function EmptyState() {
         Search for Funds
       </ThemedText>
       <ThemedText style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-        Use the search bar above to find mutual funds by name, category, or AMC.
+        Use the filters above to discover mutual funds by AMC, category, or investment style.
       </ThemedText>
     </View>
   );
@@ -61,9 +167,94 @@ export default function ScreenerScreen() {
   const { theme } = useTheme();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<ProductType>("mutual_funds");
+  const [selectedAmc, setSelectedAmc] = useState("all");
+  const [selectedAssetType, setSelectedAssetType] = useState("E"); // Default to Equity
+  const [selectedSubAssetType, setSelectedSubAssetType] = useState("all");
+  const [selectedFundStyle, setSelectedFundStyle] = useState<FundStyle>("active");
   const inputRef = useRef<TextInput>(null);
 
   const selectedProductInfo = PRODUCT_TYPES.find(p => p.id === selectedProduct);
+
+  // Fetch AMC master data
+  const { data: amcData } = useQuery<{ success: boolean; data: { id: number; amcName: string; finnsysAmcId: string }[] }>({
+    queryKey: ["/api/master/amc"],
+    queryFn: async () => {
+      const url = new URL("/api/master/amc", getApiUrl());
+      const response = await fetch(url.toString());
+      if (!response.ok) return { success: false, data: [] };
+      return response.json();
+    },
+    staleTime: 60 * 60 * 1000, // 1 hour
+  });
+
+  // Fetch Asset Type master data
+  const { data: assetTypeData } = useQuery<{ success: boolean; data: { id: number; assetTypeId: string; assetTypeName: string }[] }>({
+    queryKey: ["/api/master/asset-types"],
+    queryFn: async () => {
+      const url = new URL("/api/master/asset-types", getApiUrl());
+      const response = await fetch(url.toString());
+      if (!response.ok) return { success: false, data: [] };
+      return response.json();
+    },
+    staleTime: 60 * 60 * 1000,
+  });
+
+  // Fetch Sub Asset Type master data (filtered by selected asset type)
+  const { data: subAssetTypeData } = useQuery<{ success: boolean; data: { id: number; subAssetId: string; subAssetName: string; assetTypeId: string }[] }>({
+    queryKey: ["/api/master/sub-asset-types", selectedAssetType],
+    queryFn: async () => {
+      const url = new URL("/api/master/sub-asset-types", getApiUrl());
+      if (selectedAssetType !== "all") {
+        url.searchParams.set("assetTypeId", selectedAssetType);
+      }
+      const response = await fetch(url.toString());
+      if (!response.ok) return { success: false, data: [] };
+      return response.json();
+    },
+    staleTime: 60 * 60 * 1000,
+  });
+
+  // Build filter options
+  const amcOptions: DropdownOption[] = useMemo(() => {
+    const options: DropdownOption[] = [{ id: "all", label: "All AMCs" }];
+    if (amcData?.data) {
+      amcData.data.forEach(amc => {
+        options.push({ id: amc.finnsysAmcId, label: amc.amcName });
+      });
+    }
+    return options;
+  }, [amcData]);
+
+  const assetTypeOptions: DropdownOption[] = useMemo(() => {
+    const options: DropdownOption[] = [];
+    if (assetTypeData?.data) {
+      assetTypeData.data.forEach(at => {
+        options.push({ id: at.assetTypeId, label: at.assetTypeName });
+      });
+    }
+    return options;
+  }, [assetTypeData]);
+
+  const subAssetTypeOptions: DropdownOption[] = useMemo(() => {
+    const options: DropdownOption[] = [{ id: "all", label: "All Categories" }];
+    if (subAssetTypeData?.data) {
+      subAssetTypeData.data.forEach(sat => {
+        options.push({ id: sat.subAssetId, label: sat.subAssetName });
+      });
+    }
+    return options;
+  }, [subAssetTypeData]);
+
+  const fundStyleOptions: DropdownOption[] = FUND_STYLES.map(fs => ({
+    id: fs.id,
+    label: fs.label,
+  }));
+
+  // Reset sub-asset type when asset type changes
+  const handleAssetTypeChange = (id: string) => {
+    setSelectedAssetType(id);
+    setSelectedSubAssetType("all");
+  };
 
   return (
     <ThemedView style={styles.container}>
@@ -94,12 +285,6 @@ export default function ScreenerScreen() {
               </Pressable>
             ) : null}
           </View>
-          <Pressable 
-            style={[styles.filterButton, { backgroundColor: theme.primary }]}
-            testID="button-filter"
-          >
-            <Feather name="sliders" size={20} color={theme.buttonText} />
-          </Pressable>
         </View>
 
         <View style={styles.productFilterContainer}>
@@ -146,9 +331,46 @@ export default function ScreenerScreen() {
         </View>
 
         {selectedProductInfo?.available ? (
-          <View style={styles.emptyContainer}>
-            <EmptyState />
-          </View>
+          <>
+            <View style={styles.filtersContainer}>
+              <View style={styles.filterRow}>
+                <FilterDropdown
+                  label="AMC"
+                  value={selectedAmc}
+                  options={amcOptions}
+                  onSelect={setSelectedAmc}
+                  testID="dropdown-amc"
+                />
+                <FilterDropdown
+                  label="Asset Type"
+                  value={selectedAssetType}
+                  options={assetTypeOptions}
+                  onSelect={handleAssetTypeChange}
+                  testID="dropdown-asset-type"
+                />
+              </View>
+              <View style={styles.filterRow}>
+                <FilterDropdown
+                  label="Category"
+                  value={selectedSubAssetType}
+                  options={subAssetTypeOptions}
+                  onSelect={setSelectedSubAssetType}
+                  testID="dropdown-sub-asset-type"
+                />
+                <FilterDropdown
+                  label="Fund Style"
+                  value={selectedFundStyle}
+                  options={fundStyleOptions}
+                  onSelect={(id) => setSelectedFundStyle(id as FundStyle)}
+                  testID="dropdown-fund-style"
+                />
+              </View>
+            </View>
+
+            <View style={styles.emptyContainer}>
+              <EmptyState />
+            </View>
+          </>
         ) : (
           <View style={styles.emptyContainer}>
             <ComingSoonState productLabel={selectedProductInfo?.label || ""} />
@@ -216,12 +438,72 @@ const styles = StyleSheet.create({
     flex: 1,
     ...Typography.body,
   },
-  filterButton: {
-    width: Spacing.inputHeight,
-    height: Spacing.inputHeight,
-    borderRadius: BorderRadius.sm,
-    justifyContent: "center",
+  filtersContainer: {
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.md,
+    paddingTop: Spacing.sm,
+  },
+  filterRow: {
+    flexDirection: "row",
+    gap: Spacing.md,
+  },
+  filterDropdownWrapper: {
+    flex: 1,
+    gap: Spacing.xs,
+  },
+  filterLabel: {
+    fontSize: 12,
+    fontWeight: "500",
+  },
+  filterDropdown: {
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: Spacing.md,
+    height: 44,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+  },
+  filterDropdownText: {
+    flex: 1,
+    fontSize: 14,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "flex-end",
+  },
+  modalContent: {
+    borderTopLeftRadius: BorderRadius.lg,
+    borderTopRightRadius: BorderRadius.lg,
+    maxHeight: "70%",
+  },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderBottomWidth: 1,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "600",
+  },
+  modalScroll: {
+    paddingBottom: Spacing.xl,
+  },
+  modalOption: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  modalOptionText: {
+    fontSize: 16,
+    flex: 1,
   },
   content: {
     flexGrow: 1,
@@ -229,7 +511,7 @@ const styles = StyleSheet.create({
   emptyContainer: {
     flex: 1,
     justifyContent: "center",
-    paddingTop: Spacing["5xl"],
+    paddingTop: Spacing["3xl"],
   },
   emptyState: {
     alignItems: "center",

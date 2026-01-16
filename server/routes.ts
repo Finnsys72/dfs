@@ -1729,6 +1729,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Master data endpoints for Screener
+  app.get("/api/master/amc", async (req, res) => {
+    try {
+      const { db } = await import("./db");
+      const { amcMaster } = await import("../shared/schema");
+      const amcList = await db.select({
+        id: amcMaster.id,
+        amcName: amcMaster.amcName,
+        finnsysAmcId: amcMaster.finnsysAmcId,
+      }).from(amcMaster).orderBy(amcMaster.amcName);
+      res.json({ success: true, data: amcList });
+    } catch (error) {
+      console.error("Error fetching AMC master:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch AMC data" });
+    }
+  });
+
+  app.get("/api/master/asset-types", async (req, res) => {
+    try {
+      const { db } = await import("./db");
+      const { assetTypeMaster } = await import("../shared/schema");
+      const assetTypes = await db.select({
+        id: assetTypeMaster.id,
+        assetTypeId: assetTypeMaster.assetTypeId,
+        assetTypeName: assetTypeMaster.assetTypeName,
+      }).from(assetTypeMaster).orderBy(assetTypeMaster.assetTypeName);
+      res.json({ success: true, data: assetTypes });
+    } catch (error) {
+      console.error("Error fetching Asset Type master:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch Asset Type data" });
+    }
+  });
+
+  app.get("/api/master/sub-asset-types", async (req, res) => {
+    try {
+      const { db } = await import("./db");
+      const { subAssetTypeMaster } = await import("../shared/schema");
+      const { assetTypeId } = req.query;
+      
+      let query = db.select({
+        id: subAssetTypeMaster.id,
+        subAssetId: subAssetTypeMaster.subAssetId,
+        subAssetName: subAssetTypeMaster.subAssetName,
+        assetTypeId: subAssetTypeMaster.assetTypeId,
+      }).from(subAssetTypeMaster);
+      
+      if (assetTypeId) {
+        const { eq } = await import("drizzle-orm");
+        query = query.where(eq(subAssetTypeMaster.assetTypeId, assetTypeId as string)) as any;
+      }
+      
+      const subAssetTypes = await query.orderBy(subAssetTypeMaster.subAssetName);
+      res.json({ success: true, data: subAssetTypes });
+    } catch (error) {
+      console.error("Error fetching Sub Asset Type master:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch Sub Asset Type data" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
