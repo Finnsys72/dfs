@@ -1522,7 +1522,7 @@ const styles = StyleSheet.create({
   },
   calcTypeTab: {
     flex: 1,
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.xs,
     paddingHorizontal: Spacing.xs,
     borderRadius: BorderRadius.xs,
     alignItems: "center",
