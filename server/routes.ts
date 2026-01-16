@@ -1927,63 +1927,67 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let years = 0;
       const isCAGR = viewType === "long_term" || (viewType === "ytd" && period === "CAGR");
       
-      if (viewType === "ytd") {
-        // YTD: first NAV of January this year
-        startDate = new Date(today.getFullYear(), 0, 1);
-      } else {
-        switch (period) {
-          case "1D": 
-            startDate.setDate(startDate.getDate() - 1); 
-            break;
-          case "3M": 
-            startDate.setMonth(startDate.getMonth() - 3); 
-            break;
-          case "6M": 
-            startDate.setMonth(startDate.getMonth() - 6); 
-            break;
-          case "1Y": 
-            startDate.setFullYear(startDate.getFullYear() - 1);
-            years = 1;
-            break;
-          case "3Y": 
-            startDate.setFullYear(startDate.getFullYear() - 3);
-            years = 3;
-            break;
-          case "5Y": 
-            startDate.setFullYear(startDate.getFullYear() - 5);
-            years = 5;
-            break;
-          case "10Y": 
-            startDate.setFullYear(startDate.getFullYear() - 10);
-            years = 10;
-            break;
-          case "15Y": 
-            startDate.setFullYear(startDate.getFullYear() - 15);
-            years = 15;
-            break;
-          case "20Y": 
-            startDate.setFullYear(startDate.getFullYear() - 20);
-            years = 20;
-            break;
-          default: 
-            startDate.setMonth(startDate.getMonth() - 3);
-        }
-      }
-      
-      // Find start NAV (closest to start date, within 7 days after)
       let beginNav: number | null = null;
-      let beginNavDate: Date | null = null;
-      const maxSearchDate = new Date(startDate);
-      maxSearchDate.setDate(maxSearchDate.getDate() + 7);
       
-      // Search backwards from oldest to find closest NAV to start date
-      for (let i = navHistory.length - 1; i >= 0; i--) {
-        const entry = navHistory[i];
-        const entryDate = parseDate(entry.date);
-        if (entryDate >= startDate && entryDate <= maxSearchDate) {
-          beginNav = parseFloat(entry.nav);
-          beginNavDate = entryDate;
-          break;
+      // For 1D, get the previous trading day's NAV (second entry in navHistory)
+      if (period === "1D") {
+        // navHistory is sorted newest first, so second entry is previous trading day
+        if (navHistory.length >= 2) {
+          beginNav = parseFloat(navHistory[1].nav);
+        }
+      } else {
+        if (viewType === "ytd") {
+          // YTD: first NAV of January this year
+          startDate = new Date(today.getFullYear(), 0, 1);
+        } else {
+          switch (period) {
+            case "3M": 
+              startDate.setMonth(startDate.getMonth() - 3); 
+              break;
+            case "6M": 
+              startDate.setMonth(startDate.getMonth() - 6); 
+              break;
+            case "1Y": 
+              startDate.setFullYear(startDate.getFullYear() - 1);
+              years = 1;
+              break;
+            case "3Y": 
+              startDate.setFullYear(startDate.getFullYear() - 3);
+              years = 3;
+              break;
+            case "5Y": 
+              startDate.setFullYear(startDate.getFullYear() - 5);
+              years = 5;
+              break;
+            case "10Y": 
+              startDate.setFullYear(startDate.getFullYear() - 10);
+              years = 10;
+              break;
+            case "15Y": 
+              startDate.setFullYear(startDate.getFullYear() - 15);
+              years = 15;
+              break;
+            case "20Y": 
+              startDate.setFullYear(startDate.getFullYear() - 20);
+              years = 20;
+              break;
+            default: 
+              startDate.setMonth(startDate.getMonth() - 3);
+          }
+        }
+        
+        // Find start NAV (closest to start date, within 7 days after)
+        const maxSearchDate = new Date(startDate);
+        maxSearchDate.setDate(maxSearchDate.getDate() + 7);
+        
+        // Search backwards from oldest to find closest NAV to start date
+        for (let i = navHistory.length - 1; i >= 0; i--) {
+          const entry = navHistory[i];
+          const entryDate = parseDate(entry.date);
+          if (entryDate >= startDate && entryDate <= maxSearchDate) {
+            beginNav = parseFloat(entry.nav);
+            break;
+          }
         }
       }
       
@@ -2070,33 +2074,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
             let years = 0;
             const isCAGR = viewType === "long_term" || (viewType === "ytd" && period === "CAGR");
             
-            if (viewType === "ytd") {
-              startDate = new Date(today.getFullYear(), 0, 1);
-            } else {
-              switch (period) {
-                case "1D": startDate.setDate(startDate.getDate() - 1); break;
-                case "3M": startDate.setMonth(startDate.getMonth() - 3); break;
-                case "6M": startDate.setMonth(startDate.getMonth() - 6); break;
-                case "1Y": startDate.setFullYear(startDate.getFullYear() - 1); years = 1; break;
-                case "3Y": startDate.setFullYear(startDate.getFullYear() - 3); years = 3; break;
-                case "5Y": startDate.setFullYear(startDate.getFullYear() - 5); years = 5; break;
-                case "10Y": startDate.setFullYear(startDate.getFullYear() - 10); years = 10; break;
-                case "15Y": startDate.setFullYear(startDate.getFullYear() - 15); years = 15; break;
-                case "20Y": startDate.setFullYear(startDate.getFullYear() - 20); years = 20; break;
-                default: startDate.setMonth(startDate.getMonth() - 3);
-              }
-            }
-            
             let beginNav: number | null = null;
-            const maxSearchDate = new Date(startDate);
-            maxSearchDate.setDate(maxSearchDate.getDate() + 7);
             
-            for (let j = navHistory.length - 1; j >= 0; j--) {
-              const entry = navHistory[j];
-              const entryDate = parseDate(entry.date);
-              if (entryDate >= startDate && entryDate <= maxSearchDate) {
-                beginNav = parseFloat(entry.nav);
-                break;
+            // For 1D, get the previous trading day's NAV (second entry in navHistory)
+            if (period === "1D") {
+              if (navHistory.length >= 2) {
+                beginNav = parseFloat(navHistory[1].nav);
+              }
+            } else {
+              if (viewType === "ytd") {
+                startDate = new Date(today.getFullYear(), 0, 1);
+              } else {
+                switch (period) {
+                  case "3M": startDate.setMonth(startDate.getMonth() - 3); break;
+                  case "6M": startDate.setMonth(startDate.getMonth() - 6); break;
+                  case "1Y": startDate.setFullYear(startDate.getFullYear() - 1); years = 1; break;
+                  case "3Y": startDate.setFullYear(startDate.getFullYear() - 3); years = 3; break;
+                  case "5Y": startDate.setFullYear(startDate.getFullYear() - 5); years = 5; break;
+                  case "10Y": startDate.setFullYear(startDate.getFullYear() - 10); years = 10; break;
+                  case "15Y": startDate.setFullYear(startDate.getFullYear() - 15); years = 15; break;
+                  case "20Y": startDate.setFullYear(startDate.getFullYear() - 20); years = 20; break;
+                  default: startDate.setMonth(startDate.getMonth() - 3);
+                }
+              }
+              
+              const maxSearchDate = new Date(startDate);
+              maxSearchDate.setDate(maxSearchDate.getDate() + 7);
+              
+              for (let j = navHistory.length - 1; j >= 0; j--) {
+                const entry = navHistory[j];
+                const entryDate = parseDate(entry.date);
+                if (entryDate >= startDate && entryDate <= maxSearchDate) {
+                  beginNav = parseFloat(entry.nav);
+                  break;
+                }
               }
             }
             
