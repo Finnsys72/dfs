@@ -578,35 +578,37 @@ export default function SchemeDetailsScreen() {
                 </Pressable>
               </View>
               <View style={styles.rangeButtons}>
-                <Pressable
-                  style={[styles.rangeAdjustButton, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
-                  onPress={() => setRangeStart(Math.max(0, rangeStart - 0.05))}
-                >
-                  <Feather name="chevron-left" size={16} color={theme.primary} />
-                  <ThemedText style={[styles.rangeButtonText, { color: theme.primary }]}>Start</ThemedText>
-                </Pressable>
-                <Pressable
-                  style={[styles.rangeAdjustButton, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
-                  onPress={() => setRangeStart(Math.min(rangeEnd - 0.05, rangeStart + 0.05))}
-                >
-                  <ThemedText style={[styles.rangeButtonText, { color: theme.primary }]}>Start</ThemedText>
-                  <Feather name="chevron-right" size={16} color={theme.primary} />
-                </Pressable>
+                <View style={[styles.rangeControlGroup, { borderColor: theme.border }]}>
+                  <Pressable
+                    style={[styles.rangeArrowButton, { backgroundColor: theme.backgroundSecondary }]}
+                    onPress={() => setRangeStart(Math.max(0, rangeStart - 0.05))}
+                  >
+                    <Feather name="chevron-left" size={18} color={theme.primary} />
+                  </Pressable>
+                  <ThemedText style={[styles.rangeControlLabel, { color: theme.text }]}>Start</ThemedText>
+                  <Pressable
+                    style={[styles.rangeArrowButton, { backgroundColor: theme.backgroundSecondary }]}
+                    onPress={() => setRangeStart(Math.min(rangeEnd - 0.05, rangeStart + 0.05))}
+                  >
+                    <Feather name="chevron-right" size={18} color={theme.primary} />
+                  </Pressable>
+                </View>
                 <View style={styles.rangeSpacer} />
-                <Pressable
-                  style={[styles.rangeAdjustButton, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
-                  onPress={() => setRangeEnd(Math.max(rangeStart + 0.05, rangeEnd - 0.05))}
-                >
-                  <Feather name="chevron-left" size={16} color={theme.primary} />
-                  <ThemedText style={[styles.rangeButtonText, { color: theme.primary }]}>End</ThemedText>
-                </Pressable>
-                <Pressable
-                  style={[styles.rangeAdjustButton, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
-                  onPress={() => setRangeEnd(Math.min(1, rangeEnd + 0.05))}
-                >
-                  <ThemedText style={[styles.rangeButtonText, { color: theme.primary }]}>End</ThemedText>
-                  <Feather name="chevron-right" size={16} color={theme.primary} />
-                </Pressable>
+                <View style={[styles.rangeControlGroup, { borderColor: theme.border }]}>
+                  <Pressable
+                    style={[styles.rangeArrowButton, { backgroundColor: theme.backgroundSecondary }]}
+                    onPress={() => setRangeEnd(Math.max(rangeStart + 0.05, rangeEnd - 0.05))}
+                  >
+                    <Feather name="chevron-left" size={18} color={theme.primary} />
+                  </Pressable>
+                  <ThemedText style={[styles.rangeControlLabel, { color: theme.text }]}>End</ThemedText>
+                  <Pressable
+                    style={[styles.rangeArrowButton, { backgroundColor: theme.backgroundSecondary }]}
+                    onPress={() => setRangeEnd(Math.min(1, rangeEnd + 0.05))}
+                  >
+                    <Feather name="chevron-right" size={18} color={theme.primary} />
+                  </Pressable>
+                </View>
               </View>
               {pointToPointData ? (
                 <View style={[styles.pointToPointResult, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
@@ -1458,6 +1460,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.xs,
     marginBottom: Spacing.md,
+  },
+  rangeControlGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  rangeArrowButton: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+  },
+  rangeControlLabel: {
+    ...Typography.small,
+    fontWeight: "600",
+    paddingHorizontal: Spacing.sm,
   },
   rangeAdjustButton: {
     flexDirection: "row",
