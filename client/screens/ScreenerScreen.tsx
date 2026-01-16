@@ -14,6 +14,14 @@ import { getApiUrl } from "@/lib/query-client";
 
 type ProductType = "mutual_funds" | "sif" | "aif" | "pms" | "fds";
 type FundStyle = "all" | "active" | "passive";
+type ViewType = "short_term" | "long_term" | "risk_reward" | "expense_ratio";
+
+const VIEW_TYPES: { id: ViewType; label: string }[] = [
+  { id: "short_term", label: "Short Term Returns" },
+  { id: "long_term", label: "Long Term Returns" },
+  { id: "risk_reward", label: "Risk-Reward Ratios" },
+  { id: "expense_ratio", label: "Expense Ratio" },
+];
 
 const PRODUCT_TYPES: { id: ProductType; label: string; available: boolean }[] = [
   { id: "mutual_funds", label: "Mutual Funds", available: true },
@@ -170,6 +178,7 @@ export default function ScreenerScreen() {
   const [selectedAssetType, setSelectedAssetType] = useState("1"); // Default to Equity
   const [selectedSubAssetType, setSelectedSubAssetType] = useState("trending");
   const [selectedFundStyle, setSelectedFundStyle] = useState<FundStyle>("active");
+  const [selectedViewType, setSelectedViewType] = useState<ViewType>("short_term");
   const inputRef = useRef<TextInput>(null);
 
   const selectedProductInfo = PRODUCT_TYPES.find(p => p.id === selectedProduct);
@@ -364,6 +373,44 @@ export default function ScreenerScreen() {
               </View>
             </View>
 
+            <View style={styles.viewTypeContainer}>
+              <ScrollView 
+                horizontal 
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.viewTypeContent}
+              >
+                {VIEW_TYPES.map((viewType) => {
+                  const isSelected = selectedViewType === viewType.id;
+                  return (
+                    <Pressable
+                      key={viewType.id}
+                      onPress={() => setSelectedViewType(viewType.id)}
+                      style={[
+                        styles.viewTypeChip,
+                        {
+                          backgroundColor: isSelected ? theme.primary : "transparent",
+                          borderColor: isSelected ? theme.primary : theme.border,
+                        },
+                      ]}
+                      testID={`chip-view-${viewType.id}`}
+                    >
+                      <ThemedText
+                        style={[
+                          styles.viewTypeChipText,
+                          {
+                            color: isSelected ? "#FFFFFF" : theme.textSecondary,
+                            fontWeight: isSelected ? "600" : "400",
+                          },
+                        ]}
+                      >
+                        {viewType.label}
+                      </ThemedText>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
             <View style={styles.emptyContainer}>
               <EmptyState />
             </View>
@@ -401,6 +448,23 @@ const styles = StyleSheet.create({
   productChipText: {
     ...Typography.body,
     fontSize: 14,
+  },
+  viewTypeContainer: {
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.sm,
+  },
+  viewTypeContent: {
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  viewTypeChip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: 20,
+    borderWidth: 1.5,
+  },
+  viewTypeChipText: {
+    fontSize: 13,
   },
   scrollView: {
     flex: 1,
