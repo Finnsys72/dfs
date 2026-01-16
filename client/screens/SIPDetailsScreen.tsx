@@ -154,6 +154,7 @@ function SIPCard({ sip, onFolioPress, userCredentials, selectedMemberId }: {
 }) {
   const { theme } = useTheme();
   const queryClient = useQueryClient();
+  const navigation = useNavigation<any>();
   const currentValue = parseNumber(sip.currval);
   const xirrValue = parseNumber(sip.xirr);
   const isPositiveXirr = xirrValue >= 0;
@@ -170,6 +171,22 @@ function SIPCard({ sip, onFolioPress, userCredentials, selectedMemberId }: {
   const [sipFreq, setSipFreq] = useState("OM");
   const [sipDay, setSipDay] = useState("1");
   const [sipAmount, setSipAmount] = useState("");
+
+  const handleSchemePress = async () => {
+    try {
+      const schemeUrl = new URL("/api/screener/finnsys-scheme-by-name", getApiUrl());
+      schemeUrl.searchParams.set("schemeName", sip.scheme_name || "");
+      
+      const schemeResponse = await fetch(schemeUrl.toString());
+      const schemeData = await schemeResponse.json();
+      
+      if (schemeData.success && schemeData.data?.schmId) {
+        navigation.navigate('SchemeDetails', { schmId: schemeData.data.schmId });
+      }
+    } catch (error) {
+      console.error("Error fetching scheme details:", error);
+    }
+  };
 
   const handleSelectType = (type: "lumpsum" | "sip") => {
     setShowCartModal(false);
@@ -301,9 +318,11 @@ function SIPCard({ sip, onFolioPress, userCredentials, selectedMemberId }: {
   return (
     <View style={[styles.folioCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
       <View style={styles.folioHeader}>
-        <ThemedText style={[styles.schemeName, { color: theme.text }]} numberOfLines={2}>
-          {sip.scheme_name}
-        </ThemedText>
+        <Pressable onPress={handleSchemePress} style={styles.schemeNamePressable}>
+          <ThemedText style={[styles.schemeName, { color: theme.primary }]} numberOfLines={2}>
+            {sip.scheme_name}
+          </ThemedText>
+        </Pressable>
         <View style={styles.headerRight}>
           <Pressable style={styles.cartIconButton} onPress={() => setShowCartModal(true)}>
             <Feather name="shopping-cart" size={18} color={theme.primary} />
@@ -974,6 +993,9 @@ const styles = StyleSheet.create({
   schemeName: {
     ...Typography.body,
     fontWeight: "600",
+    flex: 1,
+  },
+  schemeNamePressable: {
     flex: 1,
   },
   statusBadge: {
