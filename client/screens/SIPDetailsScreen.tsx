@@ -335,7 +335,7 @@ function SIPCard({ sip, onFolioPress, userCredentials, selectedMemberId }: {
                 </View>
                 <View style={styles.cartModalOptions}>
                   <Pressable style={[styles.cartModalOption, { backgroundColor: theme.primary, borderColor: theme.primary }]} onPress={() => handleSelectType("lumpsum")}>
-                    <Feather name="dollar-sign" size={24} color="#FFFFFF" />
+                    <ThemedText style={{ fontSize: 24, fontWeight: "700", color: "#FFFFFF" }}>₹</ThemedText>
                     <ThemedText style={[styles.cartModalOptionText, { color: "#FFFFFF" }]}>Lumpsum</ThemedText>
                   </Pressable>
                   <Pressable style={[styles.cartModalOption, { backgroundColor: theme.success, borderColor: theme.success }]} onPress={() => handleSelectType("sip")}>

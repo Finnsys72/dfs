@@ -467,7 +467,7 @@ function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredenti
                     style={[styles.cartModalOption, { backgroundColor: theme.primary, borderColor: theme.primary }]}
                     onPress={() => handleSelectType("lumpsum")}
                   >
-                    <Feather name="dollar-sign" size={24} color="#FFFFFF" />
+                    <ThemedText style={{ fontSize: 24, fontWeight: "700", color: "#FFFFFF" }}>₹</ThemedText>
                     <ThemedText style={[styles.cartModalOptionText, { color: "#FFFFFF" }]}>
                       Lumpsum
                     </ThemedText>
