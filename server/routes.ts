@@ -1206,24 +1206,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get cart items
   app.get("/api/cart", async (req, res) => {
     try {
-      const { invid } = req.query;
+      const { usr, pwd, invid } = req.query;
 
-      if (!invid) {
+      if (!usr || !pwd) {
         return res.status(400).json({
           success: false,
-          message: "Investor ID required",
+          message: "Login credentials required",
         });
       }
 
       const params = new URLSearchParams({
         ...DEVICE_INFO,
-        invid: invid as string,
+        log: usr as string,
+        pwd: pwd as string,
         svc: "getcart",
+        tojson: "1",
       });
 
+      // If invid is provided (for specific member), add it
+      if (invid) {
+        params.set("invid", invid as string);
+      }
+
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
+      console.log("Fetching cart from:", apiUrl);
       const response = await fetch(apiUrl);
       const data = await response.json();
+      console.log("Cart API response:", JSON.stringify(data).substring(0, 500));
 
       if (data.code === 1) {
         res.json({
@@ -1306,21 +1315,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/cart/:cartId", async (req, res) => {
     try {
       const { cartId } = req.params;
-      const { invid } = req.query;
+      const { usr, pwd, invid } = req.query;
 
-      if (!cartId || !invid) {
+      if (!cartId || !usr || !pwd) {
         return res.status(400).json({
           success: false,
-          message: "Cart ID and Investor ID required",
+          message: "Cart ID and login credentials required",
         });
       }
 
       const params = new URLSearchParams({
         ...DEVICE_INFO,
+        log: usr as string,
+        pwd: pwd as string,
         svc: "delcart",
-        invid: invid as string,
         cartid: cartId,
+        tojson: "1",
       });
+
+      if (invid) {
+        params.set("invid", invid as string);
+      }
 
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
       const response = await fetch(apiUrl);

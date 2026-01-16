@@ -1,0 +1,21 @@
+{ "code": 1, "results": [ { "id": "23", "adddate": "29-Dec-2017", "src": "Self", "inv_id": "4348",
+"sub_txn_type": "N", "amc_code": "107", "amc_name": "Baroda Pioneer Asset Management Company
+Limited", "prod_code": "96DPDDP", "prod_name": "Baroda Pioneer ELSS 96 - Plan A Dividend - Dividend
+Payout", "folio": "", "reinv_flag": "N", "txn_amount": "15000", "txn_units": "", "all_units": "",
+"tgt_prod_code": "", "tgt_prod_name": "", "tgt_reinv_flag": "", "sip_st_date": "", "sip_en_date": "",
+"sip_freq": "", "sip_day": "", "sip_amt": "" }, { "id": "27", "adddate": "29-Dec-2017", "src": "Self",
+"inv_id": "4348", "sub_txn_type": "R", "amc_code": "H", "amc_name": "HDFC Mutual Fund",
+"prod_code": "MCOG", "prod_name": "HDFC MID-CAP Opp FUND - Gr", "folio": "77889900/08",
+"reinv_flag": "", "txn_amount": "", "txn_units": "120", "all_units": "N", "tgt_prod_code": "",
+"tgt_prod_name": "", "tgt_reinv_flag": "", "sip_st_date": "", "sip_en_date": "", "sip_freq": "", "sip_day":
+"", "sip_amt": "" }, { "id": "29", "adddate": "29-Dec-2017", "src": "Self", "inv_id": "4348",
+"sub_txn_type": "S", "amc_code": "B", "amc_name": "Aditya Birla Sun Life Mutual Fund", "prod_code":
+"380B", "prod_name": "Aditya Birla Sun Life Corporate Bond Fund - Gr. REGULAR", "folio": "",
+"reinv_flag": "Z", "txn_amount": "1000", "txn_units": "", "all_units": "", "tgt_prod_code": "",
+"tgt_prod_name": "", "tgt_reinv_flag": "", "sip_st_date": "01-Nov-2018", "sip_en_date": "01-Nov-2099",
+"sip_freq": "OM", "sip_day": "1", "sip_amt": "1000" }, { "id": "28", "adddate": "29-Dec-2017", "src":
+"Self", "inv_id": "4348", "sub_txn_type": "W", "amc_code": "D", "amc_name": "DSP BlackRock Mutual
+Fund", "prod_code": "169", "prod_name": "DSP BR Strategic Bond Fund - Reg Plan - Wk Div", "folio":
+"11223344/31", "reinv_flag": "", "txn_amount": "", "txn_units": "", "all_units": "Y", "tgt_prod_code":
+"556", "tgt_prod_name": "DSP BlackRock Ultra Short Term Fund - Regular Plan - Weekly Dividend",
+"tgt_reinv_flag": "Y", "sip_st_date": "", "sip_en_date": "", "sip_freq": "", "sip_day": "", "sip_amt": "" } ] }
