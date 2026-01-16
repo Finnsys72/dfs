@@ -11,7 +11,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 import { getApiUrl } from "@/lib/query-client";
 
-type ChartPeriod = "1M" | "3M" | "6M" | "1Y" | "3Y" | "5Y" | "YTD" | "ALL";
+type ChartPeriod = "1M" | "3M" | "6M" | "1Y" | "3Y" | "5Y" | "10Y" | "15Y" | "20Y" | "YTD" | "ALL";
 type ChartCategory = "short_term" | "long_term" | "ytd" | "all";
 type CalculatorType = "sip" | "lumpsum" | "sip_lumpsum" | "swp";
 
@@ -63,7 +63,7 @@ const CHART_CATEGORIES: { id: ChartCategory; label: string }[] = [
 
 const PERIODS_BY_CATEGORY: Record<ChartCategory, ChartPeriod[]> = {
   short_term: ["1M", "3M", "6M", "1Y"],
-  long_term: ["1Y", "3Y", "5Y"],
+  long_term: ["3Y", "5Y", "10Y", "15Y", "20Y"],
   ytd: ["YTD"],
   all: ["ALL"],
 };
@@ -220,6 +220,9 @@ export default function SchemeDetailsScreen() {
         case "1Y": startDate.setFullYear(startDate.getFullYear() - 1); break;
         case "3Y": startDate.setFullYear(startDate.getFullYear() - 3); break;
         case "5Y": startDate.setFullYear(startDate.getFullYear() - 5); break;
+        case "10Y": startDate.setFullYear(startDate.getFullYear() - 10); break;
+        case "15Y": startDate.setFullYear(startDate.getFullYear() - 15); break;
+        case "20Y": startDate.setFullYear(startDate.getFullYear() - 20); break;
       }
     }
 
