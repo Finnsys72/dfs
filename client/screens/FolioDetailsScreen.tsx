@@ -279,8 +279,12 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
           <Pressable onPress={handleSchemePress} style={styles.schemeNamePressable}>
             <ThemedText style={[styles.schemeName, { color: theme.primary }]} numberOfLines={2}>
               {holding.schemename}
-              {getFolioTags(holding).length > 0 ? ` (${getFolioTags(holding).join(', ')})` : ''}
             </ThemedText>
+            {getFolioTags(holding).length > 0 ? (
+              <ThemedText style={[styles.schemeTagsDescription, { color: theme.textSecondary }]}>
+                ({getFolioTags(holding).join(', ')})
+              </ThemedText>
+            ) : null}
           </Pressable>
           <Pressable onPress={handleCartPress} style={styles.cartIconButton}>
             <Feather name="shopping-cart" size={20} color={theme.primary} />
@@ -683,6 +687,10 @@ const styles = StyleSheet.create({
     ...Typography.body,
     fontWeight: "600",
     flex: 1,
+  },
+  schemeTagsDescription: {
+    ...Typography.caption,
+    marginTop: 2,
   },
   schemeNamePressable: {
     flex: 1,
