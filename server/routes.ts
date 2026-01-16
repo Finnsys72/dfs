@@ -1842,6 +1842,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         );
       }
       
+      // Exclude Direct, Dividend, IDCW, Distribution schemes (only show Regular Growth)
+      conditions.push(
+        and(
+          not(like(schemeMaster.schemeName, '%Direct%')),
+          not(like(schemeMaster.schemeName, '%-Dir-%')),
+          not(like(schemeMaster.schemeName, '%Dir %')),
+          not(like(schemeMaster.schemeName, '%IDCW%')),
+          not(like(schemeMaster.schemeName, '%Dividend%')),
+          not(like(schemeMaster.schemeName, '%Div %')),
+          not(like(schemeMaster.schemeName, '%-Div-%')),
+          not(like(schemeMaster.schemeName, '%Distribution%'))
+        )
+      );
+      
       let query = db.select({
         schmId: schemeMaster.schmId,
         amcName: schemeMaster.amcName,
