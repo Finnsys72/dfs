@@ -680,6 +680,7 @@ export default function ScreenerScreen() {
   const [selectedShortTermPeriod, setSelectedShortTermPeriod] = useState<ShortTermPeriod>("3M");
   const [selectedLongTermPeriod, setSelectedLongTermPeriod] = useState<LongTermPeriod>("5Y");
   const [currentPage, setCurrentPage] = useState(1);
+  const [showDisclosure, setShowDisclosure] = useState(false);
   const inputRef = useRef<TextInput>(null);
 
   // Get selected member ID for cart - use selectedMemberId from context, or user's own invid
@@ -1151,8 +1152,52 @@ export default function ScreenerScreen() {
                   >
                     <Feather name="chevron-right" size={20} color={currentPage === totalPages ? theme.textTertiary : "#FFFFFF"} />
                   </Pressable>
+                  <Pressable
+                    onPress={() => setShowDisclosure(true)}
+                    style={[styles.disclosureButton, { backgroundColor: theme.warning + "20", borderColor: theme.warning }]}
+                  >
+                    <Feather name="alert-circle" size={18} color={theme.warning} />
+                  </Pressable>
                 </View>
               ) : null}
+
+              <Modal
+                visible={showDisclosure}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setShowDisclosure(false)}
+              >
+                <TouchableWithoutFeedback onPress={() => setShowDisclosure(false)}>
+                  <View style={styles.disclosureOverlay}>
+                    <TouchableWithoutFeedback>
+                      <View style={[styles.disclosureModal, { backgroundColor: theme.cardBackground }]}>
+                        <View style={styles.disclosureHeader}>
+                          <View style={styles.disclosureTitleRow}>
+                            <Feather name="alert-triangle" size={20} color={theme.warning} />
+                            <ThemedText style={[styles.disclosureTitle, { color: theme.text }]}>
+                              Disclaimer
+                            </ThemedText>
+                          </View>
+                          <Pressable onPress={() => setShowDisclosure(false)}>
+                            <Feather name="x" size={24} color={theme.textSecondary} />
+                          </Pressable>
+                        </View>
+                        <ScrollView style={styles.disclosureContent}>
+                          <ThemedText style={[styles.disclosureText, { color: theme.textSecondary }]}>
+                            Mutual Fund investments are subject to market risks, read all scheme related documents carefully. The NAVs of the schemes may go up or down depending upon the factors and forces affecting the securities market including the fluctuations in the interest rates. The past performance of the mutual funds is not necessarily indicative of future performance of the schemes. The Mutual Fund is not guaranteeing or assuring any dividend under any of the schemes and the same is subject to the availability and adequacy of distributable surplus. Investors are requested to review the prospectus carefully and obtain expert professional advice with regard to specific legal, tax and financial implications of the investment/participation in the scheme.
+                          </ThemedText>
+                        </ScrollView>
+                        <Pressable
+                          style={[styles.disclosureCloseButton, { backgroundColor: theme.primary }]}
+                          onPress={() => setShowDisclosure(false)}
+                        >
+                          <ThemedText style={styles.disclosureCloseText}>I Understand</ThemedText>
+                        </Pressable>
+                      </View>
+                    </TouchableWithoutFeedback>
+                  </View>
+                </TouchableWithoutFeedback>
+              </Modal>
             </>
           ) : (
             <View style={styles.emptyState}>
@@ -1591,5 +1636,60 @@ const styles = StyleSheet.create({
     ...Typography.body,
     textAlign: "center",
     lineHeight: 22,
+  },
+  disclosureButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    marginLeft: Spacing.md,
+  },
+  disclosureOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.lg,
+  },
+  disclosureModal: {
+    width: "100%",
+    maxWidth: 400,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.lg,
+    maxHeight: "80%",
+  },
+  disclosureHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.lg,
+  },
+  disclosureTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  disclosureTitle: {
+    ...Typography.h3,
+    fontWeight: "700",
+  },
+  disclosureContent: {
+    marginBottom: Spacing.lg,
+  },
+  disclosureText: {
+    ...Typography.body,
+    lineHeight: 22,
+  },
+  disclosureCloseButton: {
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    alignItems: "center",
+  },
+  disclosureCloseText: {
+    ...Typography.body,
+    fontWeight: "600",
+    color: "#FFFFFF",
   },
 });
