@@ -80,6 +80,30 @@ function getAmcColor(amcName: string): string {
   return colors[Math.abs(hash) % colors.length];
 }
 
+function toTitleCase(str: string): string {
+  if (!str) return "";
+  return str
+    .toLowerCase()
+    .split(" ")
+    .map(word => {
+      // Keep certain words/acronyms in uppercase
+      const uppercaseWords = ["SIP", "NAV", "NFO", "ETF", "FOF", "ELSS", "MF", "AMC"];
+      if (uppercaseWords.includes(word.toUpperCase())) {
+        return word.toUpperCase();
+      }
+      // Keep small words lowercase (unless first word)
+      const smallWords = ["of", "the", "and", "in", "for", "on", "at", "to", "a", "an"];
+      if (smallWords.includes(word)) {
+        return word;
+      }
+      // Capitalize first letter
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join(" ")
+    // Ensure first letter is always capitalized
+    .replace(/^./, c => c.toUpperCase());
+}
+
 function FilterDropdown({ 
   label, 
   value, 
@@ -188,10 +212,10 @@ function SchemeCard({ scheme, period, isShortTerm }: { scheme: Scheme; period: s
       </View>
       <View style={styles.schemeInfo}>
         <ThemedText style={[styles.schemeName, { color: theme.text }]} numberOfLines={2}>
-          {scheme.schemeName}
+          {toTitleCase(scheme.schemeName)}
         </ThemedText>
         <ThemedText style={[styles.amcNameLabel, { color: theme.textSecondary }]} numberOfLines={1}>
-          {scheme.amcName}
+          {toTitleCase(scheme.amcName)}
         </ThemedText>
       </View>
       <View style={styles.returnContainer}>
