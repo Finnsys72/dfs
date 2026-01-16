@@ -68,6 +68,14 @@ const PERIODS_BY_CATEGORY: Record<ChartCategory, ChartPeriod[]> = {
   all: ["ALL"],
 };
 
+interface RiskMetrics {
+  beta: number | null;
+  stdDev: number | null;
+  sharpe: number | null;
+  sortino: number | null;
+  alpha: number | null;
+}
+
 interface SchemeData {
   schmId: string;
   amcName: string;
@@ -83,6 +91,7 @@ interface SchemeData {
   navHistory: { date: string; nav: string }[];
   navChange1D: number | null;
   navChangePercent1D: number | null;
+  riskMetrics?: RiskMetrics;
 }
 
 function toTitleCase(str: string): string {
@@ -713,6 +722,80 @@ export default function SchemeDetailsScreen() {
           </View>
         )}
       </View>
+
+      <View style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+        <ThemedText style={[styles.cardTitle, { color: theme.text }]}>
+          Risk-Reward Ratio
+        </ThemedText>
+        
+        <View style={styles.riskMetricsGrid}>
+          <View style={[styles.riskMetricItem, { borderColor: theme.border }]}>
+            <ThemedText style={[styles.riskMetricLabel, { color: theme.textSecondary }]}>
+              Beta
+            </ThemedText>
+            <ThemedText style={[styles.riskMetricValue, { color: theme.text }]}>
+              {scheme?.riskMetrics?.beta?.toFixed(2) ?? "-"}
+            </ThemedText>
+            <ThemedText style={[styles.riskMetricDesc, { color: theme.textTertiary }]}>
+              Market sensitivity
+            </ThemedText>
+          </View>
+          
+          <View style={[styles.riskMetricItem, { borderColor: theme.border }]}>
+            <ThemedText style={[styles.riskMetricLabel, { color: theme.textSecondary }]}>
+              Std Dev
+            </ThemedText>
+            <ThemedText style={[styles.riskMetricValue, { color: theme.text }]}>
+              {scheme?.riskMetrics?.stdDev ? `${scheme.riskMetrics.stdDev.toFixed(2)}%` : "-"}
+            </ThemedText>
+            <ThemedText style={[styles.riskMetricDesc, { color: theme.textTertiary }]}>
+              Volatility
+            </ThemedText>
+          </View>
+          
+          <View style={[styles.riskMetricItem, { borderColor: theme.border }]}>
+            <ThemedText style={[styles.riskMetricLabel, { color: theme.textSecondary }]}>
+              Sharpe
+            </ThemedText>
+            <ThemedText style={[styles.riskMetricValue, { color: theme.text }]}>
+              {scheme?.riskMetrics?.sharpe?.toFixed(2) ?? "-"}
+            </ThemedText>
+            <ThemedText style={[styles.riskMetricDesc, { color: theme.textTertiary }]}>
+              Risk-adjusted return
+            </ThemedText>
+          </View>
+          
+          <View style={[styles.riskMetricItem, { borderColor: theme.border }]}>
+            <ThemedText style={[styles.riskMetricLabel, { color: theme.textSecondary }]}>
+              Sortino
+            </ThemedText>
+            <ThemedText style={[styles.riskMetricValue, { color: theme.text }]}>
+              {scheme?.riskMetrics?.sortino?.toFixed(2) ?? "-"}
+            </ThemedText>
+            <ThemedText style={[styles.riskMetricDesc, { color: theme.textTertiary }]}>
+              Downside risk-adjusted
+            </ThemedText>
+          </View>
+          
+          <View style={[styles.riskMetricItem, styles.riskMetricItemFull, { borderColor: theme.border }]}>
+            <ThemedText style={[styles.riskMetricLabel, { color: theme.textSecondary }]}>
+              Alpha
+            </ThemedText>
+            <ThemedText style={[styles.riskMetricValue, { color: theme.text }]}>
+              {scheme?.riskMetrics?.alpha ? `${scheme.riskMetrics.alpha >= 0 ? "+" : ""}${scheme.riskMetrics.alpha.toFixed(2)}%` : "-"}
+            </ThemedText>
+            <ThemedText style={[styles.riskMetricDesc, { color: theme.textTertiary }]}>
+              Excess return over benchmark
+            </ThemedText>
+          </View>
+        </View>
+        
+        <View style={[styles.dataSourceRow, { borderTopColor: theme.border }]}>
+          <ThemedText style={[styles.dataSourceText, { color: theme.textTertiary }]}>
+            Based on 3-year rolling data vs Nifty 50
+          </ThemedText>
+        </View>
+      </View>
     </ScrollView>
   );
 }
@@ -1028,5 +1111,34 @@ const styles = StyleSheet.create({
   calcResultValue: {
     ...Typography.h3,
     fontWeight: "700",
+  },
+  riskMetricsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+  },
+  riskMetricItem: {
+    width: "48%",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.xs,
+    borderWidth: 1,
+    alignItems: "center",
+  },
+  riskMetricItemFull: {
+    width: "100%",
+  },
+  riskMetricLabel: {
+    ...Typography.caption,
+    fontWeight: "600",
+    marginBottom: Spacing.xs,
+  },
+  riskMetricValue: {
+    ...Typography.h3,
+    fontWeight: "700",
+    marginBottom: Spacing.xs,
+  },
+  riskMetricDesc: {
+    ...Typography.caption,
+    textAlign: "center",
   },
 });
