@@ -401,9 +401,12 @@ export default function ScreenerScreen() {
 
   const assetTypeOptions: DropdownOption[] = useMemo(() => {
     const options: DropdownOption[] = [];
+    const excludedAssetTypes = ["Others - Commodities", "Precious Metal", "Currency"];
     if (assetTypeData?.data) {
       assetTypeData.data.forEach(at => {
-        options.push({ id: at.assetTypeId, label: at.assetTypeName });
+        if (!excludedAssetTypes.includes(at.assetTypeName)) {
+          options.push({ id: at.assetTypeId, label: at.assetTypeName });
+        }
       });
     }
     return options;
