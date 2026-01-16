@@ -12,7 +12,7 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 import { getApiUrl } from "@/lib/query-client";
 
-type ProductType = "mutual_funds" | "sif" | "aif" | "pms" | "stocks" | "fds";
+type ProductType = "mutual_funds" | "sif" | "aif" | "pms" | "fds";
 type FundStyle = "all" | "active" | "passive";
 
 const PRODUCT_TYPES: { id: ProductType; label: string; available: boolean }[] = [
@@ -20,7 +20,6 @@ const PRODUCT_TYPES: { id: ProductType; label: string; available: boolean }[] = 
   { id: "sif", label: "SIF", available: false },
   { id: "aif", label: "AIF", available: false },
   { id: "pms", label: "PMS", available: false },
-  { id: "stocks", label: "Stocks", available: false },
   { id: "fds", label: "FDs", available: false },
 ];
 
@@ -319,11 +318,6 @@ export default function ScreenerScreen() {
                   >
                     {product.label}
                   </ThemedText>
-                  {!product.available ? (
-                    <View style={[styles.comingSoonBadge, { backgroundColor: theme.warning }]}>
-                      <ThemedText style={styles.comingSoonText}>Soon</ThemedText>
-                    </View>
-                  ) : null}
                 </Pressable>
               );
             })}
@@ -404,16 +398,6 @@ const styles = StyleSheet.create({
   productChipText: {
     ...Typography.body,
     fontSize: 14,
-  },
-  comingSoonBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: BorderRadius.xs,
-  },
-  comingSoonText: {
-    fontSize: 9,
-    fontWeight: "700",
-    color: "#FFFFFF",
   },
   scrollView: {
     flex: 1,
