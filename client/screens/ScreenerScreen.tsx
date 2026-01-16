@@ -1,4 +1,4 @@
-import { View, StyleSheet, TextInput, Pressable, ScrollView, Modal, TouchableWithoutFeedback } from "react-native";
+import { View, StyleSheet, TextInput, Pressable, ScrollView, Modal, TouchableWithoutFeedback, FlatList, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
@@ -8,13 +8,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "@/hooks/useTheme";
 import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
-import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 import { getApiUrl } from "@/lib/query-client";
 
 type ProductType = "mutual_funds" | "sif" | "aif" | "pms" | "fds";
 type FundStyle = "all" | "active" | "passive";
 type ViewType = "short_term" | "long_term" | "risk_reward" | "expense_ratio";
+type ShortTermPeriod = "1D" | "3M" | "6M" | "1Y";
+type LongTermPeriod = "1Y" | "3Y" | "5Y" | "10Y" | "15Y" | "20Y";
 
 const VIEW_TYPES: { id: ViewType; label: string }[] = [
   { id: "short_term", label: "Short Term Returns" },
@@ -22,6 +23,9 @@ const VIEW_TYPES: { id: ViewType; label: string }[] = [
   { id: "risk_reward", label: "Risk-Reward Ratios" },
   { id: "expense_ratio", label: "Expense Ratio" },
 ];
+
+const SHORT_TERM_PERIODS: ShortTermPeriod[] = ["1D", "3M", "6M", "1Y"];
+const LONG_TERM_PERIODS: LongTermPeriod[] = ["1Y", "3Y", "5Y", "10Y", "15Y", "20Y"];
 
 const PRODUCT_TYPES: { id: ProductType; label: string; available: boolean }[] = [
   { id: "mutual_funds", label: "Mutual Funds", available: true },
@@ -37,9 +41,43 @@ const FUND_STYLES: { id: FundStyle; label: string }[] = [
   { id: "passive", label: "Passive" },
 ];
 
+interface Scheme {
+  schmId: string;
+  amcName: string;
+  schemeName: string;
+  assetTypeId: string;
+  schemeTypeId: string;
+  nav: string;
+  navDate: string;
+  mappingCode: string;
+  riskName: string;
+  returnValue?: number;
+}
+
 interface DropdownOption {
   id: string;
   label: string;
+}
+
+function getAmcAbbreviation(amcName: string): string {
+  if (!amcName) return "MF";
+  const words = amcName.replace(/Mutual Fund/gi, "").trim().split(/\s+/);
+  if (words.length >= 2) {
+    return (words[0][0] + words[1][0]).toUpperCase();
+  }
+  return amcName.substring(0, 2).toUpperCase();
+}
+
+function getAmcColor(amcName: string): string {
+  const colors = [
+    "#0A4D68", "#00C896", "#6366F1", "#EC4899", "#F59E0B", 
+    "#10B981", "#8B5CF6", "#EF4444", "#3B82F6", "#14B8A6"
+  ];
+  let hash = 0;
+  for (let i = 0; i < amcName.length; i++) {
+    hash = amcName.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return colors[Math.abs(hash) % colors.length];
 }
 
 function FilterDropdown({ 
@@ -134,19 +172,40 @@ function FilterDropdown({
   );
 }
 
-function EmptyState() {
+function SchemeCard({ scheme, period, isShortTerm }: { scheme: Scheme; period: string; isShortTerm: boolean }) {
   const { theme } = useTheme();
+  const amcAbbr = getAmcAbbreviation(scheme.amcName);
+  const amcColor = getAmcColor(scheme.amcName);
+  
+  const returnValue = scheme.returnValue;
+  const hasReturn = returnValue !== undefined && returnValue !== null && !isNaN(returnValue);
+  const isPositive = hasReturn && returnValue >= 0;
+
   return (
-    <View style={styles.emptyState}>
-      <View style={[styles.emptyIconContainer, { backgroundColor: theme.backgroundSecondary }]}>
-        <Feather name="search" size={48} color={theme.textTertiary} />
+    <View style={[styles.schemeCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+      <View style={[styles.amcIcon, { backgroundColor: amcColor }]}>
+        <ThemedText style={styles.amcIconText}>{amcAbbr}</ThemedText>
       </View>
-      <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
-        Search for Funds
-      </ThemedText>
-      <ThemedText style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-        Use the filters above to discover mutual funds by AMC, category, or investment style.
-      </ThemedText>
+      <View style={styles.schemeInfo}>
+        <ThemedText style={[styles.schemeName, { color: theme.text }]} numberOfLines={2}>
+          {scheme.schemeName}
+        </ThemedText>
+        <ThemedText style={[styles.amcNameLabel, { color: theme.textSecondary }]} numberOfLines={1}>
+          {scheme.amcName}
+        </ThemedText>
+      </View>
+      <View style={styles.returnContainer}>
+        {hasReturn ? (
+          <ThemedText style={[styles.returnValue, { color: isPositive ? theme.success : theme.danger }]}>
+            {isPositive ? "+" : ""}{returnValue.toFixed(2)}%
+          </ThemedText>
+        ) : (
+          <ThemedText style={[styles.returnValue, { color: theme.textTertiary }]}>--</ThemedText>
+        )}
+        <ThemedText style={[styles.returnPeriod, { color: theme.textTertiary }]}>
+          {period} {isShortTerm ? "Abs" : "CAGR"}
+        </ThemedText>
+      </View>
     </View>
   );
 }
@@ -169,21 +228,24 @@ function ComingSoonState({ productLabel }: { productLabel: string }) {
 }
 
 export default function ScreenerScreen() {
-  const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<ProductType>("mutual_funds");
   const [selectedAmc, setSelectedAmc] = useState("all");
-  const [selectedAssetType, setSelectedAssetType] = useState("1"); // Default to Equity
+  const [selectedAssetType, setSelectedAssetType] = useState("1");
   const [selectedSubAssetType, setSelectedSubAssetType] = useState("trending");
   const [selectedFundStyle, setSelectedFundStyle] = useState<FundStyle>("active");
   const [selectedViewType, setSelectedViewType] = useState<ViewType>("short_term");
+  const [selectedShortTermPeriod, setSelectedShortTermPeriod] = useState<ShortTermPeriod>("3M");
+  const [selectedLongTermPeriod, setSelectedLongTermPeriod] = useState<LongTermPeriod>("5Y");
   const inputRef = useRef<TextInput>(null);
 
   const selectedProductInfo = PRODUCT_TYPES.find(p => p.id === selectedProduct);
+  const isShortTerm = selectedViewType === "short_term";
+  const currentPeriod = isShortTerm ? selectedShortTermPeriod : selectedLongTermPeriod;
+  const periodOptions = isShortTerm ? SHORT_TERM_PERIODS : LONG_TERM_PERIODS;
 
-  // Fetch AMC master data
   const { data: amcData } = useQuery<{ success: boolean; data: { id: number; amcName: string; finnsysAmcId: string }[] }>({
     queryKey: ["/api/master/amc"],
     queryFn: async () => {
@@ -192,10 +254,9 @@ export default function ScreenerScreen() {
       if (!response.ok) return { success: false, data: [] };
       return response.json();
     },
-    staleTime: 60 * 60 * 1000, // 1 hour
+    staleTime: 60 * 60 * 1000,
   });
 
-  // Fetch Asset Type master data
   const { data: assetTypeData } = useQuery<{ success: boolean; data: { id: number; assetTypeId: string; assetTypeName: string }[] }>({
     queryKey: ["/api/master/asset-types"],
     queryFn: async () => {
@@ -207,7 +268,6 @@ export default function ScreenerScreen() {
     staleTime: 60 * 60 * 1000,
   });
 
-  // Fetch Sub Asset Type master data (filtered by selected asset type)
   const { data: subAssetTypeData } = useQuery<{ success: boolean; data: { id: number; subAssetId: string; subAssetName: string; assetTypeId: string }[] }>({
     queryKey: ["/api/master/sub-asset-types", selectedAssetType],
     queryFn: async () => {
@@ -222,7 +282,22 @@ export default function ScreenerScreen() {
     staleTime: 60 * 60 * 1000,
   });
 
-  // Build filter options
+  const { data: schemesData, isLoading: schemesLoading } = useQuery<{ success: boolean; data: Scheme[] }>({
+    queryKey: ["/api/screener/schemes", selectedAmc, selectedAssetType, selectedSubAssetType, selectedFundStyle],
+    queryFn: async () => {
+      const url = new URL("/api/screener/schemes", getApiUrl());
+      url.searchParams.set("amcId", selectedAmc);
+      url.searchParams.set("assetTypeId", selectedAssetType);
+      url.searchParams.set("subAssetTypeId", selectedSubAssetType);
+      url.searchParams.set("fundStyle", selectedFundStyle);
+      url.searchParams.set("limit", "100");
+      const response = await fetch(url.toString());
+      if (!response.ok) return { success: false, data: [] };
+      return response.json();
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
   const amcOptions: DropdownOption[] = useMemo(() => {
     const options: DropdownOption[] = [{ id: "all", label: "All AMCs" }];
     if (amcData?.data) {
@@ -261,166 +336,245 @@ export default function ScreenerScreen() {
     label: fs.label,
   }));
 
-  // Reset sub-asset type when asset type changes
   const handleAssetTypeChange = (id: string) => {
     setSelectedAssetType(id);
     setSelectedSubAssetType("trending");
   };
 
+  const filteredSchemes = useMemo(() => {
+    let schemes = schemesData?.data || [];
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      schemes = schemes.filter(s => 
+        s.schemeName?.toLowerCase().includes(query) || 
+        s.amcName?.toLowerCase().includes(query)
+      );
+    }
+    schemes.sort((a, b) => (b.returnValue || 0) - (a.returnValue || 0));
+    return schemes;
+  }, [schemesData, searchQuery]);
+
+  const renderSchemeItem = ({ item }: { item: Scheme }) => (
+    <SchemeCard scheme={item} period={currentPeriod} isShortTerm={isShortTerm} />
+  );
+
   return (
     <ThemedView style={styles.container}>
-      <KeyboardAwareScrollViewCompat
-        style={styles.scrollView}
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: tabBarHeight + Spacing.xl },
-        ]}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.searchContainer}>
-          <View style={[styles.searchBox, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
-            <Feather name="search" size={20} color={theme.textSecondary} />
-            <TextInput
-              ref={inputRef}
-              style={[styles.searchInput, { color: theme.text }]}
-              placeholder="Search schemes..."
-              placeholderTextColor={theme.textTertiary}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              returnKeyType="search"
-              testID="input-search"
-            />
-            {searchQuery.length > 0 ? (
-              <Pressable onPress={() => setSearchQuery("")} testID="button-clear-search">
-                <Feather name="x" size={20} color={theme.textSecondary} />
-              </Pressable>
-            ) : null}
-          </View>
+      <View style={styles.searchContainer}>
+        <View style={[styles.searchBox, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
+          <Feather name="search" size={20} color={theme.textSecondary} />
+          <TextInput
+            ref={inputRef}
+            style={[styles.searchInput, { color: theme.text }]}
+            placeholder="Search schemes..."
+            placeholderTextColor={theme.textTertiary}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            returnKeyType="search"
+            testID="input-search"
+          />
+          {searchQuery.length > 0 ? (
+            <Pressable onPress={() => setSearchQuery("")} testID="button-clear-search">
+              <Feather name="x" size={20} color={theme.textSecondary} />
+            </Pressable>
+          ) : null}
         </View>
+      </View>
 
-        <View style={styles.productFilterContainer}>
-          <ScrollView 
-            horizontal 
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.productFilterContent}
-          >
-            {PRODUCT_TYPES.map((product) => {
-              const isSelected = selectedProduct === product.id;
-              return (
-                <Pressable
-                  key={product.id}
-                  onPress={() => setSelectedProduct(product.id)}
+      <View style={styles.productFilterContainer}>
+        <ScrollView 
+          horizontal 
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.productFilterContent}
+        >
+          {PRODUCT_TYPES.map((product) => {
+            const isSelected = selectedProduct === product.id;
+            return (
+              <Pressable
+                key={product.id}
+                onPress={() => setSelectedProduct(product.id)}
+                style={[
+                  styles.productChip,
+                  {
+                    backgroundColor: isSelected ? theme.primary : "transparent",
+                    borderColor: isSelected ? theme.primary : theme.border,
+                  },
+                ]}
+                testID={`chip-${product.id}`}
+              >
+                <ThemedText
                   style={[
-                    styles.productChip,
+                    styles.productChipText,
                     {
-                      backgroundColor: isSelected ? theme.primary : "transparent",
-                      borderColor: isSelected ? theme.primary : theme.border,
+                      color: isSelected ? "#FFFFFF" : theme.textSecondary,
+                      fontWeight: isSelected ? "600" : "400",
                     },
                   ]}
-                  testID={`chip-${product.id}`}
                 >
-                  <ThemedText
+                  {product.label}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {selectedProductInfo?.available ? (
+        <>
+          <View style={styles.filtersContainer}>
+            <View style={styles.filterRow}>
+              <FilterDropdown
+                label="AMC"
+                value={selectedAmc}
+                options={amcOptions}
+                onSelect={setSelectedAmc}
+                testID="dropdown-amc"
+              />
+              <FilterDropdown
+                label="Asset Type"
+                value={selectedAssetType}
+                options={assetTypeOptions}
+                onSelect={handleAssetTypeChange}
+                testID="dropdown-asset-type"
+              />
+            </View>
+            <View style={styles.filterRow}>
+              <FilterDropdown
+                label="Category"
+                value={selectedSubAssetType}
+                options={subAssetTypeOptions}
+                onSelect={setSelectedSubAssetType}
+                testID="dropdown-sub-asset-type"
+              />
+              <FilterDropdown
+                label="Fund Style"
+                value={selectedFundStyle}
+                options={fundStyleOptions}
+                onSelect={(id) => setSelectedFundStyle(id as FundStyle)}
+                testID="dropdown-fund-style"
+              />
+            </View>
+          </View>
+
+          <View style={styles.viewTypeContainer}>
+            <ScrollView 
+              horizontal 
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.viewTypeContent}
+            >
+              {VIEW_TYPES.map((viewType) => {
+                const isSelected = selectedViewType === viewType.id;
+                return (
+                  <Pressable
+                    key={viewType.id}
+                    onPress={() => setSelectedViewType(viewType.id)}
                     style={[
-                      styles.productChipText,
+                      styles.viewTypeChip,
                       {
-                        color: isSelected ? "#FFFFFF" : theme.textSecondary,
-                        fontWeight: isSelected ? "600" : "400",
+                        backgroundColor: isSelected ? theme.primary : "transparent",
+                        borderColor: isSelected ? theme.primary : theme.border,
                       },
                     ]}
+                    testID={`chip-view-${viewType.id}`}
                   >
-                    {product.label}
-                  </ThemedText>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
+                    <ThemedText
+                      style={[
+                        styles.viewTypeChipText,
+                        {
+                          color: isSelected ? "#FFFFFF" : theme.textSecondary,
+                          fontWeight: isSelected ? "600" : "400",
+                        },
+                      ]}
+                    >
+                      {viewType.label}
+                    </ThemedText>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
 
-        {selectedProductInfo?.available ? (
-          <>
-            <View style={styles.filtersContainer}>
-              <View style={styles.filterRow}>
-                <FilterDropdown
-                  label="AMC"
-                  value={selectedAmc}
-                  options={amcOptions}
-                  onSelect={setSelectedAmc}
-                  testID="dropdown-amc"
-                />
-                <FilterDropdown
-                  label="Asset Type"
-                  value={selectedAssetType}
-                  options={assetTypeOptions}
-                  onSelect={handleAssetTypeChange}
-                  testID="dropdown-asset-type"
-                />
-              </View>
-              <View style={styles.filterRow}>
-                <FilterDropdown
-                  label="Category"
-                  value={selectedSubAssetType}
-                  options={subAssetTypeOptions}
-                  onSelect={setSelectedSubAssetType}
-                  testID="dropdown-sub-asset-type"
-                />
-                <FilterDropdown
-                  label="Fund Style"
-                  value={selectedFundStyle}
-                  options={fundStyleOptions}
-                  onSelect={(id) => setSelectedFundStyle(id as FundStyle)}
-                  testID="dropdown-fund-style"
-                />
-              </View>
-            </View>
-
-            <View style={styles.viewTypeContainer}>
+          {(selectedViewType === "short_term" || selectedViewType === "long_term") ? (
+            <View style={styles.periodContainer}>
               <ScrollView 
                 horizontal 
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.viewTypeContent}
+                contentContainerStyle={styles.periodContent}
               >
-                {VIEW_TYPES.map((viewType) => {
-                  const isSelected = selectedViewType === viewType.id;
+                {periodOptions.map((period) => {
+                  const isSelected = currentPeriod === period;
                   return (
                     <Pressable
-                      key={viewType.id}
-                      onPress={() => setSelectedViewType(viewType.id)}
+                      key={period}
+                      onPress={() => {
+                        if (isShortTerm) {
+                          setSelectedShortTermPeriod(period as ShortTermPeriod);
+                        } else {
+                          setSelectedLongTermPeriod(period as LongTermPeriod);
+                        }
+                      }}
                       style={[
-                        styles.viewTypeChip,
+                        styles.periodChip,
                         {
-                          backgroundColor: isSelected ? theme.primary : "transparent",
+                          backgroundColor: isSelected ? theme.primaryLight : "transparent",
                           borderColor: isSelected ? theme.primary : theme.border,
                         },
                       ]}
-                      testID={`chip-view-${viewType.id}`}
+                      testID={`chip-period-${period}`}
                     >
                       <ThemedText
                         style={[
-                          styles.viewTypeChipText,
+                          styles.periodChipText,
                           {
-                            color: isSelected ? "#FFFFFF" : theme.textSecondary,
+                            color: isSelected ? theme.primary : theme.textSecondary,
                             fontWeight: isSelected ? "600" : "400",
                           },
                         ]}
                       >
-                        {viewType.label}
+                        {period}
                       </ThemedText>
                     </Pressable>
                   );
                 })}
               </ScrollView>
             </View>
+          ) : null}
 
-            <View style={styles.emptyContainer}>
-              <EmptyState />
+          {schemesLoading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color={theme.primary} />
+              <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
+                Loading schemes...
+              </ThemedText>
             </View>
-          </>
-        ) : (
-          <View style={styles.emptyContainer}>
-            <ComingSoonState productLabel={selectedProductInfo?.label || ""} />
-          </View>
-        )}
-      </KeyboardAwareScrollViewCompat>
+          ) : filteredSchemes.length > 0 ? (
+            <FlatList
+              data={filteredSchemes}
+              renderItem={renderSchemeItem}
+              keyExtractor={(item) => item.schmId}
+              contentContainerStyle={[styles.schemeList, { paddingBottom: tabBarHeight + Spacing.xl }]}
+              showsVerticalScrollIndicator={false}
+              testID="list-schemes"
+            />
+          ) : (
+            <View style={styles.emptyState}>
+              <View style={[styles.emptyIconContainer, { backgroundColor: theme.backgroundSecondary }]}>
+                <Feather name="search" size={48} color={theme.textTertiary} />
+              </View>
+              <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
+                No Schemes Found
+              </ThemedText>
+              <ThemedText style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+                Try adjusting your filters to find schemes.
+              </ThemedText>
+            </View>
+          )}
+        </>
+      ) : (
+        <View style={styles.emptyContainer}>
+          <ComingSoonState productLabel={selectedProductInfo?.label || ""} />
+        </View>
+      )}
     </ThemedView>
   );
 }
@@ -450,8 +604,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   viewTypeContainer: {
-    paddingTop: Spacing.lg,
-    paddingBottom: Spacing.sm,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.xs,
   },
   viewTypeContent: {
     paddingHorizontal: Spacing.lg,
@@ -466,8 +620,21 @@ const styles = StyleSheet.create({
   viewTypeChipText: {
     fontSize: 13,
   },
-  scrollView: {
-    flex: 1,
+  periodContainer: {
+    paddingVertical: Spacing.sm,
+  },
+  periodContent: {
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  periodChip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  periodChipText: {
+    fontSize: 12,
   },
   searchContainer: {
     flexDirection: "row",
@@ -556,8 +723,64 @@ const styles = StyleSheet.create({
     fontSize: 16,
     flex: 1,
   },
-  content: {
-    flexGrow: 1,
+  schemeList: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  schemeCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    marginBottom: Spacing.sm,
+    gap: Spacing.md,
+  },
+  amcIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  amcIconText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  schemeInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  schemeName: {
+    fontSize: 14,
+    fontWeight: "500",
+    lineHeight: 18,
+  },
+  amcNameLabel: {
+    fontSize: 12,
+  },
+  returnContainer: {
+    alignItems: "flex-end",
+    minWidth: 70,
+  },
+  returnValue: {
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  returnPeriod: {
+    fontSize: 10,
+    marginTop: 2,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  loadingText: {
+    fontSize: 14,
   },
   emptyContainer: {
     flex: 1,
@@ -565,7 +788,9 @@ const styles = StyleSheet.create({
     paddingTop: Spacing["3xl"],
   },
   emptyState: {
+    flex: 1,
     alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: Spacing.xl,
     gap: Spacing.md,
   },

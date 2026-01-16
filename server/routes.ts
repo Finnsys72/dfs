@@ -1788,6 +1788,130 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Screener schemes endpoint
+  app.get("/api/screener/schemes", async (req, res) => {
+    try {
+      const { db } = await import("./db");
+      const { schemeMaster } = await import("../shared/schema");
+      const { and, eq, like, or, not, desc, asc, sql } = await import("drizzle-orm");
+      
+      const { amcId, assetTypeId, subAssetTypeId, fundStyle, limit = "50", offset = "0" } = req.query;
+      
+      // Build conditions array
+      const conditions: any[] = [];
+      
+      // Filter by AMC
+      if (amcId && amcId !== "all") {
+        conditions.push(eq(schemeMaster.amcId, amcId as string));
+      }
+      
+      // Filter by Asset Type
+      if (assetTypeId && assetTypeId !== "all") {
+        conditions.push(eq(schemeMaster.assetTypeId, assetTypeId as string));
+      }
+      
+      // Filter by Sub Asset Type (scheme_type_id)
+      if (subAssetTypeId && subAssetTypeId !== "all" && subAssetTypeId !== "trending") {
+        conditions.push(eq(schemeMaster.schemeTypeId, subAssetTypeId as string));
+      }
+      
+      // Fund style filter - Passive if name contains ETF, Index, Sensex, Nifty, NSE, BSE
+      const passivePatterns = ['%ETF%', '%Index%', '%Sensex%', '%Nifty%', '%NSE%', '%BSE%'];
+      
+      if (fundStyle === "passive") {
+        conditions.push(
+          or(
+            like(schemeMaster.schemeName, '%ETF%'),
+            like(schemeMaster.schemeName, '%Index%'),
+            like(schemeMaster.schemeName, '%Sensex%'),
+            like(schemeMaster.schemeName, '%Nifty%'),
+            like(schemeMaster.schemeName, '%NSE %'),
+            like(schemeMaster.schemeName, '%BSE %')
+          )
+        );
+      } else if (fundStyle === "active") {
+        conditions.push(
+          and(
+            not(like(schemeMaster.schemeName, '%ETF%')),
+            not(like(schemeMaster.schemeName, '%Index%')),
+            not(like(schemeMaster.schemeName, '%Sensex%')),
+            not(like(schemeMaster.schemeName, '%Nifty%')),
+            not(like(schemeMaster.schemeName, '%NSE %')),
+            not(like(schemeMaster.schemeName, '%BSE %'))
+          )
+        );
+      }
+      
+      let query = db.select({
+        schmId: schemeMaster.schmId,
+        amcName: schemeMaster.amcName,
+        schemeName: schemeMaster.schemeName,
+        assetTypeId: schemeMaster.assetTypeId,
+        schemeTypeId: schemeMaster.schemeTypeId,
+        nav: schemeMaster.nav,
+        navDate: schemeMaster.navDate,
+        mappingCode: schemeMaster.mappingCode,
+        riskName: schemeMaster.riskName,
+      }).from(schemeMaster);
+      
+      if (conditions.length > 0) {
+        query = query.where(and(...conditions)) as any;
+      }
+      
+      const schemes = await query
+        .limit(parseInt(limit as string))
+        .offset(parseInt(offset as string));
+      
+      res.json({ success: true, data: schemes });
+    } catch (error) {
+      console.error("Error fetching screener schemes:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch schemes" });
+    }
+  });
+
+  // Get NAV history for returns calculation
+  app.get("/api/screener/nav-history", async (req, res) => {
+    try {
+      const { mappingCode, period } = req.query;
+      
+      if (!mappingCode) {
+        return res.status(400).json({ success: false, message: "mappingCode required" });
+      }
+      
+      // Calculate date range based on period
+      const endDate = new Date();
+      const startDate = new Date();
+      
+      switch (period) {
+        case "1D": startDate.setDate(endDate.getDate() - 2); break;
+        case "3M": startDate.setMonth(endDate.getMonth() - 3); break;
+        case "6M": startDate.setMonth(endDate.getMonth() - 6); break;
+        case "1Y": startDate.setFullYear(endDate.getFullYear() - 1); break;
+        case "3Y": startDate.setFullYear(endDate.getFullYear() - 3); break;
+        case "5Y": startDate.setFullYear(endDate.getFullYear() - 5); break;
+        case "10Y": startDate.setFullYear(endDate.getFullYear() - 10); break;
+        case "15Y": startDate.setFullYear(endDate.getFullYear() - 15); break;
+        case "20Y": startDate.setFullYear(endDate.getFullYear() - 20); break;
+        default: startDate.setMonth(endDate.getMonth() - 3);
+      }
+      
+      const formatDate = (d: Date) => `${d.getDate().toString().padStart(2, '0')}-${(d.getMonth() + 1).toString().padStart(2, '0')}-${d.getFullYear()}`;
+      
+      const mfapiUrl = `https://api.mfapi.in/mf/${mappingCode}?startDate=${formatDate(startDate)}&endDate=${formatDate(endDate)}`;
+      
+      const response = await fetch(mfapiUrl);
+      if (!response.ok) {
+        return res.json({ success: false, message: "Failed to fetch NAV history" });
+      }
+      
+      const data = await response.json();
+      res.json({ success: true, data: data.data || [] });
+    } catch (error) {
+      console.error("Error fetching NAV history:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch NAV history" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
