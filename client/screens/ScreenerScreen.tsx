@@ -1133,25 +1133,27 @@ export default function ScreenerScreen() {
               />
               {totalPages > 1 ? (
                 <View style={[styles.paginationContainer, { paddingBottom: tabBarHeight + Spacing.md }]}>
-                  <Pressable
-                    onPress={() => setCurrentPage(p => Math.max(1, p - 1))}
-                    disabled={currentPage === 1}
-                    style={[styles.paginationButton, { backgroundColor: currentPage === 1 ? theme.backgroundSecondary : theme.primary }]}
-                  >
-                    <Feather name="chevron-left" size={20} color={currentPage === 1 ? theme.textTertiary : "#FFFFFF"} />
-                  </Pressable>
-                  <View style={styles.paginationInfo}>
-                    <ThemedText style={[styles.paginationText, { color: theme.text }]}>
-                      Page {currentPage} of {totalPages}
-                    </ThemedText>
+                  <View style={styles.paginationControls}>
+                    <Pressable
+                      onPress={() => setCurrentPage(p => Math.max(1, p - 1))}
+                      disabled={currentPage === 1}
+                      style={[styles.paginationButton, { backgroundColor: currentPage === 1 ? theme.backgroundSecondary : theme.primary }]}
+                    >
+                      <Feather name="chevron-left" size={20} color={currentPage === 1 ? theme.textTertiary : "#FFFFFF"} />
+                    </Pressable>
+                    <View style={styles.paginationInfo}>
+                      <ThemedText style={[styles.paginationText, { color: theme.text }]}>
+                        Page {currentPage} of {totalPages}
+                      </ThemedText>
+                    </View>
+                    <Pressable
+                      onPress={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                      disabled={currentPage === totalPages}
+                      style={[styles.paginationButton, { backgroundColor: currentPage === totalPages ? theme.backgroundSecondary : theme.primary }]}
+                    >
+                      <Feather name="chevron-right" size={20} color={currentPage === totalPages ? theme.textTertiary : "#FFFFFF"} />
+                    </Pressable>
                   </View>
-                  <Pressable
-                    onPress={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                    disabled={currentPage === totalPages}
-                    style={[styles.paginationButton, { backgroundColor: currentPage === totalPages ? theme.backgroundSecondary : theme.primary }]}
-                  >
-                    <Feather name="chevron-right" size={20} color={currentPage === totalPages ? theme.textTertiary : "#FFFFFF"} />
-                  </Pressable>
                   <Pressable
                     onPress={() => setShowDisclosure(true)}
                     style={[styles.disclosureButton, { backgroundColor: "#DAA52020", borderColor: "#DAA520" }]}
@@ -1380,10 +1382,17 @@ const styles = StyleSheet.create({
   },
   paginationContainer: {
     flexDirection: "row",
-    justifyContent: "center",
+    justifyContent: "space-between",
     alignItems: "center",
     paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+  },
+  paginationControls: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: Spacing.lg,
+    flex: 1,
+    justifyContent: "center",
   },
   paginationButton: {
     width: 40,
