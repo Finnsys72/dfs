@@ -657,6 +657,8 @@ function ComingSoonState({ productLabel }: { productLabel: string }) {
   );
 }
 
+const ITEMS_PER_PAGE = 25;
+
 export default function ScreenerScreen() {
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
@@ -671,6 +673,7 @@ export default function ScreenerScreen() {
   const [selectedViewType, setSelectedViewType] = useState<ViewType>("short_term");
   const [selectedShortTermPeriod, setSelectedShortTermPeriod] = useState<ShortTermPeriod>("3M");
   const [selectedLongTermPeriod, setSelectedLongTermPeriod] = useState<LongTermPeriod>("5Y");
+  const [currentPage, setCurrentPage] = useState(1);
   const inputRef = useRef<TextInput>(null);
 
   // Get selected member ID for cart - use selectedMemberId from context, or user's own invid
@@ -830,6 +833,27 @@ export default function ScreenerScreen() {
   const handleAssetTypeChange = (id: string) => {
     setSelectedAssetType(id);
     setSelectedSubAssetType("trending");
+    setCurrentPage(1);
+  };
+
+  const handleSubAssetTypeChange = (id: string) => {
+    setSelectedSubAssetType(id);
+    setCurrentPage(1);
+  };
+
+  const handleAmcChange = (id: string) => {
+    setSelectedAmc(id);
+    setCurrentPage(1);
+  };
+
+  const handleFundStyleChange = (id: FundStyle) => {
+    setSelectedFundStyle(id);
+    setCurrentPage(1);
+  };
+
+  const handleSearchChange = (text: string) => {
+    setSearchQuery(text);
+    setCurrentPage(1);
   };
 
   const schemesWithReturns = useMemo(() => {
@@ -858,6 +882,24 @@ export default function ScreenerScreen() {
     return schemes;
   }, [schemesWithReturns, searchQuery]);
 
+  const totalSchemes = filteredSchemes.length;
+  const totalPages = Math.ceil(totalSchemes / ITEMS_PER_PAGE);
+
+  const paginatedSchemes = useMemo(() => {
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    return filteredSchemes.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  }, [filteredSchemes, currentPage]);
+
+  const categoryAverage = useMemo(() => {
+    if (selectedSubAssetType === "trending") return null;
+    const schemesWithValidReturns = filteredSchemes.filter(
+      s => s.returnValue !== undefined && s.returnValue !== null && !isNaN(s.returnValue)
+    );
+    if (schemesWithValidReturns.length === 0) return null;
+    const sum = schemesWithValidReturns.reduce((acc, s) => acc + (s.returnValue || 0), 0);
+    return sum / schemesWithValidReturns.length;
+  }, [filteredSchemes, selectedSubAssetType]);
+
   const renderSchemeItem = ({ item }: { item: Scheme }) => (
     <SchemeCard 
       scheme={item} 
@@ -879,7 +921,7 @@ export default function ScreenerScreen() {
             placeholder="Search schemes..."
             placeholderTextColor={theme.textTertiary}
             value={searchQuery}
-            onChangeText={setSearchQuery}
+            onChangeText={handleSearchChange}
             returnKeyType="search"
             testID="input-search"
           />
@@ -937,7 +979,7 @@ export default function ScreenerScreen() {
                 label="AMC"
                 value={selectedAmc}
                 options={amcOptions}
-                onSelect={setSelectedAmc}
+                onSelect={handleAmcChange}
                 testID="dropdown-amc"
               />
               <FilterDropdown
@@ -953,14 +995,14 @@ export default function ScreenerScreen() {
                 label="Category"
                 value={selectedSubAssetType}
                 options={subAssetTypeOptions}
-                onSelect={setSelectedSubAssetType}
+                onSelect={handleSubAssetTypeChange}
                 testID="dropdown-sub-asset-type"
               />
               <FilterDropdown
                 label="Fund Style"
                 value={selectedFundStyle}
                 options={fundStyleOptions}
-                onSelect={(id) => setSelectedFundStyle(id as FundStyle)}
+                onSelect={(id) => handleFundStyleChange(id as FundStyle)}
                 testID="dropdown-fund-style"
               />
             </View>
@@ -1058,14 +1100,49 @@ export default function ScreenerScreen() {
               </ThemedText>
             </View>
           ) : filteredSchemes.length > 0 ? (
-            <FlatList
-              data={filteredSchemes}
-              renderItem={renderSchemeItem}
-              keyExtractor={(item) => item.schmId}
-              contentContainerStyle={[styles.schemeList, { paddingBottom: tabBarHeight + Spacing.xl }]}
-              showsVerticalScrollIndicator={false}
-              testID="list-schemes"
-            />
+            <>
+              <View style={[styles.statsRow, { borderBottomColor: theme.border }]}>
+                <ThemedText style={[styles.statsText, { color: theme.text }]}>
+                  Total No(s) = {totalSchemes}
+                </ThemedText>
+                {categoryAverage !== null ? (
+                  <ThemedText style={[styles.statsText, { color: categoryAverage >= 0 ? theme.success : theme.danger }]}>
+                    Category Avg: {categoryAverage >= 0 ? "+" : ""}{categoryAverage.toFixed(2)}%
+                  </ThemedText>
+                ) : null}
+              </View>
+              <FlatList
+                data={paginatedSchemes}
+                renderItem={renderSchemeItem}
+                keyExtractor={(item) => item.schmId}
+                contentContainerStyle={[styles.schemeList, { paddingBottom: totalPages > 1 ? Spacing.md : tabBarHeight + Spacing.xl }]}
+                showsVerticalScrollIndicator={false}
+                testID="list-schemes"
+              />
+              {totalPages > 1 ? (
+                <View style={[styles.paginationContainer, { paddingBottom: tabBarHeight + Spacing.md }]}>
+                  <Pressable
+                    onPress={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    style={[styles.paginationButton, { backgroundColor: currentPage === 1 ? theme.backgroundSecondary : theme.primary }]}
+                  >
+                    <Feather name="chevron-left" size={20} color={currentPage === 1 ? theme.textTertiary : "#FFFFFF"} />
+                  </Pressable>
+                  <View style={styles.paginationInfo}>
+                    <ThemedText style={[styles.paginationText, { color: theme.text }]}>
+                      Page {currentPage} of {totalPages}
+                    </ThemedText>
+                  </View>
+                  <Pressable
+                    onPress={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages}
+                    style={[styles.paginationButton, { backgroundColor: currentPage === totalPages ? theme.backgroundSecondary : theme.primary }]}
+                  >
+                    <Feather name="chevron-right" size={20} color={currentPage === totalPages ? theme.textTertiary : "#FFFFFF"} />
+                  </Pressable>
+                </View>
+              ) : null}
+            </>
           ) : (
             <View style={styles.emptyState}>
               <View style={[styles.emptyIconContainer, { backgroundColor: theme.backgroundSecondary }]}>
@@ -1232,6 +1309,40 @@ const styles = StyleSheet.create({
   modalOptionText: {
     fontSize: 16,
     flex: 1,
+  },
+  statsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: 1,
+  },
+  statsText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  paginationContainer: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+    gap: Spacing.lg,
+  },
+  paginationButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  paginationInfo: {
+    minWidth: 100,
+    alignItems: "center",
+  },
+  paginationText: {
+    fontSize: 14,
+    fontWeight: "500",
   },
   schemeList: {
     paddingHorizontal: Spacing.lg,
