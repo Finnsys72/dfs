@@ -130,6 +130,21 @@ function formatDate(dateStr: string | null): string {
   return `${day}/${month}/${year}`;
 }
 
+function formatNavDate(dateStr: string | null): string {
+  if (!dateStr) return "-";
+  // Handle formats like "2026/01/14 00:00:00.000" or "14-01-2026"
+  const dateOnly = dateStr.split(" ")[0];
+  if (dateOnly.includes("/")) {
+    const [year, month, day] = dateOnly.split("/");
+    return `${day}/${month}/${year}`;
+  }
+  if (dateOnly.includes("-")) {
+    const [day, month, year] = dateOnly.split("-");
+    return `${day}/${month}/${year}`;
+  }
+  return dateOnly;
+}
+
 function getRiskColor(riskName: string, theme: any): string {
   const risk = riskName?.toLowerCase() || "";
   if (risk.includes("low")) return theme.success;
@@ -420,13 +435,10 @@ export default function SchemeDetailsScreen() {
           </View>
           <View style={[styles.bottomInfoCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
             <ThemedText style={[styles.bottomInfoLabel, { color: theme.textSecondary }]}>
-              NAV as on
+              NAV as on: {scheme.navDate ? formatNavDate(scheme.navDate) : "-"}
             </ThemedText>
             <ThemedText style={[styles.bottomInfoValue, { color: theme.text }]}>
               {scheme.nav ? `₹${parseFloat(scheme.nav).toFixed(2)}` : "-"}
-            </ThemedText>
-            <ThemedText style={[styles.bottomInfoDate, { color: theme.textTertiary }]}>
-              {scheme.navDate ? formatDate(scheme.navDate) : "-"}
             </ThemedText>
           </View>
         </View>
