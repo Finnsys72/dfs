@@ -295,6 +295,23 @@ export default function CartScreen() {
     );
   };
 
+  // Cart is not available for consolidated/group view
+  const isConsolidatedView = selectedMemberId === 0 || selectedMemberId === "0";
+
+  if (isConsolidatedView) {
+    return (
+      <View style={[styles.container, styles.centered, { backgroundColor: theme.backgroundRoot }]}>
+        <Feather name="users" size={64} color={theme.textTertiary} />
+        <ThemedText style={[styles.emptyTitle, { color: theme.text, marginTop: Spacing.lg }]}>
+          Cart not available
+        </ThemedText>
+        <ThemedText style={[styles.emptySubtitle, { color: theme.textSecondary, paddingHorizontal: Spacing.xl }]}>
+          Please select an individual family member from the dashboard to view and manage their cart.
+        </ThemedText>
+      </View>
+    );
+  }
+
   if (isLoading) {
     return (
       <View style={[styles.container, styles.centered, { backgroundColor: theme.backgroundRoot }]}>
