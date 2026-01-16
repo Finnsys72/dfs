@@ -309,6 +309,9 @@ export default function SchemeDetailsScreen() {
             <ThemedText style={[styles.schemeName, { color: theme.text }]}>
               {toTitleCase(scheme.schemeName)}
             </ThemedText>
+            <ThemedText style={[styles.schemeSubType, { color: theme.textSecondary }]}>
+              {scheme.assetType || "Equity"} - {scheme.schemeType || "Fund"}
+            </ThemedText>
           </View>
           <Pressable 
             style={[styles.cartIconButton, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}
@@ -1066,6 +1069,10 @@ const styles = StyleSheet.create({
   schemeName: {
     ...Typography.h3,
     fontWeight: "700",
+  },
+  schemeSubType: {
+    ...Typography.small,
+    marginTop: 2,
   },
   cartIconButton: {
     width: 40,

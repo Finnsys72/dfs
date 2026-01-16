@@ -154,56 +154,96 @@ export default function DashboardStackNavigator() {
         name="FolioDetails"
         component={FolioDetailsScreen}
         options={{
-          headerTitle: "Folio Details",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="folder" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Folio Details</Text>
+            </View>
+          ),
         }}
       />
       <Stack.Screen
         name="SIPDetails"
         component={SIPDetailsScreen}
         options={{
-          headerTitle: "SIP Details",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="refresh-cw" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>SIP Details</Text>
+            </View>
+          ),
         }}
       />
       <Stack.Screen
         name="InvestmentLedger"
         component={InvestmentLedgerScreen}
         options={{
-          headerTitle: "Investment Ledger",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="book" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Investment Ledger</Text>
+            </View>
+          ),
         }}
       />
       <Stack.Screen
         name="InvestedNetBreakdown"
         component={InvestedNetBreakdownScreen}
         options={{
-          headerTitle: "Invested (Net) Breakdown",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="layers" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Invested (Net) Breakdown</Text>
+            </View>
+          ),
         }}
       />
       <Stack.Screen
         name="SOADetails"
         component={SOADetailsScreen}
         options={{
-          headerTitle: "Statement of Account",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="file" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Statement of Account</Text>
+            </View>
+          ),
         }}
       />
       <Stack.Screen
         name="YourRM"
         component={YourRMScreen}
         options={{
-          headerTitle: "Your RM",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="headphones" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Your RM</Text>
+            </View>
+          ),
         }}
       />
       <Stack.Screen
         name="Cart"
         component={CartScreen}
         options={{
-          headerTitle: "My Cart",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="shopping-cart" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>My Cart</Text>
+            </View>
+          ),
         }}
       />
       <Stack.Screen
         name="Notifications"
         component={NotificationsScreen}
         options={{
-          headerTitle: "Notifications",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="bell" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Notifications</Text>
+            </View>
+          ),
         }}
       />
     </Stack.Navigator>
@@ -256,5 +296,15 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 10,
     fontWeight: "700",
+  },
+  headerTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  headerTitleText: {
+    fontSize: 17,
+    fontWeight: "600",
+    color: "#000",
   },
 });

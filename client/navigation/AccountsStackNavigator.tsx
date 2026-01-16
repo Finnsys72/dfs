@@ -1,5 +1,7 @@
 import React from "react";
+import { View, Text, StyleSheet } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { Feather } from "@expo/vector-icons";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import AccountsScreen from "@/screens/AccountsScreen";
 import FamilyMembersScreen from "@/screens/FamilyMembersScreen";
@@ -20,16 +22,39 @@ export default function AccountsStackNavigator() {
         name="Accounts"
         component={AccountsScreen}
         options={{
-          headerTitle: "Account",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="user" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Account</Text>
+            </View>
+          ),
         }}
       />
       <Stack.Screen
         name="FamilyMembers"
         component={FamilyMembersScreen}
         options={{
-          headerTitle: "Family Members",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="users" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Family Members</Text>
+            </View>
+          ),
         }}
       />
     </Stack.Navigator>
   );
 }
+
+const styles = StyleSheet.create({
+  headerTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  headerTitleText: {
+    fontSize: 17,
+    fontWeight: "600",
+    color: "#000",
+  },
+});

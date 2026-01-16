@@ -92,7 +92,12 @@ export default function ScreenerStackNavigator() {
         name="Screener"
         component={ScreenerScreen}
         options={{
-          headerTitle: "Fund Screener",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="search" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Fund Screener</Text>
+            </View>
+          ),
           headerLeft: () => null,
           headerRight: () => <HeaderIcons />,
         }}
@@ -101,21 +106,36 @@ export default function ScreenerStackNavigator() {
         name="SchemeDetails"
         component={SchemeDetailsScreen}
         options={{
-          headerTitle: "Scheme Details",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="info" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Scheme Details</Text>
+            </View>
+          ),
         }}
       />
       <Stack.Screen
         name="Cart"
         component={CartScreen}
         options={{
-          headerTitle: "My Cart",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="shopping-cart" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>My Cart</Text>
+            </View>
+          ),
         }}
       />
       <Stack.Screen
         name="YourRM"
         component={YourRMScreen}
         options={{
-          headerTitle: "Your RM",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="headphones" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Your RM</Text>
+            </View>
+          ),
         }}
       />
     </Stack.Navigator>
@@ -159,5 +179,15 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 10,
     fontWeight: "700",
+  },
+  headerTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  headerTitleText: {
+    fontSize: 17,
+    fontWeight: "600",
+    color: "#000",
   },
 });
