@@ -67,49 +67,6 @@ export default function ScreenerScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <View style={[styles.productFilterContainer, { borderBottomColor: theme.border }]}>
-        <ScrollView 
-          horizontal 
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.productFilterContent}
-        >
-          {PRODUCT_TYPES.map((product) => {
-            const isSelected = selectedProduct === product.id;
-            return (
-              <Pressable
-                key={product.id}
-                onPress={() => setSelectedProduct(product.id)}
-                style={[
-                  styles.productChip,
-                  {
-                    backgroundColor: isSelected ? theme.primary : "transparent",
-                    borderColor: isSelected ? theme.primary : theme.border,
-                  },
-                ]}
-                testID={`chip-${product.id}`}
-              >
-                <ThemedText
-                  style={[
-                    styles.productChipText,
-                    {
-                      color: isSelected ? "#FFFFFF" : theme.textSecondary,
-                      fontWeight: isSelected ? "600" : "400",
-                    },
-                  ]}
-                >
-                  {product.label}
-                </ThemedText>
-                {!product.available ? (
-                  <View style={[styles.comingSoonBadge, { backgroundColor: theme.warning }]}>
-                    <ThemedText style={styles.comingSoonText}>Soon</ThemedText>
-                  </View>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-
       <KeyboardAwareScrollViewCompat
         style={styles.scrollView}
         contentContainerStyle={[
@@ -118,39 +75,80 @@ export default function ScreenerScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        {selectedProductInfo?.available ? (
-          <>
-            <View style={styles.searchContainer}>
-              <View style={[styles.searchBox, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
-                <Feather name="search" size={20} color={theme.textSecondary} />
-                <TextInput
-                  ref={inputRef}
-                  style={[styles.searchInput, { color: theme.text }]}
-                  placeholder="Search schemes..."
-                  placeholderTextColor={theme.textTertiary}
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                  returnKeyType="search"
-                  testID="input-search"
-                />
-                {searchQuery.length > 0 ? (
-                  <Pressable onPress={() => setSearchQuery("")} testID="button-clear-search">
-                    <Feather name="x" size={20} color={theme.textSecondary} />
-                  </Pressable>
-                ) : null}
-              </View>
-              <Pressable 
-                style={[styles.filterButton, { backgroundColor: theme.primary }]}
-                testID="button-filter"
-              >
-                <Feather name="sliders" size={20} color={theme.buttonText} />
+        <View style={styles.searchContainer}>
+          <View style={[styles.searchBox, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
+            <Feather name="search" size={20} color={theme.textSecondary} />
+            <TextInput
+              ref={inputRef}
+              style={[styles.searchInput, { color: theme.text }]}
+              placeholder="Search schemes..."
+              placeholderTextColor={theme.textTertiary}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              returnKeyType="search"
+              testID="input-search"
+            />
+            {searchQuery.length > 0 ? (
+              <Pressable onPress={() => setSearchQuery("")} testID="button-clear-search">
+                <Feather name="x" size={20} color={theme.textSecondary} />
               </Pressable>
-            </View>
+            ) : null}
+          </View>
+          <Pressable 
+            style={[styles.filterButton, { backgroundColor: theme.primary }]}
+            testID="button-filter"
+          >
+            <Feather name="sliders" size={20} color={theme.buttonText} />
+          </Pressable>
+        </View>
 
-            <View style={styles.emptyContainer}>
-              <EmptyState />
-            </View>
-          </>
+        <View style={styles.productFilterContainer}>
+          <ScrollView 
+            horizontal 
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.productFilterContent}
+          >
+            {PRODUCT_TYPES.map((product) => {
+              const isSelected = selectedProduct === product.id;
+              return (
+                <Pressable
+                  key={product.id}
+                  onPress={() => setSelectedProduct(product.id)}
+                  style={[
+                    styles.productChip,
+                    {
+                      backgroundColor: isSelected ? theme.primary : "transparent",
+                      borderColor: isSelected ? theme.primary : theme.border,
+                    },
+                  ]}
+                  testID={`chip-${product.id}`}
+                >
+                  <ThemedText
+                    style={[
+                      styles.productChipText,
+                      {
+                        color: isSelected ? "#FFFFFF" : theme.textSecondary,
+                        fontWeight: isSelected ? "600" : "400",
+                      },
+                    ]}
+                  >
+                    {product.label}
+                  </ThemedText>
+                  {!product.available ? (
+                    <View style={[styles.comingSoonBadge, { backgroundColor: theme.warning }]}>
+                      <ThemedText style={styles.comingSoonText}>Soon</ThemedText>
+                    </View>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        {selectedProductInfo?.available ? (
+          <View style={styles.emptyContainer}>
+            <EmptyState />
+          </View>
         ) : (
           <View style={styles.emptyContainer}>
             <ComingSoonState productLabel={selectedProductInfo?.label || ""} />
@@ -166,7 +164,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   productFilterContainer: {
-    borderBottomWidth: 1,
     paddingVertical: Spacing.sm,
   },
   productFilterContent: {
