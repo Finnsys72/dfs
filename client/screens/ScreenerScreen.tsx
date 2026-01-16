@@ -171,7 +171,11 @@ function FilterDropdown({
                     <Feather name="x" size={24} color={theme.text} />
                   </Pressable>
                 </View>
-                <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
+                <ScrollView 
+                  style={{ flex: 1 }} 
+                  contentContainerStyle={styles.modalScroll}
+                  showsVerticalScrollIndicator={true}
+                >
                   {options.map((option) => {
                     const isSelected = option.id === value;
                     return (
