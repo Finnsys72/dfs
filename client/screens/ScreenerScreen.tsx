@@ -13,16 +13,28 @@ import { getApiUrl } from "@/lib/query-client";
 
 type ProductType = "mutual_funds" | "sif" | "aif" | "pms" | "fds";
 type FundStyle = "all" | "active" | "passive";
-type ViewType = "short_term" | "long_term" | "risk_reward" | "expense_ratio";
+type ViewType = "short_term" | "long_term" | "ytd" | "risk_reward" | "expense_ratio";
 type ShortTermPeriod = "1D" | "3M" | "6M" | "1Y";
 type LongTermPeriod = "1Y" | "3Y" | "5Y" | "10Y" | "15Y" | "20Y";
 
 const VIEW_TYPES: { id: ViewType; label: string }[] = [
   { id: "short_term", label: "Short Term Returns" },
   { id: "long_term", label: "Long Term Returns" },
+  { id: "ytd", label: "YTD Returns" },
   { id: "risk_reward", label: "Risk-Reward Ratios" },
   { id: "expense_ratio", label: "Expense Ratio" },
 ];
+
+function getYTDDays(): number {
+  const now = new Date();
+  const startOfYear = new Date(now.getFullYear(), 0, 1);
+  const diffTime = now.getTime() - startOfYear.getTime();
+  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+}
+
+function isYTDOverOneYear(): boolean {
+  return getYTDDays() >= 365;
+}
 
 const SHORT_TERM_PERIODS: ShortTermPeriod[] = ["1D", "3M", "6M", "1Y"];
 const LONG_TERM_PERIODS: LongTermPeriod[] = ["1Y", "3Y", "5Y", "10Y", "15Y", "20Y"];
@@ -196,7 +208,7 @@ function FilterDropdown({
   );
 }
 
-function SchemeCard({ scheme, period, isShortTerm }: { scheme: Scheme; period: string; isShortTerm: boolean }) {
+function SchemeCard({ scheme, period, returnType }: { scheme: Scheme; period: string; returnType: "Abs" | "CAGR" }) {
   const { theme } = useTheme();
   const amcAbbr = getAmcAbbreviation(scheme.amcName);
   const amcColor = getAmcColor(scheme.amcName);
@@ -227,7 +239,7 @@ function SchemeCard({ scheme, period, isShortTerm }: { scheme: Scheme; period: s
           <ThemedText style={[styles.returnValue, { color: theme.textTertiary }]}>--</ThemedText>
         )}
         <ThemedText style={[styles.returnPeriod, { color: theme.textTertiary }]}>
-          {period} {isShortTerm ? "Abs" : "CAGR"}
+          {period} {returnType}
         </ThemedText>
       </View>
     </View>
@@ -267,8 +279,18 @@ export default function ScreenerScreen() {
 
   const selectedProductInfo = PRODUCT_TYPES.find(p => p.id === selectedProduct);
   const isShortTerm = selectedViewType === "short_term";
-  const currentPeriod = isShortTerm ? selectedShortTermPeriod : selectedLongTermPeriod;
+  const isYTD = selectedViewType === "ytd";
+  const ytdIsOverOneYear = isYTDOverOneYear();
+  
+  const currentPeriod = isYTD 
+    ? "YTD" 
+    : isShortTerm 
+      ? selectedShortTermPeriod 
+      : selectedLongTermPeriod;
   const periodOptions = isShortTerm ? SHORT_TERM_PERIODS : LONG_TERM_PERIODS;
+  const currentReturnType: "Abs" | "CAGR" = isYTD 
+    ? (ytdIsOverOneYear ? "CAGR" : "Abs")
+    : (isShortTerm ? "Abs" : "CAGR");
 
   const { data: amcData } = useQuery<{ success: boolean; data: { id: number; amcName: string; finnsysAmcId: string }[] }>({
     queryKey: ["/api/master/amc"],
@@ -379,7 +401,7 @@ export default function ScreenerScreen() {
   }, [schemesData, searchQuery]);
 
   const renderSchemeItem = ({ item }: { item: Scheme }) => (
-    <SchemeCard scheme={item} period={currentPeriod} isShortTerm={isShortTerm} />
+    <SchemeCard scheme={item} period={currentPeriod} returnType={currentReturnType} />
   );
 
   return (
