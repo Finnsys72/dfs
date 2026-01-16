@@ -414,9 +414,12 @@ export default function ScreenerScreen() {
       { id: "trending", label: "Trending" },
       { id: "all", label: "All Categories" },
     ];
+    const excludedCategories = ["NPS Equity TI", "NPS Equity TII", "Stocks / Shares"];
     if (subAssetTypeData?.data) {
       subAssetTypeData.data.forEach(sat => {
-        options.push({ id: sat.subAssetId, label: sat.subAssetName });
+        if (!excludedCategories.includes(sat.subAssetName)) {
+          options.push({ id: sat.subAssetId, label: sat.subAssetName });
+        }
       });
     }
     return options;
