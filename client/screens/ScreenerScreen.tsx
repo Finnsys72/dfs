@@ -98,8 +98,12 @@ function toTitleCase(str: string): string {
     .toLowerCase()
     .split(" ")
     .map(word => {
-      // Keep certain words/acronyms in uppercase
-      const uppercaseWords = ["SIP", "NAV", "NFO", "ETF", "FOF", "ELSS", "MF", "AMC"];
+      // Keep AMC names and acronyms in uppercase
+      const uppercaseWords = [
+        "SBI", "DSP", "HDFC", "ICICI", "UTI", "LIC", "IDFC", "HSBC", "PPFAS", 
+        "ITI", "NJ", "JM", "BOI", "NPS", "PGIM", "ABSL", "IIFL", "SIP", "NAV", 
+        "NFO", "ETF", "FOF", "ELSS", "MF", "AMC", "ESG", "PSU", "IT", "US", "FMP"
+      ];
       if (uppercaseWords.includes(word.toUpperCase())) {
         return word.toUpperCase();
       }
