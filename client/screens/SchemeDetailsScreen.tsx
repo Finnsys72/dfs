@@ -402,28 +402,31 @@ export default function SchemeDetailsScreen() {
         <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
         <View style={styles.bottomInfoRow}>
-          <View style={styles.bottomInfoItem}>
-            <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>
+          <View style={[styles.bottomInfoCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+            <ThemedText style={[styles.bottomInfoLabel, { color: theme.textSecondary }]}>
               Plan Type
             </ThemedText>
-            <ThemedText style={[styles.infoValue, { color: theme.text }]}>
+            <ThemedText style={[styles.bottomInfoValue, { color: theme.text }]}>
               Regular
             </ThemedText>
           </View>
-          <View style={styles.bottomInfoItem}>
-            <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>
+          <View style={[styles.bottomInfoCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+            <ThemedText style={[styles.bottomInfoLabel, { color: theme.textSecondary }]}>
               Exp Ratio
             </ThemedText>
-            <ThemedText style={[styles.infoValue, { color: theme.text }]}>
+            <ThemedText style={[styles.bottomInfoValue, { color: theme.text }]}>
               -
             </ThemedText>
           </View>
-          <View style={styles.bottomInfoItem}>
-            <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>
-              NAV as on: {scheme.navDate ? formatDate(scheme.navDate) : "-"}
+          <View style={[styles.bottomInfoCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+            <ThemedText style={[styles.bottomInfoLabel, { color: theme.textSecondary }]}>
+              NAV as on
             </ThemedText>
-            <ThemedText style={[styles.infoValue, { color: theme.text }]}>
+            <ThemedText style={[styles.bottomInfoValue, { color: theme.text }]}>
               {scheme.nav ? `₹${parseFloat(scheme.nav).toFixed(2)}` : "-"}
+            </ThemedText>
+            <ThemedText style={[styles.bottomInfoDate, { color: theme.textTertiary }]}>
+              {scheme.navDate ? formatDate(scheme.navDate) : "-"}
             </ThemedText>
           </View>
         </View>
@@ -1307,6 +1310,27 @@ const styles = StyleSheet.create({
   bottomInfoRow: {
     flexDirection: "row",
     justifyContent: "space-between",
+    gap: Spacing.sm,
+  },
+  bottomInfoCard: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+  },
+  bottomInfoLabel: {
+    ...Typography.caption,
+    marginBottom: Spacing.xs,
+  },
+  bottomInfoValue: {
+    ...Typography.body,
+    fontWeight: "700",
+  },
+  bottomInfoDate: {
+    ...Typography.caption,
+    marginTop: 2,
   },
   bottomInfoItem: {
     alignItems: "center",
