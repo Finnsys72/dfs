@@ -218,12 +218,18 @@ function FilterDropdown({
 
 function SchemeCard({ scheme, period, returnType }: { scheme: Scheme; period: string; returnType: "Abs" | "CAGR" }) {
   const { theme } = useTheme();
+  const [showCartModal, setShowCartModal] = useState(false);
   const amcAbbr = getAmcAbbreviation(scheme.amcName);
   const amcColor = getAmcColor(scheme.amcName);
   
   const returnValue = scheme.returnValue;
   const hasReturn = returnValue !== undefined && returnValue !== null && !isNaN(returnValue);
   const isPositive = hasReturn && returnValue >= 0;
+
+  const handleSelectType = (type: "lumpsum" | "sip") => {
+    setShowCartModal(false);
+    console.log(`Selected ${type} for scheme: ${scheme.schemeName}`);
+  };
 
   return (
     <View style={[styles.schemeCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
@@ -246,10 +252,54 @@ function SchemeCard({ scheme, period, returnType }: { scheme: Scheme; period: st
         ) : (
           <ThemedText style={[styles.returnValue, { color: theme.textTertiary }]}>--</ThemedText>
         )}
-        <Pressable style={styles.cartIconButton}>
+        <Pressable style={styles.cartIconButton} onPress={() => setShowCartModal(true)}>
           <Feather name="shopping-cart" size={18} color={theme.primary} />
         </Pressable>
       </View>
+
+      <Modal
+        visible={showCartModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowCartModal(false)}
+      >
+        <TouchableWithoutFeedback onPress={() => setShowCartModal(false)}>
+          <View style={styles.cartModalOverlay}>
+            <TouchableWithoutFeedback>
+              <View style={[styles.cartModalContent, { backgroundColor: theme.cardBackground }]}>
+                <View style={[styles.cartModalHeader, { borderBottomColor: theme.border }]}>
+                  <ThemedText style={[styles.cartModalTitle, { color: theme.text }]}>
+                    Select Investment Type
+                  </ThemedText>
+                  <Pressable onPress={() => setShowCartModal(false)}>
+                    <Feather name="x" size={24} color={theme.text} />
+                  </Pressable>
+                </View>
+                <View style={styles.cartModalOptions}>
+                  <Pressable
+                    style={[styles.cartModalOption, { backgroundColor: theme.primaryLight, borderColor: theme.primary }]}
+                    onPress={() => handleSelectType("lumpsum")}
+                  >
+                    <Feather name="dollar-sign" size={24} color={theme.primary} />
+                    <ThemedText style={[styles.cartModalOptionText, { color: theme.primary }]}>
+                      Lumpsum
+                    </ThemedText>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.cartModalOption, { backgroundColor: theme.successLight, borderColor: theme.success }]}
+                    onPress={() => handleSelectType("sip")}
+                  >
+                    <Feather name="refresh-cw" size={24} color={theme.success} />
+                    <ThemedText style={[styles.cartModalOptionText, { color: theme.success }]}>
+                      SIP
+                    </ThemedText>
+                  </Pressable>
+                </View>
+              </View>
+            </TouchableWithoutFeedback>
+          </View>
+        </TouchableWithoutFeedback>
+      </Modal>
     </View>
   );
 }
@@ -886,6 +936,49 @@ const styles = StyleSheet.create({
   cartIconButton: {
     marginTop: 4,
     padding: 4,
+  },
+  cartModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.xl,
+  },
+  cartModalContent: {
+    width: "100%",
+    maxWidth: 320,
+    borderRadius: BorderRadius.lg,
+    overflow: "hidden",
+  },
+  cartModalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderBottomWidth: 1,
+  },
+  cartModalTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  cartModalOptions: {
+    flexDirection: "row",
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  cartModalOption: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.lg,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    gap: Spacing.sm,
+  },
+  cartModalOptionText: {
+    fontSize: 14,
+    fontWeight: "600",
   },
   loadingContainer: {
     flex: 1,
