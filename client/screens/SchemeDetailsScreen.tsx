@@ -335,17 +335,6 @@ export default function SchemeDetailsScreen() {
         <View style={styles.infoRow}>
           <View style={styles.infoItem}>
             <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>
-              Asset Type - Sub Asset
-            </ThemedText>
-            <ThemedText style={[styles.infoValue, { color: theme.text }]}>
-              {scheme.assetType || "-"} - {scheme.schemeType || "-"}
-            </ThemedText>
-          </View>
-        </View>
-
-        <View style={styles.infoRow}>
-          <View style={styles.infoItem}>
-            <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>
               Risk Degree
             </ThemedText>
             <ThemedText style={[styles.infoValue, { color: getRiskColor(scheme.riskName, theme) }]}>
