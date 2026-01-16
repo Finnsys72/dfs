@@ -249,11 +249,10 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
 
   const maxChange = Math.max(...monthlyArray.map(d => Math.abs(d.netChange)));
   const barCount = monthlyArray.length;
-  const barGap = 4;
-  const maxBarWidth = 4;
-  const barWidth = Math.min(maxBarWidth, (chartWidth - barGap * (barCount - 1)) / barCount);
-  const totalBarsWidth = barWidth * barCount + barGap * (barCount - 1);
-  const startX = padding.left + (chartWidth - totalBarsWidth) / 2;
+  const barWidth = 4;
+  const totalBarSpace = chartWidth - barWidth;
+  const barGap = barCount > 1 ? totalBarSpace / (barCount - 1) : 0;
+  const startX = padding.left;
 
   // Compact format for axis labels
   const formatAxisLabel = (val: number): string => {
@@ -298,7 +297,7 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
         {/* Bars */}
         {monthlyArray.map((d, i) => {
           const barHeight = maxChange > 0 ? (Math.abs(d.netChange) / maxChange) * (chartHeight - 10) : 0;
-          const x = startX + i * (barWidth + barGap);
+          const x = startX + i * barGap;
           const y = padding.top + chartHeight - barHeight;
           const isPositive = d.netChange >= 0;
           
