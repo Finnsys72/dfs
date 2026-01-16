@@ -2185,11 +2185,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Add to cart (Lumpsum or SIP)
+  // Add to cart (Lumpsum)
   app.post("/api/cart/add", async (req, res) => {
     try {
       const {
-        svc,
         login,
         pwd,
         invid,
@@ -2205,8 +2204,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ success: false, message: "Missing required fields" });
       }
       
-      const serviceName = svc || "addcartlumpsum";
-      const finnsysUrl = `https://portfolio.honeymoneydhani.com/finnsys/app/master.service.asp?svc=${serviceName}&log=${encodeURIComponent(login)}&pwd=${encodeURIComponent(pwd)}&invid=${invid}&sub_txn_type=${sub_txn_type || "N"}&amc_code=${encodeURIComponent(amc_code || "")}&amc_name=${encodeURIComponent(amc_name || "")}&prod_code=${encodeURIComponent(prod_code)}&prod_name=${encodeURIComponent(prod_name || "")}&txn_amount=${txn_amount}`;
+      const finnsysUrl = `https://portfolio.honeymoneydhani.com/finnsys/app/master.service.asp?svc=addcartlumpsum&log=${encodeURIComponent(login)}&pwd=${encodeURIComponent(pwd)}&invid=${invid}&sub_txn_type=${sub_txn_type || "N"}&amc_code=${encodeURIComponent(amc_code || "")}&amc_name=${encodeURIComponent(amc_name || "")}&prod_code=${encodeURIComponent(prod_code)}&prod_name=${encodeURIComponent(prod_name || "")}&txn_amount=${txn_amount}`;
       
       const response = await fetch(finnsysUrl);
       const data = await response.json();
@@ -2219,6 +2217,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error adding to cart:", error);
       res.status(500).json({ success: false, message: "Failed to add to cart" });
+    }
+  });
+
+  // Add SIP to cart
+  app.post("/api/cart/add-sip", async (req, res) => {
+    try {
+      const {
+        login,
+        pwd,
+        invid,
+        sub_txn_type,
+        amc_code,
+        amc_name,
+        prod_code,
+        prod_name,
+        txn_amount,
+        sip_st_date,
+        sip_en_date,
+        sip_freq,
+        sip_day,
+        sip_amt,
+      } = req.body;
+      
+      if (!login || !pwd || !invid || !prod_code || !txn_amount || !sip_st_date || !sip_en_date || !sip_day || !sip_amt) {
+        return res.status(400).json({ success: false, message: "Missing required SIP fields" });
+      }
+      
+      const finnsysUrl = `https://portfolio.honeymoneydhani.com/finnsys/app/master.service.asp?svc=addcartsip&log=${encodeURIComponent(login)}&pwd=${encodeURIComponent(pwd)}&invid=${invid}&sub_txn_type=${sub_txn_type || "S"}&amc_code=${encodeURIComponent(amc_code || "")}&amc_name=${encodeURIComponent(amc_name || "")}&prod_code=${encodeURIComponent(prod_code)}&prod_name=${encodeURIComponent(prod_name || "")}&txn_amount=${txn_amount}&sip_st_date=${encodeURIComponent(sip_st_date)}&sip_en_date=${encodeURIComponent(sip_en_date)}&sip_freq=${sip_freq || "OM"}&sip_day=${sip_day}&sip_amt=${sip_amt}`;
+      
+      const response = await fetch(finnsysUrl);
+      const data = await response.json();
+      
+      if (data.code === 1) {
+        res.json({ success: true, data: data.results });
+      } else {
+        res.json({ success: false, message: data.error || "Failed to add SIP to cart" });
+      }
+    } catch (error) {
+      console.error("Error adding SIP to cart:", error);
+      res.status(500).json({ success: false, message: "Failed to add SIP to cart" });
     }
   });
 
