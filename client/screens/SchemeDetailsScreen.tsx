@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, Dimensions } from "react-native";
+import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, Dimensions, TextInput } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useRoute } from "@react-navigation/native";
@@ -13,6 +13,46 @@ import { getApiUrl } from "@/lib/query-client";
 
 type ChartPeriod = "1M" | "3M" | "6M" | "1Y" | "3Y" | "5Y" | "YTD" | "ALL";
 type ChartCategory = "short_term" | "long_term" | "ytd" | "all";
+type CalculatorType = "sip" | "lumpsum" | "sip_lumpsum" | "swp";
+
+const CALCULATOR_TYPES: { id: CalculatorType; label: string }[] = [
+  { id: "sip", label: "SIP" },
+  { id: "lumpsum", label: "Lumpsum" },
+  { id: "sip_lumpsum", label: "SIP + Lumpsum" },
+  { id: "swp", label: "SWP" },
+];
+
+const YEAR_OPTIONS = Array.from({ length: 30 }, (_, i) => i + 1);
+
+function formatCurrencyValue(value: number): string {
+  const prefix = value < 0 ? '-' : '';
+  const absValue = Math.abs(value);
+  if (absValue >= 10000000) {
+    return `${prefix}₹${(absValue / 10000000).toFixed(2)} Cr`;
+  } else if (absValue >= 100000) {
+    return `${prefix}₹${(absValue / 100000).toFixed(2)} L`;
+  } else if (absValue >= 1000) {
+    return `${prefix}₹${(absValue / 1000).toFixed(2)} K`;
+  }
+  return `${prefix}₹${absValue.toFixed(0)}`;
+}
+
+function getDefaultInvestmentDate(): string {
+  const date = new Date();
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const year = date.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
+function getDefaultSWPDate(): string {
+  const date = new Date();
+  date.setFullYear(date.getFullYear() + 1);
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const year = date.getFullYear();
+  return `${day}/${month}/${year}`;
+}
 
 const CHART_CATEGORIES: { id: ChartCategory; label: string }[] = [
   { id: "short_term", label: "Short Term" },
@@ -92,6 +132,15 @@ export default function SchemeDetailsScreen() {
 
   const [selectedCategory, setSelectedCategory] = useState<ChartCategory>("short_term");
   const [selectedPeriod, setSelectedPeriod] = useState<ChartPeriod>("1M");
+  
+  const [calcType, setCalcType] = useState<CalculatorType>("sip");
+  const [sipAmount, setSipAmount] = useState("5000");
+  const [sipYears, setSipYears] = useState(5);
+  const [lumpsumAmount, setLumpsumAmount] = useState("100000");
+  const [lumpsumYears, setLumpsumYears] = useState(5);
+  const [swpInvestment, setSwpInvestment] = useState("10000000");
+  const [swpInvestmentDate, setSwpInvestmentDate] = useState(getDefaultInvestmentDate());
+  const [swpStartDate, setSwpStartDate] = useState(getDefaultSWPDate());
 
   const { data, isLoading, isError } = useQuery<{ success: boolean; data: SchemeData }>({
     queryKey: ["/api/screener/scheme-details", schmId],
@@ -387,15 +436,282 @@ export default function SchemeDetailsScreen() {
           What If Calculator
         </ThemedText>
         
-        <View style={styles.calculatorPlaceholder}>
-          <Feather name="percent" size={48} color={theme.textTertiary} />
-          <ThemedText style={[styles.placeholderText, { color: theme.textSecondary }]}>
-            Coming Soon
-          </ThemedText>
-          <ThemedText style={[styles.placeholderSubtext, { color: theme.textTertiary }]}>
-            SIP, Lumpsum, SIP + Lumpsum, SWP calculators
-          </ThemedText>
+        <View style={styles.calcTypeTabs}>
+          {CALCULATOR_TYPES.map(calc => (
+            <Pressable
+              key={calc.id}
+              style={[
+                styles.calcTypeTab,
+                calcType === calc.id && { backgroundColor: theme.primary },
+              ]}
+              onPress={() => setCalcType(calc.id)}
+            >
+              <ThemedText
+                style={[
+                  styles.calcTypeTabText,
+                  { color: calcType === calc.id ? "#fff" : theme.textSecondary },
+                ]}
+              >
+                {calc.label}
+              </ThemedText>
+            </Pressable>
+          ))}
         </View>
+
+        {calcType === "sip" ? (
+          <View style={styles.calcInputs}>
+            <View style={styles.calcInputRow}>
+              <ThemedText style={[styles.calcInputLabel, { color: theme.text }]}>
+                Monthly SIP Amount
+              </ThemedText>
+              <View style={[styles.calcInputField, { borderColor: theme.border }]}>
+                <ThemedText style={[styles.currencyPrefix, { color: theme.textSecondary }]}>₹</ThemedText>
+                <TextInput
+                  style={[styles.calcInput, { color: theme.text }]}
+                  value={sipAmount}
+                  onChangeText={setSipAmount}
+                  keyboardType="numeric"
+                  placeholder="5000"
+                  placeholderTextColor={theme.textTertiary}
+                />
+              </View>
+              <ThemedText style={[styles.calcInputHint, { color: theme.textTertiary }]}>
+                Min ₹100 | Max ₹1 Cr
+              </ThemedText>
+            </View>
+            <View style={styles.calcInputRow}>
+              <ThemedText style={[styles.calcInputLabel, { color: theme.text }]}>
+                Investment Period
+              </ThemedText>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.yearScroll}>
+                <View style={styles.yearOptions}>
+                  {YEAR_OPTIONS.map(year => (
+                    <Pressable
+                      key={year}
+                      style={[
+                        styles.yearOption,
+                        { borderColor: sipYears === year ? theme.primary : theme.border },
+                        sipYears === year && { backgroundColor: theme.primary + "15" },
+                      ]}
+                      onPress={() => setSipYears(year)}
+                    >
+                      <ThemedText style={[
+                        styles.yearOptionText,
+                        { color: sipYears === year ? theme.primary : theme.textSecondary },
+                      ]}>
+                        {year}Y
+                      </ThemedText>
+                    </Pressable>
+                  ))}
+                </View>
+              </ScrollView>
+            </View>
+            <View style={[styles.calcResultBox, { backgroundColor: theme.backgroundSecondary }]}>
+              <ThemedText style={[styles.calcResultLabel, { color: theme.textSecondary }]}>
+                Total Investment
+              </ThemedText>
+              <ThemedText style={[styles.calcResultValue, { color: theme.text }]}>
+                {formatCurrencyValue(parseInt(sipAmount || "0") * 12 * sipYears)}
+              </ThemedText>
+            </View>
+          </View>
+        ) : calcType === "lumpsum" ? (
+          <View style={styles.calcInputs}>
+            <View style={styles.calcInputRow}>
+              <ThemedText style={[styles.calcInputLabel, { color: theme.text }]}>
+                Lumpsum Amount
+              </ThemedText>
+              <View style={[styles.calcInputField, { borderColor: theme.border }]}>
+                <ThemedText style={[styles.currencyPrefix, { color: theme.textSecondary }]}>₹</ThemedText>
+                <TextInput
+                  style={[styles.calcInput, { color: theme.text }]}
+                  value={lumpsumAmount}
+                  onChangeText={setLumpsumAmount}
+                  keyboardType="numeric"
+                  placeholder="100000"
+                  placeholderTextColor={theme.textTertiary}
+                />
+              </View>
+              <ThemedText style={[styles.calcInputHint, { color: theme.textTertiary }]}>
+                Min ₹100 | Max ₹1 Cr
+              </ThemedText>
+            </View>
+            <View style={styles.calcInputRow}>
+              <ThemedText style={[styles.calcInputLabel, { color: theme.text }]}>
+                Investment Period
+              </ThemedText>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.yearScroll}>
+                <View style={styles.yearOptions}>
+                  {YEAR_OPTIONS.map(year => (
+                    <Pressable
+                      key={year}
+                      style={[
+                        styles.yearOption,
+                        { borderColor: lumpsumYears === year ? theme.primary : theme.border },
+                        lumpsumYears === year && { backgroundColor: theme.primary + "15" },
+                      ]}
+                      onPress={() => setLumpsumYears(year)}
+                    >
+                      <ThemedText style={[
+                        styles.yearOptionText,
+                        { color: lumpsumYears === year ? theme.primary : theme.textSecondary },
+                      ]}>
+                        {year}Y
+                      </ThemedText>
+                    </Pressable>
+                  ))}
+                </View>
+              </ScrollView>
+            </View>
+            <View style={[styles.calcResultBox, { backgroundColor: theme.backgroundSecondary }]}>
+              <ThemedText style={[styles.calcResultLabel, { color: theme.textSecondary }]}>
+                Total Investment
+              </ThemedText>
+              <ThemedText style={[styles.calcResultValue, { color: theme.text }]}>
+                {formatCurrencyValue(parseInt(lumpsumAmount || "0"))}
+              </ThemedText>
+            </View>
+          </View>
+        ) : calcType === "sip_lumpsum" ? (
+          <View style={styles.calcInputs}>
+            <View style={styles.calcInputRow}>
+              <ThemedText style={[styles.calcInputLabel, { color: theme.text }]}>
+                Monthly SIP Amount
+              </ThemedText>
+              <View style={[styles.calcInputField, { borderColor: theme.border }]}>
+                <ThemedText style={[styles.currencyPrefix, { color: theme.textSecondary }]}>₹</ThemedText>
+                <TextInput
+                  style={[styles.calcInput, { color: theme.text }]}
+                  value={sipAmount}
+                  onChangeText={setSipAmount}
+                  keyboardType="numeric"
+                  placeholder="5000"
+                  placeholderTextColor={theme.textTertiary}
+                />
+              </View>
+              <ThemedText style={[styles.calcInputHint, { color: theme.textTertiary }]}>
+                Min ₹100 | Max ₹1 Cr
+              </ThemedText>
+            </View>
+            <View style={styles.calcInputRow}>
+              <ThemedText style={[styles.calcInputLabel, { color: theme.text }]}>
+                Initial Lumpsum Amount
+              </ThemedText>
+              <View style={[styles.calcInputField, { borderColor: theme.border }]}>
+                <ThemedText style={[styles.currencyPrefix, { color: theme.textSecondary }]}>₹</ThemedText>
+                <TextInput
+                  style={[styles.calcInput, { color: theme.text }]}
+                  value={lumpsumAmount}
+                  onChangeText={setLumpsumAmount}
+                  keyboardType="numeric"
+                  placeholder="100000"
+                  placeholderTextColor={theme.textTertiary}
+                />
+              </View>
+              <ThemedText style={[styles.calcInputHint, { color: theme.textTertiary }]}>
+                Min ₹100 | Max ₹1 Cr
+              </ThemedText>
+            </View>
+            <View style={styles.calcInputRow}>
+              <ThemedText style={[styles.calcInputLabel, { color: theme.text }]}>
+                Investment Period
+              </ThemedText>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.yearScroll}>
+                <View style={styles.yearOptions}>
+                  {YEAR_OPTIONS.map(year => (
+                    <Pressable
+                      key={year}
+                      style={[
+                        styles.yearOption,
+                        { borderColor: sipYears === year ? theme.primary : theme.border },
+                        sipYears === year && { backgroundColor: theme.primary + "15" },
+                      ]}
+                      onPress={() => { setSipYears(year); setLumpsumYears(year); }}
+                    >
+                      <ThemedText style={[
+                        styles.yearOptionText,
+                        { color: sipYears === year ? theme.primary : theme.textSecondary },
+                      ]}>
+                        {year}Y
+                      </ThemedText>
+                    </Pressable>
+                  ))}
+                </View>
+              </ScrollView>
+            </View>
+            <View style={[styles.calcResultBox, { backgroundColor: theme.backgroundSecondary }]}>
+              <ThemedText style={[styles.calcResultLabel, { color: theme.textSecondary }]}>
+                Total Investment
+              </ThemedText>
+              <ThemedText style={[styles.calcResultValue, { color: theme.text }]}>
+                {formatCurrencyValue(parseInt(lumpsumAmount || "0") + (parseInt(sipAmount || "0") * 12 * sipYears))}
+              </ThemedText>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.calcInputs}>
+            <View style={styles.calcInputRow}>
+              <ThemedText style={[styles.calcInputLabel, { color: theme.text }]}>
+                Investment Amount
+              </ThemedText>
+              <View style={[styles.calcInputField, { borderColor: theme.border }]}>
+                <ThemedText style={[styles.currencyPrefix, { color: theme.textSecondary }]}>₹</ThemedText>
+                <TextInput
+                  style={[styles.calcInput, { color: theme.text }]}
+                  value={swpInvestment}
+                  onChangeText={setSwpInvestment}
+                  keyboardType="numeric"
+                  placeholder="10000000"
+                  placeholderTextColor={theme.textTertiary}
+                />
+              </View>
+              <ThemedText style={[styles.calcInputHint, { color: theme.textTertiary }]}>
+                Default ₹1 Cr | Min ₹1 L | Max ₹5 Cr
+              </ThemedText>
+            </View>
+            <View style={styles.calcInputRow}>
+              <ThemedText style={[styles.calcInputLabel, { color: theme.text }]}>
+                Investment Start Date
+              </ThemedText>
+              <View style={[styles.calcInputField, { borderColor: theme.border }]}>
+                <Feather name="calendar" size={16} color={theme.textSecondary} />
+                <TextInput
+                  style={[styles.calcInput, { color: theme.text }]}
+                  value={swpInvestmentDate}
+                  onChangeText={setSwpInvestmentDate}
+                  placeholder="DD/MM/YYYY"
+                  placeholderTextColor={theme.textTertiary}
+                />
+              </View>
+            </View>
+            <View style={styles.calcInputRow}>
+              <ThemedText style={[styles.calcInputLabel, { color: theme.text }]}>
+                SWP Start Date
+              </ThemedText>
+              <View style={[styles.calcInputField, { borderColor: theme.border }]}>
+                <Feather name="calendar" size={16} color={theme.textSecondary} />
+                <TextInput
+                  style={[styles.calcInput, { color: theme.text }]}
+                  value={swpStartDate}
+                  onChangeText={setSwpStartDate}
+                  placeholder="DD/MM/YYYY"
+                  placeholderTextColor={theme.textTertiary}
+                />
+              </View>
+              <ThemedText style={[styles.calcInputHint, { color: theme.textTertiary }]}>
+                Default: 1 year after investment
+              </ThemedText>
+            </View>
+            <View style={[styles.calcResultBox, { backgroundColor: theme.backgroundSecondary }]}>
+              <ThemedText style={[styles.calcResultLabel, { color: theme.textSecondary }]}>
+                Investment Amount
+              </ThemedText>
+              <ThemedText style={[styles.calcResultValue, { color: theme.text }]}>
+                {formatCurrencyValue(parseInt(swpInvestment || "0"))}
+              </ThemedText>
+            </View>
+          </View>
+        )}
       </View>
     </ScrollView>
   );
@@ -627,5 +943,90 @@ const styles = StyleSheet.create({
   placeholderSubtext: {
     ...Typography.small,
     textAlign: "center",
+  },
+  calcTypeTabs: {
+    flexDirection: "row",
+    marginBottom: Spacing.lg,
+    gap: Spacing.xs,
+  },
+  calcTypeTab: {
+    flex: 1,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
+    borderRadius: BorderRadius.xs,
+    alignItems: "center",
+    backgroundColor: "transparent",
+  },
+  calcTypeTabText: {
+    ...Typography.small,
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  calcInputs: {
+    gap: Spacing.lg,
+  },
+  calcInputRow: {
+    gap: Spacing.xs,
+  },
+  calcInputLabel: {
+    ...Typography.body,
+    fontWeight: "600",
+    marginBottom: Spacing.xs,
+  },
+  calcInputField: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderRadius: BorderRadius.xs,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    gap: Spacing.xs,
+  },
+  currencyPrefix: {
+    ...Typography.body,
+    fontWeight: "600",
+  },
+  calcInput: {
+    flex: 1,
+    ...Typography.body,
+    paddingVertical: 0,
+  },
+  calcInputHint: {
+    ...Typography.caption,
+    marginTop: Spacing.xs,
+  },
+  yearScroll: {
+    marginTop: Spacing.xs,
+  },
+  yearOptions: {
+    flexDirection: "row",
+    gap: Spacing.xs,
+    paddingVertical: Spacing.xs,
+  },
+  yearOption: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.xs,
+    borderWidth: 1,
+    minWidth: 48,
+    alignItems: "center",
+  },
+  yearOptionText: {
+    ...Typography.small,
+    fontWeight: "600",
+  },
+  calcResultBox: {
+    padding: Spacing.md,
+    borderRadius: BorderRadius.xs,
+    alignItems: "center",
+    marginTop: Spacing.sm,
+  },
+  calcResultLabel: {
+    ...Typography.caption,
+    marginBottom: Spacing.xs,
+  },
+  calcResultValue: {
+    ...Typography.h3,
+    fontWeight: "700",
   },
 });
