@@ -1144,7 +1144,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   infoValue: {
-    ...Typography.body,
+    fontSize: 14,
     fontWeight: "600",
   },
   divider: {
