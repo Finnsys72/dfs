@@ -875,11 +875,13 @@ export default function ScreenerScreen() {
   const filteredSchemes = useMemo(() => {
     let schemes = schemesWithReturns;
     if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      schemes = schemes.filter(s => 
-        s.schemeName?.toLowerCase().includes(query) || 
-        s.amcName?.toLowerCase().includes(query)
-      );
+      const queryWords = searchQuery.toLowerCase().split(/\s+/).filter(w => w.length > 0);
+      schemes = schemes.filter(s => {
+        const schemeName = s.schemeName?.toLowerCase() || "";
+        const amcName = s.amcName?.toLowerCase() || "";
+        const combinedText = `${schemeName} ${amcName}`;
+        return queryWords.every(word => combinedText.includes(word));
+      });
     }
     schemes.sort((a, b) => {
       const aReturn = a.returnValue ?? -Infinity;
