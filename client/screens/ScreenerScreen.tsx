@@ -344,9 +344,15 @@ export default function ScreenerScreen() {
     staleTime: 5 * 60 * 1000,
   });
 
+  // Create stable key for mapping codes
+  const mappingCodesKey = useMemo(() => {
+    const codes = schemesData?.data?.map(s => s.mappingCode).filter(Boolean) || [];
+    return codes.sort().join(",");
+  }, [schemesData?.data]);
+
   // Fetch returns for schemes
   const { data: returnsData, isLoading: returnsLoading } = useQuery<{ success: boolean; returns: Record<string, number | null> }>({
-    queryKey: ["/api/screener/batch-returns", schemesData?.data?.map(s => s.mappingCode), currentPeriod, selectedViewType],
+    queryKey: ["/api/screener/batch-returns", mappingCodesKey, currentPeriod, selectedViewType],
     queryFn: async () => {
       const schemes = schemesData?.data || [];
       if (schemes.length === 0) return { success: true, returns: {} };
@@ -371,7 +377,7 @@ export default function ScreenerScreen() {
       if (!response.ok) return { success: false, returns: {} };
       return response.json();
     },
-    enabled: !!schemesData?.data && schemesData.data.length > 0,
+    enabled: !!schemesData?.data && schemesData.data.length > 0 && mappingCodesKey.length > 0,
     staleTime: 5 * 60 * 1000,
   });
 
