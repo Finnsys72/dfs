@@ -246,9 +246,9 @@ function SchemeCard({ scheme, period, returnType }: { scheme: Scheme; period: st
         ) : (
           <ThemedText style={[styles.returnValue, { color: theme.textTertiary }]}>--</ThemedText>
         )}
-        <ThemedText style={[styles.returnPeriod, { color: theme.textTertiary }]}>
-          {period} {returnType}
-        </ThemedText>
+        <Pressable style={styles.cartIconButton}>
+          <Feather name="shopping-cart" size={18} color={theme.primary} />
+        </Pressable>
       </View>
     </View>
   );
@@ -882,6 +882,10 @@ const styles = StyleSheet.create({
   returnPeriod: {
     fontSize: 10,
     marginTop: 2,
+  },
+  cartIconButton: {
+    marginTop: 4,
+    padding: 4,
   },
   loadingContainer: {
     flex: 1,
