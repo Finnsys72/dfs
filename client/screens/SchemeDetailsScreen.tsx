@@ -437,10 +437,13 @@ export default function SchemeDetailsScreen() {
           </View>
           <View style={[styles.bottomInfoCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
             <ThemedText style={[styles.bottomInfoLabel, { color: theme.textSecondary }]}>
-              NAV as on: {scheme.navDate ? formatNavDate(scheme.navDate) : "-"}
+              NAV
             </ThemedText>
             <ThemedText style={[styles.bottomInfoValue, { color: theme.text }]}>
               {scheme.nav ? `₹${parseFloat(scheme.nav).toFixed(2)}` : "-"}
+            </ThemedText>
+            <ThemedText style={[styles.bottomInfoSubLabel, { color: theme.textTertiary }]}>
+              as on {scheme.navDate ? formatNavDate(scheme.navDate) : "-"}
             </ThemedText>
           </View>
         </View>
@@ -1345,6 +1348,10 @@ const styles = StyleSheet.create({
   bottomInfoValue: {
     ...Typography.body,
     fontWeight: "700",
+  },
+  bottomInfoSubLabel: {
+    ...Typography.caption,
+    marginTop: 2,
   },
   bottomInfoDate: {
     ...Typography.caption,
