@@ -91,6 +91,7 @@ export default function ScreenerStackNavigator() {
         component={ScreenerScreen}
         options={{
           headerTitle: "Fund Screener",
+          headerLeft: () => null,
           headerRight: () => <HeaderIcons />,
         }}
       />
