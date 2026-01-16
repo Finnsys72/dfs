@@ -806,7 +806,7 @@ export default function SchemeDetailsScreen() {
                   </View>
                   <View style={styles.calcMetricsRow}>
                     <View style={styles.calcMetricItem}>
-                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>Total Installments</ThemedText>
+                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>Installments</ThemedText>
                       <ThemedText style={[styles.calcMetricValue, { color: theme.text }]}>{months}</ThemedText>
                     </View>
                     <View style={styles.calcMetricItem}>
