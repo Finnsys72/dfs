@@ -12,6 +12,7 @@ import InvestmentLedgerScreen from "@/screens/InvestmentLedgerScreen";
 import InvestedNetBreakdownScreen from "@/screens/InvestedNetBreakdownScreen";
 import SOADetailsScreen from "@/screens/SOADetailsScreen";
 import YourRMScreen from "@/screens/YourRMScreen";
+import CartScreen from "@/screens/CartScreen";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 
 export type DashboardStackParamList = {
@@ -22,6 +23,7 @@ export type DashboardStackParamList = {
   InvestedNetBreakdown: undefined;
   SOADetails: { folio: string; schemeName?: string; costValue?: string; currentValue?: string };
   YourRM: undefined;
+  Cart: undefined;
 };
 
 const Stack = createNativeStackNavigator<DashboardStackParamList>();
@@ -56,7 +58,7 @@ function HeaderIcons() {
       </Pressable>
       <Pressable 
         style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}
-        onPress={() => {}}
+        onPress={() => navigation.navigate('Cart')}
       >
         <Feather name="shopping-cart" size={22} color={theme.primary} />
       </Pressable>
@@ -129,6 +131,13 @@ export default function DashboardStackNavigator() {
         component={YourRMScreen}
         options={{
           headerTitle: "Your RM",
+        }}
+      />
+      <Stack.Screen
+        name="Cart"
+        component={CartScreen}
+        options={{
+          headerTitle: "My Cart",
         }}
       />
     </Stack.Navigator>
