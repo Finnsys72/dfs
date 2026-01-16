@@ -12,9 +12,11 @@ import { getApiUrl } from "@/lib/query-client";
 import ScreenerScreen from "@/screens/ScreenerScreen";
 import CartScreen from "@/screens/CartScreen";
 import YourRMScreen from "@/screens/YourRMScreen";
+import SchemeDetailsScreen from "@/screens/SchemeDetailsScreen";
 
 export type ScreenerStackParamList = {
   Screener: undefined;
+  SchemeDetails: { schmId: string };
   Cart: undefined;
   YourRM: undefined;
 };
@@ -93,6 +95,13 @@ export default function ScreenerStackNavigator() {
           headerTitle: "Fund Screener",
           headerLeft: () => null,
           headerRight: () => <HeaderIcons />,
+        }}
+      />
+      <Stack.Screen
+        name="SchemeDetails"
+        component={SchemeDetailsScreen}
+        options={{
+          headerTitle: "Scheme Details",
         }}
       />
       <Stack.Screen

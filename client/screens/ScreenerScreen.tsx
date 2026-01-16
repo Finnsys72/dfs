@@ -1,6 +1,7 @@
 import { View, StyleSheet, TextInput, Pressable, ScrollView, Modal, TouchableWithoutFeedback, FlatList, ActivityIndicator, Alert, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { useState, useRef, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -256,12 +257,13 @@ function getDefaultSipEndDate(): string {
   return `${day}-${month}-${year}`;
 }
 
-function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredentials }: { 
+function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredentials, onSchemePress }: { 
   scheme: Scheme; 
   period: string; 
   returnType: "Abs" | "CAGR";
   selectedMemberId: string | null;
   userCredentials: { login: string; pwd: string } | null;
+  onSchemePress?: (schmId: string) => void;
 }) {
   const { theme } = useTheme();
   const queryClient = useQueryClient();
@@ -419,7 +421,10 @@ function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredenti
   };
 
   return (
-    <View style={[styles.schemeCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+    <Pressable 
+      style={[styles.schemeCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+      onPress={() => onSchemePress?.(scheme.schmId)}
+    >
       <View style={[styles.amcIcon, { backgroundColor: amcColor }]}>
         <ThemedText style={styles.amcIconText}>{amcAbbr}</ThemedText>
       </View>
@@ -636,7 +641,7 @@ function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredenti
           </View>
         </TouchableWithoutFeedback>
       </Modal>
-    </View>
+    </Pressable>
   );
 }
 
@@ -664,6 +669,7 @@ export default function ScreenerScreen() {
   const { theme } = useTheme();
   const { selectedMemberId, members } = useFamily();
   const { user } = useAuth();
+  const navigation = useNavigation<any>();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<ProductType>("mutual_funds");
   const [selectedAmc, setSelectedAmc] = useState("all");
@@ -900,6 +906,10 @@ export default function ScreenerScreen() {
     return sum / schemesWithValidReturns.length;
   }, [filteredSchemes, selectedSubAssetType]);
 
+  const handleSchemePress = (schmId: string) => {
+    navigation.navigate('SchemeDetails', { schmId });
+  };
+
   const renderSchemeItem = ({ item }: { item: Scheme }) => (
     <SchemeCard 
       scheme={item} 
@@ -907,6 +917,7 @@ export default function ScreenerScreen() {
       returnType={currentReturnType}
       selectedMemberId={cartMemberId}
       userCredentials={userCreds}
+      onSchemePress={handleSchemePress}
     />
   );
 
