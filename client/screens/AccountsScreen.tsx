@@ -452,6 +452,11 @@ export default function AccountsScreen() {
           subtitle="View linked accounts" 
           onPress={() => navigation.navigate("FamilyMembers")}
         />
+        <MenuItem 
+          icon="briefcase" 
+          title="MF Trading Acc(s)" 
+          subtitle="Manage trading accounts" 
+        />
       </MenuSection>
 
       <MenuSection title="Preferences">
@@ -464,7 +469,6 @@ export default function AccountsScreen() {
         <MenuItem icon="lock" title="Change PIN" subtitle="Update your security PIN" />
         <MenuItem icon="key" title="Change Password" subtitle="Update your login password" />
         <MenuItem icon="shield" title="Biometric Login" subtitle="Face ID / Fingerprint" />
-        <MenuItem icon="smartphone" title="Devices" subtitle="Manage logged in devices" />
       </MenuSection>
 
       <MenuSection title="Support">
