@@ -1,0 +1,110 @@
+
+npm run server:dev
+12m
+ • 
+13 minutes ago
+npm run server:dev
+8m
+ • 
+8 minutes ago
+npm run expo:dev
+8m
+ • 
+8 minutes ago
+Production
+Status
+Abhinesh published 2 days ago
+Visibility
+Public
+Domain
+https://dfs--abhinesh35.replit.app
+https://dfs.ideliverserver.com
+(failed)
+Type
+Autoscale
+(4 vCPU / 8 GiB RAM / 3 Max)
+See all usage
+Database
+Production database connected
+Your production database is ready! Your app can now save and manage live user data securely.
+Ready to publish to the App Store?
+You'll need an active Apple Developer account. After publishing, you can test your app on TestFlight, then submit to App Store review.
+745595ca
+AK
+
+abhinesh35
+Abhinesh
+published 2 days ago
+Filter out specific investment categories from the screener list
+remove company logo from here
+
+Done! I've removed the company logo from the Dashboard header. Does the header look cleaner now?
+
+Checkpoint made
+Remove company logo from the dashboard header and clean up unused code
+Worked for 1 minute
+the returns are not showing ...do you need formuale ? Remener we will never have todays NAV ...for Returns purpose we should laways look for yesterdays NAV .....if not available then we will look for the latest availabel NAV in last 7 days
+
+Yes, please share the formula for calculating returns. I understand we should use yesterday's NAV (or the latest available within the last 7 days if yesterday's is not available). What are the formulas for:
+
+Absolute Returns (for short-term periods like 1D, 3M, 6M, 1Y)
+CAGR (for long-term periods like 1Y, 3Y, 5Y, 10Y, 15Y, 20Y)
+YTD Returns
+1. Absolute returns = (end NAV - Beginning NAV) /begining NAV % 2. CAGR = see the screen shot 3. YTD = ( end NAV - NAV of 1st NAV of January of this Year)
+I've implemented the returns calculation using your formulas:
+
+Absolute Returns for short-term (1D, 3M, 6M, 1Y): (End NAV - Begin NAV) / Begin NAV × 100%
+CAGR for long-term (1Y+): ((End NAV / Begin NAV) ^ (1/years) - 1) × 100%
+YTD: Uses first NAV of January this year
+The system uses yesterday's NAV (or latest within 7 days) as end NAV. Returns are shown with 2 decimal places in green/red. Please check if the returns are calculating correctly now.
+
+Checkpoint made
+Add calculation and display of investment returns for schemes
+Worked for 3 minutes
+The CAGR formula is correctly implemented as you showed. Are the returns showing now on the Screener screen? If still not showing, please let me know what you see.
+
+Worked for 30 seconds
+1D returns ios not showing as may be u have not selected the correct dates
+
+Fixed! For 1D returns, I now use the previous trading day's NAV (the second entry in the NAV history) instead of trying to find a specific calendar date. This handles weekends and holidays correctly. Please check if 1D returns are showing now.
+
+Checkpoint made
+Fix calculation for one-day returns to use previous trading day NAV
+Worked for 1 minute
+No
+
+The API is working - I can see returns data being fetched successfully (e.g., 0.71%, -0.11% for 1D). Please try refreshing the Screener page. Are the returns showing now?
+
+Checkpoint made
+Improve accuracy of displayed investment returns on the screener page
+Worked for 1 minute
+I assume you ahve not applied the scheme filter logic to remove schemes containing , Div, Dividend, IDCW, Distribution etcin thier name in screener
+
+Done! I've added filters to exclude schemes containing Direct, Dir, IDCW, Dividend, Div, or Distribution in their names. Now only Regular Growth schemes are shown. The returns should also be displaying now. Does this look correct?
+
+Checkpoint made
+Filter out specific dividend and direct schemes from search results
+Worked for 1 minute
+can we make the scheme first anme in capotal case ?
+
+Fixed! AMC names like SBI, DSP, HDFC, ICICI, UTI, LIC, IDFC, HSBC, and other common acronyms will now display in uppercase (e.g., "SBI Quant Fund" instead of "Sbi Quant Fund"). Does this look better now?
+
+Checkpoint made
+Improve capitalization for financial product names in the app
+Worked for 1 minute
+i thuink this showul dbe a scrolling list as some catgeory are missing here
+
+I've updated the category dropdown to be a proper scrolling list with a visible scroll indicator. You should now be able to scroll through all categories. Does it show all the categories now?
+
+Checkpoint made
+Make the category selection list scrollable within the filter modal
+Worked for 1 minute
+remove NPS Equity TI , NPS Equity TII, Stocks / Shares form this list ......can u provide me the Asset actegory and sub asset catgeory of MFS Api so that I can sugegst you the correct mappiong woth Finnsys Asset ID and Sub Asset ID
+
+Let me get the asset and sub-asset categories from the database, and also filter out those unwanted categories:
+
+Now let me filter out those unwanted categories from the screener:
+
+Done! I've removed those categories. Here's the data for mapping:
+
+MFAPI Scheme Types (from scheme_master):
