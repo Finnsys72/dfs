@@ -528,6 +528,29 @@ function SIPCard({ sip, onFolioPress, userCredentials, selectedMemberId }: {
         </View>
       </View>
 
+      <View style={styles.detailsGrid}>
+        <View style={styles.detailItem}>
+          <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
+            Avg Cost NAV
+          </ThemedText>
+          <ThemedText style={[styles.detailValue, { color: theme.text }]}>
+            {parseNumber(sip.balunits) > 0 
+              ? `₹${((parseNumber(sip.installment) * parseNumber(sip.tot_inst)) / parseNumber(sip.balunits)).toFixed(4)}`
+              : '-'}
+          </ThemedText>
+        </View>
+        <View style={styles.detailItem}>
+          <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>
+            Current NAV
+          </ThemedText>
+          <ThemedText style={[styles.detailValue, { color: theme.text }]}>
+            {parseNumber(sip.balunits) > 0 
+              ? `₹${(currentValue / parseNumber(sip.balunits)).toFixed(4)}`
+              : '-'}
+          </ThemedText>
+        </View>
+      </View>
+
       <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
       <View style={styles.metricsRow}>
