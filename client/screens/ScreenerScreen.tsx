@@ -228,6 +228,34 @@ interface FinnsysScheme {
   nseSchemeCode: string;
 }
 
+const SIP_FREQUENCIES = [
+  { id: "OM", label: "Monthly" },
+  { id: "Q", label: "Quarterly" },
+  { id: "WD", label: "Weekly" },
+  { id: "H", label: "Half Yearly" },
+  { id: "Y", label: "Yearly" },
+];
+
+function getDefaultSipStartDate(): string {
+  const date = new Date();
+  date.setDate(date.getDate() + 35);
+  const day = String(date.getDate()).padStart(2, "0");
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const month = months[date.getMonth()];
+  const year = date.getFullYear();
+  return `${day}-${month}-${year}`;
+}
+
+function getDefaultSipEndDate(): string {
+  const date = new Date();
+  date.setFullYear(date.getFullYear() + 10);
+  const day = String(date.getDate()).padStart(2, "0");
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const month = months[date.getMonth()];
+  const year = date.getFullYear();
+  return `${day}-${month}-${year}`;
+}
+
 function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredentials }: { 
   scheme: Scheme; 
   period: string; 
@@ -244,6 +272,12 @@ function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredenti
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   
+  const [sipStartDate, setSipStartDate] = useState(getDefaultSipStartDate());
+  const [sipEndDate, setSipEndDate] = useState(getDefaultSipEndDate());
+  const [sipFreq, setSipFreq] = useState("OM");
+  const [sipDay, setSipDay] = useState("1");
+  const [sipAmount, setSipAmount] = useState("");
+  
   const amcAbbr = getAmcAbbreviation(scheme.amcName);
   const amcColor = getAmcColor(scheme.amcName);
   
@@ -256,13 +290,38 @@ function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredenti
     setInvestmentType(type);
     setAmount("");
     setErrorMessage(null);
+    if (type === "sip") {
+      setSipStartDate(getDefaultSipStartDate());
+      setSipEndDate(getDefaultSipEndDate());
+      setSipFreq("OM");
+      setSipDay("1");
+      setSipAmount("");
+    }
     setShowAmountModal(true);
   };
 
   const handleAddToCart = async () => {
-    if (!amount || parseInt(amount) <= 0) {
-      setErrorMessage("Please enter a valid amount");
-      return;
+    const txnAmount = investmentType === "lumpsum" ? amount : amount;
+    const sipAmt = investmentType === "sip" ? sipAmount : "";
+    
+    if (investmentType === "lumpsum") {
+      if (!amount || parseInt(amount) <= 0) {
+        setErrorMessage("Please enter a valid amount");
+        return;
+      }
+    } else {
+      if (!amount || parseInt(amount) <= 0) {
+        setErrorMessage("Please enter a valid initial purchase amount");
+        return;
+      }
+      if (!sipAmount || parseInt(sipAmount) <= 0) {
+        setErrorMessage("Please enter a valid SIP installment amount");
+        return;
+      }
+      if (!sipDay || parseInt(sipDay) < 1 || parseInt(sipDay) > 31) {
+        setErrorMessage("Please enter a valid SIP debit day (1-31)");
+        return;
+      }
     }
 
     if (!selectedMemberId || !userCredentials) {
@@ -288,30 +347,60 @@ function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredenti
 
       const finnsysScheme: FinnsysScheme = finnsysData.data;
       
-      const svc = investmentType === "lumpsum" ? "addcartlumpsum" : "addcartsip";
-      const cartUrl = new URL("/api/cart/add", getApiUrl());
-      
-      const response = await apiRequest("POST", cartUrl.toString(), {
-        svc,
-        login: userCredentials.login,
-        pwd: userCredentials.pwd,
-        invid: selectedMemberId,
-        sub_txn_type: "N",
-        amc_code: finnsysScheme.amcCode || finnsysScheme.amcId,
-        amc_name: finnsysScheme.amcName,
-        prod_code: finnsysScheme.platformSchemeCode,
-        prod_name: finnsysScheme.schemeName,
-        txn_amount: parseInt(amount).toString(),
-      });
+      if (investmentType === "lumpsum") {
+        const cartUrl = new URL("/api/cart/add", getApiUrl());
+        
+        const response = await apiRequest("POST", cartUrl.toString(), {
+          login: userCredentials.login,
+          pwd: userCredentials.pwd,
+          invid: selectedMemberId,
+          sub_txn_type: "N",
+          amc_code: finnsysScheme.amcCode || finnsysScheme.amcId,
+          amc_name: finnsysScheme.amcName,
+          prod_code: finnsysScheme.platformSchemeCode,
+          prod_name: finnsysScheme.schemeName,
+          txn_amount: parseInt(amount).toString(),
+        });
 
-      const result = await response.json();
+        const result = await response.json();
 
-      if (result.success) {
-        setShowAmountModal(false);
-        setAmount("");
-        queryClient.invalidateQueries({ queryKey: ["/api/cart"] });
+        if (result.success) {
+          setShowAmountModal(false);
+          setAmount("");
+          queryClient.invalidateQueries({ queryKey: ["/api/cart"] });
+        } else {
+          setErrorMessage(result.message || "Failed to add to cart");
+        }
       } else {
-        setErrorMessage(result.message || "Failed to add to cart");
+        const cartUrl = new URL("/api/cart/add-sip", getApiUrl());
+        
+        const response = await apiRequest("POST", cartUrl.toString(), {
+          login: userCredentials.login,
+          pwd: userCredentials.pwd,
+          invid: selectedMemberId,
+          sub_txn_type: "S",
+          amc_code: finnsysScheme.amcCode || finnsysScheme.amcId,
+          amc_name: finnsysScheme.amcName,
+          prod_code: finnsysScheme.platformSchemeCode,
+          prod_name: finnsysScheme.schemeName,
+          txn_amount: parseInt(amount).toString(),
+          sip_st_date: sipStartDate,
+          sip_en_date: sipEndDate,
+          sip_freq: sipFreq,
+          sip_day: sipDay,
+          sip_amt: parseInt(sipAmount).toString(),
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+          setShowAmountModal(false);
+          setAmount("");
+          setSipAmount("");
+          queryClient.invalidateQueries({ queryKey: ["/api/cart"] });
+        } else {
+          setErrorMessage(result.message || "Failed to add SIP to cart");
+        }
       }
     } catch (error) {
       setErrorMessage("Failed to add to cart. Please try again.");
@@ -408,9 +497,13 @@ function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredenti
                     <Feather name="x" size={24} color={theme.text} />
                   </Pressable>
                 </View>
-                <View style={styles.amountModalBody}>
+                <ScrollView style={styles.sipModalScrollView} contentContainerStyle={styles.amountModalBody}>
                   <ThemedText style={[styles.amountSchemeText, { color: theme.textSecondary }]} numberOfLines={2}>
                     {toTitleCase(scheme.schemeName)}
+                  </ThemedText>
+                  
+                  <ThemedText style={[styles.sipFieldLabel, { color: theme.text }]}>
+                    {investmentType === "sip" ? "Initial Purchase Amount" : "Investment Amount"}
                   </ThemedText>
                   <View style={styles.amountInputContainer}>
                     <ThemedText style={[styles.amountPrefix, { color: theme.text }]}>₹</ThemedText>
@@ -423,6 +516,92 @@ function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredenti
                       onChangeText={(text) => setAmount(text.replace(/[^0-9]/g, ""))}
                     />
                   </View>
+
+                  {investmentType === "sip" ? (
+                    <>
+                      <ThemedText style={[styles.sipFieldLabel, { color: theme.text }]}>
+                        SIP Installment Amount
+                      </ThemedText>
+                      <View style={styles.amountInputContainer}>
+                        <ThemedText style={[styles.amountPrefix, { color: theme.text }]}>₹</ThemedText>
+                        <TextInput
+                          style={[styles.amountInput, { color: theme.text, borderColor: theme.border }]}
+                          placeholder="Monthly SIP amount"
+                          placeholderTextColor={theme.textTertiary}
+                          keyboardType="numeric"
+                          value={sipAmount}
+                          onChangeText={(text) => setSipAmount(text.replace(/[^0-9]/g, ""))}
+                        />
+                      </View>
+
+                      <View style={styles.sipDateRow}>
+                        <View style={styles.sipDateField}>
+                          <ThemedText style={[styles.sipFieldLabel, { color: theme.text }]}>Start Date</ThemedText>
+                          <TextInput
+                            style={[styles.sipDateInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.cardBackground }]}
+                            value={sipStartDate}
+                            onChangeText={setSipStartDate}
+                            placeholder="DD-Mon-YYYY"
+                            placeholderTextColor={theme.textTertiary}
+                          />
+                        </View>
+                        <View style={styles.sipDateField}>
+                          <ThemedText style={[styles.sipFieldLabel, { color: theme.text }]}>End Date</ThemedText>
+                          <TextInput
+                            style={[styles.sipDateInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.cardBackground }]}
+                            value={sipEndDate}
+                            onChangeText={setSipEndDate}
+                            placeholder="DD-Mon-YYYY"
+                            placeholderTextColor={theme.textTertiary}
+                          />
+                        </View>
+                      </View>
+
+                      <View style={styles.sipDateRow}>
+                        <View style={styles.sipDateField}>
+                          <ThemedText style={[styles.sipFieldLabel, { color: theme.text }]}>Frequency</ThemedText>
+                          <View style={[styles.sipFreqPicker, { borderColor: theme.border }]}>
+                            {SIP_FREQUENCIES.map((freq) => (
+                              <Pressable
+                                key={freq.id}
+                                style={[
+                                  styles.sipFreqOption,
+                                  sipFreq === freq.id && { backgroundColor: theme.primary }
+                                ]}
+                                onPress={() => setSipFreq(freq.id)}
+                              >
+                                <ThemedText style={[
+                                  styles.sipFreqText,
+                                  { color: sipFreq === freq.id ? "#FFFFFF" : theme.text }
+                                ]}>
+                                  {freq.label}
+                                </ThemedText>
+                              </Pressable>
+                            ))}
+                          </View>
+                        </View>
+                      </View>
+
+                      <View style={styles.sipDayContainer}>
+                        <ThemedText style={[styles.sipFieldLabel, { color: theme.text }]}>Debit Day (1-31)</ThemedText>
+                        <TextInput
+                          style={[styles.sipDayInput, { color: theme.text, borderColor: theme.border }]}
+                          placeholder="1"
+                          placeholderTextColor={theme.textTertiary}
+                          keyboardType="numeric"
+                          value={sipDay}
+                          onChangeText={(text) => {
+                            const num = text.replace(/[^0-9]/g, "");
+                            if (num === "" || (parseInt(num) >= 1 && parseInt(num) <= 31)) {
+                              setSipDay(num);
+                            }
+                          }}
+                          maxLength={2}
+                        />
+                      </View>
+                    </>
+                  ) : null}
+
                   {errorMessage ? (
                     <View style={[styles.errorBox, { backgroundColor: "#FEE2E2", borderColor: "#EF4444" }]}>
                       <Feather name="alert-circle" size={16} color="#EF4444" />
@@ -442,7 +621,7 @@ function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredenti
                       <ThemedText style={styles.addToCartButtonText}>Add to Cart</ThemedText>
                     )}
                   </Pressable>
-                </View>
+                </ScrollView>
               </View>
             </TouchableWithoutFeedback>
           </View>
@@ -1189,6 +1368,59 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "600",
+  },
+  sipModalScrollView: {
+    maxHeight: 450,
+  },
+  sipFieldLabel: {
+    fontSize: 13,
+    fontWeight: "500",
+    marginTop: Spacing.xs,
+  },
+  sipDateRow: {
+    flexDirection: "row",
+    gap: Spacing.md,
+  },
+  sipDateField: {
+    flex: 1,
+  },
+  sipDateInput: {
+    height: 44,
+    borderWidth: 1,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.md,
+    fontSize: 14,
+    marginTop: Spacing.xs,
+  },
+  sipFreqPicker: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: Spacing.xs,
+  },
+  sipFreqOption: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 6,
+    borderRadius: BorderRadius.xs,
+    borderWidth: 1,
+    borderColor: "#E5E5E5",
+  },
+  sipFreqText: {
+    fontSize: 12,
+    fontWeight: "500",
+  },
+  sipDayContainer: {
+    marginTop: Spacing.xs,
+  },
+  sipDayInput: {
+    width: 80,
+    height: 44,
+    borderWidth: 1,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.md,
+    fontSize: 16,
+    textAlign: "center",
+    marginTop: Spacing.xs,
   },
   loadingContainer: {
     flex: 1,
