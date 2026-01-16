@@ -194,6 +194,10 @@ export default function SchemeDetailsScreen() {
   const [swpInvestment, setSwpInvestment] = useState("10000000");
   const [swpInvestmentDate, setSwpInvestmentDate] = useState(getDefaultInvestmentDate());
   const [swpStartDate, setSwpStartDate] = useState(getDefaultSWPDate());
+  
+  const [isCalculatorExpanded, setIsCalculatorExpanded] = useState(false);
+  const [isRiskRewardExpanded, setIsRiskRewardExpanded] = useState(false);
+  const [isSnapshotExpanded, setIsSnapshotExpanded] = useState(false);
 
   const { data, isLoading, isError } = useQuery<{ success: boolean; data: SchemeData }>({
     queryKey: ["/api/screener/scheme-details", schmId],
@@ -679,10 +683,22 @@ export default function SchemeDetailsScreen() {
       </View>
 
       <View style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-        <ThemedText style={[styles.cardTitle, { color: theme.text }]}>
-          What If Calculator
-        </ThemedText>
+        <Pressable 
+          style={styles.collapsibleHeader}
+          onPress={() => setIsCalculatorExpanded(!isCalculatorExpanded)}
+        >
+          <ThemedText style={[styles.cardTitle, { color: theme.text }]}>
+            What If Calculator
+          </ThemedText>
+          <Feather 
+            name={isCalculatorExpanded ? "chevron-up" : "chevron-down"} 
+            size={20} 
+            color={theme.textSecondary} 
+          />
+        </Pressable>
         
+        {isCalculatorExpanded ? (
+        <>
         <View style={styles.calcTypeTabs}>
           {CALCULATOR_TYPES.map(calc => (
             <Pressable
@@ -959,13 +975,27 @@ export default function SchemeDetailsScreen() {
             </View>
           </View>
         )}
+        </>
+        ) : null}
       </View>
 
       <View style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-        <ThemedText style={[styles.cardTitle, { color: theme.text }]}>
-          Risk-Reward Ratio
-        </ThemedText>
+        <Pressable 
+          style={styles.collapsibleHeader}
+          onPress={() => setIsRiskRewardExpanded(!isRiskRewardExpanded)}
+        >
+          <ThemedText style={[styles.cardTitle, { color: theme.text }]}>
+            Risk-Reward Ratio
+          </ThemedText>
+          <Feather 
+            name={isRiskRewardExpanded ? "chevron-up" : "chevron-down"} 
+            size={20} 
+            color={theme.textSecondary} 
+          />
+        </Pressable>
         
+        {isRiskRewardExpanded ? (
+        <>
         <View style={styles.riskMetricsGrid}>
           <View style={[styles.riskMetricItem, { borderColor: theme.border }]}>
             <ThemedText style={[styles.riskMetricLabel, { color: theme.textSecondary }]}>
@@ -1033,13 +1063,26 @@ export default function SchemeDetailsScreen() {
             Based on 3-year rolling data vs Nifty 50
           </ThemedText>
         </View>
+        </>
+        ) : null}
       </View>
 
       <View style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-        <ThemedText style={[styles.cardTitle, { color: theme.text }]}>
-          Other Snapshot
-        </ThemedText>
+        <Pressable 
+          style={styles.collapsibleHeader}
+          onPress={() => setIsSnapshotExpanded(!isSnapshotExpanded)}
+        >
+          <ThemedText style={[styles.cardTitle, { color: theme.text }]}>
+            Other Snapshot
+          </ThemedText>
+          <Feather 
+            name={isSnapshotExpanded ? "chevron-up" : "chevron-down"} 
+            size={20} 
+            color={theme.textSecondary} 
+          />
+        </Pressable>
         
+        {isSnapshotExpanded ? (
         <View style={styles.snapshotGrid}>
           <View style={styles.snapshotItem}>
             <ThemedText style={[styles.snapshotLabel, { color: theme.textSecondary }]}>
@@ -1112,6 +1155,7 @@ export default function SchemeDetailsScreen() {
             </ThemedText>
           </View>
         </View>
+        ) : null}
       </View>
 
       <View style={[styles.disclaimerCard, { backgroundColor: theme.warning + "15", borderColor: theme.warning }]}>
@@ -1364,6 +1408,11 @@ const styles = StyleSheet.create({
     ...Typography.h3,
     fontWeight: "700",
     marginBottom: Spacing.md,
+  },
+  collapsibleHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   categoryTabs: {
     flexDirection: "row",
