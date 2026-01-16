@@ -292,7 +292,7 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
         </View>
         
         <View style={styles.assetFolioRow}>
-          <ThemedText style={[styles.assetTypeLabel, { color: theme.textSecondary }]}>
+          <ThemedText style={[styles.assetTypeLabel, { color: theme.text }]}>
             {holding.assettype || 'Other'} - {holding.schemetype ? holding.schemetype.replace(/^MF-/i, '').replace(/-/g, ' ') : ''}
           </ThemedText>
           <Pressable onPress={onFolioPress} style={styles.folioLinkButton}>
