@@ -74,10 +74,10 @@ function HeaderIcons() {
         ) : null}
       </Pressable>
       <Pressable 
-        style={({ pressed }) => [styles.rmButton, { opacity: pressed ? 0.7 : 1, borderColor: theme.primary }]}
+        style={({ pressed }) => [styles.rmButton, { opacity: pressed ? 0.7 : 1, backgroundColor: theme.primary }]}
         onPress={() => navigation.navigate('YourRM')}
       >
-        <Text style={[styles.rmText, { color: theme.primary }]}>RM</Text>
+        <Text style={[styles.rmText, { color: '#FFFFFF' }]}>RM</Text>
       </Pressable>
     </View>
   );
@@ -157,7 +157,6 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    borderWidth: 1.5,
     justifyContent: "center",
     alignItems: "center",
   },
