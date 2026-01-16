@@ -77,6 +77,47 @@ export const insertTransactionTypeMasterSchema = createInsertSchema(transactionT
 export type InsertTransactionTypeMaster = z.infer<typeof insertTransactionTypeMasterSchema>;
 export type TransactionTypeMaster = typeof transactionTypeMaster.$inferSelect;
 
+// Finnsys Scheme Master Table
+export const schemeMaster = pgTable("scheme_master", {
+  id: serial("id").primaryKey(),
+  amcCode: text("amc_code"),
+  schmId: text("schm_id").notNull().unique(),
+  amcId: text("amc_id"),
+  amcName: text("amc_name"),
+  assetTypeId: text("asset_type_id"),
+  schemeTypeId: text("scheme_type_id"),
+  isin: text("isin"),
+  mappingCode: text("mapping_code"),
+  structureTypeId: text("structure_type_id"),
+  maturityDate: text("maturity_date"),
+  nfoEndDate: text("nfo_end_date"),
+  assetType: text("asset_type"),
+  schemeType: text("scheme_type"),
+  structure: text("structure"),
+  riskId: text("risk_id"),
+  riskName: text("risk_name"),
+  schemeName: text("scheme_name"),
+  nav: text("nav"),
+  navDate: text("nav_date"),
+  purchaseAllowed: text("purchase_allowed"),
+  sipAllowed: text("sip_allowed"),
+  redemptionAllowed: text("redemption_allowed"),
+  switchAllowed: text("switch_allowed"),
+  nseSchemeCode: text("nse_scheme_code"),
+  platformSchemeCode: text("platform_scheme_code"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSchemeMasterSchema = createInsertSchema(schemeMaster).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertSchemeMaster = z.infer<typeof insertSchemeMasterSchema>;
+export type SchemeMaster = typeof schemeMaster.$inferSelect;
+
 export const users = pgTable("users", {
   id: varchar("id")
     .primaryKey()
