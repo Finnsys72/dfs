@@ -40,6 +40,25 @@ export const insertAssetTypeMasterSchema = createInsertSchema(assetTypeMaster).o
 export type InsertAssetTypeMaster = z.infer<typeof insertAssetTypeMasterSchema>;
 export type AssetTypeMaster = typeof assetTypeMaster.$inferSelect;
 
+// Sub Asset Type Master Table (Scheme Categories)
+export const subAssetTypeMaster = pgTable("sub_asset_type_master", {
+  id: serial("id").primaryKey(),
+  subAssetId: text("sub_asset_id").notNull().unique(),
+  subAssetName: text("sub_asset_name").notNull(),
+  assetTypeId: text("asset_type_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSubAssetTypeMasterSchema = createInsertSchema(subAssetTypeMaster).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertSubAssetTypeMaster = z.infer<typeof insertSubAssetTypeMasterSchema>;
+export type SubAssetTypeMaster = typeof subAssetTypeMaster.$inferSelect;
+
 export const users = pgTable("users", {
   id: varchar("id")
     .primaryKey()
