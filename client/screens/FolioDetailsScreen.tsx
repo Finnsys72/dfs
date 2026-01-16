@@ -1,9 +1,9 @@
-import React from "react";
-import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable } from "react-native";
+import React, { useState, useLayoutEffect } from "react";
+import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, Modal, TextInput } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useNavigation } from "@react-navigation/native";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
@@ -16,6 +16,7 @@ type Holding = {
   folio?: string;
   schemename?: string;
   amc_name?: string;
+  amc?: string;
   assettype?: string;
   schemetype?: string;
   pur?: string;
@@ -29,6 +30,8 @@ type Holding = {
   swp?: string;
   days?: number;
   stdt?: string;
+  invid?: string;
+  invname?: string;
 };
 
 function parseNumber(value: string | number | undefined): number {
@@ -51,6 +54,452 @@ function formatCurrency(value: number): string {
     return `${prefix}₹${(absValue / 1000).toFixed(2)} K`;
   }
   return `${prefix}₹${absValue.toFixed(0)}`;
+}
+
+const SIP_FREQUENCIES = [
+  { label: 'Monthly', code: 'OM' },
+  { label: 'Quarterly', code: 'OQ' },
+  { label: 'Weekly', code: 'OW' },
+  { label: 'Half Yearly', code: 'OH' },
+  { label: 'Yearly', code: 'OY' },
+];
+
+function formatDateForSIP(date: Date): string {
+  const day = date.getDate().toString().padStart(2, '0');
+  const month = (date.getMonth() + 1).toString().padStart(2, '0');
+  const year = date.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
+function getMinStartDate(): Date {
+  const date = new Date();
+  date.setDate(date.getDate() + 30);
+  return date;
+}
+
+function getDefaultEndDate(): Date {
+  return new Date(2099, 11, 31);
+}
+
+interface FolioCardProps {
+  holding: Holding;
+  userCredentials: { login: string; pwd: string } | null;
+  selectedMemberId: string | null;
+  onFolioPress: () => void;
+}
+
+function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }: FolioCardProps) {
+  const { theme } = useTheme();
+  const queryClient = useQueryClient();
+  
+  const [showCartModal, setShowCartModal] = useState(false);
+  const [showAmountModal, setShowAmountModal] = useState(false);
+  const [investmentType, setInvestmentType] = useState<'lumpsum' | 'sip' | null>(null);
+  const [amount, setAmount] = useState('');
+  const [sipAmount, setSipAmount] = useState('');
+  const [sipStartDate, setSipStartDate] = useState(formatDateForSIP(getMinStartDate()));
+  const [sipEndDate, setSipEndDate] = useState(formatDateForSIP(getDefaultEndDate()));
+  const [sipFrequency, setSipFrequency] = useState('OM');
+  const [sipDebitDay, setSipDebitDay] = useState('1');
+  const [isAdding, setIsAdding] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+  const [addSuccess, setAddSuccess] = useState(false);
+
+  const currentValue = parseNumber(holding.cval);
+  const pl = parseNumber(holding.pl);
+  const isPositive = pl >= 0;
+  
+  const handleCartPress = () => {
+    setShowCartModal(true);
+  };
+  
+  const handleSelectType = (type: 'lumpsum' | 'sip') => {
+    setInvestmentType(type);
+    setShowCartModal(false);
+    setAmount('');
+    setSipAmount('');
+    setAddError(null);
+    setAddSuccess(false);
+    setShowAmountModal(true);
+  };
+  
+  const validateAmount = (): boolean => {
+    const amountNum = parseFloat(amount.replace(/,/g, ''));
+    
+    if (investmentType === 'lumpsum') {
+      if (isNaN(amountNum) || amountNum < 5000) {
+        setAddError('Minimum Lumpsum amount is ₹5,000');
+        return false;
+      }
+    } else {
+      if (isNaN(amountNum) || amountNum < 1000) {
+        setAddError('Minimum Initial Purchase amount is ₹1,000');
+        return false;
+      }
+      const sipAmountNum = parseFloat(sipAmount.replace(/,/g, ''));
+      if (isNaN(sipAmountNum) || sipAmountNum < 500) {
+        setAddError('Minimum SIP Installment amount is ₹500');
+        return false;
+      }
+    }
+    return true;
+  };
+  
+  const handleAddToCart = async () => {
+    if (!userCredentials) {
+      setAddError('Please login to add items to cart');
+      return;
+    }
+    
+    if (!validateAmount()) return;
+    
+    setIsAdding(true);
+    setAddError(null);
+    
+    try {
+      const baseUrl = getApiUrl();
+      const schemeUrl = new URL("/api/screener/finnsys-scheme-by-name", baseUrl);
+      schemeUrl.searchParams.set("schemeName", holding.schemename || '');
+      
+      const schemeResponse = await fetch(schemeUrl.toString());
+      const schemeData = await schemeResponse.json();
+      
+      if (!schemeData.success || !schemeData.data) {
+        setAddError("Oops! It seems this scheme is not yet in our distribution list. No worry - We will get back to you soon to activate this scheme for your transaction");
+        setIsAdding(false);
+        return;
+      }
+      
+      const scheme = schemeData.data;
+      const invId = holding.invid || selectedMemberId;
+      
+      if (investmentType === 'lumpsum') {
+        const response = await fetch(new URL("/api/cart/add", baseUrl).toString(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            login: userCredentials.login,
+            pwd: userCredentials.pwd,
+            invid: invId,
+            sub_txn_type: 'A',
+            amc_code: scheme.amcCode || '',
+            amc_name: scheme.amcName || holding.amc_name || '',
+            prod_code: scheme.schemeCode,
+            prod_name: scheme.schemeName || holding.schemename,
+            txn_amount: parseFloat(amount.replace(/,/g, '')),
+          }),
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+          setAddSuccess(true);
+          queryClient.invalidateQueries({ queryKey: ['/api/cart'] });
+          setTimeout(() => {
+            setShowAmountModal(false);
+            setAddSuccess(false);
+          }, 1500);
+        } else {
+          setAddError(data.message || 'Failed to add to cart');
+        }
+      } else {
+        const response = await fetch(new URL("/api/cart/add-sip", baseUrl).toString(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            login: userCredentials.login,
+            pwd: userCredentials.pwd,
+            invid: invId,
+            sub_txn_type: 'N',
+            amc_code: scheme.amcCode || '',
+            amc_name: scheme.amcName || holding.amc_name || '',
+            prod_code: scheme.schemeCode,
+            prod_name: scheme.schemeName || holding.schemename,
+            txn_amount: parseFloat(amount.replace(/,/g, '')),
+            sip_amt: parseFloat(sipAmount.replace(/,/g, '')),
+            sip_st_date: sipStartDate,
+            sip_en_date: sipEndDate,
+            sip_freq: sipFrequency,
+            sip_day: parseInt(sipDebitDay),
+          }),
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+          setAddSuccess(true);
+          queryClient.invalidateQueries({ queryKey: ['/api/cart'] });
+          setTimeout(() => {
+            setShowAmountModal(false);
+            setAddSuccess(false);
+          }, 1500);
+        } else {
+          setAddError(data.message || 'Failed to add SIP to cart');
+        }
+      }
+    } catch (error) {
+      setAddError('Failed to add to cart. Please try again.');
+    } finally {
+      setIsAdding(false);
+    }
+  };
+
+  return (
+    <>
+      <View style={[styles.folioCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+        <View style={styles.folioHeader}>
+          <ThemedText style={[styles.schemeName, { color: theme.text }]} numberOfLines={2}>
+            {holding.schemename}
+          </ThemedText>
+          <View style={styles.headerRight}>
+            <Pressable onPress={handleCartPress} style={styles.cartIconButton}>
+              <Feather name="shopping-cart" size={20} color={theme.primary} />
+            </Pressable>
+            <View style={[styles.assetBadge, { backgroundColor: theme.backgroundSecondary }]}>
+              <ThemedText style={[styles.assetBadgeText, { color: theme.textSecondary }]}>
+                {holding.assettype || 'Other'}
+              </ThemedText>
+            </View>
+          </View>
+        </View>
+        
+        <View style={styles.folioRow}>
+          <Pressable onPress={onFolioPress}>
+            <ThemedText style={[styles.folioLabel, { color: theme.primary }]}>
+              Folio: {holding.folio}
+            </ThemedText>
+          </Pressable>
+          <ThemedText style={[styles.folioLabel, { color: theme.textSecondary }]}>
+            {holding.schemetype}
+          </ThemedText>
+        </View>
+        
+        <View style={[styles.divider, { backgroundColor: theme.border }]} />
+        
+        <View style={styles.metricsRow}>
+          <View style={styles.metricItemHalf}>
+            <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+              Cost Value
+            </ThemedText>
+            <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+              {formatCurrency(parseNumber(holding.pur))}
+            </ThemedText>
+          </View>
+          <View style={styles.metricItemHalf}>
+            <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+              Current Value
+            </ThemedText>
+            <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+              {formatCurrency(currentValue)}
+            </ThemedText>
+          </View>
+        </View>
+        <View style={styles.metricsRow}>
+          <View style={styles.metricItemHalf}>
+            <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+              Gain/Loss
+            </ThemedText>
+            <ThemedText style={[styles.metricValue, { color: isPositive ? theme.success : theme.danger }]}>
+              {formatCurrency(pl)}
+            </ThemedText>
+          </View>
+          <View style={styles.metricItemHalf}>
+            <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+              CAGR (Since Starting)
+            </ThemedText>
+            <ThemedText style={[styles.metricValue, { color: parseNumber(holding.xirr) >= 0 ? theme.success : theme.danger }]}>
+              {holding.xirr || '-'}
+            </ThemedText>
+          </View>
+        </View>
+        
+        <View style={[styles.folioAgeRow, { backgroundColor: theme.backgroundSecondary }]}>
+          <Feather name="calendar" size={16} color={theme.primary} />
+          <ThemedText style={[styles.folioAgeText, { color: theme.text }]}>
+            Age of this Folio: {holding.days ? (holding.days / 365).toFixed(2) : '0.00'} Yrs
+          </ThemedText>
+        </View>
+      </View>
+      
+      <Modal visible={showCartModal} transparent animationType="fade" onRequestClose={() => setShowCartModal(false)}>
+        <Pressable style={styles.cartModalOverlay} onPress={() => setShowCartModal(false)}>
+          <Pressable style={[styles.cartModalContent, { backgroundColor: theme.cardBackground }]} onPress={(e) => e.stopPropagation()}>
+            <View style={[styles.cartModalHeader, { borderBottomColor: theme.border }]}>
+              <ThemedText style={[styles.cartModalTitle, { color: theme.text }]}>
+                Add to Cart
+              </ThemedText>
+              <Pressable onPress={() => setShowCartModal(false)}>
+                <Feather name="x" size={24} color={theme.text} />
+              </Pressable>
+            </View>
+            <View style={styles.cartModalOptions}>
+              <Pressable 
+                style={[styles.cartModalOption, { borderColor: theme.primary, backgroundColor: theme.backgroundSecondary }]}
+                onPress={() => handleSelectType('lumpsum')}
+              >
+                <Feather name="dollar-sign" size={28} color={theme.primary} />
+                <ThemedText style={[styles.cartModalOptionText, { color: theme.primary }]}>
+                  Lumpsum
+                </ThemedText>
+              </Pressable>
+              <Pressable 
+                style={[styles.cartModalOption, { borderColor: theme.success, backgroundColor: theme.backgroundSecondary }]}
+                onPress={() => handleSelectType('sip')}
+              >
+                <Feather name="repeat" size={28} color={theme.success} />
+                <ThemedText style={[styles.cartModalOptionText, { color: theme.success }]}>
+                  SIP
+                </ThemedText>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+      
+      <Modal visible={showAmountModal} transparent animationType="fade" onRequestClose={() => setShowAmountModal(false)}>
+        <Pressable style={styles.cartModalOverlay} onPress={() => setShowAmountModal(false)}>
+          <Pressable style={[styles.cartModalContent, { backgroundColor: theme.cardBackground }]} onPress={(e) => e.stopPropagation()}>
+            <View style={[styles.cartModalHeader, { borderBottomColor: theme.border }]}>
+              <ThemedText style={[styles.cartModalTitle, { color: theme.text }]}>
+                {investmentType === 'lumpsum' ? 'Lumpsum Investment' : 'SIP Investment'}
+              </ThemedText>
+              <Pressable onPress={() => setShowAmountModal(false)}>
+                <Feather name="x" size={24} color={theme.text} />
+              </Pressable>
+            </View>
+            
+            <ScrollView style={styles.sipModalScrollView}>
+              <View style={styles.amountModalBody}>
+                <ThemedText style={[styles.amountSchemeText, { color: theme.textSecondary }]} numberOfLines={2}>
+                  {holding.schemename}
+                </ThemedText>
+                
+                <ThemedText style={[styles.sipFieldLabel, { color: theme.text }]}>
+                  {investmentType === 'lumpsum' ? 'Investment Amount (Min ₹5,000)' : 'Initial Purchase Amount (Min ₹1,000)'}
+                </ThemedText>
+                <View style={styles.amountInputContainer}>
+                  <ThemedText style={[styles.amountPrefix, { color: theme.text }]}>₹</ThemedText>
+                  <TextInput
+                    style={[styles.amountInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                    value={amount}
+                    onChangeText={setAmount}
+                    keyboardType="numeric"
+                    placeholder={investmentType === 'lumpsum' ? "5000" : "1000"}
+                    placeholderTextColor={theme.textTertiary}
+                  />
+                </View>
+                
+                {investmentType === 'sip' && (
+                  <>
+                    <ThemedText style={[styles.sipFieldLabel, { color: theme.text }]}>
+                      SIP Installment Amount (Min ₹500)
+                    </ThemedText>
+                    <View style={styles.amountInputContainer}>
+                      <ThemedText style={[styles.amountPrefix, { color: theme.text }]}>₹</ThemedText>
+                      <TextInput
+                        style={[styles.amountInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                        value={sipAmount}
+                        onChangeText={setSipAmount}
+                        keyboardType="numeric"
+                        placeholder="500"
+                        placeholderTextColor={theme.textTertiary}
+                      />
+                    </View>
+                    
+                    <View style={styles.sipDateRow}>
+                      <View style={styles.sipDateField}>
+                        <ThemedText style={[styles.sipFieldLabel, { color: theme.text }]}>Start Date</ThemedText>
+                        <TextInput
+                          style={[styles.sipDateInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                          value={sipStartDate}
+                          onChangeText={setSipStartDate}
+                          placeholder="DD/MM/YYYY"
+                          placeholderTextColor={theme.textTertiary}
+                        />
+                      </View>
+                      <View style={styles.sipDateField}>
+                        <ThemedText style={[styles.sipFieldLabel, { color: theme.text }]}>End Date</ThemedText>
+                        <TextInput
+                          style={[styles.sipDateInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                          value={sipEndDate}
+                          onChangeText={setSipEndDate}
+                          placeholder="DD/MM/YYYY"
+                          placeholderTextColor={theme.textTertiary}
+                        />
+                      </View>
+                    </View>
+                    
+                    <ThemedText style={[styles.sipFieldLabel, { color: theme.text }]}>Frequency</ThemedText>
+                    <View style={styles.sipFreqPicker}>
+                      {SIP_FREQUENCIES.map((freq) => (
+                        <Pressable
+                          key={freq.code}
+                          style={[
+                            styles.sipFreqOption,
+                            sipFrequency === freq.code && { backgroundColor: theme.primary, borderColor: theme.primary },
+                          ]}
+                          onPress={() => setSipFrequency(freq.code)}
+                        >
+                          <ThemedText style={[
+                            styles.sipFreqText,
+                            { color: sipFrequency === freq.code ? '#fff' : theme.text }
+                          ]}>
+                            {freq.label}
+                          </ThemedText>
+                        </Pressable>
+                      ))}
+                    </View>
+                    
+                    <View style={styles.sipDayContainer}>
+                      <ThemedText style={[styles.sipFieldLabel, { color: theme.text }]}>Debit Day (1-31)</ThemedText>
+                      <TextInput
+                        style={[styles.sipDayInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                        value={sipDebitDay}
+                        onChangeText={(text) => {
+                          const num = parseInt(text);
+                          if (!text || (num >= 1 && num <= 31)) {
+                            setSipDebitDay(text);
+                          }
+                        }}
+                        keyboardType="numeric"
+                        maxLength={2}
+                      />
+                    </View>
+                  </>
+                )}
+                
+                {addError ? (
+                  <View style={[styles.errorBox, { backgroundColor: theme.danger + '15', borderColor: theme.danger }]}>
+                    <Feather name="alert-circle" size={16} color={theme.danger} />
+                    <ThemedText style={[styles.errorText, { color: theme.danger }]}>{addError}</ThemedText>
+                  </View>
+                ) : null}
+                
+                {addSuccess ? (
+                  <View style={[styles.errorBox, { backgroundColor: theme.success + '15', borderColor: theme.success }]}>
+                    <Feather name="check-circle" size={16} color={theme.success} />
+                    <ThemedText style={[styles.errorText, { color: theme.success }]}>Added to cart successfully!</ThemedText>
+                  </View>
+                ) : null}
+                
+                <Pressable
+                  style={[styles.addToCartButton, { backgroundColor: isAdding ? theme.textTertiary : theme.primary }]}
+                  onPress={handleAddToCart}
+                  disabled={isAdding || addSuccess}
+                >
+                  {isAdding ? (
+                    <ActivityIndicator color="#fff" size="small" />
+                  ) : (
+                    <ThemedText style={styles.addToCartButtonText}>
+                      Add to Cart
+                    </ThemedText>
+                  )}
+                </Pressable>
+              </View>
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </>
+  );
 }
 
 export default function FolioDetailsScreen() {
@@ -91,6 +540,15 @@ export default function FolioDetailsScreen() {
 
   const holdings = data?.holdings || [];
 
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerTitle: `Folio Details (${holdings.length})`,
+    });
+  }, [navigation, holdings.length]);
+
+  const userCredentials = user?.usr && user?.pwd ? { login: user.usr, pwd: user.pwd } : null;
+  const effectiveMemberId = selectedMemberId !== null && selectedMemberId !== 0 ? String(selectedMemberId) : user?.invid ? String(user.invid) : null;
+
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
@@ -124,91 +582,20 @@ export default function FolioDetailsScreen() {
           </ThemedText>
         </View>
       ) : (
-        holdings.map((holding, index) => {
-          const currentValue = parseNumber(holding.cval);
-          const pl = parseNumber(holding.pl);
-          const isPositive = pl >= 0;
-          
-          return (
-            <View
-              key={`${holding.folio}-${index}`}
-              style={[styles.folioCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
-            >
-              <View style={styles.folioHeader}>
-                <ThemedText style={[styles.schemeName, { color: theme.text }]} numberOfLines={2}>
-                  {holding.schemename}
-                </ThemedText>
-                <View style={[styles.assetBadge, { backgroundColor: theme.backgroundSecondary }]}>
-                  <ThemedText style={[styles.assetBadgeText, { color: theme.textSecondary }]}>
-                    {holding.assettype || 'Other'}
-                  </ThemedText>
-                </View>
-              </View>
-              
-              <View style={styles.folioRow}>
-                <Pressable onPress={() => navigation.navigate('SOADetails', { 
-                    folio: holding.folio, 
-                    schemeName: holding.schemename,
-                    costValue: holding.pur,
-                    currentValue: holding.cval
-                  })}>
-                  <ThemedText style={[styles.folioLabel, { color: theme.primary }]}>
-                    Folio: {holding.folio}
-                  </ThemedText>
-                </Pressable>
-                <ThemedText style={[styles.folioLabel, { color: theme.textSecondary }]}>
-                  {holding.schemetype}
-                </ThemedText>
-              </View>
-              
-              <View style={[styles.divider, { backgroundColor: theme.border }]} />
-              
-              <View style={styles.metricsRow}>
-                <View style={styles.metricItemHalf}>
-                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    Cost Value
-                  </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                    {formatCurrency(parseNumber(holding.pur))}
-                  </ThemedText>
-                </View>
-                <View style={styles.metricItemHalf}>
-                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    Current Value
-                  </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                    {formatCurrency(currentValue)}
-                  </ThemedText>
-                </View>
-              </View>
-              <View style={styles.metricsRow}>
-                <View style={styles.metricItemHalf}>
-                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    Gain/Loss
-                  </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: isPositive ? theme.success : theme.danger }]}>
-                    {formatCurrency(pl)}
-                  </ThemedText>
-                </View>
-                <View style={styles.metricItemHalf}>
-                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    CAGR (Since Starting)
-                  </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: parseNumber(holding.xirr) >= 0 ? theme.success : theme.danger }]}>
-                    {holding.xirr || '-'}
-                  </ThemedText>
-                </View>
-              </View>
-              
-              <View style={[styles.folioAgeRow, { backgroundColor: theme.backgroundSecondary }]}>
-                <Feather name="calendar" size={16} color={theme.primary} />
-                <ThemedText style={[styles.folioAgeText, { color: theme.text }]}>
-                  Age of this Folio: {holding.days ? (holding.days / 365).toFixed(2) : '0.00'} Yrs
-                </ThemedText>
-              </View>
-            </View>
-          );
-        })
+        holdings.map((holding, index) => (
+          <FolioCard
+            key={`${holding.folio}-${index}`}
+            holding={holding}
+            userCredentials={userCredentials}
+            selectedMemberId={effectiveMemberId}
+            onFolioPress={() => navigation.navigate('SOADetails', { 
+              folio: holding.folio, 
+              schemeName: holding.schemename,
+              costValue: holding.pur,
+              currentValue: holding.cval
+            })}
+          />
+        ))
       )}
     </ScrollView>
   );
@@ -255,6 +642,14 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     gap: Spacing.sm,
   },
+  headerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  cartIconButton: {
+    padding: Spacing.xs,
+  },
   schemeName: {
     ...Typography.body,
     fontWeight: "600",
@@ -268,9 +663,6 @@ const styles = StyleSheet.create({
   assetBadgeText: {
     ...Typography.small,
     fontWeight: "500",
-  },
-  amcName: {
-    ...Typography.small,
   },
   folioRow: {
     flexDirection: "row",
@@ -313,6 +705,150 @@ const styles = StyleSheet.create({
   },
   folioAgeText: {
     ...Typography.body,
+    fontWeight: "600",
+  },
+  cartModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.lg,
+  },
+  cartModalContent: {
+    width: "100%",
+    maxWidth: 400,
+    borderRadius: BorderRadius.md,
+    maxHeight: "80%",
+  },
+  cartModalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderBottomWidth: 1,
+  },
+  cartModalTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  cartModalOptions: {
+    flexDirection: "row",
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  cartModalOption: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.lg,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    gap: Spacing.sm,
+  },
+  cartModalOptionText: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  sipModalScrollView: {
+    maxHeight: 450,
+  },
+  amountModalBody: {
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  amountSchemeText: {
+    fontSize: 14,
+    textAlign: "center",
+  },
+  sipFieldLabel: {
+    fontSize: 13,
+    fontWeight: "500",
+    marginTop: Spacing.xs,
+  },
+  amountInputContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  amountPrefix: {
+    fontSize: 20,
+    fontWeight: "600",
+  },
+  amountInput: {
+    flex: 1,
+    height: 48,
+    borderWidth: 1,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.md,
+    fontSize: 18,
+  },
+  sipDateRow: {
+    flexDirection: "row",
+    gap: Spacing.md,
+  },
+  sipDateField: {
+    flex: 1,
+  },
+  sipDateInput: {
+    height: 44,
+    borderWidth: 1,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.md,
+    fontSize: 14,
+    marginTop: Spacing.xs,
+  },
+  sipFreqPicker: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: Spacing.xs,
+  },
+  sipFreqOption: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 6,
+    borderRadius: BorderRadius.xs,
+    borderWidth: 1,
+    borderColor: "#E5E5E5",
+  },
+  sipFreqText: {
+    fontSize: 12,
+    fontWeight: "500",
+  },
+  sipDayContainer: {
+    marginTop: Spacing.xs,
+  },
+  sipDayInput: {
+    width: 80,
+    height: 44,
+    borderWidth: 1,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.md,
+    fontSize: 16,
+    textAlign: "center",
+    marginTop: Spacing.xs,
+  },
+  errorBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    gap: Spacing.sm,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 13,
+  },
+  addToCartButton: {
+    height: 48,
+    borderRadius: BorderRadius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addToCartButtonText: {
+    color: "#FFFFFF",
+    fontSize: 16,
     fontWeight: "600",
   },
 });
