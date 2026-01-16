@@ -168,6 +168,8 @@ export default function SchemeDetailsScreen() {
 
   const [selectedCategory, setSelectedCategory] = useState<ChartCategory>("short_term");
   const [selectedPeriod, setSelectedPeriod] = useState<ChartPeriod>("1M");
+  const [rangeStart, setRangeStart] = useState(0);
+  const [rangeEnd, setRangeEnd] = useState(1);
   
   const [calcType, setCalcType] = useState<CalculatorType>("sip");
   const [sipAmount, setSipAmount] = useState("5000");
@@ -268,7 +270,44 @@ export default function SchemeDetailsScreen() {
     setSelectedCategory(category);
     const periods = PERIODS_BY_CATEGORY[category];
     setSelectedPeriod(periods[0]);
+    setRangeStart(0);
+    setRangeEnd(1);
   };
+
+  const pointToPointData = useMemo(() => {
+    if (!chartData || chartData.data.length < 2) return null;
+    
+    const dataLength = chartData.data.length;
+    const startIdx = Math.floor(rangeStart * (dataLength - 1));
+    const endIdx = Math.floor(rangeEnd * (dataLength - 1));
+    
+    if (startIdx >= endIdx) return null;
+    
+    const startPoint = chartData.data[startIdx];
+    const endPoint = chartData.data[endIdx];
+    const diffDays = (endPoint.date.getTime() - startPoint.date.getTime()) / (1000 * 60 * 60 * 24);
+    const years = diffDays / 365;
+    
+    let returnValue: number;
+    let isCAGR = false;
+    
+    if (years >= 1) {
+      returnValue = (Math.pow(endPoint.nav / startPoint.nav, 1 / years) - 1) * 100;
+      isCAGR = true;
+    } else {
+      returnValue = ((endPoint.nav - startPoint.nav) / startPoint.nav) * 100;
+    }
+    
+    return {
+      startDate: startPoint.date,
+      endDate: endPoint.date,
+      startNav: startPoint.nav,
+      endNav: endPoint.nav,
+      returnValue: Math.round(returnValue * 100) / 100,
+      isCAGR,
+      days: Math.round(diffDays),
+    };
+  }, [chartData, rangeStart, rangeEnd]);
 
   if (isLoading) {
     return (
@@ -426,6 +465,8 @@ export default function SchemeDetailsScreen() {
                 const currentIndex = periods.indexOf(selectedPeriod);
                 if (currentIndex > 0) {
                   setSelectedPeriod(periods[currentIndex - 1]);
+                  setRangeStart(0);
+                  setRangeEnd(1);
                 }
               }}
             >
@@ -440,7 +481,11 @@ export default function SchemeDetailsScreen() {
                     { borderColor: selectedPeriod === period ? theme.primary : theme.border },
                     selectedPeriod === period && { backgroundColor: theme.primary + "15" },
                   ]}
-                  onPress={() => setSelectedPeriod(period)}
+                  onPress={() => {
+                    setSelectedPeriod(period);
+                    setRangeStart(0);
+                    setRangeEnd(1);
+                  }}
                 >
                   <ThemedText
                     style={[
@@ -460,6 +505,8 @@ export default function SchemeDetailsScreen() {
                 const currentIndex = periods.indexOf(selectedPeriod);
                 if (currentIndex < periods.length - 1) {
                   setSelectedPeriod(periods[currentIndex + 1]);
+                  setRangeStart(0);
+                  setRangeEnd(1);
                 }
               }}
             >
@@ -491,6 +538,106 @@ export default function SchemeDetailsScreen() {
                 height={chartHeight}
                 theme={theme}
               />
+            </View>
+
+            <View style={styles.rangeSelector}>
+              <ThemedText style={[styles.rangeSelectorLabel, { color: theme.textSecondary }]}>
+                Point to Point Selection
+              </ThemedText>
+              <View style={[styles.rangeTrack, { backgroundColor: theme.backgroundSecondary }]}>
+                <View 
+                  style={[
+                    styles.rangeHighlight, 
+                    { 
+                      backgroundColor: theme.primary + "40",
+                      left: `${rangeStart * 100}%`,
+                      right: `${(1 - rangeEnd) * 100}%`,
+                    }
+                  ]} 
+                />
+                <Pressable
+                  style={[styles.rangeHandle, { left: `${rangeStart * 100}%`, backgroundColor: theme.primary }]}
+                  onPress={() => {
+                    const newStart = Math.max(0, rangeStart - 0.1);
+                    setRangeStart(newStart);
+                  }}
+                >
+                  <Feather name="chevron-left" size={14} color="#fff" />
+                </Pressable>
+                <Pressable
+                  style={[styles.rangeHandle, { left: `${rangeEnd * 100}%`, backgroundColor: theme.primary }]}
+                  onPress={() => {
+                    const newEnd = Math.min(1, rangeEnd + 0.1);
+                    setRangeEnd(newEnd);
+                  }}
+                >
+                  <Feather name="chevron-right" size={14} color="#fff" />
+                </Pressable>
+              </View>
+              <View style={styles.rangeButtons}>
+                <Pressable
+                  style={[styles.rangeAdjustButton, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+                  onPress={() => setRangeStart(Math.max(0, rangeStart - 0.05))}
+                >
+                  <Feather name="chevron-left" size={16} color={theme.primary} />
+                  <ThemedText style={[styles.rangeButtonText, { color: theme.primary }]}>Start</ThemedText>
+                </Pressable>
+                <Pressable
+                  style={[styles.rangeAdjustButton, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+                  onPress={() => setRangeStart(Math.min(rangeEnd - 0.05, rangeStart + 0.05))}
+                >
+                  <ThemedText style={[styles.rangeButtonText, { color: theme.primary }]}>Start</ThemedText>
+                  <Feather name="chevron-right" size={16} color={theme.primary} />
+                </Pressable>
+                <View style={styles.rangeSpacer} />
+                <Pressable
+                  style={[styles.rangeAdjustButton, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+                  onPress={() => setRangeEnd(Math.max(rangeStart + 0.05, rangeEnd - 0.05))}
+                >
+                  <Feather name="chevron-left" size={16} color={theme.primary} />
+                  <ThemedText style={[styles.rangeButtonText, { color: theme.primary }]}>End</ThemedText>
+                </Pressable>
+                <Pressable
+                  style={[styles.rangeAdjustButton, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+                  onPress={() => setRangeEnd(Math.min(1, rangeEnd + 0.05))}
+                >
+                  <ThemedText style={[styles.rangeButtonText, { color: theme.primary }]}>End</ThemedText>
+                  <Feather name="chevron-right" size={16} color={theme.primary} />
+                </Pressable>
+              </View>
+              {pointToPointData ? (
+                <View style={[styles.pointToPointResult, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+                  <View style={styles.pointToPointRow}>
+                    <ThemedText style={[styles.pointToPointLabel, { color: theme.textSecondary }]}>
+                      {pointToPointData.startDate.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+                    </ThemedText>
+                    <Feather name="arrow-right" size={16} color={theme.textSecondary} />
+                    <ThemedText style={[styles.pointToPointLabel, { color: theme.textSecondary }]}>
+                      {pointToPointData.endDate.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+                    </ThemedText>
+                  </View>
+                  <View style={styles.pointToPointRow}>
+                    <ThemedText style={[styles.pointToPointNav, { color: theme.text }]}>
+                      ₹{pointToPointData.startNav.toFixed(2)}
+                    </ThemedText>
+                    <ThemedText style={[styles.pointToPointDays, { color: theme.textSecondary }]}>
+                      ({pointToPointData.days} days)
+                    </ThemedText>
+                    <ThemedText style={[styles.pointToPointNav, { color: theme.text }]}>
+                      ₹{pointToPointData.endNav.toFixed(2)}
+                    </ThemedText>
+                  </View>
+                  <ThemedText
+                    style={[
+                      styles.pointToPointReturn,
+                      { color: pointToPointData.returnValue >= 0 ? theme.success : theme.danger },
+                    ]}
+                  >
+                    {pointToPointData.returnValue >= 0 ? "+" : ""}{pointToPointData.returnValue.toFixed(2)}%
+                    {pointToPointData.isCAGR ? " CAGR" : " Abs"}
+                  </ThemedText>
+                </View>
+              ) : null}
             </View>
           </>
         ) : (
@@ -1248,6 +1395,88 @@ const styles = StyleSheet.create({
   dataSourceText: {
     ...Typography.caption,
     fontStyle: "italic",
+  },
+  rangeSelector: {
+    marginTop: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  rangeSelectorLabel: {
+    ...Typography.small,
+    fontWeight: "600",
+    marginBottom: Spacing.sm,
+    textAlign: "center",
+  },
+  rangeTrack: {
+    height: 8,
+    borderRadius: 4,
+    position: "relative",
+    marginHorizontal: 12,
+    marginBottom: Spacing.md,
+  },
+  rangeHighlight: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    borderRadius: 4,
+  },
+  rangeHandle: {
+    position: "absolute",
+    top: -8,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    marginLeft: -12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rangeButtons: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    marginBottom: Spacing.md,
+  },
+  rangeAdjustButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.xs,
+    borderWidth: 1,
+    gap: 2,
+  },
+  rangeButtonText: {
+    ...Typography.caption,
+    fontWeight: "600",
+  },
+  rangeSpacer: {
+    flex: 1,
+  },
+  pointToPointResult: {
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    gap: Spacing.sm,
+  },
+  pointToPointRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  pointToPointLabel: {
+    ...Typography.small,
+    fontWeight: "500",
+  },
+  pointToPointNav: {
+    ...Typography.body,
+    fontWeight: "600",
+  },
+  pointToPointDays: {
+    ...Typography.caption,
+  },
+  pointToPointReturn: {
+    ...Typography.h3,
+    fontWeight: "700",
+    textAlign: "center",
   },
   calculatorPlaceholder: {
     alignItems: "center",
