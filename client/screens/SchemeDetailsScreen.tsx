@@ -769,14 +769,58 @@ export default function SchemeDetailsScreen() {
                 </View>
               </ScrollView>
             </View>
-            <View style={[styles.calcResultBox, { backgroundColor: theme.backgroundSecondary }]}>
-              <ThemedText style={[styles.calcResultLabel, { color: theme.textSecondary }]}>
-                Total Investment
-              </ThemedText>
-              <ThemedText style={[styles.calcResultValue, { color: theme.text }]}>
-                {formatCurrencyValue(parseInt(sipAmount || "0") * 12 * sipYears)}
-              </ThemedText>
-            </View>
+            {(() => {
+              const monthlyAmount = parseInt(sipAmount || "0");
+              const totalInvestment = monthlyAmount * 12 * sipYears;
+              const annualReturn = chartData?.returnValue && chartData.isCAGR ? chartData.returnValue : 12;
+              const monthlyRate = annualReturn / 100 / 12;
+              const months = sipYears * 12;
+              const finalValue = monthlyRate > 0 
+                ? monthlyAmount * ((Math.pow(1 + monthlyRate, months) - 1) / monthlyRate) * (1 + monthlyRate)
+                : totalInvestment;
+              const growth = finalValue - totalInvestment;
+              const investedPercent = totalInvestment > 0 ? (totalInvestment / finalValue) * 100 : 50;
+              const xirr = annualReturn;
+              
+              return (
+                <View style={[styles.calcResultBox, { backgroundColor: theme.backgroundSecondary }]}>
+                  <View style={styles.calcChartContainer}>
+                    <View style={styles.calcChartBar}>
+                      <View style={[styles.calcChartInvested, { width: `${investedPercent}%`, backgroundColor: theme.primary }]} />
+                      <View style={[styles.calcChartGrowth, { width: `${100 - investedPercent}%`, backgroundColor: theme.success }]} />
+                    </View>
+                    <View style={styles.calcChartLegend}>
+                      <View style={styles.calcLegendItem}>
+                        <View style={[styles.calcLegendDot, { backgroundColor: theme.primary }]} />
+                        <ThemedText style={[styles.calcLegendText, { color: theme.textSecondary }]}>
+                          Invested: {formatCurrencyValue(totalInvestment)}
+                        </ThemedText>
+                      </View>
+                      <View style={styles.calcLegendItem}>
+                        <View style={[styles.calcLegendDot, { backgroundColor: theme.success }]} />
+                        <ThemedText style={[styles.calcLegendText, { color: theme.textSecondary }]}>
+                          Growth: {formatCurrencyValue(growth)}
+                        </ThemedText>
+                      </View>
+                    </View>
+                  </View>
+                  <View style={styles.calcMetricsRow}>
+                    <View style={styles.calcMetricItem}>
+                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>Total Installments</ThemedText>
+                      <ThemedText style={[styles.calcMetricValue, { color: theme.text }]}>{months}</ThemedText>
+                    </View>
+                    <View style={styles.calcMetricItem}>
+                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>Final Value</ThemedText>
+                      <ThemedText style={[styles.calcMetricValue, { color: theme.text }]}>{formatCurrencyValue(finalValue)}</ThemedText>
+                    </View>
+                    <View style={styles.calcMetricItem}>
+                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>XIRR</ThemedText>
+                      <ThemedText style={[styles.calcMetricValue, { color: theme.success }]}>{xirr.toFixed(2)}% p.a.</ThemedText>
+                    </View>
+                  </View>
+                </View>
+              );
+            })()}
           </View>
         ) : calcType === "lumpsum" ? (
           <View style={styles.calcInputs}>
@@ -1689,6 +1733,60 @@ const styles = StyleSheet.create({
   calcResultValue: {
     ...Typography.h3,
     fontWeight: "700",
+  },
+  calcChartContainer: {
+    width: "100%",
+    marginBottom: Spacing.md,
+  },
+  calcChartBar: {
+    flexDirection: "row",
+    height: 24,
+    borderRadius: BorderRadius.xs,
+    overflow: "hidden",
+    marginBottom: Spacing.sm,
+  },
+  calcChartInvested: {
+    height: "100%",
+  },
+  calcChartGrowth: {
+    height: "100%",
+  },
+  calcChartLegend: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: Spacing.lg,
+  },
+  calcLegendItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+  },
+  calcLegendDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  calcLegendText: {
+    ...Typography.small,
+  },
+  calcMetricsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    borderTopWidth: 1,
+    borderTopColor: "rgba(0,0,0,0.1)",
+    paddingTop: Spacing.sm,
+  },
+  calcMetricItem: {
+    alignItems: "center",
+    flex: 1,
+  },
+  calcMetricLabel: {
+    ...Typography.caption,
+    marginBottom: 2,
+  },
+  calcMetricValue: {
+    ...Typography.body,
+    fontWeight: "600",
   },
   riskMetricsGrid: {
     flexDirection: "row",
