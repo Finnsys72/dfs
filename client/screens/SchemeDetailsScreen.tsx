@@ -1729,6 +1729,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xs,
     borderRadius: BorderRadius.xs,
     alignItems: "center",
+    justifyContent: "center",
     backgroundColor: "transparent",
   },
   calcTypeTabText: {
