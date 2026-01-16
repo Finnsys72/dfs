@@ -276,6 +276,7 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
           <Pressable onPress={handleSchemePress} style={styles.schemeNamePressable}>
             <ThemedText style={[styles.schemeName, { color: theme.primary }]} numberOfLines={2}>
               {holding.schemename}
+              {getFolioTags(holding).length > 0 ? ` (${getFolioTags(holding).join(', ')})` : ''}
             </ThemedText>
           </Pressable>
           <Pressable onPress={handleCartPress} style={styles.cartIconButton}>
