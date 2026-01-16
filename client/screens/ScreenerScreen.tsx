@@ -1154,9 +1154,9 @@ export default function ScreenerScreen() {
                   </Pressable>
                   <Pressable
                     onPress={() => setShowDisclosure(true)}
-                    style={[styles.disclosureButton, { backgroundColor: theme.warning + "20", borderColor: theme.warning }]}
+                    style={[styles.disclosureButton, { backgroundColor: "#DAA52020", borderColor: "#DAA520" }]}
                   >
-                    <Feather name="alert-circle" size={18} color={theme.warning} />
+                    <Feather name="alert-circle" size={18} color="#DAA520" />
                   </Pressable>
                 </View>
               ) : null}
