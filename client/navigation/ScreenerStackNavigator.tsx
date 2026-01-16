@@ -112,6 +112,7 @@ export default function ScreenerStackNavigator() {
               <Text style={styles.headerTitleText}>Scheme Details</Text>
             </View>
           ),
+          headerRight: () => <HeaderIcons />,
         }}
       />
       <Stack.Screen
