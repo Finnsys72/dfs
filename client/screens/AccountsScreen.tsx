@@ -470,6 +470,9 @@ export default function AccountsScreen() {
         <MenuItem icon="help-circle" title="Help Center" subtitle="FAQs and guides" />
         <MenuItem icon="message-circle" title="Contact Us" subtitle="Chat with support" />
         <MenuItem icon="file-text" title="Terms & Privacy" />
+        <MenuItem icon="alert-circle" title="Disclaimer" subtitle="Important notices" />
+        <MenuItem icon="book-open" title="Disclosures" subtitle="Regulatory information" />
+        <MenuItem icon="user-check" title="Grievance Officer" subtitle="Sajak Garg | Ph: xxxxxxx | Email: aaaa@gmail.com" />
       </MenuSection>
 
       <View style={[styles.menuCard, { backgroundColor: theme.cardBackground, marginTop: Spacing.xl }]}>
