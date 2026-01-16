@@ -247,9 +247,10 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
     );
   }
 
-  const maxPositive = Math.max(0, ...monthlyArray.map(d => d.netChange));
-  const maxNegative = Math.min(0, ...monthlyArray.map(d => d.netChange));
-  const maxRange = Math.max(Math.abs(maxPositive), Math.abs(maxNegative)) || 1;
+  const maxAdded = Math.max(1, ...monthlyArray.map(d => d.added));
+  const maxWithdrawn = Math.max(0, ...monthlyArray.map(d => d.withdrawn));
+  const maxRange = Math.max(maxAdded, maxWithdrawn) || 1;
+  const hasWithdrawals = maxWithdrawn > 0;
   
   const barCount = monthlyArray.length;
   const barWidth = 4;
@@ -257,14 +258,10 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
   const barGap = barCount > 1 ? totalBarSpace / (barCount - 1) : 0;
   const startX = padding.left;
   
-  // Baseline is in the middle if there are both positive and negative values
-  const hasNegative = maxNegative < 0;
-  const hasPositive = maxPositive > 0;
-  const baselineY = hasNegative && hasPositive 
+  // Baseline position - middle if there are withdrawals, bottom otherwise
+  const baselineY = hasWithdrawals 
     ? padding.top + chartHeight / 2 
-    : hasNegative 
-      ? padding.top 
-      : padding.top + chartHeight;
+    : padding.top + chartHeight;
 
   // Compact format for axis labels
   const formatAxisLabel = (val: number): string => {
@@ -273,12 +270,10 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
     return val.toFixed(0);
   };
 
-  // Y-axis values based on data range
-  const yAxisValues = hasNegative && hasPositive 
+  // Y-axis values - show positive for Ins and negative for Outs
+  const yAxisValues = hasWithdrawals 
     ? [-maxRange, 0, maxRange] 
-    : hasNegative 
-      ? [-maxRange, -maxRange / 2, 0]
-      : [0, maxRange / 2, maxRange];
+    : [0, maxRange / 2, maxRange];
 
   return (
     <View>
@@ -286,11 +281,9 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
         {/* Y-axis labels and grid lines */}
         {yAxisValues.map((val, i) => {
           // Calculate Y position based on value
-          const yPos = hasNegative && hasPositive
+          const yPos = hasWithdrawals
             ? baselineY - (val / maxRange) * (chartHeight / 2 - 5)
-            : hasNegative
-              ? padding.top + chartHeight - ((val + maxRange) / maxRange) * (chartHeight - 10)
-              : padding.top + chartHeight - (val / maxRange) * (chartHeight - 10);
+            : padding.top + chartHeight - (val / maxRange) * (chartHeight - 10);
           const isZeroLine = val === 0;
           return (
             <G key={`axis-${i}`}>
@@ -316,42 +309,48 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
           );
         })}
         
-        {/* Bars */}
+        {/* Bars - Green for Ins (up), Red for Outs (down) */}
         {monthlyArray.map((d, i) => {
           const x = startX + i * barGap;
-          const isPositive = d.netChange >= 0;
-          const absValue = Math.abs(d.netChange);
           
-          // Calculate bar height based on layout type
-          let barHeight: number;
-          let barY: number;
+          // Calculate heights for additions (green, up) and withdrawals (red, down)
+          const addedHeight = hasWithdrawals
+            ? (d.added / maxRange) * (chartHeight / 2 - 5)
+            : (d.added / maxRange) * (chartHeight - 10);
+          const withdrawnHeight = hasWithdrawals
+            ? (d.withdrawn / maxRange) * (chartHeight / 2 - 5)
+            : 0;
           
-          if (hasNegative && hasPositive) {
-            // Bi-directional: bars go up or down from middle baseline
-            barHeight = (absValue / maxRange) * (chartHeight / 2 - 5);
-            barY = isPositive ? baselineY - barHeight : baselineY;
-          } else if (hasNegative) {
-            // All negative: bars go down from top
-            barHeight = (absValue / maxRange) * (chartHeight - 10);
-            barY = padding.top;
-          } else {
-            // All positive: bars go up from bottom
-            barHeight = (absValue / maxRange) * (chartHeight - 10);
-            barY = padding.top + chartHeight - barHeight;
-          }
+          // Y positions
+          const addedY = hasWithdrawals
+            ? baselineY - addedHeight
+            : padding.top + chartHeight - addedHeight;
+          const withdrawnY = baselineY;
           
-          // Draw bar path (rounded top for positive, rounded bottom for negative)
-          const barPath = isPositive || !hasNegative
-            ? `M ${x} ${barY + barHeight} L ${x} ${barY + 2} Q ${x} ${barY} ${x + 2} ${barY} L ${x + barWidth - 2} ${barY} Q ${x + barWidth} ${barY} ${x + barWidth} ${barY + 2} L ${x + barWidth} ${barY + barHeight} Z`
-            : `M ${x} ${barY} L ${x} ${barY + barHeight - 2} Q ${x} ${barY + barHeight} ${x + 2} ${barY + barHeight} L ${x + barWidth - 2} ${barY + barHeight} Q ${x + barWidth} ${barY + barHeight} ${x + barWidth} ${barY + barHeight - 2} L ${x + barWidth} ${barY} Z`;
+          // Bar paths with rounded corners
+          const addedPath = d.added > 0
+            ? `M ${x} ${addedY + addedHeight} L ${x} ${addedY + 2} Q ${x} ${addedY} ${x + 2} ${addedY} L ${x + barWidth - 2} ${addedY} Q ${x + barWidth} ${addedY} ${x + barWidth} ${addedY + 2} L ${x + barWidth} ${addedY + addedHeight} Z`
+            : '';
+          const withdrawnPath = d.withdrawn > 0
+            ? `M ${x} ${withdrawnY} L ${x} ${withdrawnY + withdrawnHeight - 2} Q ${x} ${withdrawnY + withdrawnHeight} ${x + 2} ${withdrawnY + withdrawnHeight} L ${x + barWidth - 2} ${withdrawnY + withdrawnHeight} Q ${x + barWidth} ${withdrawnY + withdrawnHeight} ${x + barWidth} ${withdrawnY + withdrawnHeight - 2} L ${x + barWidth} ${withdrawnY} Z`
+            : '';
           
           return (
             <G key={d.key}>
-              <Path
-                d={barPath}
-                fill={isPositive ? theme.success : theme.danger}
-                opacity={0.85}
-              />
+              {d.added > 0 ? (
+                <Path
+                  d={addedPath}
+                  fill={theme.success}
+                  opacity={0.85}
+                />
+              ) : null}
+              {d.withdrawn > 0 ? (
+                <Path
+                  d={withdrawnPath}
+                  fill={theme.danger}
+                  opacity={0.85}
+                />
+              ) : null}
               {/* Month label */}
               <SvgText
                 x={x + barWidth / 2}
