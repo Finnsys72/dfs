@@ -250,7 +250,7 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
   const maxChange = Math.max(...monthlyArray.map(d => Math.abs(d.netChange)));
   const barCount = monthlyArray.length;
   const barGap = 4;
-  const maxBarWidth = 28;
+  const maxBarWidth = 4;
   const barWidth = Math.min(maxBarWidth, (chartWidth - barGap * (barCount - 1)) / barCount);
   const totalBarsWidth = barWidth * barCount + barGap * (barCount - 1);
   const startX = padding.left + (chartWidth - totalBarsWidth) / 2;
@@ -305,7 +305,7 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
           return (
             <G key={d.key}>
               <Path
-                d={`M ${x} ${padding.top + chartHeight} L ${x} ${y + 4} Q ${x} ${y} ${x + 4} ${y} L ${x + barWidth - 4} ${y} Q ${x + barWidth} ${y} ${x + barWidth} ${y + 4} L ${x + barWidth} ${padding.top + chartHeight} Z`}
+                d={`M ${x} ${padding.top + chartHeight} L ${x} ${y + 2} Q ${x} ${y} ${x + 2} ${y} L ${x + barWidth - 2} ${y} Q ${x + barWidth} ${y} ${x + barWidth} ${y + 2} L ${x + barWidth} ${padding.top + chartHeight} Z`}
                 fill={isPositive ? theme.success : theme.danger}
                 opacity={0.85}
               />
