@@ -462,6 +462,7 @@ export default function AccountsScreen() {
 
       <MenuSection title="Security">
         <MenuItem icon="lock" title="Change PIN" subtitle="Update your security PIN" />
+        <MenuItem icon="key" title="Change Password" subtitle="Update your login password" />
         <MenuItem icon="shield" title="Biometric Login" subtitle="Face ID / Fingerprint" />
         <MenuItem icon="smartphone" title="Devices" subtitle="Manage logged in devices" />
       </MenuSection>
