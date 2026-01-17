@@ -50,6 +50,25 @@ function invalidateUserCache(usr: string): void {
   }
 }
 
+// Batch requests to prevent overwhelming external API
+async function batchedRequests<T, R>(
+  items: T[],
+  processor: (item: T) => Promise<R>,
+  batchSize: number = 5,
+  delayMs: number = 100
+): Promise<R[]> {
+  const results: R[] = [];
+  for (let i = 0; i < items.length; i += batchSize) {
+    const batch = items.slice(i, i + batchSize);
+    const batchResults = await Promise.all(batch.map(processor));
+    results.push(...batchResults);
+    if (i + batchSize < items.length) {
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+    }
+  }
+  return results;
+}
+
 // Device info for API calls
 const DEVICE_INFO = {
   dtyp: "I",
@@ -1043,20 +1062,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Fetch SOA for each folio in parallel (limit concurrency to avoid overwhelming the server)
-      const soaPromises = folios.map(async (folio) => {
-        try {
-          const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
-          const soaResponse = await fetch(soaUrl);
-          const soaData = await soaResponse.json();
-          return { folio, data: soaData };
-        } catch (err) {
-          console.error(`SOA fetch error for folio ${folio}:`, err);
-          return { folio, data: null };
-        }
-      });
-
-      const soaResults = await Promise.all(soaPromises);
+      // Fetch SOA for each folio with batching to avoid overwhelming the external API
+      const soaResults = await batchedRequests(
+        folios,
+        async (folio: string) => {
+          try {
+            const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
+            const soaResponse = await fetch(soaUrl);
+            const soaData = await soaResponse.json();
+            return { folio, data: soaData };
+          } catch (err) {
+            console.error(`SOA fetch error for folio ${folio}:`, err);
+            return { folio, data: null };
+          }
+        },
+        10, // Process 10 folios at a time
+        50  // 50ms delay between batches
+      );
 
       // Aggregate all transactions by date
       const transactionsByDate: Map<string, { 
