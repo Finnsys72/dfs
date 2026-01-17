@@ -69,14 +69,6 @@ async function batchedRequests<T, R>(
   return results;
 }
 
-// Device info for API calls
-const DEVICE_INFO = {
-  dtyp: "I",
-  dver: "2.0",
-  dbn: "17",
-  did: "01b277014fcca255be037b353b4bbbe396da6faae7704f69ccbb5962133g567",
-};
-
 function getNseHeaders() {
   return {
     "X-CUSTOM-MEMBER-ID": process.env.NSE_MEMBER_ID || "",
@@ -220,7 +212,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const params = new URLSearchParams({
-        ...DEVICE_INFO,
         mob: mobile,
       });
 
@@ -263,7 +254,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const params = new URLSearchParams({
-        ...DEVICE_INFO,
         mob: mobile,
         otp: otp,
       });
@@ -948,7 +938,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(cachedData);
       }
 
-      // Build XIRR API URL - simple format matching Postman (no DEVICE_INFO, no tojson)
+      // Build XIRR API URL - simple format matching Postman
       let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}`;
       
       // If invid is provided and not 0, get specific member's data
@@ -1345,7 +1335,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const params = new URLSearchParams({
-        ...DEVICE_INFO,
         log: usr as string,
         pwd: pwd as string,
         svc: "getcart",
@@ -1396,7 +1385,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const params = new URLSearchParams({
-        ...DEVICE_INFO,
         svc: "addcart",
         invid: invid.toString(),
         sub_txn_type,
@@ -1454,7 +1442,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const params = new URLSearchParams({
-        ...DEVICE_INFO,
         log: usr as string,
         pwd: pwd as string,
         svc: "deletecart",
@@ -1504,7 +1491,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const params = new URLSearchParams({
-        ...DEVICE_INFO,
         log: usr as string,
         pwd: pwd as string,
         svc: "notiflist",
@@ -1550,7 +1536,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const params = new URLSearchParams({
-        ...DEVICE_INFO,
         svc: "submitcart",
         invid: invid.toString(),
         cartids: cartIds.join(","),
@@ -1599,7 +1584,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const params = new URLSearchParams({
-        ...DEVICE_INFO,
         svc: "updateinvestor",
         invid: invid.toString(),
       });
@@ -1665,7 +1649,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const params = new URLSearchParams({
-        ...DEVICE_INFO,
         svc: "home",
         log: usr as string,
         pwd: pwd as string,
