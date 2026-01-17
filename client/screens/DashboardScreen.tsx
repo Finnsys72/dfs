@@ -478,6 +478,10 @@ export default function DashboardScreen() {
       amountWithdrawn: number;
       netChange: number;
     }>;
+    summary?: {
+      investedNet?: number; // Accurate value from portfolio API
+      totalInvested?: number;
+    };
   };
 
   const { data: wealthChartData, isLoading: isWealthChartLoading } = useQuery<WealthChartResponse>({
@@ -929,6 +933,11 @@ export default function DashboardScreen() {
                 </ThemedText>
                 <ThemedText style={[styles.chartStatValue, { color: theme.success }]}>
                   {(() => {
+                    // For "All" period, use accurate investedNet from portfolio API
+                    if (chartPeriod === 'all' && wealthChartData?.summary?.investedNet !== undefined) {
+                      return formatCurrency(wealthChartData.summary.investedNet);
+                    }
+                    // For other periods, calculate from chart data
                     const chartData = wealthChartData?.chartData || [];
                     const startTs = getChartDates.startDate.getTime();
                     const endTs = getChartDates.endDate.getTime();

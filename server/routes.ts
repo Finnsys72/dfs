@@ -1280,6 +1280,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalCurrentValue += scheme.cumulativeUnits * scheme.latestNav;
       });
 
+      // Also fetch investedNet from portfolio API for accurate value
+      let investedNetFromPortfolio = cumulativeInvested; // fallback
+      try {
+        let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
+        if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+          portfolioUrl += `&invid=${encodeURIComponent(invid as string)}`;
+        } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+          portfolioUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+        }
+        const portfolioResp = await fetch(portfolioUrl);
+        const portfolioData = await portfolioResp.json();
+        
+        if (portfolioData.code === 1 && portfolioData.results) {
+          let totalPurchase = 0, totalDivr = 0, totalRed = 0, totalDivp = 0;
+          portfolioData.results.forEach((result: any) => {
+            if (result.data && Array.isArray(result.data)) {
+              result.data.forEach((folioItem: any) => {
+                (folioItem.subdata || []).forEach((scheme: any) => {
+                  totalPurchase += parseNum(scheme.pur);
+                  totalDivr += parseNum(scheme.divr);
+                  totalRed += parseNum(scheme.red);
+                  totalDivp += parseNum(scheme.divp);
+                });
+              });
+            }
+          });
+          investedNetFromPortfolio = totalPurchase + totalDivr - totalRed - totalDivp;
+        }
+      } catch (err) {
+        console.error("Failed to fetch portfolio for investedNet:", err);
+      }
+
       res.json({
         success: true,
         chartData,
@@ -1288,6 +1320,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           totalTransactions: chartData.length,
           totalCurrentValue,
           totalInvested: cumulativeInvested,
+          investedNet: investedNetFromPortfolio, // accurate value from portfolio API
         },
       });
     } catch (error) {
