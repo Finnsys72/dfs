@@ -963,21 +963,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log("XIRR API URL:", apiUrl);
       
       const response = await fetch(apiUrl);
-      const text = await response.text();
+      const data = await response.json();
       
-      console.log("XIRR API response (text):", text.substring(0, 500));
+      console.log("XIRR API response:", JSON.stringify(data).substring(0, 500));
 
       let sinceInceptionCagr = "0%";
       
-      // Parse the text response - format is typically just the XIRR value like "12.34%"
-      // or a simple format we need to extract from
-      const trimmedText = text.trim();
-      if (trimmedText && !trimmedText.includes("error") && !trimmedText.includes("Error")) {
-        // Try to extract percentage value
-        const percentMatch = trimmedText.match(/-?[\d.]+%?/);
-        if (percentMatch) {
-          sinceInceptionCagr = percentMatch[0].includes('%') ? percentMatch[0] : percentMatch[0] + '%';
-        }
+      // Response format: { code: 1, xirr: "13.50%", assets: {...} }
+      if (data.code === 1 && data.xirr) {
+        sinceInceptionCagr = data.xirr;
       }
 
       const responseData = {
