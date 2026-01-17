@@ -962,11 +962,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log("XIRR API URL:", apiUrl);
       
-      // Add timeout to prevent hanging
+      // Add timeout and browser-like headers
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
       
-      const response = await fetch(apiUrl, { signal: controller.signal });
+      const response = await fetch(apiUrl, { 
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          'Accept': 'application/json, text/plain, */*',
+          'Accept-Language': 'en-US,en;q=0.9',
+        }
+      });
       clearTimeout(timeoutId);
       
       const data = await response.json();
