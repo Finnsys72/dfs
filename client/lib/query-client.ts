@@ -11,6 +11,12 @@ export function getApiUrl(): string {
     throw new Error("EXPO_PUBLIC_DOMAIN is not set");
   }
 
+  // Remove port suffix for production deployments (replit.app domains)
+  // The port is only needed for development
+  if (host.includes('.replit.app:') || host.includes('.replit.dev:')) {
+    host = host.split(':')[0];
+  }
+
   let url = new URL(`https://${host}`);
 
   return url.href;
