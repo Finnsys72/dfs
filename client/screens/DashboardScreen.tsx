@@ -755,18 +755,24 @@ export default function DashboardScreen() {
                   {wtAvgDays > 365 ? (wtAvgDays / 365).toFixed(2) : (wtAvgDays / 365).toFixed(2)}
                 </ThemedText>
               </View>
-              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
-                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                  Since Inception CAGR (%)
-                </ThemedText>
-                {isXirrLoading ? (
-                  <ActivityIndicator size="small" color={theme.primary} />
-                ) : (
-                  <ThemedText style={[styles.metricValue, { color: parseFloat(xirrData?.sinceInceptionCagr || "0") >= 0 ? theme.success : theme.danger }]}>
-                    {xirrData?.sinceInceptionCagr || "0%"} p.a.
+              <Pressable 
+                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: theme.backgroundSecondary }]}
+                onPress={() => navigation.navigate('AssetXIRR')}
+              >
+                <View style={styles.metricCardContent}>
+                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                    Since Inception CAGR (%)
                   </ThemedText>
-                )}
-              </View>
+                  {isXirrLoading ? (
+                    <ActivityIndicator size="small" color={theme.primary} />
+                  ) : (
+                    <ThemedText style={[styles.metricValue, { color: parseFloat(xirrData?.sinceInceptionCagr || "0") >= 0 ? theme.success : theme.danger }]}>
+                      {xirrData?.sinceInceptionCagr || "0%"} p.a.
+                    </ThemedText>
+                  )}
+                </View>
+                <Feather name="chevron-right" size={20} color={theme.primary} />
+              </Pressable>
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                   Unrealised CAGR (%)

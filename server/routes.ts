@@ -977,6 +977,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const responseData = {
         success: true,
         sinceInceptionCagr,
+        assets: data.assets || {},
       };
       
       // Cache the response
