@@ -5,14 +5,22 @@ import { QueryClient, QueryFunction } from "@tanstack/react-query";
  * @returns {string} The API base URL
  */
 export function getApiUrl(): string {
+  // For production: use window.location.origin when running on replit.app
+  if (typeof window !== 'undefined' && window.location) {
+    const currentHost = window.location.hostname;
+    if (currentHost.endsWith('.replit.app')) {
+      return window.location.origin + '/';
+    }
+  }
+
+  // For development: use EXPO_PUBLIC_DOMAIN
   let host = process.env.EXPO_PUBLIC_DOMAIN;
 
   if (!host) {
     throw new Error("EXPO_PUBLIC_DOMAIN is not set");
   }
 
-  // Remove port suffix for production deployments (replit.app domains)
-  // The port is only needed for development
+  // Remove port suffix for replit domains
   if (host.includes('.replit.app:') || host.includes('.replit.dev:')) {
     host = host.split(':')[0];
   }
