@@ -948,7 +948,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(cachedData);
       }
 
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
+      // IMPORTANT: svc=xirr does NOT use tojson parameter
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}`;
       
       // If invid is provided and not 0, get specific member's data
       if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
@@ -962,23 +963,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log("XIRR API URL:", apiUrl);
       
       const response = await fetch(apiUrl);
-      const data = await response.json();
+      const text = await response.text();
       
-      console.log("XIRR API response:", JSON.stringify(data).substring(0, 500));
+      console.log("XIRR API response (text):", text.substring(0, 500));
 
       let sinceInceptionCagr = "0%";
       
-      if (data.code === 1) {
-        // Try to get xirr from various possible locations in response
-        if (data.xirr) {
-          sinceInceptionCagr = data.xirr;
-        } else if (data.results && data.results.length > 0) {
-          const lastResult = data.results[data.results.length - 1];
-          if (lastResult.xirr) {
-            sinceInceptionCagr = lastResult.xirr;
-          } else if (lastResult.consxirr) {
-            sinceInceptionCagr = lastResult.consxirr;
-          }
+      // Parse the text response - format is typically just the XIRR value like "12.34%"
+      // or a simple format we need to extract from
+      const trimmedText = text.trim();
+      if (trimmedText && !trimmedText.includes("error") && !trimmedText.includes("Error")) {
+        // Try to extract percentage value
+        const percentMatch = trimmedText.match(/-?[\d.]+%?/);
+        if (percentMatch) {
+          sinceInceptionCagr = percentMatch[0].includes('%') ? percentMatch[0] : percentMatch[0] + '%';
         }
       }
 
