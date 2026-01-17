@@ -733,6 +733,14 @@ export default function DashboardScreen() {
             </View>
             
             <View style={styles.metricsGrid}>
+              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
+                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                  Avg Yrs
+                </ThemedText>
+                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                  {wtAvgDays > 365 ? (wtAvgDays / 365).toFixed(2) : (wtAvgDays / 365).toFixed(2)}
+                </ThemedText>
+              </View>
               <Pressable 
                 style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: theme.backgroundSecondary }]}
                 onPress={() => navigation.navigate('InvestedNetBreakdown')}
@@ -749,10 +757,10 @@ export default function DashboardScreen() {
               </Pressable>
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                  Avg Yrs
+                  Unrealised CAGR (%)
                 </ThemedText>
-                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                  {wtAvgDays > 365 ? (wtAvgDays / 365).toFixed(2) : (wtAvgDays / 365).toFixed(2)}
+                <ThemedText style={[styles.metricValue, { color: isCagrPositive ? theme.success : theme.danger }]}>
+                  {portfolioCagr} p.a.
                 </ThemedText>
               </View>
               <Pressable 
@@ -775,10 +783,10 @@ export default function DashboardScreen() {
               </Pressable>
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                  Unrealised CAGR (%)
+                  Non-SIP Folios Value
                 </ThemedText>
-                <ThemedText style={[styles.metricValue, { color: isCagrPositive ? theme.success : theme.danger }]}>
-                  {portfolioCagr} p.a.
+                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                  {formatCurrency(nonSipFoliosValue)}
                 </ThemedText>
               </View>
               <Pressable 
@@ -795,14 +803,6 @@ export default function DashboardScreen() {
                 </View>
                 <Feather name="chevron-right" size={20} color={theme.primary} />
               </Pressable>
-              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
-                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                  Non-SIP Folios Value
-                </ThemedText>
-                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                  {formatCurrency(nonSipFoliosValue)}
-                </ThemedText>
-              </View>
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                   SWP Folio Value
