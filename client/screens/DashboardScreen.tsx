@@ -424,19 +424,17 @@ export default function DashboardScreen() {
     staleTime: 60000,
   });
 
-  // Separate query for Invested (Net) and Since Inception CAGR using svc=portfolio&rep=f
-  // This API is slower but returns consxirr (Since Inception CAGR)
-  const { data: ledgerData, isLoading: isLedgerLoading } = useQuery<{ 
-    summary?: { investedNet?: number }; 
+  // Fast XIRR query for Since Inception CAGR using svc=xirr
+  const { data: xirrData, isLoading: isXirrLoading } = useQuery<{ 
     sinceInceptionCagr?: string;
   }>({
-    queryKey: ['/api/ledger', user?.usr, selectedMemberId, groupId],
+    queryKey: ['/api/xirr', user?.usr, selectedMemberId, groupId],
     queryFn: async () => {
       if (!user?.usr || !user?.pwd) {
         throw new Error("User credentials not available");
       }
       const baseUrl = getApiUrl();
-      const url = new URL("/api/ledger", baseUrl);
+      const url = new URL("/api/xirr", baseUrl);
       url.searchParams.set("usr", user.usr);
       url.searchParams.set("pwd", user.pwd);
       
@@ -450,7 +448,7 @@ export default function DashboardScreen() {
       
       const response = await fetch(url.toString());
       if (!response.ok) {
-        throw new Error("Failed to fetch ledger");
+        throw new Error("Failed to fetch XIRR");
       }
       return response.json();
     },
@@ -757,11 +755,11 @@ export default function DashboardScreen() {
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                   Since Inception CAGR (%)
                 </ThemedText>
-                {isLedgerLoading ? (
+                {isXirrLoading ? (
                   <ActivityIndicator size="small" color={theme.primary} />
                 ) : (
-                  <ThemedText style={[styles.metricValue, { color: parseFloat(ledgerData?.sinceInceptionCagr || "0") >= 0 ? theme.success : theme.danger }]}>
-                    {ledgerData?.sinceInceptionCagr || "0%"} p.a.
+                  <ThemedText style={[styles.metricValue, { color: parseFloat(xirrData?.sinceInceptionCagr || "0") >= 0 ? theme.success : theme.danger }]}>
+                    {xirrData?.sinceInceptionCagr || "0%"} p.a.
                   </ThemedText>
                 )}
               </View>

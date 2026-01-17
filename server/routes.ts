@@ -927,6 +927,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get XIRR (Since Inception CAGR) - Fast endpoint using svc=xirr
+  app.get("/api/xirr", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      // Check cache first
+      const cacheKey = getCacheKey('xirr', { usr, invid, group_id });
+      const cachedData = getFromCache(cacheKey);
+      if (cachedData) {
+        console.log("XIRR API: Returning cached data");
+        res.set('X-Cache', 'HIT');
+        return res.json(cachedData);
+      }
+
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
+      
+      // If invid is provided and not 0, get specific member's data
+      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      }
+      // If group_id is provided, get consolidated group data
+      else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      }
+      
+      console.log("XIRR API URL:", apiUrl);
+      
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      
+      console.log("XIRR API response:", JSON.stringify(data).substring(0, 500));
+
+      let sinceInceptionCagr = "0%";
+      
+      if (data.code === 1) {
+        // Try to get xirr from various possible locations in response
+        if (data.xirr) {
+          sinceInceptionCagr = data.xirr;
+        } else if (data.results && data.results.length > 0) {
+          const lastResult = data.results[data.results.length - 1];
+          if (lastResult.xirr) {
+            sinceInceptionCagr = lastResult.xirr;
+          } else if (lastResult.consxirr) {
+            sinceInceptionCagr = lastResult.consxirr;
+          }
+        }
+      }
+
+      const responseData = {
+        success: true,
+        sinceInceptionCagr,
+      };
+      
+      // Cache the response
+      setCache(cacheKey, responseData);
+      res.set('X-Cache', 'MISS');
+      res.json(responseData);
+    } catch (error) {
+      console.error("XIRR fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch XIRR",
+        sinceInceptionCagr: "0%",
+      });
+    }
+  });
+
   // Get SOA (Statement of Account) for a specific folio
   app.get("/api/soa", async (req, res) => {
     try {
