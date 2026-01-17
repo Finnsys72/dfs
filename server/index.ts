@@ -34,10 +34,12 @@ function setupCors(app: express.Application) {
       origin?.startsWith("http://localhost:") ||
       origin?.startsWith("http://127.0.0.1:");
     
-    // Allow any replit.app domain for production deployments
-    const isReplitApp = origin?.endsWith(".replit.app");
+    // Allow any replit domain for production/preview deployments
+    const isReplitDomain = origin?.endsWith(".replit.app") || 
+                           origin?.endsWith(".repl.co") ||
+                           origin?.endsWith(".replit.dev");
 
-    if (origin && (origins.has(origin) || isLocalhost || isReplitApp)) {
+    if (origin && (origins.has(origin) || isLocalhost || isReplitDomain)) {
       res.header("Access-Control-Allow-Origin", origin);
       res.header(
         "Access-Control-Allow-Methods",

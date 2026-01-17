@@ -5,10 +5,12 @@ import { QueryClient, QueryFunction } from "@tanstack/react-query";
  * @returns {string} The API base URL
  */
 export function getApiUrl(): string {
-  // For production: use window.location.origin when running on replit.app
+  // For production: use window.location.origin when running on replit domains
   if (typeof window !== 'undefined' && window.location) {
     const currentHost = window.location.hostname;
-    if (currentHost.endsWith('.replit.app')) {
+    if (currentHost.endsWith('.replit.app') || 
+        currentHost.endsWith('.repl.co') ||
+        currentHost.endsWith('.replit.dev')) {
       return window.location.origin + '/';
     }
   }
