@@ -948,21 +948,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(cachedData);
       }
 
-      // IMPORTANT: svc=xirr does NOT use tojson parameter
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}`;
+      // Build XIRR API URL with device info (svc=xirr does NOT use tojson)
+      const params = new URLSearchParams({
+        ...DEVICE_INFO,
+        log: usr as string,
+        pwd: pwd as string,
+        svc: "xirr",
+      });
       
       // If invid is provided and not 0, get specific member's data
       if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
-        apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
+        params.set("invid", invid as string);
       }
       // If group_id is provided, get consolidated group data
       else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
-        apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+        params.set("group_id", group_id as string);
       }
       
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
       console.log("XIRR API URL:", apiUrl);
       
-      const response = await fetch(apiUrl);
+      // Add timeout to prevent hanging
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      
+      const response = await fetch(apiUrl, { signal: controller.signal });
+      clearTimeout(timeoutId);
+      
       const data = await response.json();
       
       console.log("XIRR API response:", JSON.stringify(data).substring(0, 500));
