@@ -948,29 +948,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(cachedData);
       }
 
-      // Build XIRR API URL with device info (svc=xirr does NOT use tojson)
-      const params = new URLSearchParams({
-        ...DEVICE_INFO,
-        log: usr as string,
-        pwd: pwd as string,
-        svc: "xirr",
-      });
+      // Build XIRR API URL - simple format matching Postman (no DEVICE_INFO, no tojson)
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}`;
       
       // If invid is provided and not 0, get specific member's data
       if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
-        params.set("invid", invid as string);
+        apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
       }
       // If group_id is provided, get consolidated group data
       else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
-        params.set("group_id", group_id as string);
+        apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
       }
       
-      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
       console.log("XIRR API URL:", apiUrl);
       
       // Add timeout to prevent hanging
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
       
       const response = await fetch(apiUrl, { signal: controller.signal });
       clearTimeout(timeoutId);
