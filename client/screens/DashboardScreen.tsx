@@ -573,8 +573,8 @@ export default function DashboardScreen() {
   const portfolioXirr = data?.xirr || "0%";
   
   // New summary fields from updated API
-  // investedNet comes from /api/ledger (svc=portfolio&rep=f&retperc=0)
-  const investedNet = ledgerData?.summary?.investedNet || 0;  // pur + divr - red - divp
+  // costValue comes from portfolio data (sum of purcost) - no separate API call needed
+  const costValue = summary?.cost || 0;
   const value = summary?.value || 0;
   const unrealisedGainLoss = summary?.unrealisedGainLoss || 0;
   const sipFoliosValue = summary?.sipFoliosValue || 0;
@@ -713,9 +713,9 @@ export default function DashboardScreen() {
                 <ThemedText style={[styles.heroLabel, { color: theme.textSecondary }]}>
                   Portfolio Value
                 </ThemedText>
-                {investedNet > 0 ? (
-                  <ThemedText style={[styles.heroAbsReturn, { color: ((value - investedNet) / investedNet) >= 0 ? theme.success : theme.danger }]}>
-                    {` (${((value - investedNet) / investedNet) >= 0 ? '+' : ''}${(((value - investedNet) / investedNet) * 100).toFixed(2)}% Abs)`}
+                {costValue > 0 ? (
+                  <ThemedText style={[styles.heroAbsReturn, { color: ((value - costValue) / costValue) >= 0 ? theme.success : theme.danger }]}>
+                    {` (${((value - costValue) / costValue) >= 0 ? '+' : ''}${(((value - costValue) / costValue) * 100).toFixed(2)}% Abs)`}
                   </ThemedText>
                 ) : null}
               </View>
@@ -737,15 +737,11 @@ export default function DashboardScreen() {
               >
                 <View style={styles.metricCardContent}>
                   <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    Invested (Net)
+                    Cost Value
                   </ThemedText>
-                  {isLedgerLoading ? (
-                    <ActivityIndicator size="small" color={theme.primary} />
-                  ) : (
-                    <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                      {formatCurrency(investedNet)}
-                    </ThemedText>
-                  )}
+                  <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                    {formatCurrency(costValue)}
+                  </ThemedText>
                 </View>
                 <Feather name="chevron-right" size={20} color={theme.primary} />
               </Pressable>
