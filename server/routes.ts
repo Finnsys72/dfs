@@ -802,9 +802,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(cachedData);
       }
 
-      // Note: NOT using retperc=0 so we get consxirr (Since Inception CAGR) in response
-      // This may be slower for larger portfolios but returns the full data
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
+      // Use svc=pandl which returns portfolio data including pur, red, divr, divp fields
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
       
       // If invid is provided and not 0, get specific member's data
       if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
