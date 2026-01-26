@@ -1566,6 +1566,302 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   }
 
+  // ============ UNIT AGING REPORT WITH POLLING ============
+  const agingProgressStore = new Map<string, {
+    total: number;
+    completed: number;
+    current: string;
+    completedList: string[];
+    status: 'loading' | 'complete' | 'error';
+    message?: string;
+    data?: any;
+  }>();
+
+  app.post("/api/aging-start", async (req, res) => {
+    const { usr, pwd, invid, group_id } = req.body;
+
+    if (!usr || !pwd) {
+      return res.status(400).json({ success: false, message: "User credentials required" });
+    }
+
+    const sessionId = `aging_${usr}_${Date.now()}`;
+    agingProgressStore.set(sessionId, {
+      total: 0, completed: 0, current: '', completedList: [],
+      status: 'loading', message: 'Fetching folio list...'
+    });
+
+    res.json({ success: true, sessionId });
+
+    // Process in background
+    processAgingWithProgress(sessionId, String(usr), String(pwd), invid ? String(invid) : undefined, group_id ? String(group_id) : undefined);
+  });
+
+  app.get("/api/aging-progress", (req, res) => {
+    const { sessionId } = req.query;
+    const progress = sessionId ? agingProgressStore.get(sessionId as string) : null;
+    if (!progress) {
+      return res.json({ status: 'not_found' });
+    }
+    res.json(progress);
+    
+    if (progress.status === 'complete' || progress.status === 'error') {
+      setTimeout(() => agingProgressStore.delete(sessionId as string), 60000);
+    }
+  });
+
+  async function processAgingWithProgress(sessionId: string, usr: string, pwd: string, invid?: string, group_id?: string) {
+    const updateProgress = (data: Partial<{
+      total: number; completed: number; current: string; completedList: string[];
+      status: 'loading' | 'complete' | 'error'; data?: any; message?: string;
+    }>) => {
+      const current = agingProgressStore.get(sessionId);
+      if (current) {
+        agingProgressStore.set(sessionId, { ...current, ...data });
+      }
+    };
+
+    try {
+      // Get folios from portfolio
+      let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=0`;
+      if (invid && invid !== "0" && invid !== "") {
+        ledgerUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id && group_id !== "" && group_id !== "0") {
+        ledgerUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      }
+
+      const ledgerResponse = await fetch(ledgerUrl);
+      const ledgerData = await ledgerResponse.json();
+
+      if (ledgerData.code !== 1 || !ledgerData.results) {
+        updateProgress({ status: 'error', message: 'Failed to fetch folio list' });
+        return;
+      }
+
+      // Collect folios
+      const folioSet = new Set<string>();
+      ledgerData.results.forEach((result: any) => {
+        if (result.data && Array.isArray(result.data)) {
+          result.data.forEach((folioItem: any) => {
+            if (folioItem.folio) folioSet.add(folioItem.folio);
+          });
+        }
+      });
+
+      const folios = Array.from(folioSet);
+      const totalFolios = folios.length;
+      const completedFolios: string[] = [];
+
+      updateProgress({ total: totalFolios, completed: 0, message: `Processing ${totalFolios} folios...` });
+
+      const parseNum = (val: string | number | undefined): number => {
+        if (val === undefined || val === null) return 0;
+        if (typeof val === 'number') return val;
+        const cleaned = String(val).replace(/,/g, '').replace(/%/g, '').trim();
+        return parseFloat(cleaned) || 0;
+      };
+
+      const parseDate = (dateStr: string): Date => {
+        const months: { [k: string]: number } = { 'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5, 'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11 };
+        const parts = dateStr.split('-');
+        if (parts.length === 3) return new Date(parseInt(parts[2]), months[parts[1]] || 0, parseInt(parts[0]));
+        return new Date(dateStr);
+      };
+
+      const today = new Date();
+      const threeMonthsAgo = new Date(today.getFullYear(), today.getMonth() - 3, today.getDate());
+      const sixMonthsAgo = new Date(today.getFullYear(), today.getMonth() - 6, today.getDate());
+      const oneYearAgo = new Date(today.getFullYear() - 1, today.getMonth(), today.getDate());
+      const threeYearsAgo = new Date(today.getFullYear() - 3, today.getMonth(), today.getDate());
+
+      interface PurchaseLot { date: Date; units: number; nav: number; }
+      interface SchemeAging {
+        schemeName: string;
+        folio: string;
+        assetType: string;
+        subAssetType: string;
+        currentUnits: number;
+        currentValue: number;
+        currentNav: number;
+        units3M: number; value3M: number; profit3M: number;
+        units6M: number; value6M: number; profit6M: number;
+        units1Y: number; value1Y: number; profit1Y: number;
+        units3Y: number; value3Y: number; profit3Y: number;
+        purchaseLots: PurchaseLot[];
+      }
+
+      const schemeAgingMap = new Map<string, SchemeAging>();
+
+      // Fetch SOA for each folio
+      const soaResults: { folio: string; data: any }[] = [];
+      for (let i = 0; i < folios.length; i++) {
+        const folioNum = folios[i];
+        updateProgress({ current: folioNum, message: `Processing folio ${folioNum}...` });
+
+        try {
+          const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&folio=${encodeURIComponent(folioNum)}&tojson=1`;
+          const soaResponse = await fetch(soaUrl);
+          const soaData = await soaResponse.json();
+          soaResults.push({ folio: folioNum, data: soaData });
+        } catch (e) {
+          console.error(`Error fetching SOA for folio ${folioNum}:`, e);
+          soaResults.push({ folio: folioNum, data: null });
+        }
+
+        completedFolios.push(folioNum);
+        const lastFive = completedFolios.slice(-5);
+        updateProgress({ completed: i + 1, completedList: lastFive });
+      }
+
+      // Process SOA results
+      soaResults.forEach(({ folio: folioNum, data: soaData }) => {
+        if (!soaData || soaData.code !== 1 || !soaData.results) return;
+
+        soaData.results.forEach((schemeResult: any) => {
+          if (!schemeResult.data) return;
+
+          const schemeName = schemeResult.scheme || '';
+          const assetType = schemeResult.asset || '';
+          const subAssetType = schemeResult.subasset || '';
+          const schemeKey = `${schemeName}_${folioNum}`;
+
+          if (!schemeAgingMap.has(schemeKey)) {
+            schemeAgingMap.set(schemeKey, {
+              schemeName, folio: folioNum, assetType, subAssetType,
+              currentUnits: 0, currentValue: 0, currentNav: 0,
+              units3M: 0, value3M: 0, profit3M: 0,
+              units6M: 0, value6M: 0, profit6M: 0,
+              units1Y: 0, value1Y: 0, profit1Y: 0,
+              units3Y: 0, value3Y: 0, profit3Y: 0,
+              purchaseLots: []
+            });
+          }
+
+          const schemeData = schemeAgingMap.get(schemeKey)!;
+          let lastNav = 0;
+
+          // Process transactions
+          schemeResult.data.forEach((txn: any) => {
+            const txnType = (txn.type || '').toLowerCase();
+            const units = parseNum(txn.units);
+            const nav = parseNum(txn.nav);
+            const dateStr = txn.date || '';
+            const txnDate = parseDate(dateStr);
+
+            if (nav > 0) lastNav = nav;
+
+            const isPurchase = txnType.includes('purchase') || txnType.includes('sip') || 
+                              txnType.includes('switch in') || txnType.includes('div reinvest') ||
+                              txnType === 'nfo' || txnType.includes('bonus');
+            const isRedemption = txnType.includes('redemption') || txnType.includes('switch out') ||
+                                txnType.includes('sell') || txnType.includes('switchout');
+
+            if (isPurchase && units > 0 && nav > 0) {
+              schemeData.purchaseLots.push({ date: txnDate, units, nav });
+            } else if (isRedemption && units > 0) {
+              // FIFO: remove units from oldest lots first
+              let unitsToRedeem = units;
+              while (unitsToRedeem > 0 && schemeData.purchaseLots.length > 0) {
+                const oldest = schemeData.purchaseLots[0];
+                if (oldest.units <= unitsToRedeem) {
+                  unitsToRedeem -= oldest.units;
+                  schemeData.purchaseLots.shift();
+                } else {
+                  oldest.units -= unitsToRedeem;
+                  unitsToRedeem = 0;
+                }
+              }
+            }
+          });
+
+          schemeData.currentNav = lastNav;
+        });
+      });
+
+      // Calculate aging buckets
+      const schemes: any[] = [];
+      let total3M = 0, total6M = 0, total1Y = 0, total3Y = 0;
+      let totalValue3M = 0, totalValue6M = 0, totalValue1Y = 0, totalValue3Y = 0;
+      let totalUnits = 0, totalValue = 0;
+
+      schemeAgingMap.forEach((scheme) => {
+        const nav = scheme.currentNav || 1;
+        let schemeUnits = 0;
+        let u3M = 0, u6M = 0, u1Y = 0, u3Y = 0;
+        let cost3M = 0, cost6M = 0, cost1Y = 0, cost3Y = 0;
+
+        scheme.purchaseLots.forEach(lot => {
+          schemeUnits += lot.units;
+
+          if (lot.date <= threeMonthsAgo) {
+            u3M += lot.units;
+            cost3M += lot.units * lot.nav;
+          }
+          if (lot.date <= sixMonthsAgo) {
+            u6M += lot.units;
+            cost6M += lot.units * lot.nav;
+          }
+          if (lot.date <= oneYearAgo) {
+            u1Y += lot.units;
+            cost1Y += lot.units * lot.nav;
+          }
+          if (lot.date <= threeYearsAgo) {
+            u3Y += lot.units;
+            cost3Y += lot.units * lot.nav;
+          }
+        });
+
+        if (schemeUnits > 0) {
+          const currentValue = schemeUnits * nav;
+          const v3M = u3M * nav;
+          const v6M = u6M * nav;
+          const v1Y = u1Y * nav;
+          const v3Y = u3Y * nav;
+
+          schemes.push({
+            schemeName: scheme.schemeName,
+            folio: scheme.folio,
+            assetType: scheme.assetType,
+            subAssetType: scheme.subAssetType,
+            currentUnits: schemeUnits,
+            currentValue,
+            currentNav: nav,
+            units3M: u3M, value3M: v3M, profit3M: v3M - cost3M,
+            units6M: u6M, value6M: v6M, profit6M: v6M - cost6M,
+            units1Y: u1Y, value1Y: v1Y, profit1Y: v1Y - cost1Y,
+            units3Y: u3Y, value3Y: v3Y, profit3Y: v3Y - cost3Y,
+          });
+
+          totalUnits += schemeUnits;
+          totalValue += currentValue;
+          total3M += u3M; totalValue3M += v3M;
+          total6M += u6M; totalValue6M += v6M;
+          total1Y += u1Y; totalValue1Y += v1Y;
+          total3Y += u3Y; totalValue3Y += v3Y;
+        }
+      });
+
+      schemes.sort((a, b) => b.currentValue - a.currentValue);
+
+      updateProgress({
+        status: 'complete',
+        data: {
+          success: true,
+          totalSchemes: schemes.length,
+          totalUnits, totalValue,
+          units3M: total3M, value3M: totalValue3M,
+          units6M: total6M, value6M: totalValue6M,
+          units1Y: total1Y, value1Y: totalValue1Y,
+          units3Y: total3Y, value3Y: totalValue3Y,
+          schemes,
+          asOfDate: today.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+        }
+      });
+    } catch (error) {
+      console.error("Aging processing error:", error);
+      updateProgress({ status: 'error', message: 'Failed to load aging data' });
+    }
+  }
+
   // Get Redemptions Report - scans SOA for all folios to find redemption transactions
   app.get("/api/redemptions", async (req, res) => {
     try {

@@ -1,0 +1,111 @@
+How It Works
+1. Data Flow
+User selects client → Fetch all folios → For each folio, fetch SOA → 
+Collect all transactions → Filter by date range → Calculate returns
+2. API Calls
+Step 1: Get all folios for the client
+
+// Endpoint: master.service.asp?svc=invfoliolist
+const folioRes = await fetch(`${baseUrl}/finnsys/app/master.service.asp?svc=invfoliolist&log=${clientLogin}&pwd=${clientPass}&tojson=1`);
+// Response structure:
+{
+  code: 1,
+  results: [
+    { folio: "12345", showfolio: "12345/67", amc_code: "101", amc_name: "HDFC" },
+    ...
+  ]
+}
+Step 2: Get SOA (Statement of Account) for each folio
+
+// Endpoint: master.service.asp?svc=soa
+const soaRes = await fetch(`${baseUrl}/finnsys/app/master.service.asp?svc=soa&log=${clientLogin}&pwd=${clientPass}&folio=${folioItem.folio}&detrep=1&tojson=1`);
+// Response structure:
+{
+  code: 1,
+  results: [
+    {
+      sid: "S001",
+      sname: "HDFC Top 100 Fund - Growth",
+      sdata: [
+        { txndate: "15-Jan-2024", txntype: "P", txnnature: "PURCHASE", units: "100", rate: "50.25", amount: "5025" },
+        { txndate: "20-Mar-2024", txnnature: "REDEMPTION", units: "50", rate: "52.00", amount: "2600" }
+      ],
+      balunits: "50",
+      latestnav: "52.50"
+    }
+  ]
+}
+Step 3: Fetch NAV from MFAPI
+
+// Get scheme code using schemeMapper
+const mfapiCode = await getMFAPICodeForScheme(schemeName);
+// Fetch NAV history
+const res = await fetch(`https://api.mfapi.in/mf/${mfapiCode}`);
+// Response: { data: [{ date: "26-01-2026", nav: "52.50" }, ...] }
+3. Calculation Logic
+// 1. Units at Opening Date = Sum of all transactions BEFORE opening date
+const txnsBeforeOpening = transactions.filter(t => t.txndate < openingDate);
+// PURCHASE adds units, REDEMPTION subtracts units
+// 2. Units at Closing Date = Sum of all transactions UP TO closing date
+const txnsUntilClosing = transactions.filter(t => t.txndate <= closingDate);
+// 3. Opening Balance = Units at Opening × NAV on Opening Date
+openingBalance = unitsAtOpening × navOnOpeningDate;
+// 4. Closing Balance = Units at Closing × NAV on Closing Date
+closingBalance = unitsAtClosing × navOnClosingDate;
+// 5. New Additions = Sum of PURCHASE amounts during period
+// 6. Redemptions = Sum of REDEMPTION amounts during period
+4. XIRR Calculation
+function calculateXIRR(cashflows: { date: Date; amount: number }[]): number {
+  // Cashflows:
+  // - Opening Balance as outflow (negative) on Opening Date
+  // - Each PURCHASE as outflow (negative) on transaction date
+  // - Each REDEMPTION as inflow (positive) on transaction date
+  // - Closing Balance as inflow (positive) on Closing Date
+  
+  // Newton-Raphson method to find rate where NPV = 0
+  // NPV = Σ (cashflow / (1 + rate)^t)
+  // where t = years from first date
+  
+  return rate * 100; // Return as percentage
+}
+5. Chart Data Aggregation
+// Group transactions by month
+const monthlyData = new Map<string, { purchase: number; redemption: number }>();
+for (const txn of txnsDuringPeriod) {
+  const monthKey = `${year}-${month}`;
+  if (txn.txnnature === 'PURCHASE') {
+    monthlyData.get(monthKey).purchase += txn.amount;
+  } else {
+    monthlyData.get(monthKey).redemption += txn.amount;
+  }
+}
+// Chart shows green bars (up) for purchases, red bars (down) for redemptions
+6. PDF Export
+const generatePdf = async () => {
+  const pdf = new jsPDF('p', 'mm', 'a4');
+  
+  // Add header with agent info
+  pdf.text(agentInfo.name, margin, yPos);
+  pdf.text(`ARN: ${agentInfo.arn}`, margin, yPos);
+  
+  // Add title and client info
+  pdf.text('Point to Point Returns', pageWidth / 2, yPos, { align: 'center' });
+  pdf.text(`Client: ${clientName}`, margin, yPos);
+  pdf.text(`Period: ${fromDate} to ${toDate}`, margin, yPos);
+  
+  // Capture chart as image
+  const chartCanvas = await html2canvas(chartRef.current);
+  pdf.addImage(chartCanvas.toDataURL(), 'PNG', margin, yPos, width, height);
+  
+  // Add summary rows
+  addRow('Opening Balance', formatAmount(openingBalance));
+  addRow('+ New Additions', formatAmount(newAdditions), 'green');
+  addRow('- Redemptions', formatAmount(newRedemptions), 'red');
+  addRow('Closing Balance', formatAmount(closingBalance));
+  addRow('XIRR', `${xirr.toFixed(2)}%`);
+  
+  // Add disclaimer
+  pdf.text(disclaimer, margin, pageHeight - 35);
+  
+  pdf.save(`P2P_${clientName}_${fromDate}_to_${toDate}.pdf`);
+};

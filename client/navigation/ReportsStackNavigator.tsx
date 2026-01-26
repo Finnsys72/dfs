@@ -77,7 +77,7 @@ export default function ReportsStackNavigator() {
         name="UnitAgingReport"
         component={UnitAgingReportScreen}
         options={{
-          headerTitle: "Unit Aging Report",
+          headerTitle: "Age-wise Transaction",
           headerBackVisible: true,
         }}
       />
