@@ -258,10 +258,14 @@ export default function AssetwisePerformanceScreen() {
       style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
       contentContainerStyle={{
         paddingTop: headerHeight + Spacing.md,
-        paddingBottom: insets.bottom + Spacing.xl,
+        paddingBottom: insets.bottom + 100,
         paddingHorizontal: Spacing.md,
+        flexGrow: 1,
       }}
-      showsVerticalScrollIndicator={false}
+      showsVerticalScrollIndicator={true}
+      bounces={true}
+      alwaysBounceVertical={true}
+      scrollEnabled={true}
     >
       {/* Hero Card with Overall XIRR */}
       <LinearGradient
