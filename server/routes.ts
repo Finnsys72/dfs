@@ -1972,37 +1972,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const openingDate = parseDate(fromDateStr);
       const closingDate = parseDate(toDateStr);
 
-      // Get folios from portfolio
-      let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=0`;
+      updateProgress({ message: 'Fetching all transactions...' });
+
+      // Use faster gettxns API instead of folio-by-folio SOA
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=gettxns&tojson=1&sort=D`;
+      
       if (invid && invid !== "0" && invid !== "") {
-        ledgerUrl += `&invid=${encodeURIComponent(invid)}`;
+        apiUrl += `&invid=${encodeURIComponent(invid)}`;
       } else if (group_id && group_id !== "" && group_id !== "0") {
-        ledgerUrl += `&group_id=${encodeURIComponent(group_id)}`;
+        apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
       }
 
-      const ledgerResponse = await fetch(ledgerUrl);
-      const ledgerData = await ledgerResponse.json();
+      console.log(`P2P Returns using gettxns API`);
+      
+      const txnResponse = await fetch(apiUrl);
+      const txnData = await txnResponse.json();
 
-      if (ledgerData.code !== 1 || !ledgerData.results) {
-        updateProgress({ status: 'error', message: 'Failed to fetch folio list' });
+      if (txnData.code !== 1 || !txnData.results) {
+        updateProgress({ status: 'error', message: 'Failed to fetch transactions' });
         return;
       }
 
-      // Collect folios
-      const folioSet = new Set<string>();
-      ledgerData.results.forEach((result: any) => {
-        if (result.data && Array.isArray(result.data)) {
-          result.data.forEach((folioItem: any) => {
-            if (folioItem.folio) folioSet.add(folioItem.folio);
-          });
-        }
-      });
-
-      const folios = Array.from(folioSet);
-      const totalFolios = folios.length;
-      const completedFolios: string[] = [];
-
-      updateProgress({ total: totalFolios, completed: 0, message: `Processing ${totalFolios} folios...` });
+      const transactions = txnData.results;
+      updateProgress({ total: 1, completed: 1, message: `Processing ${transactions.length} transactions...` });
 
       // Collect all transactions
       interface Transaction {
@@ -2014,58 +2006,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
         rate: number;
         schemeName: string;
         folio: string;
+        schemeCode?: string;
       }
       
       const allTransactions: Transaction[] = [];
       const schemeNavs = new Map<string, number>();
+      const schemeCodes = new Set<string>();
 
-      for (let i = 0; i < folios.length; i++) {
-        const folio = folios[i];
-        updateProgress({ completed: i, current: folio, completedList: completedFolios.slice(-5) });
+      // Process gettxns results
+      transactions.forEach((txn: any) => {
+        const txnDate = parseDate(txn.txndate || '');
+        const nature = (txn.txnnature || '').toUpperCase();
+        const units = Math.abs(parseNum(txn.units || 0));
+        const amount = Math.abs(parseNum(txn.amount || 0));
+        const rate = parseNum(txn.rate || txn.nav || 0);
+        const schemeName = txn.schemename || txn.scheme_name || txn.sname || 'Unknown';
+        const folio = txn.folio || '';
+        const schemeCode = txn.scheme_code || txn.schemecode || txn.amficode || '';
 
-        try {
-          const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
-          const soaResponse = await fetch(soaUrl);
-          const soaData = await soaResponse.json();
-
-          if (soaData?.code === 1 && soaData.results) {
-            soaData.results.forEach((schemeData: any) => {
-              const schemeName = schemeData.sname || 'Unknown';
-              const latestNav = parseNum(schemeData.latestnav);
-              if (latestNav > 0) {
-                schemeNavs.set(`${schemeName}__${folio}`, latestNav);
-              }
-
-              (schemeData.sdata || []).forEach((txn: any) => {
-                const txnDate = parseDate(txn.txndate || '');
-                const nature = (txn.txnnature || '').toUpperCase();
-                const units = Math.abs(parseNum(txn.units));
-                const amount = Math.abs(parseNum(txn.amount));
-                const rate = parseNum(txn.rate);
-
-                allTransactions.push({
-                  date: txnDate,
-                  dateStr: txn.txndate || '',
-                  nature,
-                  units,
-                  amount,
-                  rate: rate || (units > 0 ? amount / units : 0),
-                  schemeName,
-                  folio
-                });
-              });
-            });
-          }
-        } catch (err) {
-          console.error(`P2P: Error fetching SOA for folio ${folio}:`, err);
+        if (schemeCode) {
+          schemeCodes.add(schemeCode);
         }
 
-        completedFolios.push(folio);
-        // Small delay to prevent overwhelming API
-        await new Promise(resolve => setTimeout(resolve, 50));
+        allTransactions.push({
+          date: txnDate,
+          dateStr: txn.txndate || '',
+          nature,
+          units,
+          amount,
+          rate: rate || (units > 0 ? amount / units : 0),
+          schemeName,
+          folio,
+          schemeCode
+        });
+      });
+
+      // Fetch latest NAVs from MFAPI for unique scheme codes
+      updateProgress({ message: 'Fetching latest NAVs...' });
+      const schemeCodeArray = Array.from(schemeCodes);
+      
+      // Batch fetch NAVs (up to 10 parallel requests)
+      const batchSize = 10;
+      for (let i = 0; i < schemeCodeArray.length; i += batchSize) {
+        const batch = schemeCodeArray.slice(i, i + batchSize);
+        const navPromises = batch.map(async (code) => {
+          try {
+            const navResponse = await fetch(`https://api.mfapi.in/mf/${code}/latest`);
+            const navData = await navResponse.json();
+            if (navData?.data?.[0]?.nav) {
+              return { code, nav: parseFloat(navData.data[0].nav) };
+            }
+          } catch (e) {
+            // Ignore NAV fetch errors
+          }
+          return null;
+        });
+        
+        const results = await Promise.all(navPromises);
+        results.forEach((r) => {
+          if (r) {
+            schemeNavs.set(r.code, r.nav);
+          }
+        });
       }
 
-      updateProgress({ completed: totalFolios, message: 'Calculating returns...' });
+      console.log(`P2P: Processed ${transactions.length} transactions, fetched ${schemeNavs.size} NAVs`);
+      updateProgress({ message: 'Calculating returns...' });
 
       // Sort transactions by date
       allTransactions.sort((a, b) => a.date.getTime() - b.date.getTime());
@@ -2081,15 +2087,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         nature.includes('SWITCHOUT');
 
       // Track units per scheme-folio
-      const schemeUnits = new Map<string, { openingUnits: number; closingUnits: number; openingNav: number; closingNav: number }>();
+      const schemeUnits = new Map<string, { openingUnits: number; closingUnits: number; openingNav: number; closingNav: number; schemeCode?: string }>();
 
       // First pass: calculate opening units (before opening date)
       allTransactions.forEach(txn => {
         const key = `${txn.schemeName}__${txn.folio}`;
         if (!schemeUnits.has(key)) {
-          schemeUnits.set(key, { openingUnits: 0, closingUnits: 0, openingNav: txn.rate, closingNav: txn.rate });
+          schemeUnits.set(key, { openingUnits: 0, closingUnits: 0, openingNav: txn.rate, closingNav: txn.rate, schemeCode: txn.schemeCode });
         }
         const scheme = schemeUnits.get(key)!;
+        if (txn.schemeCode && !scheme.schemeCode) {
+          scheme.schemeCode = txn.schemeCode;
+        }
 
         if (txn.date < openingDate) {
           if (isPurchase(txn.nature)) {
@@ -2113,11 +2122,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
-      // Use latest NAV for closing balance calculation
-      schemeUnits.forEach((scheme, key) => {
-        const latestNav = schemeNavs.get(key);
-        if (latestNav && latestNav > 0) {
-          scheme.closingNav = latestNav;
+      // Use latest NAV from MFAPI for closing balance calculation
+      schemeUnits.forEach((scheme) => {
+        if (scheme.schemeCode) {
+          const latestNav = schemeNavs.get(scheme.schemeCode);
+          if (latestNav && latestNav > 0) {
+            scheme.closingNav = latestNav;
+          }
         }
       });
 
@@ -2249,7 +2260,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           chartData,
           fromDate: formatDateForDisplay(openingDate),
           toDate: formatDateForDisplay(closingDate),
-          totalFolios,
+          totalSchemes: schemeUnits.size,
           totalTransactions: allTransactions.length
         }
       });
