@@ -122,7 +122,10 @@ export default function WhatIRedeemedScreen() {
     });
   };
 
-  // Spinning loader component
+  // Spinning loader component - same as Aging Report
+  const GOLDEN_COLOR = "#E5A525";
+  const SUCCESS_COLOR = "#00C896";
+
   const renderProgressLoader = () => {
     const spin = spinAnim.interpolate({
       inputRange: [0, 1],
@@ -135,60 +138,38 @@ export default function WhatIRedeemedScreen() {
     });
 
     return (
-      <View style={styles.progressContainer}>
-        {/* Spinning loader */}
-        <View style={styles.spinnerWrapper}>
-          <Animated.View style={[styles.spinnerOuter, { transform: [{ rotate: spin }] }]}>
-            <View style={styles.spinnerArc} />
-          </Animated.View>
-        </View>
-        
-        <Text style={styles.loadingText}>{statusMessage}</Text>
-
-        {folioProgress.total > 0 && (
-          <>
-            {/* Progress bar */}
-            <View style={styles.progressBarSection}>
-              <View style={styles.progressLabelRow}>
-                <Text style={styles.progressLabel}>Processing folios</Text>
-                <Text style={styles.progressCount}>
-                  {folioProgress.completed} / {folioProgress.total}
-                </Text>
-              </View>
-              <View style={styles.progressBarBg}>
-                <Animated.View 
-                  style={[
-                    styles.progressBarFill, 
-                    { width: progressWidth }
-                  ]} 
-                />
-              </View>
+      <View style={[styles.loaderContainer, { paddingTop: headerHeight + Spacing.xl }]}>
+        <Animated.View style={[styles.spinnerContainer, { transform: [{ rotate: spin }] }]}>
+          <View style={[styles.spinnerCircle, { borderColor: GOLDEN_COLOR, borderTopColor: "transparent" }]} />
+        </Animated.View>
+        <Text style={[styles.loadingText, { color: GOLDEN_COLOR }]}>
+          {statusMessage}
+        </Text>
+        {folioProgress.total > 0 ? (
+          <View style={styles.progressSection}>
+            <View style={styles.progressHeader}>
+              <Text style={styles.progressLabel}>Processing folios</Text>
+              <Text style={[styles.progressCount, { color: "#0A4D68" }]}>
+                {folioProgress.completed} / {folioProgress.total}
+              </Text>
             </View>
-
-            {/* Current folio */}
-            {folioProgress.current ? (
-              <View style={styles.currentFolioBox}>
-                <Text style={styles.currentFolioLabel}>Current Folio:</Text>
-                <Text style={styles.currentFolioNumber}>{folioProgress.current}</Text>
-              </View>
-            ) : null}
-
-            {/* Completed list */}
+            <View style={styles.progressBarContainer}>
+              <Animated.View style={[styles.progressBar, { width: progressWidth, backgroundColor: SUCCESS_COLOR }]} />
+            </View>
             {folioProgress.completedList.length > 0 ? (
-              <View style={styles.completedBox}>
-                <Text style={styles.completedLabel}>
-                  Completed ({folioProgress.completed}):
-                </Text>
-                {folioProgress.completedList.map((folio, idx) => (
-                  <View key={idx} style={styles.completedItem}>
-                    <Feather name="check" size={14} color={Colors.light.success} />
-                    <Text style={styles.completedFolioText}>{folio}</Text>
-                  </View>
-                ))}
+              <View style={styles.completedListSection}>
+                <Text style={styles.completedListTitle}>Recently Loaded (last 5):</Text>
+                <View style={styles.folioChipsContainer}>
+                  {folioProgress.completedList.map((folio, idx) => (
+                    <View key={idx} style={styles.folioChip}>
+                      <Text style={styles.folioChipText}>{folio}</Text>
+                    </View>
+                  ))}
+                </View>
               </View>
             ) : null}
-          </>
-        )}
+          </View>
+        ) : null}
       </View>
     );
   };
@@ -797,108 +778,85 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     marginTop: 2,
   },
-  progressContainer: {
-    alignItems: "center",
+  loaderContainer: {
+    flex: 1,
     justifyContent: "center",
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing["2xl"],
-  },
-  spinnerWrapper: {
-    width: 80,
-    height: 80,
     alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255, 200, 50, 0.1)",
-    borderRadius: 40,
-    marginBottom: Spacing.lg,
+    padding: Spacing.xl,
+    backgroundColor: "#F8FAFB",
   },
-  spinnerOuter: {
+  spinnerContainer: {
     width: 60,
     height: 60,
-    borderRadius: 30,
-    borderWidth: 4,
-    borderColor: "rgba(255, 200, 50, 0.2)",
-    borderTopColor: "#FFC832",
-    borderRightColor: "#FFC832",
+    justifyContent: "center",
+    alignItems: "center",
   },
-  spinnerArc: {
-    display: "none",
+  spinnerCircle: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    borderWidth: 4,
+    borderColor: "#0A4D68",
+    borderTopColor: "transparent",
   },
   loadingText: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: "#FFC832",
-    marginBottom: Spacing.xl,
+    marginTop: Spacing.lg,
+    fontSize: 16,
+    fontWeight: "500",
   },
-  progressBarSection: {
+  progressSection: {
     width: "100%",
-    marginBottom: Spacing.lg,
+    marginTop: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
   },
-  progressLabelRow: {
+  progressHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: Spacing.xs,
+    marginBottom: Spacing.sm,
   },
   progressLabel: {
-    fontSize: 13,
     color: "#666",
+    fontSize: 14,
   },
   progressCount: {
-    fontSize: 13,
+    color: "#0A4D68",
     fontWeight: "600",
-    color: "#333",
   },
-  progressBarBg: {
+  progressBarContainer: {
     height: 8,
-    backgroundColor: "#E5E5E5",
+    backgroundColor: "#e0e0e0",
     borderRadius: 4,
     overflow: "hidden",
   },
-  progressBarFill: {
+  progressBar: {
     height: "100%",
-    backgroundColor: "#FFC832",
+    backgroundColor: "#00C896",
     borderRadius: 4,
   },
-  currentFolioBox: {
-    width: "100%",
-    backgroundColor: "#fff",
-    borderWidth: 1,
-    borderColor: "#E5E5E5",
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
+  completedListSection: {
+    marginTop: Spacing.lg,
   },
-  currentFolioLabel: {
-    fontSize: 12,
-    color: "#666",
-    marginBottom: 4,
-  },
-  currentFolioNumber: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#00C896",
-  },
-  completedBox: {
-    width: "100%",
-    backgroundColor: "#fff",
-    borderWidth: 1,
-    borderColor: "#E5E5E5",
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
-  },
-  completedLabel: {
-    fontSize: 12,
+  completedListTitle: {
+    fontSize: 13,
     color: "#666",
     marginBottom: Spacing.sm,
   },
-  completedItem: {
+  folioChipsContainer: {
     flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 4,
+    flexWrap: "wrap",
+    gap: Spacing.xs,
   },
-  completedFolioText: {
-    fontSize: 14,
-    color: "#00C896",
-    marginLeft: 6,
+  folioChip: {
+    backgroundColor: "#F5F5F5",
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    borderColor: "#E0E0E0",
+  },
+  folioChipText: {
+    fontSize: 12,
+    color: "#333",
+    fontWeight: "500",
   },
 });
