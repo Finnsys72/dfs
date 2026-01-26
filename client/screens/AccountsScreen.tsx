@@ -467,7 +467,12 @@ export default function AccountsScreen() {
 
       <MenuSection title="Security">
         <MenuItem icon="lock" title="Change PIN" subtitle="Update your security PIN" />
-        <MenuItem icon="key" title="Change Password" subtitle="Update your login password" />
+        <MenuItem 
+          icon="key" 
+          title="Change Password" 
+          subtitle="Update your login password" 
+          onPress={() => navigation.navigate("ChangePassword")}
+        />
         <MenuItem icon="shield" title="Biometric Login" subtitle="Face ID / Fingerprint" />
       </MenuSection>
 

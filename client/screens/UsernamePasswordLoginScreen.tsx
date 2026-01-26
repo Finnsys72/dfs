@@ -163,7 +163,10 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
             </View>
           </View>
 
-          <Pressable style={styles.forgotPassword}>
+          <Pressable 
+            style={styles.forgotPassword}
+            onPress={() => navigation.navigate("ForgotPassword")}
+          >
             <ThemedText style={[styles.forgotPasswordText, { color: "#0A4D68" }]}>
               Forgot Password?
             </ThemedText>

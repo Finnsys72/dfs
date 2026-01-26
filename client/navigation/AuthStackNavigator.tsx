@@ -8,6 +8,7 @@ import ExistingUserLoginScreen from "@/screens/ExistingUserLoginScreen";
 import MobileOTPLoginScreen from "@/screens/MobileOTPLoginScreen";
 import UsernamePasswordLoginScreen from "@/screens/UsernamePasswordLoginScreen";
 import InvestorSelectionScreen from "@/screens/InvestorSelectionScreen";
+import ForgotPasswordScreen from "@/screens/ForgotPasswordScreen";
 
 export type InvestorUser = {
   invid: number;
@@ -22,6 +23,7 @@ export type AuthStackParamList = {
   ExistingUserLogin: undefined;
   MobileOTPLogin: undefined;
   UsernamePasswordLogin: undefined;
+  ForgotPassword: undefined;
   InvestorSelection: { phoneNumber: string; otp: string; users: InvestorUser[] };
 };
 
@@ -60,6 +62,11 @@ export default function AuthStackNavigator() {
       <Stack.Screen
         name="UsernamePasswordLogin"
         component={UsernamePasswordLoginScreen}
+        options={{ animation: "slide_from_right" }}
+      />
+      <Stack.Screen
+        name="ForgotPassword"
+        component={ForgotPasswordScreen}
         options={{ animation: "slide_from_right" }}
       />
       <Stack.Screen

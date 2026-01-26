@@ -5,10 +5,12 @@ import { Feather } from "@expo/vector-icons";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import AccountsScreen from "@/screens/AccountsScreen";
 import FamilyMembersScreen from "@/screens/FamilyMembersScreen";
+import ChangePasswordScreen from "@/screens/ChangePasswordScreen";
 
 export type AccountsStackParamList = {
   Accounts: undefined;
   FamilyMembers: undefined;
+  ChangePassword: undefined;
 };
 
 const Stack = createNativeStackNavigator<AccountsStackParamList>();
@@ -38,6 +40,18 @@ export default function AccountsStackNavigator() {
             <View style={styles.headerTitleRow}>
               <Feather name="users" size={20} color="#0A4D68" />
               <Text style={styles.headerTitleText}>Family Members</Text>
+            </View>
+          ),
+        }}
+      />
+      <Stack.Screen
+        name="ChangePassword"
+        component={ChangePasswordScreen}
+        options={{
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="key" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Change Password</Text>
             </View>
           ),
         }}
