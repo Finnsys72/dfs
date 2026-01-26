@@ -230,14 +230,6 @@ export default function WhatIRedeemedScreen() {
             </div>
           </div>
 
-          <div class="remarks">
-            <div class="remarks-title">Opportunity Analysis Remarks:</div>
-            <strong>Current NAV:</strong> NAV as on T-1 (yesterday) | 
-            <strong>Current Value (if held):</strong> Current NAV x Redeemed Units | 
-            <strong>Opportunity Loss/Gain:</strong> Current Value - Redeemed Value | 
-            <strong>Return:</strong> Abs if &lt; 1 Year, CAGR if &gt;= 1 Year
-          </div>
-          
           <table>
             <tr>
               <th>Scheme Name</th>
@@ -363,17 +355,6 @@ export default function WhatIRedeemedScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xl }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Remarks Section */}
-        <View style={[styles.remarksCard, { backgroundColor: '#e3f2fd', borderColor: '#2196F3' }]}>
-          <Text style={styles.remarksTitle}>Opportunity Analysis Remarks:</Text>
-          <Text style={styles.remarksText}>
-            <Text style={styles.remarksBold}>Current NAV:</Text> NAV as on T-1 (yesterday){'\n'}
-            <Text style={styles.remarksBold}>Current Value (if held):</Text> Current NAV x Redeemed Units{'\n'}
-            <Text style={styles.remarksBold}>Opportunity Loss/Gain:</Text> Current Value - Redeemed Value{'\n'}
-            <Text style={styles.remarksBold}>Return:</Text> Abs if {'<'} 1 Year, CAGR if {'>='} 1 Year
-          </Text>
-        </View>
-
         {/* Scheme List */}
         <View style={styles.sectionContainer}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Redeemed Holdings</Text>
@@ -594,27 +575,6 @@ const styles = StyleSheet.create({
   },
   scrollView: {
     flex: 1,
-  },
-  remarksCard: {
-    marginHorizontal: Spacing.md,
-    marginTop: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: BorderRadius.md,
-    borderLeftWidth: 4,
-  },
-  remarksTitle: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#1976D2",
-    marginBottom: Spacing.xs,
-  },
-  remarksText: {
-    fontSize: 11,
-    color: "#333",
-    lineHeight: 18,
-  },
-  remarksBold: {
-    fontWeight: "600",
   },
   sectionContainer: {
     paddingHorizontal: Spacing.md,
