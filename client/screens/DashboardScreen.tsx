@@ -13,6 +13,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFamily } from "@/contexts/FamilyContext";
+import { useWealthChart } from "@/contexts/WealthChartContext";
 import { getApiUrl } from "@/lib/query-client";
 
 type Holding = {
@@ -180,10 +181,15 @@ type WealthChartProps = {
   isLoading: boolean;
   startDate: Date;
   endDate: Date;
+  folioProgress?: {
+    total: number;
+    completed: number;
+    current: string;
+    completedList: string[];
+  };
 };
 
-function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate }: WealthChartProps) {
-  // Account for container padding (Spacing.lg * 2) + card padding (Spacing.lg * 2) + border (4)
+function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate, folioProgress }: WealthChartProps) {
   const width = Dimensions.get('window').width - Spacing.lg * 4 - 8;
   const height = 140;
   const padding = { left: 36, right: 16, top: 10, bottom: 24 };
@@ -191,12 +197,47 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate 
   const chartHeight = height - padding.top - padding.bottom;
 
   if (isLoading) {
+    const progressPercent = folioProgress && folioProgress.total > 0 
+      ? Math.round((folioProgress.completed / folioProgress.total) * 100) 
+      : 0;
+    const progressWidth = folioProgress && folioProgress.total > 0
+      ? (folioProgress.completed / folioProgress.total) * (width - 40)
+      : 0;
+    
     return (
       <View style={{ width, height, justifyContent: 'center', alignItems: 'center' }}>
         <ActivityIndicator size="small" color={theme.primary} />
-        <Text style={{ color: theme.textSecondary, fontSize: 12, marginTop: 8 }}>
-          Loading chart data...
-        </Text>
+        {folioProgress && folioProgress.total > 0 ? (
+          <View style={{ alignItems: 'center', marginTop: 8 }}>
+            <View style={{ 
+              width: width - 40, 
+              height: 6, 
+              backgroundColor: theme.border, 
+              borderRadius: 3,
+              overflow: 'hidden',
+              marginBottom: 6,
+            }}>
+              <View style={{ 
+                width: progressWidth, 
+                height: 6, 
+                backgroundColor: theme.primary,
+                borderRadius: 3,
+              }} />
+            </View>
+            <Text style={{ color: theme.textSecondary, fontSize: 11, marginBottom: 2 }}>
+              Processing folios: {folioProgress.completed}/{folioProgress.total} ({progressPercent}%)
+            </Text>
+            {folioProgress.current ? (
+              <Text style={{ color: theme.textSecondary, fontSize: 10 }}>
+                Current: {folioProgress.current}
+              </Text>
+            ) : null}
+          </View>
+        ) : (
+          <Text style={{ color: theme.textSecondary, fontSize: 12, marginTop: 8 }}>
+            Loading chart data...
+          </Text>
+        )}
       </View>
     );
   }
@@ -468,51 +509,12 @@ export default function DashboardScreen() {
   
   const currentChartPeriodLabel = CHART_PERIOD_OPTIONS.find(o => o.value === chartPeriod)?.label || 'YTD';
 
-  // Wealth chart data query
-  type WealthChartResponse = {
-    success: boolean;
-    chartData: Array<{
-      date: string;
-      dateTimestamp: number;
-      cumulativeInvested: number;
-      amountAdded: number;
-      amountWithdrawn: number;
-      netChange: number;
-    }>;
-    summary?: {
-      investedNet?: number; // Accurate value from portfolio API
-      totalInvested?: number;
-    };
-  };
-
-  const { data: wealthChartData, isLoading: isWealthChartLoading } = useQuery<WealthChartResponse>({
-    queryKey: ['/api/wealth-chart', user?.usr, selectedMemberId, groupId],
-    queryFn: async () => {
-      if (!user?.usr || !user?.pwd) {
-        throw new Error("User credentials not available");
-      }
-      const baseUrl = getApiUrl();
-      const url = new URL("/api/wealth-chart", baseUrl);
-      url.searchParams.set("usr", user.usr);
-      url.searchParams.set("pwd", user.pwd);
-      
-      if (selectedMemberId === 0 || selectedMemberId === "0") {
-        if (groupId) {
-          url.searchParams.set("group_id", String(groupId));
-        }
-      } else if (selectedMemberId !== null && selectedMemberId !== undefined) {
-        url.searchParams.set("invid", String(selectedMemberId));
-      }
-      
-      const response = await fetch(url.toString());
-      if (!response.ok) {
-        throw new Error("Failed to fetch wealth chart");
-      }
-      return response.json();
-    },
-    enabled: !!user?.usr && !!user?.pwd,
-    staleTime: 300000, // Cache for 5 minutes
-  });
+  // Wealth chart data from context (background loading with progress)
+  const { 
+    data: wealthChartData, 
+    isLoading: isWealthChartLoading, 
+    folioProgress: chartFolioProgress 
+  } = useWealthChart();
 
   const getChartDates = useMemo(() => {
     const endDate = new Date();
@@ -935,6 +937,7 @@ export default function DashboardScreen() {
               isLoading={isWealthChartLoading}
               startDate={getChartDates.startDate}
               endDate={getChartDates.endDate}
+              folioProgress={chartFolioProgress}
             />
             <View style={styles.chartStatsRow}>
               <View style={styles.chartStatItem}>
