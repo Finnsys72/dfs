@@ -50,6 +50,8 @@ interface RedemptionsResponse {
   totalProfitLoss: number;
   overallAbsoluteReturn: number;
   totalOpportunityLoss: number;
+  totalCurrentValueIfHeld: number;
+  weightedAvgDays: number;
   schemeCount: number;
   redemptions: RedeemedScheme[];
 }
@@ -300,6 +302,34 @@ export default function WhatIRedeemedScreen() {
   const isOpportunityGain = (data?.totalOpportunityLoss || 0) >= 0;
   const isProfitPositive = (data?.totalProfitLoss || 0) >= 0;
 
+  // Group redemptions by asset type
+  const groupedRedemptions = React.useMemo(() => {
+    if (!data?.redemptions) return [];
+    
+    const groups: { [key: string]: { schemes: typeof data.redemptions; totalValue: number; totalPL: number } } = {};
+    
+    data.redemptions.forEach((scheme) => {
+      const assetType = scheme.assetType || 'Other';
+      if (!groups[assetType]) {
+        groups[assetType] = { schemes: [], totalValue: 0, totalPL: 0 };
+      }
+      groups[assetType].schemes.push(scheme);
+      groups[assetType].totalValue += scheme.redeemedValue;
+      groups[assetType].totalPL += scheme.profitLoss;
+    });
+    
+    // Sort by total value descending
+    return Object.entries(groups)
+      .sort((a, b) => b[1].totalValue - a[1].totalValue)
+      .map(([assetType, data]) => ({
+        assetType,
+        schemes: data.schemes,
+        totalValue: data.totalValue,
+        totalPL: data.totalPL,
+        schemeCount: data.schemes.length,
+      }));
+  }, [data?.redemptions]);
+
   return (
     <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
       {/* Sticky Hero Card */}
@@ -355,52 +385,69 @@ export default function WhatIRedeemedScreen() {
         <View style={styles.sectionContainer}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Redeemed Holdings</Text>
           
-          {(data?.redemptions?.length || 0) === 0 ? (
-            <View style={[styles.emptyCard, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
+          {groupedRedemptions.length === 0 ? (
+            <View style={[styles.emptyCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
               <Feather name="inbox" size={40} color={theme.textSecondary} />
               <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No redeemed holdings found</Text>
             </View>
           ) : (
-            data?.redemptions.map((scheme, index) => {
-              const key = `${scheme.schemeName}__${scheme.folio}`;
-              const isExpanded = expandedSchemes.has(key);
-              const isPL = scheme.profitLoss >= 0;
-              const isOppGain = scheme.opportunityLoss >= 0;
-              
-              return (
-                <View
-                  key={key + index}
-                  style={[
-                    styles.schemeCard,
-                    { backgroundColor: theme.cardBg, borderColor: theme.border },
-                  ]}
-                >
-                  <Pressable
-                    onPress={() => toggleExpand(key)}
-                    style={styles.schemeHeader}
-                  >
-                    <View style={styles.schemeInfo}>
-                      <Text style={[styles.schemeName, { color: theme.text }]} numberOfLines={2}>
-                        {scheme.schemeName}
-                      </Text>
-                      <Text style={[styles.folioText, { color: theme.textSecondary }]}>
-                        Folio: {scheme.folio} | {scheme.units.toFixed(3)} units
-                      </Text>
-                    </View>
-                    <View style={styles.schemeAmountContainer}>
-                      <Text style={[styles.schemeAmount, { color: '#E67E22' }]}>
-                        {formatCurrency(scheme.redeemedValue)}
-                      </Text>
-                      <Text style={[styles.xirrText, { color: isPL ? '#00C896' : '#E53935' }]}>
-                        XIRR When Redeemed: {isPL ? '+' : ''}{scheme.xirr.toFixed(2)}%
-                      </Text>
-                      <Feather
-                        name={isExpanded ? "chevron-up" : "chevron-down"}
-                        size={20}
-                        color={theme.textSecondary}
-                      />
-                    </View>
-                  </Pressable>
+            groupedRedemptions.map((group) => (
+              <View key={group.assetType} style={styles.assetGroupContainer}>
+                {/* Asset Type Header */}
+                <View style={[styles.assetTypeHeader, { backgroundColor: '#0A4D68' }]}>
+                  <View style={styles.assetTypeInfo}>
+                    <Text style={styles.assetTypeName}>{group.assetType}</Text>
+                    <Text style={styles.assetTypeCount}>{group.schemeCount} Schemes</Text>
+                  </View>
+                  <View style={styles.assetTypeTotals}>
+                    <Text style={styles.assetTypeTotalValue}>{formatCurrency(group.totalValue)}</Text>
+                    <Text style={[styles.assetTypePL, { color: group.totalPL >= 0 ? '#A7F3D0' : '#FCA5A5' }]}>
+                      P/L: {group.totalPL >= 0 ? '+' : ''}{formatCurrency(group.totalPL)}
+                    </Text>
+                  </View>
+                </View>
+                
+                {/* Schemes in this asset type */}
+                {group.schemes.map((scheme, index) => {
+                  const key = `${scheme.schemeName}__${scheme.folio}`;
+                  const isExpanded = expandedSchemes.has(key);
+                  const isPL = scheme.profitLoss >= 0;
+                  const isOppGain = scheme.opportunityLoss >= 0;
+                  
+                  return (
+                    <View
+                      key={key + index}
+                      style={[
+                        styles.schemeCard,
+                        { backgroundColor: theme.cardBackground, borderColor: theme.border },
+                      ]}
+                    >
+                      <Pressable
+                        onPress={() => toggleExpand(key)}
+                        style={styles.schemeHeader}
+                      >
+                        <View style={styles.schemeInfo}>
+                          <Text style={[styles.schemeName, { color: theme.text }]} numberOfLines={2}>
+                            {scheme.schemeName}
+                          </Text>
+                          <Text style={[styles.folioText, { color: theme.textSecondary }]}>
+                            Folio: {scheme.folio} | {scheme.units.toFixed(3)} units
+                          </Text>
+                        </View>
+                        <View style={styles.schemeAmountContainer}>
+                          <Text style={[styles.schemeAmount, { color: '#E67E22' }]}>
+                            {formatCurrency(scheme.redeemedValue)}
+                          </Text>
+                          <Text style={[styles.xirrText, { color: isPL ? '#00C896' : '#E53935' }]}>
+                            XIRR When Redeemed: {isPL ? '+' : ''}{scheme.xirr.toFixed(2)}%
+                          </Text>
+                          <Feather
+                            name={isExpanded ? "chevron-up" : "chevron-down"}
+                            size={20}
+                            color={theme.textSecondary}
+                          />
+                        </View>
+                      </Pressable>
                   
                   {isExpanded ? (
                     <View style={[styles.detailsContainer, { borderTopColor: theme.border }]}>
@@ -457,10 +504,12 @@ export default function WhatIRedeemedScreen() {
                         </View>
                       </View>
                     </View>
-                  ) : null}
-                </View>
-              );
-            })
+                    ) : null}
+                  </View>
+                  );
+                })}
+              </View>
+            ))
           )}
         </View>
       </ScrollView>
@@ -659,5 +708,42 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     marginBottom: Spacing.xs,
     textAlign: "center",
+  },
+  assetGroupContainer: {
+    marginBottom: Spacing.md,
+  },
+  assetTypeHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    marginBottom: Spacing.xs,
+  },
+  assetTypeInfo: {
+    flex: 1,
+  },
+  assetTypeName: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#fff",
+  },
+  assetTypeCount: {
+    fontSize: 11,
+    color: "rgba(255,255,255,0.8)",
+    marginTop: 2,
+  },
+  assetTypeTotals: {
+    alignItems: "flex-end",
+  },
+  assetTypeTotalValue: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#fff",
+  },
+  assetTypePL: {
+    fontSize: 11,
+    fontWeight: "500",
+    marginTop: 2,
   },
 });
