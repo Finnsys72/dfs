@@ -14,6 +14,7 @@ interface CacheEntry {
 const apiCache = new Map<string, CacheEntry>();
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const CACHE_TTL_SECONDS = 300;
+const APP_PREFIX = "durga-mobile";
 
 function getCacheKey(prefix: string, params: Record<string, any>): string {
   const sortedParams = Object.keys(params)
@@ -21,7 +22,7 @@ function getCacheKey(prefix: string, params: Record<string, any>): string {
     .sort()
     .map(k => `${k}=${params[k]}`)
     .join('&');
-  return `${prefix}:${sortedParams}`;
+  return `${APP_PREFIX}:${prefix}:${sortedParams}`;
 }
 
 async function getFromCache(key: string): Promise<any | null> {

@@ -59,13 +59,13 @@ export async function deleteFromRedis(key: string): Promise<boolean> {
   }
 }
 
-export async function invalidateUserRedisCache(usr: string): Promise<void> {
+export async function invalidateUserRedisCache(usr: string, appPrefix: string = "durga-mobile"): Promise<void> {
   const client = getRedisClient();
   if (!client) return;
 
   try {
-    const keys = await client.keys(`*usr=${usr}*`);
-    const logKeys = await client.keys(`*log=${usr}*`);
+    const keys = await client.keys(`${appPrefix}:*usr=${usr}*`);
+    const logKeys = await client.keys(`${appPrefix}:*log=${usr}*`);
     const allKeys = [...keys, ...logKeys];
     
     if (allKeys.length > 0) {
