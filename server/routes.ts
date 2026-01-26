@@ -1,6 +1,9 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 import { getFromRedis, setInRedis, invalidateUserRedisCache } from "./redis";
+import { db } from "./db";
+import { schemeMaster } from "@shared/schema";
+import { sql } from "drizzle-orm";
 
 const NSE_API_BASE = "http://api.finnsysonline.com:81";
 const PORTFOLIO_API_BASE = "https://portfolio.honeymoneydhani.com/finnsys/app";
@@ -1974,7 +1977,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const allTransactions: Transaction[] = [];
       const schemeNavs = new Map<string, number>();
-      const schemeCodes = new Set<string>();
+      const schemeNames = new Set<string>();
 
       // Process gettxns results
       transactions.forEach((txn: any) => {
@@ -1985,10 +1988,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const rate = parseNum(txn.rate || txn.nav || 0);
         const schemeName = txn.schemename || txn.scheme_name || txn.sname || 'Unknown';
         const folio = txn.folio || '';
-        const schemeCode = txn.scheme_code || txn.schemecode || txn.amficode || '';
 
-        if (schemeCode) {
-          schemeCodes.add(schemeCode);
+        if (schemeName && schemeName !== 'Unknown') {
+          schemeNames.add(schemeName);
         }
 
         allTransactions.push({
@@ -2000,9 +2002,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
           rate: rate || (units > 0 ? amount / units : 0),
           schemeName,
           folio,
-          schemeCode
+          schemeCode: '' // Will be populated from DB lookup
         });
       });
+
+      // Look up MFAPI mapping codes from our scheme_master database
+      const schemeNameToMFAPICode = new Map<string, string>();
+      
+      if (schemeNames.size > 0) {
+        updateProgress({ message: 'Looking up scheme codes...' });
+        
+        try {
+          // Query scheme_master for mapping_codes
+          const schemeNamesArray = Array.from(schemeNames);
+          const schemeMasterResults = await db.select({
+            schemeName: schemeMaster.schemeName,
+            mappingCode: schemeMaster.mappingCode
+          }).from(schemeMaster)
+            .where(sql`${schemeMaster.schemeName} = ANY(${schemeNamesArray})`);
+          
+          schemeMasterResults.forEach(row => {
+            if (row.schemeName && row.mappingCode) {
+              schemeNameToMFAPICode.set(row.schemeName, row.mappingCode);
+            }
+          });
+          
+          console.log(`P2P: Found ${schemeNameToMFAPICode.size}/${schemeNames.size} scheme mapping codes in DB`);
+        } catch (e) {
+          console.error('P2P: Failed to lookup scheme mapping codes:', e);
+        }
+      }
+
+      // Update transactions with MFAPI codes
+      allTransactions.forEach(txn => {
+        const mfapiCode = schemeNameToMFAPICode.get(txn.schemeName);
+        if (mfapiCode) {
+          txn.schemeCode = mfapiCode;
+        }
+      });
+
+      // Collect unique MFAPI codes for NAV fetching
+      const uniqueMFAPICodes: string[] = Array.from(new Set(
+        allTransactions.map(t => t.schemeCode).filter((c): c is string => !!c && c.length > 0)
+      ));
 
       // Fetch NAVs from MFAPI for accurate opening and closing balance calculations
       const today = new Date();
@@ -2036,20 +2078,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return closestNav || (sorted.length > 0 ? parseFloat(sorted[0].nav) || 0 : 0);
       };
 
-      // Collect unique scheme codes
-      const uniqueSchemeCodes = Array.from(schemeCodes);
+      // Format date for MFAPI: YYYY-MM-DD
+      const formatDateForMFAPI = (date: Date): string => {
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      };
       
-      if (uniqueSchemeCodes.length > 0) {
-        updateProgress({ message: `Fetching NAV data for ${uniqueSchemeCodes.length} schemes...` });
+      // Get date range for MFAPI - a few days before opening to a few days after closing for buffer
+      const startDate = new Date(openingDate);
+      startDate.setDate(startDate.getDate() - 7); // 7 days buffer before
+      const endDate = closingIsToday ? new Date() : new Date(closingDate);
+      endDate.setDate(endDate.getDate() + 3); // 3 days buffer after
+      
+      const mfapiStartDate = formatDateForMFAPI(startDate);
+      const mfapiEndDate = formatDateForMFAPI(endDate);
+      
+      if (uniqueMFAPICodes.length > 0) {
+        updateProgress({ message: `Fetching NAV data for ${uniqueMFAPICodes.length} schemes...` });
         
-        // Fetch NAV history from MFAPI for each scheme (in parallel batches)
+        // Fetch NAV for date range from MFAPI for each scheme (in parallel batches)
         const batchSize = 10;
-        for (let i = 0; i < uniqueSchemeCodes.length; i += batchSize) {
-          const batch = uniqueSchemeCodes.slice(i, i + batchSize);
+        for (let i = 0; i < uniqueMFAPICodes.length; i += batchSize) {
+          const batch = uniqueMFAPICodes.slice(i, i + batchSize);
           
           await Promise.all(batch.map(async (schemeCode) => {
             try {
-              const mfapiUrl = `https://api.mfapi.in/mf/${schemeCode}`;
+              // Use date range API for efficiency
+              const mfapiUrl = `https://api.mfapi.in/mf/${schemeCode}?startDate=${mfapiStartDate}&endDate=${mfapiEndDate}`;
               const response = await fetch(mfapiUrl, { 
                 headers: { 'Connection': 'close' },
                 signal: AbortSignal.timeout(10000)
@@ -2072,11 +2126,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }));
           
           updateProgress({ 
-            message: `Fetching NAV data... ${Math.min(i + batchSize, uniqueSchemeCodes.length)}/${uniqueSchemeCodes.length}` 
+            message: `Fetching NAV data... ${Math.min(i + batchSize, uniqueMFAPICodes.length)}/${uniqueMFAPICodes.length}` 
           });
         }
         
-        console.log(`P2P: Fetched NAV data for ${schemeNavsFromMFAPI.size}/${uniqueSchemeCodes.length} schemes from MFAPI`);
+        console.log(`P2P: Fetched NAV data for ${schemeNavsFromMFAPI.size}/${uniqueMFAPICodes.length} schemes from MFAPI (${mfapiStartDate} to ${mfapiEndDate})`);
       }
 
       // Also fetch current portfolio values for today's closing (as additional validation)
