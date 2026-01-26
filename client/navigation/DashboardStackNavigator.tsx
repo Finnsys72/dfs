@@ -19,6 +19,7 @@ import YourRMScreen from "@/screens/YourRMScreen";
 import CartScreen from "@/screens/CartScreen";
 import NotificationsScreen from "@/screens/NotificationsScreen";
 import AssetXIRRScreen from "@/screens/AssetXIRRScreen";
+import SchemeDetailsScreen from "@/screens/SchemeDetailsScreen";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 
 export type DashboardStackParamList = {
@@ -28,6 +29,7 @@ export type DashboardStackParamList = {
   InvestmentLedger: undefined;
   InvestedNetBreakdown: undefined;
   AssetXIRR: undefined;
+  SchemeDetails: { schmId: string; schemeName?: string };
   SOADetails: { folio: string; schemeName?: string; costValue?: string; currentValue?: string };
   YourRM: undefined;
   Cart: undefined;
@@ -229,6 +231,18 @@ export default function DashboardStackNavigator() {
             <View style={styles.headerTitleRow}>
               <Feather name="trending-up" size={20} color="#0A4D68" />
               <Text style={styles.headerTitleText}>Asset-wise XIRR</Text>
+            </View>
+          ),
+        }}
+      />
+      <Stack.Screen
+        name="SchemeDetails"
+        component={SchemeDetailsScreen}
+        options={{
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="info" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Scheme Details</Text>
             </View>
           ),
         }}
