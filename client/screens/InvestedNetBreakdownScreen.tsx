@@ -78,13 +78,11 @@ export default function InvestedNetBreakdownScreen() {
   const addedFigures = [
     { label: "Purchase", value: summary?.totalPurchase || 0 },
     { label: "Dividend Reinvested", value: summary?.totalDividendReinvested || 0 },
-    { label: "DTP In", value: summary?.totalDtpIn || 0 },
   ];
 
   const deductedFigures = [
     { label: "Redemption", value: summary?.totalRedemption || 0 },
     { label: "Dividend Paid", value: summary?.totalDividendPaid || 0 },
-    { label: "DTP Out", value: summary?.totalDtpOut || 0 },
   ];
 
   const investedNet = summary?.investedNet || 0;
