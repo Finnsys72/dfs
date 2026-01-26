@@ -1,7 +1,8 @@
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, StyleSheet, Pressable } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import ReportsMenuScreen from "@/screens/ReportsMenuScreen";
 import AssetwisePerformanceScreen from "@/screens/AssetwisePerformanceScreen";
@@ -45,6 +46,7 @@ export default function ReportsStackNavigator() {
         component={AssetwisePerformanceScreen}
         options={{
           headerTitle: "Assetwise Performance",
+          headerBackVisible: true,
         }}
       />
       <Stack.Screen
@@ -52,6 +54,7 @@ export default function ReportsStackNavigator() {
         component={PointToPointReturnsScreen}
         options={{
           headerTitle: "Point to Point Returns",
+          headerBackVisible: true,
         }}
       />
       <Stack.Screen
@@ -59,6 +62,7 @@ export default function ReportsStackNavigator() {
         component={WhatIRedeemedScreen}
         options={{
           headerTitle: "What I Redeemed?",
+          headerBackVisible: true,
         }}
       />
       <Stack.Screen
@@ -66,6 +70,7 @@ export default function ReportsStackNavigator() {
         component={UnitAgingReportScreen}
         options={{
           headerTitle: "Unit Aging Report",
+          headerBackVisible: true,
         }}
       />
       <Stack.Screen
@@ -73,6 +78,7 @@ export default function ReportsStackNavigator() {
         component={FYLedgersScreen}
         options={{
           headerTitle: "FY Ledgers",
+          headerBackVisible: true,
         }}
       />
       <Stack.Screen
@@ -80,6 +86,7 @@ export default function ReportsStackNavigator() {
         component={CapitalGainTaxReportsScreen}
         options={{
           headerTitle: "Capital Gain Tax Reports",
+          headerBackVisible: true,
         }}
       />
     </Stack.Navigator>
