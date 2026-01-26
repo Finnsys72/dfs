@@ -16,36 +16,41 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useFamily } from "@/contexts/FamilyContext";
 import { getApiUrl } from "@/lib/query-client";
 
-interface Holding {
-  schemeName: string;
-  folio: string;
-  invested: number;
-  withdrawn: number;
-  net: number;
-  currentValue: number;
-}
-
-interface AssetPerformance {
-  assetType: string;
-  xirr: string;
-  allocation: string;
-  invested: number;
-  withdrawn: number;
-  net: number;
-  currentValue: number;
-  holdings: Holding[];
-}
-
-interface AssetwiseResponse {
+interface XIRRResponse {
   success: boolean;
-  overallXirr: string;
-  summary: {
-    totalInvested: number;
-    totalWithdrawn: number;
-    totalNet: number;
-    totalCurrentValue: number;
-  };
-  assetPerformance: AssetPerformance[];
+  sinceInceptionCagr: string;
+  assets: Record<string, string>;
+}
+
+interface PortfolioResponse {
+  result?: Array<{
+    folio?: Array<{
+      folio: string;
+      schemes?: Array<{
+        schemename: string;
+        assettype: string;
+        totpur: string | number;
+        totred: string | number;
+        totdivr: string | number;
+        totdivp: string | number;
+        curval: string | number;
+      }>;
+    }>;
+  }>;
+}
+
+interface AssetData {
+  invested: number;
+  withdrawn: number;
+  currentValue: number;
+  holdings: Array<{
+    schemeName: string;
+    folio: string;
+    invested: number;
+    withdrawn: number;
+    net: number;
+    currentValue: number;
+  }>;
 }
 
 const formatIndianNumber = (num: number): string => {
@@ -63,6 +68,14 @@ const formatIndianNumber = (num: number): string => {
   return (isNegative ? "-" : "") + absNum.toFixed(0);
 };
 
+const parseNum = (val: any): number => {
+  if (typeof val === 'number') return val;
+  if (typeof val === 'string') {
+    return parseFloat(val.replace(/,/g, '')) || 0;
+  }
+  return 0;
+};
+
 export default function AssetwisePerformanceScreen() {
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
@@ -70,34 +83,111 @@ export default function AssetwisePerformanceScreen() {
   const { selectedMemberId, groupId } = useFamily();
   const [expandedAssets, setExpandedAssets] = useState<Set<string>>(new Set());
 
-  const { data, isLoading, isError } = useQuery<AssetwiseResponse>({
-    queryKey: ["/api/assetwise-performance", user?.usr, selectedMemberId, groupId],
+  const buildQueryParams = () => {
+    const params: Record<string, string> = {};
+    if (user?.usr) params.usr = user.usr;
+    if (user?.pwd) params.pwd = user.pwd;
+    
+    if (selectedMemberId === 0 || selectedMemberId === "0") {
+      if (groupId) params.group_id = String(groupId);
+    } else if (selectedMemberId !== null && selectedMemberId !== undefined) {
+      params.invid = String(selectedMemberId);
+    }
+    return params;
+  };
+
+  // Fast query - XIRR data only (same as Asset-wise XIRR screen)
+  const { data: xirrData, isLoading: xirrLoading, isError: xirrError } = useQuery<XIRRResponse>({
+    queryKey: ["/api/xirr", user?.usr, selectedMemberId, groupId],
     queryFn: async () => {
-      if (!user?.usr || !user?.pwd) {
-        throw new Error("User credentials not available");
-      }
+      if (!user?.usr || !user?.pwd) throw new Error("No credentials");
       const baseUrl = getApiUrl();
-      const url = new URL("/api/assetwise-performance", baseUrl);
-      url.searchParams.set("usr", user.usr);
-      url.searchParams.set("pwd", user.pwd);
-
-      if (selectedMemberId === 0 || selectedMemberId === "0") {
-        if (groupId) {
-          url.searchParams.set("group_id", String(groupId));
-        }
-      } else if (selectedMemberId !== null && selectedMemberId !== undefined) {
-        url.searchParams.set("invid", String(selectedMemberId));
-      }
-
+      const url = new URL("/api/xirr", baseUrl);
+      const params = buildQueryParams();
+      Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
       const response = await fetch(url.toString());
-      if (!response.ok) {
-        throw new Error("Failed to fetch assetwise performance");
-      }
+      if (!response.ok) throw new Error("Failed to fetch XIRR");
       return response.json();
     },
     enabled: !!user?.usr && !!user?.pwd,
     staleTime: 300000,
   });
+
+  // Slower query - Portfolio data for detailed breakdown
+  const { data: portfolioData, isLoading: portfolioLoading } = useQuery<PortfolioResponse>({
+    queryKey: ["/api/portfolio-summary", user?.usr, selectedMemberId, groupId],
+    queryFn: async () => {
+      if (!user?.usr || !user?.pwd) throw new Error("No credentials");
+      const baseUrl = getApiUrl();
+      const url = new URL("/api/portfolio", baseUrl);
+      const params = buildQueryParams();
+      Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+      const response = await fetch(url.toString());
+      if (!response.ok) throw new Error("Failed to fetch portfolio");
+      return response.json();
+    },
+    enabled: !!user?.usr && !!user?.pwd,
+    staleTime: 300000,
+  });
+
+  // Process XIRR data
+  const overallXirr = xirrData?.sinceInceptionCagr || "0%";
+  const assetXirr = xirrData?.assets || {};
+  const assetEntries = Object.entries(assetXirr)
+    .filter(([_, value]) => value && value.trim() !== "")
+    .sort((a, b) => {
+      const xirrA = parseFloat(a[1].replace("%", "")) || 0;
+      const xirrB = parseFloat(b[1].replace("%", "")) || 0;
+      return xirrB - xirrA;
+    });
+
+  // Process portfolio data for detailed breakdown
+  const assetBreakdown: Record<string, AssetData> = {};
+  let totalInvested = 0;
+  let totalWithdrawn = 0;
+  let totalCurrentValue = 0;
+
+  if (portfolioData?.result) {
+    portfolioData.result.forEach((folioGroup) => {
+      if (folioGroup.folio) {
+        folioGroup.folio.forEach((folioItem) => {
+          if (folioItem.schemes) {
+            folioItem.schemes.forEach((scheme) => {
+              const assetType = scheme.assettype || "Other";
+              const invested = parseNum(scheme.totpur) + parseNum(scheme.totdivr);
+              const withdrawn = parseNum(scheme.totred) + parseNum(scheme.totdivp);
+              const currentValue = parseNum(scheme.curval);
+
+              if (!assetBreakdown[assetType]) {
+                assetBreakdown[assetType] = {
+                  invested: 0,
+                  withdrawn: 0,
+                  currentValue: 0,
+                  holdings: [],
+                };
+              }
+
+              assetBreakdown[assetType].invested += invested;
+              assetBreakdown[assetType].withdrawn += withdrawn;
+              assetBreakdown[assetType].currentValue += currentValue;
+              assetBreakdown[assetType].holdings.push({
+                schemeName: scheme.schemename,
+                folio: folioItem.folio,
+                invested,
+                withdrawn,
+                net: invested - withdrawn,
+                currentValue,
+              });
+
+              totalInvested += invested;
+              totalWithdrawn += withdrawn;
+              totalCurrentValue += currentValue;
+            });
+          }
+        });
+      }
+    });
+  }
 
   const toggleExpand = (assetType: string) => {
     setExpandedAssets((prev) => {
@@ -111,34 +201,22 @@ export default function AssetwisePerformanceScreen() {
     });
   };
 
-  if (isLoading) {
+  if (xirrLoading) {
     return (
-      <View
-        style={[
-          styles.loadingContainer,
-          { paddingTop: headerHeight + Spacing.xl },
-        ]}
-      >
+      <View style={[styles.loadingContainer, { paddingTop: headerHeight + Spacing.xl }]}>
         <ActivityIndicator size="large" color={Colors.primary} />
         <Text style={styles.loadingText}>Loading...</Text>
       </View>
     );
   }
 
-  if (isError || !data?.success) {
+  if (xirrError) {
     return (
-      <View
-        style={[
-          styles.errorContainer,
-          { paddingTop: headerHeight + Spacing.xl },
-        ]}
-      >
+      <View style={[styles.errorContainer, { paddingTop: headerHeight + Spacing.xl }]}>
         <Text style={styles.errorText}>Unable to load data. Please try again.</Text>
       </View>
     );
   }
-
-  const { summary, assetPerformance, overallXirr } = data;
 
   return (
     <ScrollView
@@ -150,187 +228,184 @@ export default function AssetwisePerformanceScreen() {
       }}
       showsVerticalScrollIndicator={false}
     >
-      {/* Summary Card */}
-      <View style={styles.summaryCard}>
-        <Text style={styles.summaryTitle}>Portfolio Summary</Text>
-        <View style={styles.summaryRow}>
-          <View style={styles.summaryItem}>
-            <Text style={styles.summaryLabel}>Overall XIRR</Text>
-            <Text style={[styles.summaryValue, { color: Colors.success }]}>
-              {overallXirr}
-            </Text>
-          </View>
-          <View style={styles.summaryItem}>
-            <Text style={styles.summaryLabel}>Current Value</Text>
-            <Text style={styles.summaryValue}>
-              {formatIndianNumber(summary.totalCurrentValue)}
-            </Text>
-          </View>
-        </View>
-        <View style={styles.summaryRow}>
-          <View style={styles.summaryItem}>
-            <Text style={styles.summaryLabel}>Invested</Text>
-            <Text style={styles.summaryValue}>
-              {formatIndianNumber(summary.totalInvested)}
-            </Text>
-          </View>
-          <View style={styles.summaryItem}>
-            <Text style={styles.summaryLabel}>Withdrawn</Text>
-            <Text style={styles.summaryValue}>
-              {formatIndianNumber(summary.totalWithdrawn)}
-            </Text>
-          </View>
-        </View>
-        <View style={styles.netRow}>
-          <Text style={styles.netLabel}>Net Investment</Text>
-          <Text style={styles.netValue}>
-            {formatIndianNumber(summary.totalNet)}
-          </Text>
-        </View>
-      </View>
-
-      {/* Consolidated XIRR Table */}
+      {/* Asset-wise XIRR Table (Loads Fast) */}
       <View style={styles.tableCard}>
-        <Text style={styles.sectionTitle}>Asset-wise XIRR</Text>
         <View style={styles.tableHeader}>
           <Text style={[styles.tableHeaderText, styles.assetCol]}>Asset Class</Text>
-          <Text style={[styles.tableHeaderText, styles.allocCol]}>Alloc %</Text>
-          <Text style={[styles.tableHeaderText, styles.xirrCol]}>XIRR</Text>
+          <Text style={[styles.tableHeaderText, styles.xirrCol]}>XIRR % p.a.</Text>
         </View>
-        {assetPerformance.map((asset, index) => (
+        {assetEntries.map(([assetName, xirrValue], index) => (
           <View
-            key={asset.assetType}
+            key={assetName}
             style={[
               styles.tableRow,
-              index < assetPerformance.length - 1 && styles.tableRowBorder,
+              index < assetEntries.length - 1 && styles.tableRowBorder,
             ]}
           >
             <Text style={[styles.tableText, styles.assetCol]} numberOfLines={1}>
-              {asset.assetType}
-            </Text>
-            <Text style={[styles.tableText, styles.allocCol]}>
-              {asset.allocation}
+              {assetName}
             </Text>
             <Text
               style={[
                 styles.tableText,
                 styles.xirrCol,
-                {
-                  color:
-                    parseFloat(asset.xirr) >= 0
-                      ? Colors.success
-                      : Colors.danger,
-                },
+                { color: parseFloat(xirrValue) >= 0 ? Colors.success : Colors.danger },
               ]}
             >
-              {asset.xirr}
+              {xirrValue}
             </Text>
           </View>
         ))}
+        <View style={styles.overallRow}>
+          <Text style={styles.overallLabel}>Overall XIRR</Text>
+          <Text style={[styles.overallValue, { color: Colors.success }]}>
+            {overallXirr}
+          </Text>
+        </View>
       </View>
 
-      {/* Asset-wise Detailed Breakdown */}
-      <Text style={styles.sectionTitle}>Detailed Breakdown</Text>
-      {assetPerformance.map((asset) => {
-        const isExpanded = expandedAssets.has(asset.assetType);
-        return (
-          <View key={asset.assetType} style={styles.assetCard}>
-            <Pressable
-              style={styles.assetHeader}
-              onPress={() => toggleExpand(asset.assetType)}
-            >
-              <View style={styles.assetHeaderLeft}>
-                <Text style={styles.assetName}>{asset.assetType}</Text>
-                <Text style={styles.assetAllocation}>({asset.allocation})</Text>
-              </View>
-              <View style={styles.assetHeaderRight}>
-                <Text
-                  style={[
-                    styles.assetXirr,
-                    {
-                      color:
-                        parseFloat(asset.xirr) >= 0
-                          ? Colors.success
-                          : Colors.danger,
-                    },
-                  ]}
-                >
-                  {asset.xirr}
-                </Text>
-                <Feather
-                  name={isExpanded ? "chevron-up" : "chevron-down"}
-                  size={20}
-                  color={Colors.textLight}
-                />
-              </View>
-            </Pressable>
-
-            <View style={styles.assetSummary}>
-              <View style={styles.assetSummaryItem}>
-                <Text style={styles.assetSummaryLabel}>Invested</Text>
-                <Text style={styles.assetSummaryValue}>
-                  {formatIndianNumber(asset.invested)}
+      {/* Portfolio Summary (Loads with Portfolio Data) */}
+      {portfolioLoading ? (
+        <View style={styles.detailsLoading}>
+          <ActivityIndicator size="small" color={Colors.primary} />
+          <Text style={styles.detailsLoadingText}>Loading investment details...</Text>
+        </View>
+      ) : totalCurrentValue > 0 ? (
+        <>
+          {/* Summary Card */}
+          <View style={styles.summaryCard}>
+            <Text style={styles.sectionTitle}>Portfolio Summary</Text>
+            <View style={styles.summaryRow}>
+              <View style={styles.summaryItem}>
+                <Text style={styles.summaryLabel}>Current Value</Text>
+                <Text style={styles.summaryValue}>
+                  {formatIndianNumber(totalCurrentValue)}
                 </Text>
               </View>
-              <View style={styles.assetSummaryItem}>
-                <Text style={styles.assetSummaryLabel}>Withdrawn</Text>
-                <Text style={styles.assetSummaryValue}>
-                  {formatIndianNumber(asset.withdrawn)}
-                </Text>
-              </View>
-              <View style={styles.assetSummaryItem}>
-                <Text style={styles.assetSummaryLabel}>Net</Text>
-                <Text style={[styles.assetSummaryValue, { fontWeight: "600" }]}>
-                  {formatIndianNumber(asset.net)}
+              <View style={styles.summaryItem}>
+                <Text style={styles.summaryLabel}>Net Investment</Text>
+                <Text style={[styles.summaryValue, { color: Colors.primary }]}>
+                  {formatIndianNumber(totalInvested - totalWithdrawn)}
                 </Text>
               </View>
             </View>
+            <View style={styles.summaryRow}>
+              <View style={styles.summaryItem}>
+                <Text style={styles.summaryLabel}>Invested</Text>
+                <Text style={styles.summaryValueSmall}>
+                  {formatIndianNumber(totalInvested)}
+                </Text>
+              </View>
+              <View style={styles.summaryItem}>
+                <Text style={styles.summaryLabel}>Withdrawn</Text>
+                <Text style={styles.summaryValueSmall}>
+                  {formatIndianNumber(totalWithdrawn)}
+                </Text>
+              </View>
+            </View>
+          </View>
 
-            {isExpanded && asset.holdings.length > 0 ? (
-              <View style={styles.holdingsContainer}>
-                {asset.holdings.map((holding, idx) => (
-                  <View
-                    key={`${holding.folio}-${idx}`}
-                    style={[
-                      styles.holdingRow,
-                      idx < asset.holdings.length - 1 && styles.holdingRowBorder,
-                    ]}
+          {/* Detailed Breakdown */}
+          <Text style={styles.sectionTitle}>Detailed Breakdown</Text>
+          {Object.entries(assetBreakdown)
+            .sort((a, b) => b[1].currentValue - a[1].currentValue)
+            .map(([assetType, data]) => {
+              const isExpanded = expandedAssets.has(assetType);
+              const allocation = totalCurrentValue > 0 
+                ? ((data.currentValue / totalCurrentValue) * 100).toFixed(2) 
+                : "0.00";
+              const xirr = assetXirr[assetType] || "0%";
+
+              return (
+                <View key={assetType} style={styles.assetCard}>
+                  <Pressable
+                    style={styles.assetHeader}
+                    onPress={() => toggleExpand(assetType)}
                   >
-                    <Text style={styles.holdingSchemeName} numberOfLines={2}>
-                      {holding.schemeName}
-                    </Text>
-                    <View style={styles.holdingDetails}>
-                      <View style={styles.holdingDetailItem}>
-                        <Text style={styles.holdingDetailLabel}>Invested</Text>
-                        <Text style={styles.holdingDetailValue}>
-                          {formatIndianNumber(holding.invested)}
-                        </Text>
-                      </View>
-                      <View style={styles.holdingDetailItem}>
-                        <Text style={styles.holdingDetailLabel}>Withdrawn</Text>
-                        <Text style={styles.holdingDetailValue}>
-                          {formatIndianNumber(holding.withdrawn)}
-                        </Text>
-                      </View>
-                      <View style={styles.holdingDetailItem}>
-                        <Text style={styles.holdingDetailLabel}>Net</Text>
-                        <Text
-                          style={[
-                            styles.holdingDetailValue,
-                            { fontWeight: "600" },
-                          ]}
-                        >
-                          {formatIndianNumber(holding.net)}
-                        </Text>
-                      </View>
+                    <View style={styles.assetHeaderLeft}>
+                      <Text style={styles.assetName}>{assetType}</Text>
+                      <Text style={styles.assetAllocation}>({allocation}%)</Text>
+                    </View>
+                    <View style={styles.assetHeaderRight}>
+                      <Text
+                        style={[
+                          styles.assetXirr,
+                          { color: parseFloat(xirr) >= 0 ? Colors.success : Colors.danger },
+                        ]}
+                      >
+                        {xirr}
+                      </Text>
+                      <Feather
+                        name={isExpanded ? "chevron-up" : "chevron-down"}
+                        size={20}
+                        color={Colors.textLight}
+                      />
+                    </View>
+                  </Pressable>
+
+                  <View style={styles.assetSummary}>
+                    <View style={styles.assetSummaryItem}>
+                      <Text style={styles.assetSummaryLabel}>Invested</Text>
+                      <Text style={styles.assetSummaryValue}>
+                        {formatIndianNumber(data.invested)}
+                      </Text>
+                    </View>
+                    <View style={styles.assetSummaryItem}>
+                      <Text style={styles.assetSummaryLabel}>Withdrawn</Text>
+                      <Text style={styles.assetSummaryValue}>
+                        {formatIndianNumber(data.withdrawn)}
+                      </Text>
+                    </View>
+                    <View style={styles.assetSummaryItem}>
+                      <Text style={styles.assetSummaryLabel}>Net</Text>
+                      <Text style={[styles.assetSummaryValue, { fontWeight: "600" }]}>
+                        {formatIndianNumber(data.invested - data.withdrawn)}
+                      </Text>
                     </View>
                   </View>
-                ))}
-              </View>
-            ) : null}
-          </View>
-        );
-      })}
+
+                  {isExpanded && data.holdings.length > 0 ? (
+                    <View style={styles.holdingsContainer}>
+                      {data.holdings.map((holding, idx) => (
+                        <View
+                          key={`${holding.folio}-${idx}`}
+                          style={[
+                            styles.holdingRow,
+                            idx < data.holdings.length - 1 && styles.holdingRowBorder,
+                          ]}
+                        >
+                          <Text style={styles.holdingSchemeName} numberOfLines={2}>
+                            {holding.schemeName}
+                          </Text>
+                          <View style={styles.holdingDetails}>
+                            <View style={styles.holdingDetailItem}>
+                              <Text style={styles.holdingDetailLabel}>Invested</Text>
+                              <Text style={styles.holdingDetailValue}>
+                                {formatIndianNumber(holding.invested)}
+                              </Text>
+                            </View>
+                            <View style={styles.holdingDetailItem}>
+                              <Text style={styles.holdingDetailLabel}>Withdrawn</Text>
+                              <Text style={styles.holdingDetailValue}>
+                                {formatIndianNumber(holding.withdrawn)}
+                              </Text>
+                            </View>
+                            <View style={styles.holdingDetailItem}>
+                              <Text style={styles.holdingDetailLabel}>Net</Text>
+                              <Text style={[styles.holdingDetailValue, { fontWeight: "600" }]}>
+                                {formatIndianNumber(holding.net)}
+                              </Text>
+                            </View>
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+        </>
+      ) : null}
     </ScrollView>
   );
 }
@@ -363,6 +438,82 @@ const styles = StyleSheet.create({
     color: Colors.danger,
     textAlign: "center",
   },
+  tableCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  tableHeader: {
+    flexDirection: "row",
+    paddingBottom: Spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+    marginBottom: Spacing.xs,
+  },
+  tableHeaderText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: Colors.textLight,
+  },
+  assetCol: {
+    flex: 1,
+  },
+  xirrCol: {
+    width: 80,
+    textAlign: "right",
+  },
+  tableRow: {
+    flexDirection: "row",
+    paddingVertical: Spacing.sm,
+    alignItems: "center",
+  },
+  tableRowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+  },
+  tableText: {
+    fontSize: 14,
+    color: Colors.text,
+  },
+  overallRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingTop: Spacing.sm,
+    marginTop: Spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+    backgroundColor: Colors.primaryLight,
+    marginHorizontal: -Spacing.md,
+    marginBottom: -Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.md,
+    borderBottomLeftRadius: BorderRadius.lg,
+    borderBottomRightRadius: BorderRadius.lg,
+  },
+  overallLabel: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: Colors.text,
+  },
+  overallValue: {
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  detailsLoading: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  detailsLoadingText: {
+    fontSize: 13,
+    color: Colors.textLight,
+  },
   summaryCard: {
     backgroundColor: Colors.surface,
     borderRadius: BorderRadius.lg,
@@ -371,8 +522,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  summaryTitle: {
-    fontSize: 16,
+  sectionTitle: {
+    fontSize: 15,
     fontWeight: "600",
     color: Colors.text,
     marginBottom: Spacing.md,
@@ -390,77 +541,12 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   summaryValue: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: Colors.text,
-  },
-  netRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingTop: Spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    marginTop: Spacing.sm,
-  },
-  netLabel: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: Colors.text,
-  },
-  netValue: {
     fontSize: 18,
-    fontWeight: "700",
-    color: Colors.primary,
-  },
-  tableCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.md,
-    marginBottom: Spacing.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  sectionTitle: {
-    fontSize: 15,
     fontWeight: "600",
     color: Colors.text,
-    marginBottom: Spacing.md,
   },
-  tableHeader: {
-    flexDirection: "row",
-    paddingBottom: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    marginBottom: Spacing.xs,
-  },
-  tableHeaderText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: Colors.textLight,
-  },
-  assetCol: {
-    flex: 1,
-  },
-  allocCol: {
-    width: 60,
-    textAlign: "right",
-  },
-  xirrCol: {
-    width: 70,
-    textAlign: "right",
-  },
-  tableRow: {
-    flexDirection: "row",
-    paddingVertical: Spacing.sm,
-    alignItems: "center",
-  },
-  tableRowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-  tableText: {
-    fontSize: 13,
+  summaryValueSmall: {
+    fontSize: 14,
     color: Colors.text,
   },
   assetCard: {
