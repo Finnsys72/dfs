@@ -708,10 +708,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  loadingText: {
-    marginTop: Spacing.md,
-    fontSize: 14,
-  },
   errorContainer: {
     flex: 1,
     justifyContent: "center",
