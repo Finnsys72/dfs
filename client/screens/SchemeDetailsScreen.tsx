@@ -301,6 +301,52 @@ export default function SchemeDetailsScreen() {
     };
   }, [scheme?.navHistory, selectedCategory, selectedPeriod]);
 
+  // Calculate CAGR from actual NAV history for a given number of years
+  const getActualCAGR = (years: number): number | null => {
+    if (!scheme?.navHistory || scheme.navHistory.length < 2) return null;
+
+    const parseDate = (dateStr: string) => {
+      const [day, month, year] = dateStr.split("-").map(Number);
+      return new Date(year, month - 1, day);
+    };
+
+    const navData = scheme.navHistory
+      .map(entry => ({ date: parseDate(entry.date), nav: parseFloat(entry.nav) }))
+      .sort((a, b) => b.date.getTime() - a.date.getTime()); // Sort newest first
+
+    if (navData.length < 2) return null;
+
+    // Use second-to-last NAV as end NAV (yesterday's NAV)
+    const endNav = navData.length > 1 ? navData[1].nav : navData[0].nav;
+    const endDate = navData.length > 1 ? navData[1].date : navData[0].date;
+
+    // Find start NAV from X years ago
+    const targetStartDate = new Date(endDate);
+    targetStartDate.setFullYear(targetStartDate.getFullYear() - years);
+
+    // Find the closest NAV to the target start date
+    let startEntry = navData[navData.length - 1]; // Default to oldest
+    for (let i = navData.length - 1; i >= 0; i--) {
+      if (navData[i].date <= targetStartDate) {
+        startEntry = navData[i];
+        break;
+      }
+    }
+
+    // Check if the fund existed at that time (within 7 days)
+    const daysDiff = Math.abs((startEntry.date.getTime() - targetStartDate.getTime()) / (1000 * 60 * 60 * 24));
+    if (daysDiff > 30) return null; // Fund didn't exist at that time
+
+    const startNav = startEntry.nav;
+    const actualYears = (endDate.getTime() - startEntry.date.getTime()) / (1000 * 60 * 60 * 24 * 365);
+
+    if (actualYears < 0.5 || startNav <= 0) return null;
+
+    // Calculate CAGR
+    const cagr = (Math.pow(endNav / startNav, 1 / actualYears) - 1) * 100;
+    return Math.round(cagr * 100) / 100;
+  };
+
   const handleCategoryChange = (category: ChartCategory) => {
     setSelectedCategory(category);
     const periods = PERIODS_BY_CATEGORY[category];
@@ -783,7 +829,9 @@ export default function SchemeDetailsScreen() {
             {(() => {
               const monthlyAmount = parseInt(sipAmount || "0");
               const totalInvestment = monthlyAmount * 12 * sipYears;
-              const annualReturn = chartData?.returnValue && chartData.isCAGR ? chartData.returnValue : 12;
+              // Use actual CAGR from NAV history for the selected period
+              const actualCAGR = getActualCAGR(sipYears);
+              const annualReturn = actualCAGR !== null ? actualCAGR : 12;
               const monthlyRate = annualReturn / 100 / 12;
               const months = sipYears * 12;
               const finalValue = monthlyRate > 0 
@@ -883,7 +931,9 @@ export default function SchemeDetailsScreen() {
             </View>
             {(() => {
               const investment = parseInt(lumpsumAmount || "0");
-              const annualReturn = chartData?.returnValue && chartData.isCAGR ? chartData.returnValue : 12;
+              // Use actual CAGR from NAV history for the selected period
+              const actualCAGR = getActualCAGR(lumpsumYears);
+              const annualReturn = actualCAGR !== null ? actualCAGR : 12;
               const rate = annualReturn / 100;
               const years = lumpsumYears;
               const finalValue = investment * Math.pow(1 + rate, years);
