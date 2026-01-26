@@ -208,8 +208,8 @@ export default function WhatIRedeemedScreen() {
             <div class="summary-value">₹${formatFullCurrency(data.totalRedeemedValue)}</div>
             <div class="summary-grid">
               <div class="summary-item">
-                <div class="summary-label">Cost Value</div>
-                <div class="summary-val">₹${formatFullCurrency(data.totalCostValue)}</div>
+                <div class="summary-label">Net Cost Value</div>
+                <div class="summary-val">₹${formatFullCurrency(data.totalRedeemedValue)}</div>
               </div>
               <div class="summary-item">
                 <div class="summary-label">Profit/Loss</div>
@@ -322,8 +322,8 @@ export default function WhatIRedeemedScreen() {
           </View>
           <View style={styles.heroStats}>
             <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>Cost Value</Text>
-              <Text style={styles.heroStatValue}>{formatCurrency(data?.totalCostValue || 0)}</Text>
+              <Text style={styles.heroStatLabel}>Net Cost Value</Text>
+              <Text style={styles.heroStatValue}>{formatCurrency(data?.totalRedeemedValue || 0)}</Text>
             </View>
             <View style={styles.heroStatDivider} />
             <View style={styles.heroStatItem}>
