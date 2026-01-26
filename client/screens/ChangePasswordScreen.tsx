@@ -5,7 +5,7 @@ import {
   TextInput,
   Pressable,
   ActivityIndicator,
-  ScrollView,
+  Modal,
 } from "react-native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -36,8 +36,17 @@ export default function ChangePasswordScreen({ navigation }: Props) {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [responsePopup, setResponsePopup] = useState<{
+    visible: boolean;
+    success: boolean;
+    code: number;
+    message: string;
+  }>({
+    visible: false,
+    success: false,
+    code: 0,
+    message: "",
+  });
 
   const validatePassword = (password: string): string[] => {
     const errors: string[] = [];
@@ -53,17 +62,25 @@ export default function ChangePasswordScreen({ navigation }: Props) {
   const handleChangePassword = async () => {
     if (!currentPassword || !newPassword || !confirmPassword) return;
     if (passwordErrors.length > 0) {
-      setErrorMessage("Please ensure your password meets all requirements.");
+      setResponsePopup({
+        visible: true,
+        success: false,
+        code: 0,
+        message: "Please ensure your password meets all requirements.",
+      });
       return;
     }
     if (!passwordsMatch) {
-      setErrorMessage("New passwords do not match.");
+      setResponsePopup({
+        visible: true,
+        success: false,
+        code: 0,
+        message: "New passwords do not match.",
+      });
       return;
     }
 
     setIsLoading(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
 
     try {
       const baseUrl = getApiUrl();
@@ -80,20 +97,36 @@ export default function ChangePasswordScreen({ navigation }: Props) {
       });
 
       const data = await response.json();
+      const code = data.code ?? (data.success ? 1 : 0);
+
+      setResponsePopup({
+        visible: true,
+        success: data.success,
+        code: code,
+        message: data.message || (data.success ? "Password changed successfully!" : "Failed to change password."),
+      });
 
       if (data.success) {
-        setSuccessMessage(data.message || "Password changed successfully!");
         setCurrentPassword("");
         setNewPassword("");
         setConfirmPassword("");
-        setTimeout(() => navigation.goBack(), 2000);
-      } else {
-        setErrorMessage(data.message || "Failed to change password. Please check your current password.");
       }
     } catch (error: any) {
-      setErrorMessage(`Connection Error: ${error?.message || "Please try again."}`);
+      setResponsePopup({
+        visible: true,
+        success: false,
+        code: 0,
+        message: `Connection Error: ${error?.message || "Please try again."}`,
+      });
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const closePopup = () => {
+    setResponsePopup({ ...responsePopup, visible: false });
+    if (responsePopup.success) {
+      navigation.goBack();
     }
   };
 
@@ -232,20 +265,6 @@ export default function ChangePasswordScreen({ navigation }: Props) {
             ) : null}
           </View>
 
-          {successMessage ? (
-            <View style={styles.successContainer}>
-              <Feather name="check-circle" size={16} color="#00C896" />
-              <ThemedText style={styles.successText}>{successMessage}</ThemedText>
-            </View>
-          ) : null}
-
-          {errorMessage ? (
-            <View style={styles.errorContainer}>
-              <Feather name="alert-circle" size={16} color="#F6465D" />
-              <ThemedText style={styles.errorText}>{errorMessage}</ThemedText>
-            </View>
-          ) : null}
-
           <Pressable
             style={[
               styles.submitButton,
@@ -272,6 +291,48 @@ export default function ChangePasswordScreen({ navigation }: Props) {
           </Pressable>
         </View>
       </KeyboardAwareScrollViewCompat>
+
+      <Modal
+        visible={responsePopup.visible}
+        transparent
+        animationType="fade"
+        onRequestClose={closePopup}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={[styles.modalIconContainer, { backgroundColor: responsePopup.code === 1 ? "#00C89620" : "#F6465D20" }]}>
+              <Feather 
+                name={responsePopup.code === 1 ? "check-circle" : "x-circle"} 
+                size={48} 
+                color={responsePopup.code === 1 ? "#00C896" : "#F6465D"} 
+              />
+            </View>
+            
+            <ThemedText style={[styles.modalTitle, { color: responsePopup.code === 1 ? "#00C896" : "#F6465D" }]}>
+              {responsePopup.code === 1 ? "Success!" : "Failed"}
+            </ThemedText>
+            
+            <ThemedText style={styles.modalMessage}>
+              {responsePopup.message}
+            </ThemedText>
+
+            <View style={styles.modalCodeBadge}>
+              <ThemedText style={styles.modalCodeText}>
+                Response Code: {responsePopup.code}
+              </ThemedText>
+            </View>
+
+            <Pressable
+              style={[styles.modalButton, { backgroundColor: responsePopup.code === 1 ? "#00C896" : "#F6465D" }]}
+              onPress={closePopup}
+            >
+              <ThemedText style={styles.modalButtonText}>
+                {responsePopup.code === 1 ? "Done" : "Try Again"}
+              </ThemedText>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -355,36 +416,6 @@ const styles = StyleSheet.create({
   matchText: {
     fontSize: 12,
   },
-  successContainer: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    backgroundColor: "#E8FDF5",
-    padding: Spacing.md,
-    borderRadius: BorderRadius.sm,
-    marginBottom: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  successText: {
-    flex: 1,
-    color: "#00C896",
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  errorContainer: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    backgroundColor: "#FEF2F2",
-    padding: Spacing.md,
-    borderRadius: BorderRadius.sm,
-    marginBottom: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  errorText: {
-    flex: 1,
-    color: "#F6465D",
-    fontSize: 14,
-    lineHeight: 20,
-  },
   submitButton: {
     height: 52,
     borderRadius: BorderRadius.sm,
@@ -394,5 +425,63 @@ const styles = StyleSheet.create({
   submitButtonText: {
     fontSize: 16,
     fontWeight: "600",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.xl,
+  },
+  modalContent: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.xl,
+    width: "100%",
+    maxWidth: 340,
+    alignItems: "center",
+  },
+  modalIconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: Spacing.lg,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    marginBottom: Spacing.sm,
+  },
+  modalMessage: {
+    fontSize: 14,
+    color: "#1E2329",
+    textAlign: "center",
+    lineHeight: 20,
+    marginBottom: Spacing.lg,
+  },
+  modalCodeBadge: {
+    backgroundColor: "#F5F5F5",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.xs,
+    marginBottom: Spacing.xl,
+  },
+  modalCodeText: {
+    fontSize: 12,
+    color: "#848E9C",
+  },
+  modalButton: {
+    width: "100%",
+    height: 48,
+    borderRadius: BorderRadius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#FFFFFF",
   },
 });
