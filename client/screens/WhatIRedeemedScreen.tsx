@@ -238,7 +238,7 @@ export default function WhatIRedeemedScreen() {
               <th style="text-align: right;">Cost Value</th>
               <th style="text-align: right;">Redeemed</th>
               <th style="text-align: right;">P/L</th>
-              <th style="text-align: right;">XIRR</th>
+              <th style="text-align: right;">XIRR When Redeemed</th>
               <th style="text-align: right;">Cur. NAV</th>
               <th style="text-align: right;">If Held</th>
               <th style="text-align: right;">Opp.</th>
@@ -392,7 +392,7 @@ export default function WhatIRedeemedScreen() {
                         {formatCurrency(scheme.redeemedValue)}
                       </Text>
                       <Text style={[styles.xirrText, { color: isPL ? '#00C896' : '#E53935' }]}>
-                        XIRR: {isPL ? '+' : ''}{scheme.xirr.toFixed(2)}%
+                        XIRR When Redeemed: {isPL ? '+' : ''}{scheme.xirr.toFixed(2)}%
                       </Text>
                       <Feather
                         name={isExpanded ? "chevron-up" : "chevron-down"}

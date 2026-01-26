@@ -1230,6 +1230,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return ((Math.pow(endValue / beginValue, 1 / years) - 1) * 100);
       };
 
+      // Calculate XIRR using Newton-Raphson method
+      const calculateXIRR = (cashFlows: { amount: number; date: Date }[]): number => {
+        if (cashFlows.length < 2) return 0;
+        
+        // Sort by date
+        cashFlows.sort((a, b) => a.date.getTime() - b.date.getTime());
+        const firstDate = cashFlows[0].date;
+        
+        // Calculate years from first date for each cash flow
+        const flows = cashFlows.map(cf => ({
+          amount: cf.amount,
+          years: (cf.date.getTime() - firstDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000)
+        }));
+        
+        // Newton-Raphson iteration
+        let rate = 0.1; // Initial guess of 10%
+        for (let i = 0; i < 100; i++) {
+          let npv = 0;
+          let dnpv = 0;
+          
+          for (const flow of flows) {
+            const factor = Math.pow(1 + rate, flow.years);
+            npv += flow.amount / factor;
+            dnpv -= flow.years * flow.amount / (factor * (1 + rate));
+          }
+          
+          if (Math.abs(npv) < 0.0001) break;
+          if (Math.abs(dnpv) < 0.0001) break;
+          
+          const newRate = rate - npv / dnpv;
+          if (Math.abs(newRate - rate) < 0.0001) break;
+          rate = newRate;
+          
+          // Bounds check
+          if (rate < -0.99) rate = -0.99;
+          if (rate > 10) rate = 10;
+        }
+        
+        return rate * 100; // Return as percentage
+      };
+
       // Step 1: Get all folios from portfolio/ledger API
       let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=0`;
       
@@ -1305,6 +1346,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         firstRedemptionDate: Date | null;
         lastRedemptionDate: Date | null;
         transactions: any[];
+        cashFlows: { amount: number; date: Date }[]; // For XIRR calculation
       }>();
 
       // Process folios in batches to avoid overwhelming the API
@@ -1318,46 +1360,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const soaData = await soaResponse.json();
 
             if (soaData.code === 1 && soaData.results) {
+              // First pass: Identify schemes with redemptions
+              const schemesWithRedemptions = new Set<string>();
+              soaData.results.forEach((schemeData: any) => {
+                const schemeName = schemeData.sname || 'Unknown Scheme';
+                const key = `${schemeName}__${folioNum}`;
+                if (schemeData.sdata && Array.isArray(schemeData.sdata)) {
+                  schemeData.sdata.forEach((txn: any) => {
+                    const txnNature = (txn.txnnature || '').toUpperCase();
+                    if (txnNature.includes('REDEMPTION') || txnNature.includes('SWITCH OUT') || txnNature.includes('REDEEM')) {
+                      schemesWithRedemptions.add(key);
+                    }
+                  });
+                }
+              });
+              
+              // Second pass: Collect all transactions for schemes with redemptions
               soaData.results.forEach((schemeData: any) => {
                 const schemeId = schemeData.sid || '';
                 const lookupKey = `${folioNum}__${schemeId}`;
                 const schemeInfo = folioSchemeMap.get(lookupKey);
                 const schemeName = schemeData.sname || schemeInfo?.schemeName || 'Unknown Scheme';
+                const key = `${schemeName}__${folioNum}`;
+                
+                // Only process schemes that have redemptions
+                if (!schemesWithRedemptions.has(key)) return;
                 
                 if (schemeData.sdata && Array.isArray(schemeData.sdata)) {
                   schemeData.sdata.forEach((txn: any) => {
                     const txnNature = (txn.txnnature || '').toUpperCase();
-                    // Check if this is a redemption transaction
-                    if (txnNature.includes('REDEMPTION') || txnNature.includes('SWITCH OUT') || txnNature.includes('REDEEM')) {
-                      const key = `${schemeName}__${folioNum}`;
-                      const units = Math.abs(parseNum(txn.units));
-                      const amount = Math.abs(parseNum(txn.amount));
-                      const rate = parseNum(txn.rate);
-                      const txnDate = parseDate(txn.txndate || '');
+                    const units = Math.abs(parseNum(txn.units));
+                    const amount = Math.abs(parseNum(txn.amount));
+                    const rate = parseNum(txn.rate);
+                    const txnDate = parseDate(txn.txndate || '');
+                    
+                    const isRedemption = txnNature.includes('REDEMPTION') || txnNature.includes('SWITCH OUT') || txnNature.includes('REDEEM');
+                    const isPurchase = txnNature.includes('PURCHASE') || txnNature.includes('SIP') || txnNature.includes('SWITCH IN') || txnNature.includes('NEW');
+                    
+                    if (!redemptionMap.has(key)) {
+                      redemptionMap.set(key, {
+                        schemeName,
+                        folio: folioNum,
+                        assetType: schemeInfo?.assetType || '',
+                        totalRedeemedUnits: 0,
+                        totalRedeemedAmount: 0,
+                        totalCostValue: 0,
+                        currentNav: schemeInfo?.currentNav || rate,
+                        currentNavDate: schemeInfo?.currentNavDate || '',
+                        firstRedemptionDate: null,
+                        lastRedemptionDate: null,
+                        transactions: [],
+                        cashFlows: [],
+                      });
+                    }
+                    
+                    const entry = redemptionMap.get(key)!;
+                    
+                    // Add to cash flows for XIRR (purchases negative, redemptions positive)
+                    if (isPurchase && amount > 0 && txnDate.getTime() > 0) {
+                      entry.cashFlows.push({ amount: -amount, date: txnDate });
+                    } else if (isRedemption && amount > 0 && txnDate.getTime() > 0) {
+                      entry.cashFlows.push({ amount: amount, date: txnDate });
                       
-                      // Estimate cost value (units * avg cost - approximated by rate if available)
-                      const estimatedCost = units * rate * 0.8; // Rough approximation
-                      
-                      if (!redemptionMap.has(key)) {
-                        redemptionMap.set(key, {
-                          schemeName,
-                          folio: folioNum,
-                          assetType: schemeInfo?.assetType || '',
-                          totalRedeemedUnits: 0,
-                          totalRedeemedAmount: 0,
-                          totalCostValue: 0,
-                          currentNav: schemeInfo?.currentNav || rate,
-                          currentNavDate: schemeInfo?.currentNavDate || '',
-                          firstRedemptionDate: null,
-                          lastRedemptionDate: null,
-                          transactions: [],
-                        });
-                      }
-                      
-                      const entry = redemptionMap.get(key)!;
+                      // Track redemption totals
                       entry.totalRedeemedUnits += units;
                       entry.totalRedeemedAmount += amount;
-                      entry.totalCostValue += estimatedCost;
+                      entry.totalCostValue += units * rate * 0.8; // Rough approximation
                       
                       if (!entry.firstRedemptionDate || txnDate < entry.firstRedemptionDate) {
                         entry.firstRedemptionDate = txnDate;
@@ -1421,6 +1489,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
             opportunityReturnValue = ((currentValueIfHeld - redeemedValue) / redeemedValue) * 100;
           }
         }
+        
+        // Calculate XIRR from cash flows (purchases + redemptions)
+        let xirrValue = 0;
+        if (entry.cashFlows.length >= 2) {
+          try {
+            xirrValue = calculateXIRR(entry.cashFlows);
+            // Bound check for invalid results
+            if (!isFinite(xirrValue) || isNaN(xirrValue)) {
+              xirrValue = 0;
+            }
+          } catch (e) {
+            xirrValue = 0;
+          }
+        }
 
         redemptions.push({
           schemeName: entry.schemeName,
@@ -1431,7 +1513,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           redeemedValue,
           profitLoss,
           absoluteReturn,
-          xirr: 0, // Not available from SOA
+          xirr: xirrValue,
           latestNav: entry.currentNav,
           latestNavDate: entry.currentNavDate,
           currentValueIfHeld,
