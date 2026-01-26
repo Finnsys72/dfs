@@ -97,18 +97,23 @@ export default function WhatIRedeemedScreen() {
   // Spinning animation ref
   const spinAnim = React.useRef(new Animated.Value(0)).current;
 
-  // Spinning animation
+  // Spinning animation - only run when loading
   React.useEffect(() => {
-    const spin = Animated.loop(
-      Animated.timing(spinAnim, {
-        toValue: 1,
-        duration: 1500,
-        useNativeDriver: true,
-      })
-    );
-    spin.start();
-    return () => spin.stop();
-  }, [spinAnim]);
+    if (isLoading) {
+      const spin = Animated.loop(
+        Animated.timing(spinAnim, {
+          toValue: 1,
+          duration: 1500,
+          useNativeDriver: false,
+        })
+      );
+      spin.start();
+      return () => spin.stop();
+    } else {
+      spinAnim.stopAnimation();
+      spinAnim.setValue(0);
+    }
+  }, [spinAnim, isLoading]);
 
   const toggleExpand = (schemeKey: string) => {
     setExpandedSchemes((prev) => {
