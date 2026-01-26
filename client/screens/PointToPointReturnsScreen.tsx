@@ -251,6 +251,10 @@ export default function PointToPointReturnsScreen() {
                 <div style="font-size: 16px; font-weight: bold; color: #E53935;">-₹${formatFullCurrency(data.redemptions)}</div>
               </div>
             </div>
+            <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #e0e0e0; display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-size: 12px; font-weight: 600; color: #333;">Net In/Out</span>
+              <span style="font-size: 14px; font-weight: bold; color: ${(data.additions - data.redemptions) >= 0 ? '#00C896' : '#E53935'};">${(data.additions - data.redemptions) >= 0 ? '+' : ''}₹${formatFullCurrency(Math.abs(data.additions - data.redemptions))}</span>
+            </div>
           </div>
 
           <div class="xirr-section">
@@ -524,6 +528,13 @@ export default function PointToPointReturnsScreen() {
                 -₹{formatCurrency(data?.redemptions || 0)}
               </Text>
             </View>
+          </View>
+          {/* Net In/Out Row */}
+          <View style={styles.netInOutRow}>
+            <Text style={styles.netInOutLabel}>Net In/Out</Text>
+            <Text style={[styles.netInOutValue, { color: ((data?.additions || 0) - (data?.redemptions || 0)) >= 0 ? '#00C896' : '#E53935' }]}>
+              {((data?.additions || 0) - (data?.redemptions || 0)) >= 0 ? '+' : ''}₹{formatCurrency(Math.abs((data?.additions || 0) - (data?.redemptions || 0)))}
+            </Text>
           </View>
         </View>
 
@@ -841,6 +852,24 @@ const styles = StyleSheet.create({
   },
   transactionValue: {
     fontSize: 18,
+    fontWeight: '700',
+  },
+  netInOutRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: '#E0E0E0',
+  },
+  netInOutLabel: {
+    fontSize: 13,
+    color: '#333',
+    fontWeight: '600',
+  },
+  netInOutValue: {
+    fontSize: 16,
     fontWeight: '700',
   },
   xirrCard: {
