@@ -272,6 +272,34 @@ export default function WhatIRedeemedScreen() {
     }
   }, [data]);
 
+  // Group redemptions by asset type - must be before early returns for consistent hook ordering
+  const groupedRedemptions = React.useMemo(() => {
+    if (!data?.redemptions) return [];
+    
+    const groups: { [key: string]: { schemes: typeof data.redemptions; totalValue: number; totalPL: number } } = {};
+    
+    data.redemptions.forEach((scheme) => {
+      const assetType = scheme.assetType || 'Other';
+      if (!groups[assetType]) {
+        groups[assetType] = { schemes: [], totalValue: 0, totalPL: 0 };
+      }
+      groups[assetType].schemes.push(scheme);
+      groups[assetType].totalValue += scheme.redeemedValue;
+      groups[assetType].totalPL += scheme.profitLoss;
+    });
+    
+    // Sort by total value descending
+    return Object.entries(groups)
+      .sort((a, b) => b[1].totalValue - a[1].totalValue)
+      .map(([assetType, groupData]) => ({
+        assetType,
+        schemes: groupData.schemes,
+        totalValue: groupData.totalValue,
+        totalPL: groupData.totalPL,
+        schemeCount: groupData.schemes.length,
+      }));
+  }, [data?.redemptions]);
+
   useLayoutEffect(() => {
     navigation.setOptions({
       headerRight: () => (
@@ -301,34 +329,6 @@ export default function WhatIRedeemedScreen() {
 
   const isOpportunityGain = (data?.totalOpportunityLoss || 0) >= 0;
   const isProfitPositive = (data?.totalProfitLoss || 0) >= 0;
-
-  // Group redemptions by asset type
-  const groupedRedemptions = React.useMemo(() => {
-    if (!data?.redemptions) return [];
-    
-    const groups: { [key: string]: { schemes: typeof data.redemptions; totalValue: number; totalPL: number } } = {};
-    
-    data.redemptions.forEach((scheme) => {
-      const assetType = scheme.assetType || 'Other';
-      if (!groups[assetType]) {
-        groups[assetType] = { schemes: [], totalValue: 0, totalPL: 0 };
-      }
-      groups[assetType].schemes.push(scheme);
-      groups[assetType].totalValue += scheme.redeemedValue;
-      groups[assetType].totalPL += scheme.profitLoss;
-    });
-    
-    // Sort by total value descending
-    return Object.entries(groups)
-      .sort((a, b) => b[1].totalValue - a[1].totalValue)
-      .map(([assetType, data]) => ({
-        assetType,
-        schemes: data.schemes,
-        totalValue: data.totalValue,
-        totalPL: data.totalPL,
-        schemeCount: data.schemes.length,
-      }));
-  }, [data?.redemptions]);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>

@@ -1399,6 +1399,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Step 2: Process SOA data to find redemption transactions
+      interface PurchaseLot {
+        date: Date;
+        units: number;
+        rate: number;
+        amount: number;
+      }
+      
       const redemptionMap = new Map<string, {
         schemeName: string;
         folio: string;
@@ -1411,7 +1418,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         firstRedemptionDate: Date | null;
         lastRedemptionDate: Date | null;
         transactions: any[];
-        cashFlows: { amount: number; date: Date }[]; // For XIRR calculation
+        cashFlows: { amount: number; date: Date }[];
+        purchaseLots: PurchaseLot[];
       }>();
 
       // Process each folio's SOA data from the shared cache
@@ -1445,7 +1453,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
             if (!schemesWithRedemptions.has(key)) return;
             
             if (schemeData.sdata && Array.isArray(schemeData.sdata)) {
-              schemeData.sdata.forEach((txn: any) => {
+              // Sort transactions by date for FIFO cost calculation
+              const sortedTxns = [...schemeData.sdata].sort((a: any, b: any) => {
+                return parseDate(a.txndate).getTime() - parseDate(b.txndate).getTime();
+              });
+              
+              sortedTxns.forEach((txn: any) => {
                 const txnNature = (txn.txnnature || '').toUpperCase();
                 const units = Math.abs(parseNum(txn.units));
                 const amount = Math.abs(parseNum(txn.amount));
@@ -1453,7 +1466,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 const txnDate = parseDate(txn.txndate || '');
                 
                 const isRedemption = txnNature.includes('REDEMPTION') || txnNature.includes('SWITCH OUT') || txnNature.includes('REDEEM');
-                const isPurchase = txnNature.includes('PURCHASE') || txnNature.includes('SIP') || txnNature.includes('SWITCH IN') || txnNature.includes('NEW');
+                const isPurchase = txnNature.includes('PURCHASE') || txnNature.includes('SIP') || txnNature.includes('SWITCH IN') || txnNature.includes('NEW') || txnNature.includes('DIV_REINVEST');
                 
                 if (!redemptionMap.has(key)) {
                   redemptionMap.set(key, {
@@ -1469,21 +1482,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
                     lastRedemptionDate: null,
                     transactions: [],
                     cashFlows: [],
+                    purchaseLots: [],
                   });
                 }
                 
                 const entry = redemptionMap.get(key)!;
                 
-                // Add to cash flows for XIRR (purchases negative, redemptions positive)
-                if (isPurchase && amount > 0 && txnDate.getTime() > 0) {
-                  entry.cashFlows.push({ amount: -amount, date: txnDate });
-                } else if (isRedemption && amount > 0 && txnDate.getTime() > 0) {
-                  entry.cashFlows.push({ amount: amount, date: txnDate });
+                // Track purchases for FIFO cost calculation
+                if (isPurchase && units > 0) {
+                  entry.purchaseLots.push({
+                    date: txnDate,
+                    units,
+                    rate: rate > 0 ? rate : (amount / units),
+                    amount,
+                  });
+                  if (amount > 0 && txnDate.getTime() > 0) {
+                    entry.cashFlows.push({ amount: -amount, date: txnDate });
+                  }
+                }
+                
+                // Process redemptions using FIFO to calculate cost
+                if (isRedemption && units > 0) {
+                  let unitsToRedeem = units;
+                  let costForThisRedemption = 0;
                   
-                  // Track redemption totals
+                  // FIFO: Use oldest purchase lots first
+                  while (unitsToRedeem > 0 && entry.purchaseLots.length > 0) {
+                    const lot = entry.purchaseLots[0];
+                    if (lot.units <= unitsToRedeem) {
+                      // Use entire lot
+                      costForThisRedemption += lot.units * lot.rate;
+                      unitsToRedeem -= lot.units;
+                      entry.purchaseLots.shift();
+                    } else {
+                      // Use partial lot
+                      costForThisRedemption += unitsToRedeem * lot.rate;
+                      lot.units -= unitsToRedeem;
+                      unitsToRedeem = 0;
+                    }
+                  }
+                  
+                  // If we couldn't find enough purchase lots, estimate remaining cost
+                  if (unitsToRedeem > 0) {
+                    costForThisRedemption += unitsToRedeem * rate;
+                  }
+                  
                   entry.totalRedeemedUnits += units;
                   entry.totalRedeemedAmount += amount;
-                  entry.totalCostValue += units * rate * 0.8; // Rough approximation
+                  entry.totalCostValue += costForThisRedemption;
+                  
+                  if (amount > 0 && txnDate.getTime() > 0) {
+                    entry.cashFlows.push({ amount: amount, date: txnDate });
+                  }
                   
                   if (!entry.firstRedemptionDate || txnDate < entry.firstRedemptionDate) {
                     entry.firstRedemptionDate = txnDate;
@@ -1499,6 +1549,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                     units,
                     rate,
                     amount,
+                    costValue: costForThisRedemption,
                   });
                 }
               });
@@ -2029,14 +2080,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Fetch NAV for a specific date from MFAPI
       const fetchNavForDate = async (schemeName: string, targetDate: Date): Promise<number | null> => {
         try {
+          const { db } = await import("./db");
+          const { sql } = await import("drizzle-orm");
+          
           // Try to find MFAPI code from scheme_master
           const schemeResult = await db.execute(
             sql`SELECT mapping_code FROM scheme_master WHERE LOWER(scheme_name) LIKE LOWER(${'%' + schemeName.substring(0, 30) + '%'}) LIMIT 1`
           );
           
           let mfapiCode: string | null = null;
-          if (schemeResult.rows.length > 0 && schemeResult.rows[0].mapping_code) {
-            mfapiCode = String(schemeResult.rows[0].mapping_code);
+          if (schemeResult.rows.length > 0 && (schemeResult.rows[0] as any).mapping_code) {
+            mfapiCode = String((schemeResult.rows[0] as any).mapping_code);
           }
           
           if (!mfapiCode) return null;
