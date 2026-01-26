@@ -526,16 +526,16 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   dateCol: {
-    width: "17%",
+    width: "18%",
   },
   typeCol: {
-    width: "12%",
+    width: "8%",
   },
   amtCol: {
-    width: "24%",
+    width: "25%",
   },
   unitsCol: {
-    width: "22%",
+    width: "24%",
   },
   balCol: {
     width: "25%",
