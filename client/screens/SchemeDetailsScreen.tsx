@@ -657,9 +657,7 @@ export default function SchemeDetailsScreen() {
                     <ThemedText style={[styles.pointToPointNav, { color: theme.text }]}>
                       ₹{pointToPointData.startNav.toFixed(2)}
                     </ThemedText>
-                    <ThemedText style={[styles.pointToPointDays, { color: theme.textSecondary }]}>
-                      ({pointToPointData.days} days)
-                    </ThemedText>
+                    <Feather name="arrow-right" size={16} color={theme.textSecondary} />
                     <ThemedText style={[styles.pointToPointNav, { color: theme.text }]}>
                       ₹{pointToPointData.endNav.toFixed(2)}
                     </ThemedText>
@@ -672,6 +670,9 @@ export default function SchemeDetailsScreen() {
                   >
                     {pointToPointData.returnValue >= 0 ? "+" : ""}{pointToPointData.returnValue.toFixed(2)}%
                     {pointToPointData.isCAGR ? " CAGR" : " Abs"}
+                  </ThemedText>
+                  <ThemedText style={[styles.pointToPointDays, { color: theme.textSecondary }]}>
+                    ({pointToPointData.days} days)
                   </ThemedText>
                 </View>
               ) : null}
