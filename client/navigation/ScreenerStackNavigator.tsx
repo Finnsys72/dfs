@@ -16,7 +16,7 @@ import SchemeDetailsScreen from "@/screens/SchemeDetailsScreen";
 
 export type ScreenerStackParamList = {
   Screener: undefined;
-  SchemeDetails: { schmId: string };
+  SchemeDetails: { schmId: string; schemeName?: string };
   Cart: undefined;
   YourRM: undefined;
 };

@@ -137,9 +137,12 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
       
       if (schemeData.success && schemeData.data?.schmId) {
         navigation.navigate('SchemeDetails', { schmId: schemeData.data.schmId });
+      } else {
+        navigation.navigate('SchemeDetails', { schmId: '', schemeName: holding.schemename });
       }
     } catch (error) {
       console.error("Error fetching scheme details:", error);
+      navigation.navigate('SchemeDetails', { schmId: '', schemeName: holding.schemename });
     }
   };
   
@@ -276,10 +279,16 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
     <>
       <View style={[styles.folioCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
         <View style={styles.folioHeader}>
-          <Pressable onPress={handleSchemePress} style={styles.schemeNamePressable}>
-            <ThemedText style={[styles.schemeName, { color: theme.primary }]} numberOfLines={2}>
-              {holding.schemename}
-            </ThemedText>
+          <Pressable 
+            onPress={handleSchemePress} 
+            style={({ pressed }) => [styles.schemeNamePressable, pressed && { opacity: 0.7 }]}
+          >
+            <View style={styles.schemeNameRow}>
+              <ThemedText style={[styles.schemeName, { color: theme.primary }]} numberOfLines={2}>
+                {holding.schemename}
+              </ThemedText>
+              <Feather name="chevron-right" size={16} color={theme.primary} style={{ marginLeft: 4 }} />
+            </View>
             {getFolioTags(holding).length > 0 ? (
               <ThemedText style={[styles.schemeTagsDescription, { color: theme.textSecondary }]}>
                 ({getFolioTags(holding).join(', ')})
@@ -692,6 +701,10 @@ const styles = StyleSheet.create({
   },
   schemeNamePressable: {
     flex: 1,
+  },
+  schemeNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   assetBadge: {
     paddingHorizontal: Spacing.sm,
