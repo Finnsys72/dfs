@@ -1168,7 +1168,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get Redemptions Report - fetches all redemption and switch-out transactions
+  // Get Redemptions Report - uses svc=pandl with rep=r for redeemed holdings with XIRR
   app.get("/api/redemptions", async (req, res) => {
     try {
       const { usr, pwd, invid, group_id } = req.query;
@@ -1188,53 +1188,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         res.set('X-Cache', 'HIT');
         return res.json(cachedData);
       }
-
-      // First get the list of folios from portfolio API
-      let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=0`;
-      
-      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
-        portfolioUrl += `&invid=${encodeURIComponent(invid as string)}`;
-      } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
-        portfolioUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
-      }
-      
-      console.log("Redemptions - Portfolio URL:", portfolioUrl);
-      
-      const portfolioResponse = await fetch(portfolioUrl);
-      const portfolioData = await portfolioResponse.json();
-
-      if (portfolioData.code !== 1) {
-        return res.status(400).json({
-          success: false,
-          message: "Unable to fetch portfolio data",
-        });
-      }
-
-      // Collect all unique folios
-      const folios: Set<string> = new Set();
-      const schemeNames: Map<string, string> = new Map(); // folio -> schemename
-      
-      const portfolioResults = portfolioData.data || portfolioData.results;
-      if (portfolioResults && Array.isArray(portfolioResults)) {
-        portfolioResults.forEach((result: any) => {
-          if (result.subdata && Array.isArray(result.subdata)) {
-            result.subdata.forEach((item: any) => {
-              if (item.folio) {
-                folios.add(item.folio);
-                schemeNames.set(item.folio, item.schemename || item.scheme || "Unknown Scheme");
-              }
-            });
-          }
-        });
-      }
-
-      console.log("Redemptions - Found folios:", folios.size);
-
-      // Fetch SOA for each folio and extract redemption transactions
-      const redemptions: any[] = [];
-      let totalRedemptionAmount = 0;
-      let totalSwitchOutAmount = 0;
-      let totalOpportunityLoss = 0;
 
       const parseNum = (val: string | number | undefined): number => {
         if (val === undefined || val === null) return 0;
@@ -1273,112 +1226,116 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return ((Math.pow(endValue / beginValue, 1 / years) - 1) * 100);
       };
 
-      // Fetch SOA for all folios in parallel batches
-      const folioArray = Array.from(folios);
-      const batchSize = 10;
-      const today = new Date();
+      // Use svc=pandl with rep=r to get redeemed holdings with XIRR
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=r&retperc=`;
       
-      for (let i = 0; i < folioArray.length; i += batchSize) {
-        const batch = folioArray.slice(i, i + batchSize);
-        const soaPromises = batch.map(async (folio) => {
-          try {
-            const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
-            const soaResponse = await fetch(soaUrl);
-            const soaData = await soaResponse.json();
-            return { folio, data: soaData, schemeName: schemeNames.get(folio) || "Unknown Scheme" };
-          } catch (err) {
-            console.error(`SOA fetch error for folio ${folio}:`, err);
-            return { folio, data: null, schemeName: schemeNames.get(folio) || "Unknown Scheme" };
-          }
+      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      }
+      
+      console.log("Redemptions - API URL:", apiUrl);
+      
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+
+      if (data.code !== 1) {
+        return res.status(400).json({
+          success: false,
+          message: "Unable to fetch redemption data",
         });
-
-        const batchResults = await Promise.all(soaPromises);
-        
-        for (const result of batchResults) {
-          if (result.data?.code === 1 && result.data.results) {
-            result.data.results.forEach((r: any) => {
-              // Get the latest NAV for this folio/scheme
-              const latestNav = parseNum(r.latestnav);
-              const latestNavDate = r.latestnavdate || '';
-              
-              if (r.sdata && Array.isArray(r.sdata)) {
-                r.sdata.forEach((txn: any) => {
-                  const nature = (txn.txnnature || '').toUpperCase();
-                  if (nature.includes('REDEMPTION') || nature.includes('SWITCH_OUT') || nature.includes('SWITCH-OUT') || nature === 'RED' || nature === 'R' || nature === 'SOUT' || nature === 'SO') {
-                    const amount = parseNum(txn.amount);
-                    const units = Math.abs(parseNum(txn.units));
-                    const nav = parseNum(txn.rate);
-                    const redeemedAmount = Math.abs(amount);
-                    
-                    // Calculate opportunity cost
-                    const currentValueIfHeld = units * latestNav;
-                    const opportunityLoss = currentValueIfHeld - redeemedAmount;
-                    
-                    // Calculate days since redemption
-                    const redemptionDate = parseDate(txn.txndate || '');
-                    const days = daysBetween(redemptionDate, today);
-                    
-                    // Calculate return - Absolute if < 365 days, CAGR if >= 365 days
-                    let returnValue = 0;
-                    let returnType = 'Abs';
-                    
-                    if (redeemedAmount > 0) {
-                      if (days >= 365) {
-                        returnType = 'CAGR';
-                        returnValue = calculateCAGR(redeemedAmount, currentValueIfHeld, days);
-                      } else {
-                        returnType = 'Abs';
-                        returnValue = ((currentValueIfHeld - redeemedAmount) / redeemedAmount) * 100;
-                      }
-                    }
-                    
-                    redemptions.push({
-                      folio: result.folio,
-                      schemeName: result.schemeName,
-                      date: txn.txndate || "",
-                      type: nature.includes('SWITCH') ? 'Switch Out' : 'Redemption',
-                      amount: redeemedAmount,
-                      units: units,
-                      nav: nav,
-                      currentNav: latestNav,
-                      currentNavDate: latestNavDate,
-                      currentValueIfHeld: currentValueIfHeld,
-                      opportunityLoss: opportunityLoss,
-                      days: days,
-                      returnType: returnType,
-                      returnValue: returnValue,
-                    });
-
-                    totalOpportunityLoss += opportunityLoss;
-
-                    if (nature.includes('SWITCH')) {
-                      totalSwitchOutAmount += redeemedAmount;
-                    } else {
-                      totalRedemptionAmount += redeemedAmount;
-                    }
-                  }
-                });
-              }
-            });
-          }
-        }
-        
-        // Small delay between batches
-        if (i + batchSize < folioArray.length) {
-          await new Promise(resolve => setTimeout(resolve, 50));
-        }
       }
 
-      // Sort redemptions by date (most recent first)
-      redemptions.sort((a, b) => parseDate(b.date).getTime() - parseDate(a.date).getTime());
+      const results = data.data || data.results || [];
+      const redemptions: any[] = [];
+      let totalRedeemedValue = 0;
+      let totalCurrentValue = 0;
+      let totalCostValue = 0;
+      let totalOpportunityLoss = 0;
+      const today = new Date();
+
+      // Process each asset category
+      results.forEach((assetCategory: any) => {
+        if (assetCategory.subdata && Array.isArray(assetCategory.subdata)) {
+          assetCategory.subdata.forEach((scheme: any) => {
+            const schemeName = scheme.schemename || scheme.scheme || "Unknown Scheme";
+            const folio = scheme.folio || "";
+            const units = parseNum(scheme.units);
+            const costValue = parseNum(scheme.costvalue);
+            const currentValue = parseNum(scheme.curvalue);
+            const redeemedValue = parseNum(scheme.redvalue || scheme.redemptionvalue || currentValue);
+            const xirr = parseNum(scheme.xirr);
+            const latestNav = parseNum(scheme.latestnav);
+            const latestNavDate = scheme.latestnavdate || '';
+            const profitLoss = currentValue - costValue;
+            const absoluteReturn = costValue > 0 ? ((currentValue - costValue) / costValue) * 100 : 0;
+            
+            // Calculate opportunity cost: Current Value (if held) - Redeemed Value
+            const currentValueIfHeld = units * latestNav;
+            const opportunityLoss = currentValueIfHeld - redeemedValue;
+            
+            // Calculate days (average holding period approximation from first purchase)
+            const purchaseDate = scheme.purchasedate ? parseDate(scheme.purchasedate) : today;
+            const days = daysBetween(purchaseDate, today);
+            
+            // Determine return type based on days
+            let opportunityReturnValue = 0;
+            let opportunityReturnType = 'Abs';
+            
+            if (redeemedValue > 0) {
+              if (days >= 365) {
+                opportunityReturnType = 'CAGR';
+                opportunityReturnValue = calculateCAGR(redeemedValue, currentValueIfHeld, days);
+              } else {
+                opportunityReturnType = 'Abs';
+                opportunityReturnValue = redeemedValue > 0 ? ((currentValueIfHeld - redeemedValue) / redeemedValue) * 100 : 0;
+              }
+            }
+
+            redemptions.push({
+              schemeName,
+              folio,
+              units,
+              costValue,
+              currentValue,
+              redeemedValue,
+              profitLoss,
+              absoluteReturn,
+              xirr,
+              latestNav,
+              latestNavDate,
+              currentValueIfHeld,
+              opportunityLoss,
+              days,
+              opportunityReturnType,
+              opportunityReturnValue,
+              assetType: assetCategory.assettype || '',
+            });
+
+            totalRedeemedValue += redeemedValue;
+            totalCurrentValue += currentValue;
+            totalCostValue += costValue;
+            totalOpportunityLoss += opportunityLoss;
+          });
+        }
+      });
+
+      // Sort by redeemed value (highest first)
+      redemptions.sort((a, b) => b.redeemedValue - a.redeemedValue);
+
+      const totalProfitLoss = totalCurrentValue - totalCostValue;
+      const overallAbsoluteReturn = totalCostValue > 0 ? ((totalCurrentValue - totalCostValue) / totalCostValue) * 100 : 0;
 
       const responseData = {
         success: true,
-        totalRedemptionAmount,
-        totalSwitchOutAmount,
-        totalAmount: totalRedemptionAmount + totalSwitchOutAmount,
+        totalRedeemedValue,
+        totalCurrentValue,
+        totalCostValue,
+        totalProfitLoss,
+        overallAbsoluteReturn,
         totalOpportunityLoss,
-        transactionCount: redemptions.length,
+        schemeCount: redemptions.length,
         redemptions,
       };
 

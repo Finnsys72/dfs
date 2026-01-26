@@ -22,42 +22,36 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useFamily } from "@/contexts/FamilyContext";
 import { getApiUrl } from "@/lib/query-client";
 
-interface RedemptionTransaction {
-  folio: string;
+interface RedeemedScheme {
   schemeName: string;
-  date: string;
-  type: string;
-  amount: number;
+  folio: string;
   units: number;
-  nav: number;
-  currentNav: number;
-  currentNavDate: string;
+  costValue: number;
+  currentValue: number;
+  redeemedValue: number;
+  profitLoss: number;
+  absoluteReturn: number;
+  xirr: number;
+  latestNav: number;
+  latestNavDate: string;
   currentValueIfHeld: number;
   opportunityLoss: number;
   days: number;
-  returnType: string;
-  returnValue: number;
+  opportunityReturnType: string;
+  opportunityReturnValue: number;
+  assetType: string;
 }
 
 interface RedemptionsResponse {
   success: boolean;
-  totalRedemptionAmount: number;
-  totalSwitchOutAmount: number;
-  totalAmount: number;
+  totalRedeemedValue: number;
+  totalCurrentValue: number;
+  totalCostValue: number;
+  totalProfitLoss: number;
+  overallAbsoluteReturn: number;
   totalOpportunityLoss: number;
-  transactionCount: number;
-  redemptions: RedemptionTransaction[];
-}
-
-interface GroupedRedemptions {
-  [schemeName: string]: {
-    folio: string;
-    transactions: RedemptionTransaction[];
-    totalAmount: number;
-    totalUnits: number;
-    totalOpportunityLoss: number;
-    currentNav: number;
-  };
+  schemeCount: number;
+  redemptions: RedeemedScheme[];
 }
 
 const formatCurrency = (num: number): string => {
@@ -129,28 +123,6 @@ export default function WhatIRedeemedScreen() {
     staleTime: 300000,
   });
 
-  // Group redemptions by scheme
-  const groupedRedemptions: GroupedRedemptions = {};
-  if (data?.redemptions) {
-    data.redemptions.forEach((txn) => {
-      const key = `${txn.schemeName}__${txn.folio}`;
-      if (!groupedRedemptions[key]) {
-        groupedRedemptions[key] = {
-          folio: txn.folio,
-          transactions: [],
-          totalAmount: 0,
-          totalUnits: 0,
-          totalOpportunityLoss: 0,
-          currentNav: txn.currentNav,
-        };
-      }
-      groupedRedemptions[key].transactions.push(txn);
-      groupedRedemptions[key].totalAmount += txn.amount;
-      groupedRedemptions[key].totalUnits += txn.units;
-      groupedRedemptions[key].totalOpportunityLoss += txn.opportunityLoss;
-    });
-  }
-
   const toggleExpand = (schemeKey: string) => {
     setExpandedSchemes((prev) => {
       const newSet = new Set(prev);
@@ -171,27 +143,28 @@ export default function WhatIRedeemedScreen() {
       const dateStr = `${now.getDate().toString().padStart(2, '0')}/${(now.getMonth() + 1).toString().padStart(2, '0')}/${now.getFullYear()}`;
 
       let tableRowsHtml = '';
-      Object.entries(groupedRedemptions).forEach(([key, schemeData]) => {
-        const schemeName = key.split('__')[0];
-        schemeData.transactions.forEach((txn, idx) => {
-          const returnColor = txn.opportunityLoss >= 0 ? '#00C896' : '#E53935';
-          tableRowsHtml += `
-            <tr>
-              <td style="font-size: 10px;">${idx === 0 ? schemeName : ''}</td>
-              <td style="font-size: 10px;">${idx === 0 ? schemeData.folio : ''}</td>
-              <td style="font-size: 10px;">${txn.date}</td>
-              <td style="text-align: right; font-size: 10px;">${txn.units.toFixed(3)}</td>
-              <td style="text-align: right; font-size: 10px;">₹${formatFullCurrency(txn.amount)}</td>
-              <td style="text-align: right; font-size: 10px;">${txn.currentNav.toFixed(4)}</td>
-              <td style="text-align: right; font-size: 10px;">₹${formatFullCurrency(txn.currentValueIfHeld)}</td>
-              <td style="text-align: right; font-size: 10px; color: ${returnColor};">${txn.opportunityLoss >= 0 ? '+' : ''}₹${formatFullCurrency(txn.opportunityLoss)}</td>
-              <td style="text-align: right; font-size: 10px; color: ${returnColor};">${txn.returnValue >= 0 ? '+' : ''}${txn.returnValue.toFixed(2)}% (${txn.returnType})</td>
-            </tr>
-          `;
-        });
+      data.redemptions.forEach((scheme) => {
+        const plColor = scheme.profitLoss >= 0 ? '#00C896' : '#E53935';
+        const oppColor = scheme.opportunityLoss >= 0 ? '#00C896' : '#E53935';
+        tableRowsHtml += `
+          <tr>
+            <td style="font-size: 9px; padding: 6px 4px;">${scheme.schemeName}</td>
+            <td style="font-size: 9px; padding: 6px 4px;">${scheme.folio}</td>
+            <td style="text-align: right; font-size: 9px; padding: 6px 4px;">${scheme.units.toFixed(3)}</td>
+            <td style="text-align: right; font-size: 9px; padding: 6px 4px;">₹${formatFullCurrency(scheme.costValue)}</td>
+            <td style="text-align: right; font-size: 9px; padding: 6px 4px;">₹${formatFullCurrency(scheme.redeemedValue)}</td>
+            <td style="text-align: right; font-size: 9px; padding: 6px 4px; color: ${plColor};">${scheme.profitLoss >= 0 ? '+' : ''}₹${formatFullCurrency(scheme.profitLoss)}</td>
+            <td style="text-align: right; font-size: 9px; padding: 6px 4px; color: ${plColor};">${scheme.xirr >= 0 ? '+' : ''}${scheme.xirr.toFixed(2)}%</td>
+            <td style="text-align: right; font-size: 9px; padding: 6px 4px;">${scheme.latestNav.toFixed(4)}</td>
+            <td style="text-align: right; font-size: 9px; padding: 6px 4px;">₹${formatFullCurrency(scheme.currentValueIfHeld)}</td>
+            <td style="text-align: right; font-size: 9px; padding: 6px 4px; color: ${oppColor};">${scheme.opportunityLoss >= 0 ? '+' : ''}₹${formatFullCurrency(scheme.opportunityLoss)}</td>
+            <td style="text-align: right; font-size: 9px; padding: 6px 4px; color: ${oppColor};">${scheme.opportunityReturnValue >= 0 ? '+' : ''}${scheme.opportunityReturnValue.toFixed(2)}% (${scheme.opportunityReturnType})</td>
+          </tr>
+        `;
       });
 
-      const opportunityColor = data.totalOpportunityLoss >= 0 ? '#00C896' : '#E53935';
+      const plColor = data.totalProfitLoss >= 0 ? '#00C896' : '#E53935';
+      const oppColor = data.totalOpportunityLoss >= 0 ? '#00C896' : '#E53935';
 
       const html = `
         <!DOCTYPE html>
@@ -199,27 +172,26 @@ export default function WhatIRedeemedScreen() {
         <head>
           <meta charset="utf-8">
           <style>
-            body { font-family: Arial, sans-serif; padding: 20px; font-size: 12px; }
-            .header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #0A4D68; padding-bottom: 15px; }
-            .logo { font-size: 22px; font-weight: bold; color: #0A4D68; margin-bottom: 5px; }
-            .contact { font-size: 11px; color: #666; }
-            .report-title { text-align: center; font-size: 18px; font-weight: bold; color: #333; margin: 20px 0 5px 0; }
-            .report-date { text-align: center; font-size: 12px; color: #666; margin-bottom: 20px; }
-            .summary-section { background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
-            .summary-title { font-size: 14px; font-weight: bold; color: #0A4D68; margin-bottom: 10px; }
-            .summary-grid { display: flex; justify-content: space-between; flex-wrap: wrap; }
-            .summary-item { flex: 1; min-width: 100px; text-align: center; padding: 10px; }
-            .summary-label { font-size: 9px; color: #666; margin-bottom: 3px; }
-            .summary-value { font-size: 13px; font-weight: bold; color: #333; }
-            .total-badge { background: #E67E22; color: white; padding: 8px 15px; border-radius: 20px; display: inline-block; margin: 10px auto; }
-            .remarks { background: #e3f2fd; padding: 12px; border-radius: 8px; margin-bottom: 15px; border-left: 4px solid #2196F3; }
-            .remarks-title { font-weight: bold; color: #1976D2; margin-bottom: 8px; font-size: 12px; }
-            .remarks-text { font-size: 11px; color: #333; line-height: 1.5; }
-            table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-            th { background: #E67E22; color: white; padding: 8px 4px; text-align: left; font-size: 9px; }
-            td { padding: 6px 4px; border-bottom: 1px solid #eee; }
-            .disclaimer { margin-top: 30px; padding: 15px; background: #fff9e6; border: 1px solid #ffd54f; border-radius: 8px; font-size: 10px; color: #666; line-height: 1.5; }
-            .disclaimer-title { font-weight: bold; color: #333; margin-bottom: 5px; }
+            body { font-family: Arial, sans-serif; padding: 15px; font-size: 11px; }
+            .header { text-align: center; margin-bottom: 15px; border-bottom: 2px solid #0A4D68; padding-bottom: 12px; }
+            .logo { font-size: 20px; font-weight: bold; color: #0A4D68; margin-bottom: 4px; }
+            .contact { font-size: 10px; color: #666; }
+            .report-title { text-align: center; font-size: 16px; font-weight: bold; color: #333; margin: 15px 0 4px 0; }
+            .report-date { text-align: center; font-size: 11px; color: #666; margin-bottom: 15px; }
+            .summary-section { background: linear-gradient(135deg, #E67E22, #D35400); padding: 15px; border-radius: 8px; margin-bottom: 15px; color: white; }
+            .summary-title { font-size: 12px; opacity: 0.9; margin-bottom: 4px; }
+            .summary-value { font-size: 22px; font-weight: bold; margin-bottom: 10px; }
+            .summary-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+            .summary-item { flex: 1; min-width: 80px; background: rgba(255,255,255,0.15); padding: 8px; border-radius: 6px; text-align: center; }
+            .summary-label { font-size: 8px; opacity: 0.8; margin-bottom: 2px; }
+            .summary-val { font-size: 11px; font-weight: 600; }
+            .remarks { background: #e3f2fd; padding: 10px; border-radius: 6px; margin-bottom: 12px; border-left: 3px solid #2196F3; font-size: 9px; }
+            .remarks-title { font-weight: bold; color: #1976D2; margin-bottom: 5px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 9px; }
+            th { background: #E67E22; color: white; padding: 6px 4px; text-align: left; font-size: 8px; }
+            td { border-bottom: 1px solid #eee; }
+            .disclaimer { margin-top: 20px; padding: 10px; background: #fff9e6; border: 1px solid #ffd54f; border-radius: 6px; font-size: 9px; color: #666; line-height: 1.4; }
+            .disclaimer-title { font-weight: bold; color: #333; margin-bottom: 4px; }
           </style>
         </head>
         <body>
@@ -232,58 +204,60 @@ export default function WhatIRedeemedScreen() {
           <div class="report-date">(As on date: ${dateStr})</div>
           
           <div class="summary-section">
-            <div class="summary-title">Redemption Summary</div>
-            <div style="text-align: center; margin-bottom: 10px;">
-              <span class="total-badge">Total Redeemed: ₹${formatFullCurrency(data.totalAmount)}</span>
-            </div>
+            <div class="summary-title">Total Redeemed Value</div>
+            <div class="summary-value">₹${formatFullCurrency(data.totalRedeemedValue)}</div>
             <div class="summary-grid">
               <div class="summary-item">
-                <div class="summary-label">Redemptions</div>
-                <div class="summary-value">₹${formatFullCurrency(data.totalRedemptionAmount)}</div>
+                <div class="summary-label">Cost Value</div>
+                <div class="summary-val">₹${formatFullCurrency(data.totalCostValue)}</div>
               </div>
               <div class="summary-item">
-                <div class="summary-label">Switch Out</div>
-                <div class="summary-value">₹${formatFullCurrency(data.totalSwitchOutAmount)}</div>
+                <div class="summary-label">Profit/Loss</div>
+                <div class="summary-val" style="color: ${data.totalProfitLoss >= 0 ? '#A7F3D0' : '#FCA5A5'};">${data.totalProfitLoss >= 0 ? '+' : ''}₹${formatFullCurrency(data.totalProfitLoss)}</div>
               </div>
               <div class="summary-item">
-                <div class="summary-label">Total Transactions</div>
-                <div class="summary-value">${data.transactionCount}</div>
+                <div class="summary-label">Abs Return</div>
+                <div class="summary-val" style="color: ${data.overallAbsoluteReturn >= 0 ? '#A7F3D0' : '#FCA5A5'};">${data.overallAbsoluteReturn >= 0 ? '+' : ''}${data.overallAbsoluteReturn.toFixed(2)}%</div>
               </div>
               <div class="summary-item">
-                <div class="summary-label">Opportunity ${data.totalOpportunityLoss >= 0 ? 'Gain' : 'Loss'}</div>
-                <div class="summary-value" style="color: ${opportunityColor};">${data.totalOpportunityLoss >= 0 ? '+' : ''}₹${formatFullCurrency(data.totalOpportunityLoss)}</div>
+                <div class="summary-label">Opp. ${data.totalOpportunityLoss >= 0 ? 'Gain' : 'Loss'}</div>
+                <div class="summary-val" style="color: ${data.totalOpportunityLoss >= 0 ? '#A7F3D0' : '#FCA5A5'};">${data.totalOpportunityLoss >= 0 ? '+' : ''}₹${formatFullCurrency(data.totalOpportunityLoss)}</div>
+              </div>
+              <div class="summary-item">
+                <div class="summary-label">Schemes</div>
+                <div class="summary-val">${data.schemeCount}</div>
               </div>
             </div>
           </div>
 
           <div class="remarks">
-            <div class="remarks-title">Remarks:</div>
-            <div class="remarks-text">
-              <strong>Current NAV:</strong> NAV as on T-1 (yesterday)<br/>
-              <strong>Current Value (if not redeemed):</strong> Current NAV x Redeemed Units<br/>
-              <strong>Opportunity Loss/Gain:</strong> Current Value - Redeemed Amount<br/>
-              <strong>Return:</strong> Absolute Return if holding period < 1 Year, CAGR if >= 1 Year
-            </div>
+            <div class="remarks-title">Opportunity Analysis Remarks:</div>
+            <strong>Current NAV:</strong> NAV as on T-1 (yesterday) | 
+            <strong>Current Value (if held):</strong> Current NAV x Redeemed Units | 
+            <strong>Opportunity Loss/Gain:</strong> Current Value - Redeemed Value | 
+            <strong>Return:</strong> Abs if &lt; 1 Year, CAGR if &gt;= 1 Year
           </div>
           
           <table>
             <tr>
               <th>Scheme Name</th>
               <th>Folio</th>
-              <th>Date</th>
               <th style="text-align: right;">Units</th>
-              <th style="text-align: right;">Redeemed Amt</th>
-              <th style="text-align: right;">Current NAV</th>
-              <th style="text-align: right;">Current Value</th>
-              <th style="text-align: right;">Opp. Loss/Gain</th>
-              <th style="text-align: right;">Return</th>
+              <th style="text-align: right;">Cost Value</th>
+              <th style="text-align: right;">Redeemed</th>
+              <th style="text-align: right;">P/L</th>
+              <th style="text-align: right;">XIRR</th>
+              <th style="text-align: right;">Cur. NAV</th>
+              <th style="text-align: right;">If Held</th>
+              <th style="text-align: right;">Opp.</th>
+              <th style="text-align: right;">Opp. Ret.</th>
             </tr>
             ${tableRowsHtml}
           </table>
           
           <div class="disclaimer">
             <div class="disclaimer-title">Disclaimer:</div>
-            Mutual Fund investments are subject to market risks, read all scheme related documents carefully at: https://www.sebi.gov.in/filings/mutual-funds.html The NAVs of the schemes may go up or down depending upon the factors and forces affecting the securities market including the fluctuations in the interest rates. The past performance of the mutual funds is not necessarily indicative of future performance of the schemes. The Mutual Fund is not guaranteeing or assuring any dividend under any of the schemes and the same is subject to the availability and adequacy of distributable surplus.
+            Mutual Fund investments are subject to market risks, read all scheme related documents carefully at: https://www.sebi.gov.in/filings/mutual-funds.html The NAVs of the schemes may go up or down depending upon the factors and forces affecting the securities market including the fluctuations in the interest rates. The past performance of the mutual funds is not necessarily indicative of future performance of the schemes.
           </div>
         </body>
         </html>
@@ -302,7 +276,7 @@ export default function WhatIRedeemedScreen() {
     } catch (error) {
       console.error('Error generating PDF:', error);
     }
-  }, [data, groupedRedemptions]);
+  }, [data]);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -331,8 +305,8 @@ export default function WhatIRedeemedScreen() {
     );
   }
 
-  const schemeEntries = Object.entries(groupedRedemptions).sort((a, b) => b[1].totalAmount - a[1].totalAmount);
   const isOpportunityGain = (data?.totalOpportunityLoss || 0) >= 0;
+  const isProfitPositive = (data?.totalProfitLoss || 0) >= 0;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
@@ -349,28 +323,37 @@ export default function WhatIRedeemedScreen() {
               <Feather name="arrow-down-circle" size={28} color="#fff" />
             </View>
             <View style={styles.heroTextContainer}>
-              <Text style={styles.heroLabel}>Total Amount Redeemed</Text>
-              <Text style={styles.heroValue}>{formatCurrency(data?.totalAmount || 0)}</Text>
-              <Text style={styles.heroSubtext}>{data?.transactionCount || 0} Transactions</Text>
+              <Text style={styles.heroLabel}>Total Redeemed Value</Text>
+              <Text style={styles.heroValue}>{formatCurrency(data?.totalRedeemedValue || 0)}</Text>
+              <Text style={styles.heroSubtext}>{data?.schemeCount || 0} Schemes</Text>
             </View>
           </View>
           <View style={styles.heroStats}>
             <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>Redemptions</Text>
-              <Text style={styles.heroStatValue}>{formatCurrency(data?.totalRedemptionAmount || 0)}</Text>
+              <Text style={styles.heroStatLabel}>Cost Value</Text>
+              <Text style={styles.heroStatValue}>{formatCurrency(data?.totalCostValue || 0)}</Text>
             </View>
             <View style={styles.heroStatDivider} />
             <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>Switch Out</Text>
-              <Text style={styles.heroStatValue}>{formatCurrency(data?.totalSwitchOutAmount || 0)}</Text>
-            </View>
-            <View style={styles.heroStatDivider} />
-            <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>Opportunity {isOpportunityGain ? 'Gain' : 'Loss'}</Text>
-              <Text style={[styles.heroStatValue, { color: isOpportunityGain ? '#A7F3D0' : '#FCA5A5' }]}>
-                {isOpportunityGain ? '+' : ''}{formatCurrency(data?.totalOpportunityLoss || 0)}
+              <Text style={styles.heroStatLabel}>Profit/Loss</Text>
+              <Text style={[styles.heroStatValue, { color: isProfitPositive ? '#A7F3D0' : '#FCA5A5' }]}>
+                {isProfitPositive ? '+' : ''}{formatCurrency(data?.totalProfitLoss || 0)}
               </Text>
             </View>
+            <View style={styles.heroStatDivider} />
+            <View style={styles.heroStatItem}>
+              <Text style={styles.heroStatLabel}>Abs Return</Text>
+              <Text style={[styles.heroStatValue, { color: isProfitPositive ? '#A7F3D0' : '#FCA5A5' }]}>
+                {isProfitPositive ? '+' : ''}{(data?.overallAbsoluteReturn || 0).toFixed(2)}%
+              </Text>
+            </View>
+          </View>
+          {/* Opportunity Section */}
+          <View style={styles.opportunityBanner}>
+            <Text style={styles.opportunityLabel}>Opportunity {isOpportunityGain ? 'Gain' : 'Loss'} (if not redeemed)</Text>
+            <Text style={[styles.opportunityValue, { color: isOpportunityGain ? '#A7F3D0' : '#FCA5A5' }]}>
+              {isOpportunityGain ? '+' : ''}{formatCurrency(data?.totalOpportunityLoss || 0)}
+            </Text>
           </View>
         </LinearGradient>
       </View>
@@ -382,33 +365,34 @@ export default function WhatIRedeemedScreen() {
       >
         {/* Remarks Section */}
         <View style={[styles.remarksCard, { backgroundColor: '#e3f2fd', borderColor: '#2196F3' }]}>
-          <Text style={styles.remarksTitle}>Remarks:</Text>
+          <Text style={styles.remarksTitle}>Opportunity Analysis Remarks:</Text>
           <Text style={styles.remarksText}>
             <Text style={styles.remarksBold}>Current NAV:</Text> NAV as on T-1 (yesterday){'\n'}
-            <Text style={styles.remarksBold}>Current Value (if not redeemed):</Text> NAV x Redeemed Units{'\n'}
-            <Text style={styles.remarksBold}>Opportunity Loss/Gain:</Text> Current Value - Redeemed Amount{'\n'}
+            <Text style={styles.remarksBold}>Current Value (if held):</Text> Current NAV x Redeemed Units{'\n'}
+            <Text style={styles.remarksBold}>Opportunity Loss/Gain:</Text> Current Value - Redeemed Value{'\n'}
             <Text style={styles.remarksBold}>Return:</Text> Abs if {'<'} 1 Year, CAGR if {'>='} 1 Year
           </Text>
         </View>
 
-        {/* Transaction List */}
+        {/* Scheme List */}
         <View style={styles.sectionContainer}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Redemption Details</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Redeemed Holdings</Text>
           
-          {schemeEntries.length === 0 ? (
+          {(data?.redemptions?.length || 0) === 0 ? (
             <View style={[styles.emptyCard, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
               <Feather name="inbox" size={40} color={theme.textSecondary} />
-              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No redemptions found</Text>
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No redeemed holdings found</Text>
             </View>
           ) : (
-            schemeEntries.map(([key, schemeData]) => {
-              const schemeName = key.split('__')[0];
+            data?.redemptions.map((scheme, index) => {
+              const key = `${scheme.schemeName}__${scheme.folio}`;
               const isExpanded = expandedSchemes.has(key);
-              const isSchemeGain = schemeData.totalOpportunityLoss >= 0;
+              const isPL = scheme.profitLoss >= 0;
+              const isOppGain = scheme.opportunityLoss >= 0;
               
               return (
                 <View
-                  key={key}
+                  key={key + index}
                   style={[
                     styles.schemeCard,
                     { backgroundColor: theme.cardBg, borderColor: theme.border },
@@ -420,18 +404,18 @@ export default function WhatIRedeemedScreen() {
                   >
                     <View style={styles.schemeInfo}>
                       <Text style={[styles.schemeName, { color: theme.text }]} numberOfLines={2}>
-                        {schemeName}
+                        {scheme.schemeName}
                       </Text>
                       <Text style={[styles.folioText, { color: theme.textSecondary }]}>
-                        Folio: {schemeData.folio} | {schemeData.transactions.length} txns | NAV: {schemeData.currentNav.toFixed(2)}
+                        Folio: {scheme.folio} | {scheme.units.toFixed(3)} units
                       </Text>
                     </View>
                     <View style={styles.schemeAmountContainer}>
                       <Text style={[styles.schemeAmount, { color: '#E67E22' }]}>
-                        {formatCurrency(schemeData.totalAmount)}
+                        {formatCurrency(scheme.redeemedValue)}
                       </Text>
-                      <Text style={[styles.opportunityText, { color: isSchemeGain ? '#00C896' : '#E53935' }]}>
-                        {isSchemeGain ? '+' : ''}{formatCurrency(schemeData.totalOpportunityLoss)}
+                      <Text style={[styles.xirrText, { color: isPL ? '#00C896' : '#E53935' }]}>
+                        XIRR: {isPL ? '+' : ''}{scheme.xirr.toFixed(2)}%
                       </Text>
                       <Feather
                         name={isExpanded ? "chevron-up" : "chevron-down"}
@@ -442,56 +426,59 @@ export default function WhatIRedeemedScreen() {
                   </Pressable>
                   
                   {isExpanded ? (
-                    <View style={[styles.transactionsList, { borderTopColor: theme.border }]}>
-                      {schemeData.transactions.map((txn, idx) => {
-                        const isGain = txn.opportunityLoss >= 0;
-                        return (
-                          <View
-                            key={idx}
-                            style={[
-                              styles.transactionRow,
-                              idx < schemeData.transactions.length - 1 && { borderBottomWidth: 1, borderBottomColor: theme.border },
-                            ]}
-                          >
-                            <View style={styles.txnHeader}>
-                              <View style={styles.txnLeft}>
-                                <Text style={[styles.transactionDate, { color: theme.text }]}>{txn.date}</Text>
-                                <Text style={[styles.transactionType, { color: theme.textSecondary }]}>{txn.type} | {txn.days} days</Text>
-                              </View>
-                              <View style={styles.txnRight}>
-                                <Text style={[styles.transactionAmount, { color: '#E67E22' }]}>
-                                  {formatCurrency(txn.amount)}
-                                </Text>
-                                <Text style={[styles.txnUnits, { color: theme.textSecondary }]}>{txn.units.toFixed(3)} units</Text>
-                              </View>
-                            </View>
-                            <View style={[styles.txnDetails, { backgroundColor: theme.backgroundRoot }]}>
-                              <View style={styles.txnDetailRow}>
-                                <View style={styles.txnDetailItem}>
-                                  <Text style={[styles.txnDetailLabel, { color: theme.textSecondary }]}>Current NAV</Text>
-                                  <Text style={[styles.txnDetailValue, { color: theme.text }]}>{txn.currentNav.toFixed(4)}</Text>
-                                </View>
-                                <View style={styles.txnDetailItem}>
-                                  <Text style={[styles.txnDetailLabel, { color: theme.textSecondary }]}>Current Value</Text>
-                                  <Text style={[styles.txnDetailValue, { color: theme.text }]}>{formatCurrency(txn.currentValueIfHeld)}</Text>
-                                </View>
-                                <View style={styles.txnDetailItem}>
-                                  <Text style={[styles.txnDetailLabel, { color: theme.textSecondary }]}>Opp. {isGain ? 'Gain' : 'Loss'}</Text>
-                                  <Text style={[styles.txnDetailValue, { color: isGain ? '#00C896' : '#E53935' }]}>
-                                    {isGain ? '+' : ''}{formatCurrency(txn.opportunityLoss)}
-                                  </Text>
-                                </View>
-                                <View style={styles.txnDetailItem}>
-                                  <Text style={[styles.txnDetailLabel, { color: theme.textSecondary }]}>{txn.returnType}</Text>
-                                  <Text style={[styles.txnDetailValue, { color: isGain ? '#00C896' : '#E53935' }]}>
-                                    {txn.returnValue >= 0 ? '+' : ''}{txn.returnValue.toFixed(2)}%
-                                  </Text>
-                                </View>
-                              </View>
-                            </View>
+                    <View style={[styles.detailsContainer, { borderTopColor: theme.border }]}>
+                      {/* Main Details */}
+                      <View style={[styles.detailsGrid, { backgroundColor: theme.backgroundRoot }]}>
+                        <View style={styles.detailItem}>
+                          <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Cost Value</Text>
+                          <Text style={[styles.detailValue, { color: theme.text }]}>{formatCurrency(scheme.costValue)}</Text>
+                        </View>
+                        <View style={styles.detailItem}>
+                          <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Redeemed Value</Text>
+                          <Text style={[styles.detailValue, { color: '#E67E22' }]}>{formatCurrency(scheme.redeemedValue)}</Text>
+                        </View>
+                        <View style={styles.detailItem}>
+                          <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Profit/Loss</Text>
+                          <Text style={[styles.detailValue, { color: isPL ? '#00C896' : '#E53935' }]}>
+                            {isPL ? '+' : ''}{formatCurrency(scheme.profitLoss)}
+                          </Text>
+                        </View>
+                        <View style={styles.detailItem}>
+                          <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Abs Return</Text>
+                          <Text style={[styles.detailValue, { color: isPL ? '#00C896' : '#E53935' }]}>
+                            {isPL ? '+' : ''}{scheme.absoluteReturn.toFixed(2)}%
+                          </Text>
+                        </View>
+                      </View>
+                      
+                      {/* Opportunity Section */}
+                      <View style={[styles.opportunitySection, { backgroundColor: isOppGain ? '#E8F5E9' : '#FFEBEE' }]}>
+                        <Text style={[styles.opportunitySectionTitle, { color: isOppGain ? '#2E7D32' : '#C62828' }]}>
+                          Opportunity {isOppGain ? 'Gain' : 'Loss'} Analysis
+                        </Text>
+                        <View style={styles.detailsGrid}>
+                          <View style={styles.detailItem}>
+                            <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Current NAV</Text>
+                            <Text style={[styles.detailValue, { color: theme.text }]}>{scheme.latestNav.toFixed(4)}</Text>
                           </View>
-                        );
-                      })}
+                          <View style={styles.detailItem}>
+                            <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>If Held Value</Text>
+                            <Text style={[styles.detailValue, { color: theme.text }]}>{formatCurrency(scheme.currentValueIfHeld)}</Text>
+                          </View>
+                          <View style={styles.detailItem}>
+                            <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Opp. {isOppGain ? 'Gain' : 'Loss'}</Text>
+                            <Text style={[styles.detailValue, { color: isOppGain ? '#00C896' : '#E53935' }]}>
+                              {isOppGain ? '+' : ''}{formatCurrency(scheme.opportunityLoss)}
+                            </Text>
+                          </View>
+                          <View style={styles.detailItem}>
+                            <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>{scheme.opportunityReturnType}</Text>
+                            <Text style={[styles.detailValue, { color: isOppGain ? '#00C896' : '#E53935' }]}>
+                              {scheme.opportunityReturnValue >= 0 ? '+' : ''}{scheme.opportunityReturnValue.toFixed(2)}%
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
                     </View>
                   ) : null}
                 </View>
@@ -588,6 +575,23 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#fff",
   },
+  opportunityBanner: {
+    marginTop: Spacing.sm,
+    backgroundColor: "rgba(0,0,0,0.15)",
+    borderRadius: BorderRadius.sm,
+    padding: Spacing.sm,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  opportunityLabel: {
+    fontSize: 11,
+    color: "rgba(255,255,255,0.9)",
+  },
+  opportunityValue: {
+    fontSize: 16,
+    fontWeight: "700",
+  },
   scrollView: {
     flex: 1,
   },
@@ -663,62 +667,41 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
   },
-  opportunityText: {
+  xirrText: {
     fontSize: 11,
     fontWeight: "500",
     marginTop: 2,
   },
-  transactionsList: {
+  detailsContainer: {
     borderTopWidth: 1,
   },
-  transactionRow: {
-    padding: Spacing.md,
-  },
-  txnHeader: {
+  detailsGrid: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: Spacing.sm,
-  },
-  txnLeft: {
-    flex: 1,
-  },
-  txnRight: {
-    alignItems: "flex-end",
-  },
-  transactionDate: {
-    fontSize: 12,
-    fontWeight: "500",
-  },
-  transactionType: {
-    fontSize: 10,
-    marginTop: 1,
-  },
-  transactionAmount: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  txnUnits: {
-    fontSize: 10,
-    marginTop: 1,
-  },
-  txnDetails: {
+    flexWrap: "wrap",
     padding: Spacing.sm,
-    borderRadius: BorderRadius.sm,
   },
-  txnDetailRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  txnDetailItem: {
-    flex: 1,
+  detailItem: {
+    width: "50%",
+    padding: Spacing.xs,
     alignItems: "center",
   },
-  txnDetailLabel: {
+  detailLabel: {
     fontSize: 9,
     marginBottom: 2,
   },
-  txnDetailValue: {
-    fontSize: 11,
+  detailValue: {
+    fontSize: 12,
     fontWeight: "500",
+  },
+  opportunitySection: {
+    margin: Spacing.sm,
+    padding: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+  },
+  opportunitySectionTitle: {
+    fontSize: 11,
+    fontWeight: "600",
+    marginBottom: Spacing.xs,
+    textAlign: "center",
   },
 });
