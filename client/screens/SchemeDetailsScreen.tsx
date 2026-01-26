@@ -1383,43 +1383,86 @@ export default function SchemeDetailsScreen() {
                 );
               }
               
-              // Simplified SWP calculation: Investment grows, then withdrawals reduce it
+              // SWP calculation with cash flows for XIRR
               const monthlyRate = actualCAGR / 100 / 12;
               let balance = investment;
               let totalMonths = (endDate.getFullYear() - investDate.getFullYear()) * 12 + (endDate.getMonth() - investDate.getMonth());
-              let withdrawalMonth = (startDate.getFullYear() - investDate.getFullYear()) * 12 + (startDate.getMonth() - investDate.getMonth());
+              let withdrawalMonthStart = (startDate.getFullYear() - investDate.getFullYear()) * 12 + (startDate.getMonth() - investDate.getMonth());
+              
+              // Build cash flows for XIRR: [amount, days from start]
+              const cashFlows: { amount: number; days: number }[] = [];
+              cashFlows.push({ amount: -investment, days: 0 }); // Initial investment (outflow)
               
               for (let month = 1; month <= totalMonths; month++) {
                 balance = balance * (1 + monthlyRate);
-                if (month >= withdrawalMonth && ((month - withdrawalMonth) % frequency === 0)) {
-                  balance = Math.max(0, balance - withdrawal);
+                if (month >= withdrawalMonthStart && ((month - withdrawalMonthStart) % frequency === 0)) {
+                  const actualWithdrawal = Math.min(withdrawal, balance);
+                  balance = Math.max(0, balance - actualWithdrawal);
+                  cashFlows.push({ amount: actualWithdrawal, days: month * 30 }); // SWP withdrawal (inflow)
                 }
               }
               
               const finalBalance = Math.max(0, balance);
+              cashFlows.push({ amount: finalBalance, days: totalMonths * 30 }); // Final balance (inflow)
+              
+              // Calculate XIRR using Newton-Raphson method
+              const calculateXIRR = (flows: { amount: number; days: number }[]): number | null => {
+                const dayToYear = (d: number) => d / 365;
+                
+                const npv = (rate: number) => {
+                  return flows.reduce((sum, cf) => {
+                    return sum + cf.amount / Math.pow(1 + rate, dayToYear(cf.days));
+                  }, 0);
+                };
+                
+                const npvDerivative = (rate: number) => {
+                  return flows.reduce((sum, cf) => {
+                    const t = dayToYear(cf.days);
+                    return sum - t * cf.amount / Math.pow(1 + rate, t + 1);
+                  }, 0);
+                };
+                
+                let rate = 0.1; // Initial guess 10%
+                for (let i = 0; i < 100; i++) {
+                  const npvVal = npv(rate);
+                  const derivative = npvDerivative(rate);
+                  if (Math.abs(derivative) < 1e-10) break;
+                  const newRate = rate - npvVal / derivative;
+                  if (Math.abs(newRate - rate) < 1e-7) {
+                    return newRate * 100;
+                  }
+                  rate = newRate;
+                  if (rate < -0.99 || rate > 10) return null; // Convergence failed
+                }
+                return rate * 100;
+              };
+              
+              const xirr = calculateXIRR(cashFlows);
               
               return (
                 <View style={[styles.calcResultBox, { backgroundColor: theme.backgroundSecondary }]}>
-                  <View style={styles.calcMetricsRow}>
-                    <View style={styles.calcMetricItem}>
-                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>Investment</ThemedText>
+                  <View style={styles.swpMetricsGrid}>
+                    <View style={styles.swpMetricItem}>
+                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>Total Invested</ThemedText>
                       <ThemedText style={[styles.calcMetricValue, { color: theme.text }]}>{formatCurrencyValue(investment)}</ThemedText>
                     </View>
-                    <View style={styles.calcMetricItem}>
-                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>Total Withdrawn</ThemedText>
+                    <View style={styles.swpMetricItem}>
+                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>SWP Installments</ThemedText>
+                      <ThemedText style={[styles.calcMetricValue, { color: theme.text }]}>{numWithdrawals}</ThemedText>
+                    </View>
+                    <View style={styles.swpMetricItem}>
+                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>Total SWP Value</ThemedText>
                       <ThemedText style={[styles.calcMetricValue, { color: theme.success }]}>{formatCurrencyValue(totalWithdrawn)}</ThemedText>
                     </View>
-                    <View style={styles.calcMetricItem}>
-                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>Final Balance</ThemedText>
+                    <View style={styles.swpMetricItem}>
+                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>Current Value</ThemedText>
                       <ThemedText style={[styles.calcMetricValue, { color: theme.primary }]}>{formatCurrencyValue(finalBalance)}</ThemedText>
                     </View>
                   </View>
-                  <View style={[styles.swpSummaryRow, { borderTopColor: theme.border }]}>
-                    <ThemedText style={[styles.swpSummaryText, { color: theme.textSecondary }]}>
-                      {numWithdrawals} withdrawals of {formatCurrencyValue(withdrawal)} ({SWP_FREQUENCIES.find(f => f.id === swpFrequency)?.label})
-                    </ThemedText>
-                    <ThemedText style={[styles.swpSummaryText, { color: theme.textSecondary }]}>
-                      CAGR Used: {actualCAGR.toFixed(2)}%
+                  <View style={[styles.swpXirrRow, { borderTopColor: theme.border }]}>
+                    <ThemedText style={[styles.swpXirrLabel, { color: theme.textSecondary }]}>Scheme XIRR</ThemedText>
+                    <ThemedText style={[styles.swpXirrValue, { color: xirr !== null && xirr >= 0 ? theme.success : theme.danger }]}>
+                      {xirr !== null ? `${xirr >= 0 ? "+" : ""}${xirr.toFixed(2)}% p.a.` : "N/A"}
                     </ThemedText>
                   </View>
                 </View>
@@ -2151,15 +2194,32 @@ const styles = StyleSheet.create({
     ...Typography.small,
     fontWeight: "600",
   },
-  swpSummaryRow: {
+  swpMetricsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    gap: Spacing.sm,
+  },
+  swpMetricItem: {
+    width: "48%",
+    alignItems: "center",
+    paddingVertical: Spacing.sm,
+  },
+  swpXirrRow: {
     borderTopWidth: 1,
     marginTop: Spacing.md,
-    paddingTop: Spacing.sm,
-    gap: Spacing.xs,
+    paddingTop: Spacing.md,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
-  swpSummaryText: {
-    ...Typography.caption,
-    textAlign: "center",
+  swpXirrLabel: {
+    ...Typography.body,
+    fontWeight: "600",
+  },
+  swpXirrValue: {
+    ...Typography.h3,
+    fontWeight: "700",
   },
   calcResultBox: {
     padding: Spacing.md,
