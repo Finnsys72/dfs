@@ -1983,7 +1983,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
       }
 
-      console.log(`P2P Returns using gettxns API`);
+      console.log(`P2P Returns using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, 'pwd=***')}`);
       
       const txnResponse = await fetch(apiUrl);
       const txnData = await txnResponse.json();
