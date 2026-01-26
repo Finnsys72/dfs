@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
   View,
   Text,
@@ -31,28 +31,37 @@ interface PortfolioResponse {
       schemes?: Array<{
         schemename: string;
         assettype: string;
+        subassettype?: string;
         totpur: string | number;
         totred: string | number;
         totdivr: string | number;
         totdivp: string | number;
         curval: string | number;
+        curunt?: string | number;
+        cagr?: string | number;
       }>;
     }>;
   }>;
+}
+
+interface HoldingItem {
+  schemeName: string;
+  folio: string;
+  invested: number;
+  withdrawn: number;
+  net: number;
+  currentValue: number;
+  units: number;
+  cagr: number;
+  gain: number;
+  gainPercent: number;
 }
 
 interface AssetData {
   invested: number;
   withdrawn: number;
   currentValue: number;
-  holdings: Array<{
-    schemeName: string;
-    folio: string;
-    invested: number;
-    withdrawn: number;
-    net: number;
-    currentValue: number;
-  }>;
+  holdings: HoldingItem[];
 }
 
 const formatIndianNumber = (num: number): string => {
@@ -68,6 +77,13 @@ const formatIndianNumber = (num: number): string => {
     return (isNegative ? "-" : "") + (absNum / 1000).toFixed(2) + " K";
   }
   return (isNegative ? "-" : "") + absNum.toFixed(0);
+};
+
+const formatCurrency = (num: number): string => {
+  const isNegative = num < 0;
+  const absNum = Math.abs(num);
+  const formatted = absNum.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  return (isNegative ? "-" : "") + formatted;
 };
 
 const parseNum = (val: any): number => {
@@ -98,6 +114,7 @@ export default function AssetwisePerformanceScreen() {
   const { user } = useAuth();
   const { selectedMemberId, groupId } = useFamily();
   const [expandedAssets, setExpandedAssets] = useState<Set<string>>(new Set());
+  const scrollViewRef = useRef<ScrollView>(null);
 
   const buildQueryParams = () => {
     const params: Record<string, string> = {};
@@ -146,14 +163,7 @@ export default function AssetwisePerformanceScreen() {
 
   const overallXirr = xirrData?.sinceInceptionCagr || "0%";
   const assetXirr = xirrData?.assets || {};
-  const assetEntries = Object.entries(assetXirr)
-    .filter(([_, value]) => value && value.trim() !== "")
-    .sort((a, b) => {
-      const xirrA = parseFloat(a[1].replace("%", "")) || 0;
-      const xirrB = parseFloat(b[1].replace("%", "")) || 0;
-      return xirrB - xirrA;
-    });
-
+  
   const assetBreakdown: Record<string, AssetData> = {};
   let totalInvested = 0;
   let totalWithdrawn = 0;
@@ -169,6 +179,11 @@ export default function AssetwisePerformanceScreen() {
               const invested = parseNum(scheme.totpur) + parseNum(scheme.totdivr);
               const withdrawn = parseNum(scheme.totred) + parseNum(scheme.totdivp);
               const currentValue = parseNum(scheme.curval);
+              const units = parseNum(scheme.curunt);
+              const cagr = parseNum(scheme.cagr);
+              const net = invested - withdrawn;
+              const gain = currentValue - net;
+              const gainPercent = net > 0 ? (gain / net) * 100 : 0;
 
               if (!assetBreakdown[assetType]) {
                 assetBreakdown[assetType] = {
@@ -187,8 +202,12 @@ export default function AssetwisePerformanceScreen() {
                 folio: folioItem.folio,
                 invested,
                 withdrawn,
-                net: invested - withdrawn,
+                net,
                 currentValue,
+                units,
+                cagr,
+                gain,
+                gainPercent,
               });
 
               totalInvested += invested;
@@ -200,6 +219,14 @@ export default function AssetwisePerformanceScreen() {
       }
     });
   }
+
+  const assetEntries = Object.entries(assetXirr)
+    .filter(([_, value]) => value && value.trim() !== "")
+    .sort((a, b) => {
+      const xirrA = parseFloat(a[1].replace("%", "")) || 0;
+      const xirrB = parseFloat(b[1].replace("%", "")) || 0;
+      return xirrB - xirrA;
+    });
 
   const toggleExpand = (assetType: string) => {
     setExpandedAssets((prev) => {
@@ -213,11 +240,21 @@ export default function AssetwisePerformanceScreen() {
     });
   };
 
+  const handleAssetCardPress = (assetName: string) => {
+    if (assetBreakdown[assetName]) {
+      setExpandedAssets((prev) => {
+        const newSet = new Set(prev);
+        newSet.add(assetName);
+        return newSet;
+      });
+    }
+  };
+
   if (xirrLoading) {
     return (
       <View style={[styles.loadingContainer, { paddingTop: headerHeight + Spacing.xl, backgroundColor: theme.backgroundRoot }]}>
         <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading...</Text>
+        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading performance data...</Text>
       </View>
     );
   }
@@ -230,8 +267,13 @@ export default function AssetwisePerformanceScreen() {
     );
   }
 
+  const totalNet = totalInvested - totalWithdrawn;
+  const totalGain = totalCurrentValue - totalNet;
+  const totalGainPercent = totalNet > 0 ? (totalGain / totalNet) * 100 : 0;
+
   return (
     <ScrollView
+      ref={scrollViewRef}
       style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
       contentContainerStyle={{
         paddingTop: headerHeight + Spacing.md,
@@ -257,16 +299,39 @@ export default function AssetwisePerformanceScreen() {
             <Text style={styles.heroSubtext}>Annualized Returns</Text>
           </View>
         </View>
+        {!portfolioLoading && totalCurrentValue > 0 ? (
+          <View style={styles.heroStats}>
+            <View style={styles.heroStatItem}>
+              <Text style={styles.heroStatLabel}>Current Value</Text>
+              <Text style={styles.heroStatValue}>{formatIndianNumber(totalCurrentValue)}</Text>
+            </View>
+            <View style={styles.heroStatDivider} />
+            <View style={styles.heroStatItem}>
+              <Text style={styles.heroStatLabel}>Total Gain</Text>
+              <Text style={[styles.heroStatValue, { color: totalGain >= 0 ? '#A7F3D0' : '#FCA5A5' }]}>
+                {totalGain >= 0 ? '+' : ''}{formatIndianNumber(totalGain)} ({totalGainPercent >= 0 ? '+' : ''}{totalGainPercent.toFixed(2)}%)
+              </Text>
+            </View>
+          </View>
+        ) : null}
       </LinearGradient>
 
-      {/* Asset-wise XIRR Cards */}
+      {/* Asset-wise XIRR Cards - Clickable */}
       <Text style={[styles.sectionTitle, { color: theme.text }]}>Asset Class Performance</Text>
+      <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>Tap a card to view detailed holdings</Text>
       <View style={styles.assetCardsContainer}>
         {assetEntries.map(([assetName, xirrValue]) => {
           const isPositive = parseFloat(xirrValue) >= 0;
           const assetColor = getAssetColor(assetName);
+          const assetData = assetBreakdown[assetName];
+          const hasData = !!assetData;
+          
           return (
-            <View key={assetName} style={[styles.assetXirrCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+            <Pressable 
+              key={assetName} 
+              style={[styles.assetXirrCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+              onPress={() => handleAssetCardPress(assetName)}
+            >
               <View style={[styles.assetColorBar, { backgroundColor: assetColor }]} />
               <View style={styles.assetXirrContent}>
                 <Text style={[styles.assetXirrName, { color: theme.textSecondary }]} numberOfLines={1}>{assetName}</Text>
@@ -285,8 +350,20 @@ export default function AssetwisePerformanceScreen() {
                     {xirrValue}
                   </Text>
                 </View>
+                {hasData ? (
+                  <Text style={[styles.assetCurrentValue, { color: theme.text }]}>
+                    {formatIndianNumber(assetData.currentValue)}
+                  </Text>
+                ) : portfolioLoading ? (
+                  <ActivityIndicator size="small" color={theme.primary} style={styles.cardLoader} />
+                ) : null}
               </View>
-            </View>
+              {hasData ? (
+                <View style={[styles.assetCardChevron, { backgroundColor: theme.backgroundSecondary }]}>
+                  <Feather name="chevron-right" size={14} color={theme.textSecondary} />
+                </View>
+              ) : null}
+            </Pressable>
           );
         })}
       </View>
@@ -295,7 +372,7 @@ export default function AssetwisePerformanceScreen() {
       {portfolioLoading ? (
         <View style={styles.detailsLoading}>
           <ActivityIndicator size="small" color={theme.primary} />
-          <Text style={[styles.detailsLoadingText, { color: theme.textSecondary }]}>Loading investment details...</Text>
+          <Text style={[styles.detailsLoadingText, { color: theme.textSecondary }]}>Loading portfolio details...</Text>
         </View>
       ) : totalCurrentValue > 0 ? (
         <>
@@ -335,7 +412,7 @@ export default function AssetwisePerformanceScreen() {
               </View>
               <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Net Investment</Text>
               <Text style={[styles.statValue, { color: theme.primary }]}>
-                {formatIndianNumber(totalInvested - totalWithdrawn)}
+                {formatIndianNumber(totalNet)}
               </Text>
             </View>
           </View>
@@ -352,6 +429,9 @@ export default function AssetwisePerformanceScreen() {
               const xirr = assetXirr[assetType] || "0%";
               const assetColor = getAssetColor(assetType);
               const isPositive = parseFloat(xirr) >= 0;
+              const assetNet = data.invested - data.withdrawn;
+              const assetGain = data.currentValue - assetNet;
+              const assetGainPercent = assetNet > 0 ? (assetGain / assetNet) * 100 : 0;
 
               return (
                 <View key={assetType} style={[styles.breakdownCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
@@ -361,26 +441,33 @@ export default function AssetwisePerformanceScreen() {
                   >
                     <View style={styles.breakdownLeft}>
                       <View style={[styles.assetDot, { backgroundColor: assetColor }]} />
-                      <View>
+                      <View style={styles.breakdownTitleContainer}>
                         <Text style={[styles.breakdownAssetName, { color: theme.text }]}>{assetType}</Text>
-                        <Text style={[styles.breakdownAllocation, { color: theme.textSecondary }]}>{allocation}% of portfolio</Text>
+                        <Text style={[styles.breakdownAllocation, { color: theme.textSecondary }]}>
+                          {allocation}% of portfolio • {data.holdings.length} scheme{data.holdings.length !== 1 ? 's' : ''}
+                        </Text>
                       </View>
                     </View>
                     <View style={styles.breakdownRight}>
-                      <View style={[styles.xirrBadge, { backgroundColor: theme.backgroundSecondary }]}>
-                        <Feather
-                          name={isPositive ? "trending-up" : "trending-down"}
-                          size={12}
-                          color={isPositive ? theme.success : theme.danger}
-                        />
-                        <Text
-                          style={[
-                            styles.xirrBadgeText,
-                            { color: isPositive ? theme.success : theme.danger },
-                          ]}
-                        >
-                          {xirr}
+                      <View style={styles.breakdownRightValues}>
+                        <Text style={[styles.breakdownCurrentValue, { color: theme.text }]}>
+                          {formatIndianNumber(data.currentValue)}
                         </Text>
+                        <View style={[styles.xirrBadge, { backgroundColor: isPositive ? '#D1FAE5' : '#FEE2E2' }]}>
+                          <Feather
+                            name={isPositive ? "trending-up" : "trending-down"}
+                            size={10}
+                            color={isPositive ? theme.success : theme.danger}
+                          />
+                          <Text
+                            style={[
+                              styles.xirrBadgeText,
+                              { color: isPositive ? theme.success : theme.danger },
+                            ]}
+                          >
+                            {xirr}
+                          </Text>
+                        </View>
                       </View>
                       <Feather
                         name={isExpanded ? "chevron-up" : "chevron-down"}
@@ -399,51 +486,84 @@ export default function AssetwisePerformanceScreen() {
                     </View>
                     <View style={[styles.breakdownStatDivider, { backgroundColor: theme.border }]} />
                     <View style={styles.breakdownStatItem}>
-                      <Text style={[styles.breakdownStatLabel, { color: theme.textSecondary }]}>Withdrawn</Text>
+                      <Text style={[styles.breakdownStatLabel, { color: theme.textSecondary }]}>Net</Text>
                       <Text style={[styles.breakdownStatValue, { color: theme.text }]}>
-                        {formatIndianNumber(data.withdrawn)}
+                        {formatIndianNumber(assetNet)}
                       </Text>
                     </View>
                     <View style={[styles.breakdownStatDivider, { backgroundColor: theme.border }]} />
                     <View style={styles.breakdownStatItem}>
-                      <Text style={[styles.breakdownStatLabel, { color: theme.textSecondary }]}>Net</Text>
-                      <Text style={[styles.breakdownStatValue, { fontWeight: "700", color: theme.primary }]}>
-                        {formatIndianNumber(data.invested - data.withdrawn)}
+                      <Text style={[styles.breakdownStatLabel, { color: theme.textSecondary }]}>Gain/Loss</Text>
+                      <Text style={[styles.breakdownStatValue, { fontWeight: "700", color: assetGain >= 0 ? theme.success : theme.danger }]}>
+                        {assetGain >= 0 ? '+' : ''}{formatIndianNumber(assetGain)}
                       </Text>
                     </View>
                   </View>
 
                   {isExpanded && data.holdings.length > 0 ? (
-                    <View style={[styles.holdingsContainer, { backgroundColor: theme.backgroundTertiary, borderTopColor: theme.border }]}>
-                      {data.holdings.map((holding, idx) => (
+                    <View style={[styles.holdingsContainer, { borderTopColor: theme.border }]}>
+                      <View style={[styles.holdingsHeader, { backgroundColor: theme.backgroundTertiary }]}>
+                        <Text style={[styles.holdingsHeaderText, { color: theme.textSecondary }]}>Scheme Holdings</Text>
+                      </View>
+                      {data.holdings
+                        .sort((a, b) => b.currentValue - a.currentValue)
+                        .map((holding, idx) => (
                         <View
                           key={`${holding.folio}-${idx}`}
                           style={[
                             styles.holdingRow,
+                            { backgroundColor: idx % 2 === 0 ? theme.cardBackground : theme.backgroundSecondary },
                             idx < data.holdings.length - 1 && [styles.holdingRowBorder, { borderBottomColor: theme.border }],
                           ]}
                         >
-                          <Text style={[styles.holdingSchemeName, { color: theme.text }]} numberOfLines={2}>
-                            {holding.schemeName}
-                          </Text>
-                          <View style={styles.holdingDetails}>
-                            <View style={styles.holdingDetailItem}>
-                              <Text style={[styles.holdingDetailLabel, { color: theme.textSecondary }]}>Invested</Text>
-                              <Text style={[styles.holdingDetailValue, { color: theme.text }]}>
-                                {formatIndianNumber(holding.invested)}
-                              </Text>
+                          <View style={styles.holdingSchemeHeader}>
+                            <Text style={[styles.holdingSchemeName, { color: theme.text }]} numberOfLines={2}>
+                              {holding.schemeName}
+                            </Text>
+                            <Text style={[styles.holdingFolio, { color: theme.textTertiary }]}>
+                              Folio: {holding.folio}
+                            </Text>
+                          </View>
+                          <View style={styles.holdingMetrics}>
+                            <View style={styles.holdingMetricRow}>
+                              <View style={styles.holdingMetricItem}>
+                                <Text style={[styles.holdingMetricLabel, { color: theme.textSecondary }]}>Current Value</Text>
+                                <Text style={[styles.holdingMetricValue, { color: theme.text, fontWeight: "600" }]}>
+                                  {formatCurrency(holding.currentValue)}
+                                </Text>
+                              </View>
+                              <View style={styles.holdingMetricItem}>
+                                <Text style={[styles.holdingMetricLabel, { color: theme.textSecondary }]}>Net Investment</Text>
+                                <Text style={[styles.holdingMetricValue, { color: theme.text }]}>
+                                  {formatCurrency(holding.net)}
+                                </Text>
+                              </View>
+                              <View style={styles.holdingMetricItem}>
+                                <Text style={[styles.holdingMetricLabel, { color: theme.textSecondary }]}>Gain/Loss</Text>
+                                <Text style={[styles.holdingMetricValue, { color: holding.gain >= 0 ? theme.success : theme.danger, fontWeight: "600" }]}>
+                                  {holding.gain >= 0 ? '+' : ''}{formatCurrency(holding.gain)}
+                                </Text>
+                              </View>
                             </View>
-                            <View style={styles.holdingDetailItem}>
-                              <Text style={[styles.holdingDetailLabel, { color: theme.textSecondary }]}>Withdrawn</Text>
-                              <Text style={[styles.holdingDetailValue, { color: theme.text }]}>
-                                {formatIndianNumber(holding.withdrawn)}
-                              </Text>
-                            </View>
-                            <View style={styles.holdingDetailItem}>
-                              <Text style={[styles.holdingDetailLabel, { color: theme.textSecondary }]}>Net</Text>
-                              <Text style={[styles.holdingDetailValue, { fontWeight: "600", color: theme.text }]}>
-                                {formatIndianNumber(holding.net)}
-                              </Text>
+                            <View style={styles.holdingMetricRow}>
+                              <View style={styles.holdingMetricItem}>
+                                <Text style={[styles.holdingMetricLabel, { color: theme.textSecondary }]}>Invested</Text>
+                                <Text style={[styles.holdingMetricValue, { color: theme.text }]}>
+                                  {formatCurrency(holding.invested)}
+                                </Text>
+                              </View>
+                              <View style={styles.holdingMetricItem}>
+                                <Text style={[styles.holdingMetricLabel, { color: theme.textSecondary }]}>Withdrawn</Text>
+                                <Text style={[styles.holdingMetricValue, { color: theme.text }]}>
+                                  {formatCurrency(holding.withdrawn)}
+                                </Text>
+                              </View>
+                              <View style={styles.holdingMetricItem}>
+                                <Text style={[styles.holdingMetricLabel, { color: theme.textSecondary }]}>Return %</Text>
+                                <Text style={[styles.holdingMetricValue, { color: holding.gainPercent >= 0 ? theme.success : theme.danger }]}>
+                                  {holding.gainPercent >= 0 ? '+' : ''}{holding.gainPercent.toFixed(2)}%
+                                </Text>
+                              </View>
                             </View>
                           </View>
                         </View>
@@ -518,11 +638,40 @@ const styles = StyleSheet.create({
     color: "rgba(255,255,255,0.7)",
     marginTop: 2,
   },
+  heroStats: {
+    flexDirection: "row",
+    marginTop: Spacing.md,
+    paddingTop: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255,255,255,0.2)",
+  },
+  heroStatItem: {
+    flex: 1,
+  },
+  heroStatLabel: {
+    fontSize: 11,
+    color: "rgba(255,255,255,0.7)",
+    marginBottom: 2,
+  },
+  heroStatValue: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#fff",
+  },
+  heroStatDivider: {
+    width: 1,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    marginHorizontal: Spacing.md,
+  },
   sectionTitle: {
     fontSize: 16,
     fontWeight: "600",
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.xs,
     marginTop: Spacing.sm,
+  },
+  sectionSubtitle: {
+    fontSize: 12,
+    marginBottom: Spacing.md,
   },
   assetCardsContainer: {
     flexDirection: "row",
@@ -537,6 +686,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
     overflow: "hidden",
     borderWidth: 1,
+    position: "relative",
   },
   assetColorBar: {
     height: 4,
@@ -556,6 +706,24 @@ const styles = StyleSheet.create({
   assetXirrValue: {
     fontSize: 18,
     fontWeight: "700",
+  },
+  assetCurrentValue: {
+    fontSize: 13,
+    fontWeight: "500",
+    marginTop: 4,
+  },
+  assetCardChevron: {
+    position: "absolute",
+    right: 8,
+    top: 12,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  cardLoader: {
+    marginTop: 4,
   },
   detailsLoading: {
     flexDirection: "row",
@@ -619,29 +787,40 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     marginRight: Spacing.sm,
   },
+  breakdownTitleContainer: {
+    flex: 1,
+  },
   breakdownAssetName: {
     fontSize: 15,
     fontWeight: "600",
   },
   breakdownAllocation: {
-    fontSize: 12,
-    marginTop: 1,
+    fontSize: 11,
+    marginTop: 2,
   },
   breakdownRight: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
   },
+  breakdownRightValues: {
+    alignItems: "flex-end",
+  },
+  breakdownCurrentValue: {
+    fontSize: 14,
+    fontWeight: "600",
+    marginBottom: 2,
+  },
   xirrBadge: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
-    borderRadius: BorderRadius.sm,
-    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.xs,
+    gap: 2,
   },
   xirrBadgeText: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: "600",
   },
   breakdownStats: {
@@ -659,37 +838,58 @@ const styles = StyleSheet.create({
     marginVertical: 2,
   },
   breakdownStatLabel: {
-    fontSize: 11,
+    fontSize: 10,
     marginBottom: 2,
   },
   breakdownStatValue: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "500",
   },
   holdingsContainer: {
-    padding: Spacing.md,
     borderTopWidth: 1,
   },
+  holdingsHeader: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+  },
+  holdingsHeaderText: {
+    fontSize: 11,
+    fontWeight: "600",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
   holdingRow: {
-    paddingVertical: Spacing.sm,
+    padding: Spacing.md,
   },
   holdingRowBorder: {
     borderBottomWidth: 1,
   },
-  holdingSchemeName: {
-    fontSize: 12,
-    marginBottom: Spacing.xs,
+  holdingSchemeHeader: {
+    marginBottom: Spacing.sm,
   },
-  holdingDetails: {
+  holdingSchemeName: {
+    fontSize: 13,
+    fontWeight: "500",
+    lineHeight: 18,
+  },
+  holdingFolio: {
+    fontSize: 10,
+    marginTop: 2,
+  },
+  holdingMetrics: {
+    gap: Spacing.xs,
+  },
+  holdingMetricRow: {
     flexDirection: "row",
   },
-  holdingDetailItem: {
+  holdingMetricItem: {
     flex: 1,
   },
-  holdingDetailLabel: {
+  holdingMetricLabel: {
     fontSize: 10,
+    marginBottom: 1,
   },
-  holdingDetailValue: {
+  holdingMetricValue: {
     fontSize: 12,
   },
 });
