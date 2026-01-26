@@ -14,6 +14,13 @@ import { getApiUrl } from "@/lib/query-client";
 type ChartPeriod = "1M" | "3M" | "6M" | "1Y" | "3Y" | "5Y" | "10Y" | "15Y" | "20Y" | "YTD" | "ALL";
 type ChartCategory = "short_term" | "long_term" | "ytd" | "all";
 type CalculatorType = "sip" | "lumpsum" | "sip_lumpsum" | "swp";
+type SWPFrequency = "monthly" | "quarterly" | "sixmonthly";
+
+const SWP_FREQUENCIES: { id: SWPFrequency; label: string; months: number }[] = [
+  { id: "monthly", label: "Monthly", months: 1 },
+  { id: "quarterly", label: "Quarterly", months: 3 },
+  { id: "sixmonthly", label: "Six Monthly", months: 6 },
+];
 
 const CALCULATOR_TYPES: { id: CalculatorType; label: string }[] = [
   { id: "sip", label: "SIP" },
@@ -35,23 +42,6 @@ function formatCurrencyValue(value: number): string {
     return `${prefix}₹${(absValue / 1000).toFixed(2)} K`;
   }
   return `${prefix}₹${absValue.toFixed(0)}`;
-}
-
-function getDefaultInvestmentDate(): string {
-  const date = new Date();
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const year = date.getFullYear();
-  return `${day}/${month}/${year}`;
-}
-
-function getDefaultSWPDate(): string {
-  const date = new Date();
-  date.setFullYear(date.getFullYear() + 1);
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const year = date.getFullYear();
-  return `${day}/${month}/${year}`;
 }
 
 const CHART_CATEGORIES: { id: ChartCategory; label: string }[] = [
@@ -192,8 +182,11 @@ export default function SchemeDetailsScreen() {
   const [lumpsumAmount, setLumpsumAmount] = useState("100000");
   const [lumpsumYears, setLumpsumYears] = useState(1);
   const [swpInvestment, setSwpInvestment] = useState("10000000");
-  const [swpInvestmentDate, setSwpInvestmentDate] = useState(getDefaultInvestmentDate());
-  const [swpStartDate, setSwpStartDate] = useState(getDefaultSWPDate());
+  const [swpInvestmentDate, setSwpInvestmentDate] = useState("");
+  const [swpStartDate, setSwpStartDate] = useState("");
+  const [swpEndDate, setSwpEndDate] = useState("");
+  const [swpFrequency, setSwpFrequency] = useState<SWPFrequency>("monthly");
+  const [swpWithdrawalAmount, setSwpWithdrawalAmount] = useState("50000");
   
   const [isCalculatorExpanded, setIsCalculatorExpanded] = useState(false);
   const [isRiskRewardExpanded, setIsRiskRewardExpanded] = useState(false);
@@ -406,6 +399,55 @@ export default function SchemeDetailsScreen() {
       days: Math.round(diffDays),
     };
   }, [chartData, rangeStart, rangeEnd]);
+
+  // Check if scheme is a dividend scheme (hide SWP for dividend schemes)
+  const isDividendScheme = useMemo(() => {
+    if (!scheme?.schemeName) return false;
+    const name = scheme.schemeName.toLowerCase();
+    return name.includes("div") || name.includes("dividend") || name.includes("idcw") || name.includes("distribution");
+  }, [scheme?.schemeName]);
+
+  // Filter calculator types based on scheme type
+  const filteredCalculatorTypes = useMemo(() => {
+    if (isDividendScheme) {
+      return CALCULATOR_TYPES.filter(calc => calc.id !== "swp");
+    }
+    return CALCULATOR_TYPES;
+  }, [isDividendScheme]);
+
+  // Set default SWP dates based on scheme inception date
+  useEffect(() => {
+    if (scheme?.navHistory && scheme.navHistory.length > 0 && !swpInvestmentDate) {
+      const parseDate = (dateStr: string) => {
+        const [day, month, year] = dateStr.split("-").map(Number);
+        return new Date(year, month - 1, day);
+      };
+      
+      // Investment date = Inception date (oldest NAV)
+      const oldestEntry = scheme.navHistory[scheme.navHistory.length - 1];
+      const inceptionDate = parseDate(oldestEntry.date);
+      const investDay = String(inceptionDate.getDate()).padStart(2, "0");
+      const investMonth = String(inceptionDate.getMonth() + 1).padStart(2, "0");
+      const investYear = inceptionDate.getFullYear();
+      setSwpInvestmentDate(`${investDay}/${investMonth}/${investYear}`);
+      
+      // SWP Start date = 1 month after investment date
+      const swpStart = new Date(inceptionDate);
+      swpStart.setMonth(swpStart.getMonth() + 1);
+      const startDay = String(swpStart.getDate()).padStart(2, "0");
+      const startMonth = String(swpStart.getMonth() + 1).padStart(2, "0");
+      const startYear = swpStart.getFullYear();
+      setSwpStartDate(`${startDay}/${startMonth}/${startYear}`);
+      
+      // SWP End date = Yesterday
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+      const endDay = String(yesterday.getDate()).padStart(2, "0");
+      const endMonth = String(yesterday.getMonth() + 1).padStart(2, "0");
+      const endYear = yesterday.getFullYear();
+      setSwpEndDate(`${endDay}/${endMonth}/${endYear}`);
+    }
+  }, [scheme?.navHistory, swpInvestmentDate]);
 
   if (isLoading) {
     return (
@@ -774,7 +816,7 @@ export default function SchemeDetailsScreen() {
         {isCalculatorExpanded ? (
         <>
         <View style={styles.calcTypeTabs}>
-          {CALCULATOR_TYPES.map(calc => (
+          {filteredCalculatorTypes.map(calc => (
             <Pressable
               key={calc.id}
               style={[
@@ -1208,6 +1250,9 @@ export default function SchemeDetailsScreen() {
                   placeholderTextColor={theme.textTertiary}
                 />
               </View>
+              <ThemedText style={[styles.calcInputHint, { color: theme.textTertiary }]}>
+                Default: Scheme Inception Date
+              </ThemedText>
             </View>
             <View style={styles.calcInputRow}>
               <ThemedText style={[styles.calcInputLabel, { color: theme.text }]}>
@@ -1224,17 +1269,162 @@ export default function SchemeDetailsScreen() {
                 />
               </View>
               <ThemedText style={[styles.calcInputHint, { color: theme.textTertiary }]}>
-                Default: 1 year after investment
+                Default: 1 month after investment
               </ThemedText>
             </View>
-            <View style={[styles.calcResultBox, { backgroundColor: theme.backgroundSecondary }]}>
-              <ThemedText style={[styles.calcResultLabel, { color: theme.textSecondary }]}>
-                Investment Amount
+            <View style={styles.calcInputRow}>
+              <ThemedText style={[styles.calcInputLabel, { color: theme.text }]}>
+                SWP End Date
               </ThemedText>
-              <ThemedText style={[styles.calcResultValue, { color: theme.text }]}>
-                {formatCurrencyValue(parseInt(swpInvestment || "0"))}
+              <View style={[styles.calcInputField, { borderColor: theme.border }]}>
+                <Feather name="calendar" size={16} color={theme.textSecondary} />
+                <TextInput
+                  style={[styles.calcInput, { color: theme.text }]}
+                  value={swpEndDate}
+                  onChangeText={setSwpEndDate}
+                  placeholder="DD/MM/YYYY"
+                  placeholderTextColor={theme.textTertiary}
+                />
+              </View>
+              <ThemedText style={[styles.calcInputHint, { color: theme.textTertiary }]}>
+                Default: Yesterday
               </ThemedText>
             </View>
+            <View style={styles.calcInputRow}>
+              <ThemedText style={[styles.calcInputLabel, { color: theme.text }]}>
+                Withdrawal Amount
+              </ThemedText>
+              <View style={[styles.calcInputField, { borderColor: theme.border }]}>
+                <ThemedText style={[styles.currencyPrefix, { color: theme.textSecondary }]}>₹</ThemedText>
+                <TextInput
+                  style={[styles.calcInput, { color: theme.text }]}
+                  value={swpWithdrawalAmount}
+                  onChangeText={setSwpWithdrawalAmount}
+                  keyboardType="numeric"
+                  placeholder="50000"
+                  placeholderTextColor={theme.textTertiary}
+                />
+              </View>
+              <ThemedText style={[styles.calcInputHint, { color: theme.textTertiary }]}>
+                Amount to withdraw each period
+              </ThemedText>
+            </View>
+            <View style={styles.calcInputRow}>
+              <ThemedText style={[styles.calcInputLabel, { color: theme.text }]}>
+                Frequency
+              </ThemedText>
+              <View style={styles.frequencyOptions}>
+                {SWP_FREQUENCIES.map(freq => (
+                  <Pressable
+                    key={freq.id}
+                    style={[
+                      styles.frequencyOption,
+                      { borderColor: swpFrequency === freq.id ? theme.primary : theme.border },
+                      swpFrequency === freq.id && { backgroundColor: theme.primary + "15" },
+                    ]}
+                    onPress={() => setSwpFrequency(freq.id)}
+                  >
+                    <ThemedText style={[
+                      styles.frequencyOptionText,
+                      { color: swpFrequency === freq.id ? theme.primary : theme.textSecondary },
+                    ]}>
+                      {freq.label}
+                    </ThemedText>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+            {(() => {
+              const investment = parseInt(swpInvestment || "0");
+              const withdrawal = parseInt(swpWithdrawalAmount || "0");
+              const frequency = SWP_FREQUENCIES.find(f => f.id === swpFrequency)?.months || 1;
+              
+              // Parse dates
+              const parseInputDate = (dateStr: string) => {
+                const parts = dateStr.split("/");
+                if (parts.length !== 3) return null;
+                const [day, month, year] = parts.map(Number);
+                return new Date(year, month - 1, day);
+              };
+              
+              const investDate = parseInputDate(swpInvestmentDate);
+              const startDate = parseInputDate(swpStartDate);
+              const endDate = parseInputDate(swpEndDate);
+              
+              if (!investDate || !startDate || !endDate || investment <= 0 || withdrawal <= 0) {
+                return (
+                  <View style={[styles.calcResultBox, { backgroundColor: theme.backgroundSecondary }]}>
+                    <ThemedText style={[styles.calcResultLabel, { color: theme.textSecondary }]}>
+                      Please enter valid dates and amounts
+                    </ThemedText>
+                  </View>
+                );
+              }
+              
+              // Calculate number of withdrawals
+              const monthsDiff = (endDate.getFullYear() - startDate.getFullYear()) * 12 + (endDate.getMonth() - startDate.getMonth());
+              const numWithdrawals = Math.floor(monthsDiff / frequency) + 1;
+              const totalWithdrawn = withdrawal * numWithdrawals;
+              
+              // Get CAGR for growth calculation
+              const years = (endDate.getTime() - investDate.getTime()) / (1000 * 60 * 60 * 24 * 365);
+              const actualCAGR = years >= 1 ? getActualCAGR(Math.floor(years)) : getActualCAGR(1);
+              
+              if (actualCAGR === null) {
+                return (
+                  <View style={[styles.calcResultBox, { backgroundColor: theme.warning + "15", borderWidth: 1, borderColor: theme.warning }]}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm }}>
+                      <Feather name="alert-circle" size={20} color={theme.warning} />
+                      <ThemedText style={[styles.calcResultLabel, { color: theme.warning, flex: 1 }]}>
+                        NAV data not available for the selected period. Please check the scheme inception date.
+                      </ThemedText>
+                    </View>
+                  </View>
+                );
+              }
+              
+              // Simplified SWP calculation: Investment grows, then withdrawals reduce it
+              const monthlyRate = actualCAGR / 100 / 12;
+              let balance = investment;
+              let totalMonths = (endDate.getFullYear() - investDate.getFullYear()) * 12 + (endDate.getMonth() - investDate.getMonth());
+              let withdrawalMonth = (startDate.getFullYear() - investDate.getFullYear()) * 12 + (startDate.getMonth() - investDate.getMonth());
+              
+              for (let month = 1; month <= totalMonths; month++) {
+                balance = balance * (1 + monthlyRate);
+                if (month >= withdrawalMonth && ((month - withdrawalMonth) % frequency === 0)) {
+                  balance = Math.max(0, balance - withdrawal);
+                }
+              }
+              
+              const finalBalance = Math.max(0, balance);
+              
+              return (
+                <View style={[styles.calcResultBox, { backgroundColor: theme.backgroundSecondary }]}>
+                  <View style={styles.calcMetricsRow}>
+                    <View style={styles.calcMetricItem}>
+                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>Investment</ThemedText>
+                      <ThemedText style={[styles.calcMetricValue, { color: theme.text }]}>{formatCurrencyValue(investment)}</ThemedText>
+                    </View>
+                    <View style={styles.calcMetricItem}>
+                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>Total Withdrawn</ThemedText>
+                      <ThemedText style={[styles.calcMetricValue, { color: theme.success }]}>{formatCurrencyValue(totalWithdrawn)}</ThemedText>
+                    </View>
+                    <View style={styles.calcMetricItem}>
+                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>Final Balance</ThemedText>
+                      <ThemedText style={[styles.calcMetricValue, { color: theme.primary }]}>{formatCurrencyValue(finalBalance)}</ThemedText>
+                    </View>
+                  </View>
+                  <View style={[styles.swpSummaryRow, { borderTopColor: theme.border }]}>
+                    <ThemedText style={[styles.swpSummaryText, { color: theme.textSecondary }]}>
+                      {numWithdrawals} withdrawals of {formatCurrencyValue(withdrawal)} ({SWP_FREQUENCIES.find(f => f.id === swpFrequency)?.label})
+                    </ThemedText>
+                    <ThemedText style={[styles.swpSummaryText, { color: theme.textSecondary }]}>
+                      CAGR Used: {actualCAGR.toFixed(2)}%
+                    </ThemedText>
+                  </View>
+                </View>
+              );
+            })()}
           </View>
         )}
         </>
@@ -1943,6 +2133,33 @@ const styles = StyleSheet.create({
   yearOptionText: {
     ...Typography.small,
     fontWeight: "600",
+  },
+  frequencyOptions: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+    marginTop: Spacing.xs,
+  },
+  frequencyOption: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.xs,
+    borderWidth: 1,
+    flex: 1,
+    alignItems: "center",
+  },
+  frequencyOptionText: {
+    ...Typography.small,
+    fontWeight: "600",
+  },
+  swpSummaryRow: {
+    borderTopWidth: 1,
+    marginTop: Spacing.md,
+    paddingTop: Spacing.sm,
+    gap: Spacing.xs,
+  },
+  swpSummaryText: {
+    ...Typography.caption,
+    textAlign: "center",
   },
   calcResultBox: {
     padding: Spacing.md,
