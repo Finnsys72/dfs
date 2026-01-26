@@ -1,0 +1,119 @@
+Here's the complete Age-wise Transaction (Unit Aging) Report code from src/components/AgeWiseTransactionView.tsx:
+
+Complete Code Summary (828 lines)
+1. Interfaces (Lines 9-83)
+interface SchemeAgingData {
+  sid: string;
+  sname: string;
+  stype: string;
+  folio: string;
+  showfolio: string;
+  totalUnits: number;
+  unitsGte3Months: number;   // Units >= 3 months old
+  unitsGte6Months: number;   // Units >= 6 months old
+  unitsGte1Year: number;     // Units >= 1 year old
+  unitsGte3Years: number;    // Units >= 3 years old
+  costGte3Months: number;    // Cost of units >= 3 months
+  costGte6Months: number;
+  costGte1Year: number;
+  costGte3Years: number;
+  purchaseLots: PurchaseLot[];  // Active purchase lots after FIFO
+  nav: number;
+}
+2. FIFO Logic (Lines 177-297)
+const processSchemeWithFIFO = (scheme, folio, showfolio) => {
+  // Step 1: Separate purchases and redemptions
+  const purchaseTxns = [];  // { date, units, rate }
+  const redemptionTxns = []; // { date, units }
+  
+  // Step 2: Sort by date (oldest first)
+  purchaseTxns.sort((a, b) => a.date - b.date);
+  redemptionTxns.sort((a, b) => a.date - b.date);
+  
+  // Step 3: Apply FIFO - deduct redemptions from oldest purchases first
+  for (const redemption of redemptionTxns) {
+    let unitsToDeduct = redemption.units;
+    
+    for (let i = 0; i < remainingLots.length && unitsToDeduct > 0; i++) {
+      // Only deduct from lots purchased BEFORE redemption date
+      if (remainingLots[i].date <= redemption.date && remainingLots[i].units > 0) {
+        const deductible = Math.min(remainingLots[i].units, unitsToDeduct);
+        remainingLots[i].units -= deductible;
+        unitsToDeduct -= deductible;
+      }
+    }
+  }
+  
+  // Step 4: Calculate age buckets from remaining lots
+  const activeLots = remainingLots.filter(lot => lot.units > 0.001);
+  
+  for (const lot of activeLots) {
+    const daysOld = getDaysDifference(lot.date, today);
+    
+    if (daysOld >= 1095) {        // >= 3 years (365*3)
+      unitsGte3Years += lot.units;
+      unitsGte1Year += lot.units;
+      unitsGte6Months += lot.units;
+      unitsGte3Months += lot.units;
+    } else if (daysOld >= 365) {  // >= 1 year
+      unitsGte1Year += lot.units;
+      unitsGte6Months += lot.units;
+      unitsGte3Months += lot.units;
+    } else if (daysOld >= 180) {  // >= 6 months
+      unitsGte6Months += lot.units;
+      unitsGte3Months += lot.units;
+    } else if (daysOld >= 90) {   // >= 3 months
+      unitsGte3Months += lot.units;
+    }
+  }
+};
+3. Data Fetching (Lines 317-377)
+const fetchAllData = async () => {
+  // Step 1: Fetch all folios
+  const folioRes = await fetch(`${baseUrl}/finnsys/app/master.service.asp?svc=invfoliolist&log=${clientLogin}&pwd=${clientPass}&tojson=1`);
+  
+  // Step 2: For each folio, fetch SOA
+  for (const folioItem of folios) {
+    const soaRes = await fetch(`${baseUrl}/finnsys/app/master.service.asp?svc=soa&log=${clientLogin}&pwd=${clientPass}&folio=${folioItem.folio}&detrep=1&tojson=1`);
+    
+    // Step 3: Process each scheme with FIFO
+    for (const scheme of soaData.results) {
+      const agingData = processSchemeWithFIFO(scheme, folioItem.folio, folioItem.showfolio);
+      if (agingData) allSchemeData.push(agingData);
+    }
+  }
+};
+4. Redeemable Values Calculation (Lines 163-175)
+const redeemableValues = {
+  gte3Months: schemeAgingData.reduce((sum, s) => sum + (s.unitsGte3Months * s.nav), 0),
+  gte6Months: schemeAgingData.reduce((sum, s) => sum + (s.unitsGte6Months * s.nav), 0),
+  gte1Year: schemeAgingData.reduce((sum, s) => sum + (s.unitsGte1Year * s.nav), 0),
+  gte3Years: schemeAgingData.reduce((sum, s) => sum + (s.unitsGte3Years * s.nav), 0)
+};
+// Chart data for horizontal bar chart
+const chartData = [
+  { category: '≥3 Months', value: redeemableValues.gte3Months, color: '#22C55E' },
+  { category: '≥6 Months', value: redeemableValues.gte6Months, color: '#EAB308' },
+  { category: '≥1 Year', value: redeemableValues.gte1Year, color: '#3B82F6' },
+  { category: '≥3 Years', value: redeemableValues.gte3Years, color: '#A855F7' }
+];
+5. Gain/Loss Calculation per Scheme (Lines 773-815)
+// For each scheme card, calculate current value and gain/loss
+const val3M = scheme.unitsGte3Months * scheme.nav;  // Current value
+const gain3M = val3M - scheme.costGte3Months;        // Gain/Loss = Current - Cost
+// Display: Green for gain, Red for loss
+<p className={gain3M >= 0 ? 'text-emerald-600' : 'text-red-600'}>
+  {gain3M >= 0 ? '+' : ''}{formatAmount(gain3M)}
+</p>
+6. UI Components
+Section	Description
+Header	Gold bar with back, refresh, download buttons
+FIFO Summary	Dark card with Total Schemes, Units by age bucket with values
+Horizontal Bar Chart	Redeemable value by age (green/yellow/blue/purple)
+Scheme Cards	Each scheme with 4 colored boxes (≥3M, ≥6M, ≥1Y, ≥3Y) showing units, value, and gain/loss
+7. PDF Export (Lines 391-564)
+Header with agent info
+FIFO summary box
+Chart capture via html2canvas
+Table with scheme-wise aging data
+Footer disclaimer

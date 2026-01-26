@@ -1668,10 +1668,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       const today = new Date();
-      const threeMonthsAgo = new Date(today.getFullYear(), today.getMonth() - 3, today.getDate());
-      const sixMonthsAgo = new Date(today.getFullYear(), today.getMonth() - 6, today.getDate());
-      const oneYearAgo = new Date(today.getFullYear() - 1, today.getMonth(), today.getDate());
-      const threeYearsAgo = new Date(today.getFullYear() - 3, today.getMonth(), today.getDate());
+      
+      const getDaysDifference = (date1: Date, date2: Date): number => {
+        const diffTime = Math.abs(date2.getTime() - date1.getTime());
+        return Math.floor(diffTime / (1000 * 60 * 60 * 24));
+      };
 
       interface PurchaseLot { date: Date; units: number; nav: number; }
       interface SchemeAging {
@@ -1758,16 +1759,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
             if (isPurchase && units > 0 && nav > 0) {
               schemeData.purchaseLots.push({ date: txnDate, units, nav });
             } else if (isRedemption && units > 0) {
-              // FIFO: remove units from oldest lots first
+              // FIFO: remove units from oldest lots purchased BEFORE redemption date
               let unitsToRedeem = units;
-              while (unitsToRedeem > 0 && schemeData.purchaseLots.length > 0) {
-                const oldest = schemeData.purchaseLots[0];
-                if (oldest.units <= unitsToRedeem) {
-                  unitsToRedeem -= oldest.units;
-                  schemeData.purchaseLots.shift();
-                } else {
-                  oldest.units -= unitsToRedeem;
-                  unitsToRedeem = 0;
+              // Sort lots by date (oldest first)
+              schemeData.purchaseLots.sort((a, b) => a.date.getTime() - b.date.getTime());
+              
+              for (let i = 0; i < schemeData.purchaseLots.length && unitsToRedeem > 0.001; i++) {
+                const lot = schemeData.purchaseLots[i];
+                // Only deduct from lots purchased BEFORE or ON redemption date
+                if (lot.date <= txnDate && lot.units > 0.001) {
+                  const deductible = Math.min(lot.units, unitsToRedeem);
+                  lot.units -= deductible;
+                  unitsToRedeem -= deductible;
                 }
               }
             }
@@ -1781,6 +1784,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const schemes: any[] = [];
       let total3M = 0, total6M = 0, total1Y = 0, total3Y = 0;
       let totalValue3M = 0, totalValue6M = 0, totalValue1Y = 0, totalValue3Y = 0;
+      let totalCost3M = 0, totalCost6M = 0, totalCost1Y = 0, totalCost3Y = 0;
       let totalUnits = 0, totalValue = 0;
 
       schemeAgingMap.forEach((scheme) => {
@@ -1789,24 +1793,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
         let u3M = 0, u6M = 0, u1Y = 0, u3Y = 0;
         let cost3M = 0, cost6M = 0, cost1Y = 0, cost3Y = 0;
 
-        scheme.purchaseLots.forEach(lot => {
+        // Filter active lots (units > 0.001)
+        const activeLots = scheme.purchaseLots.filter(lot => lot.units > 0.001);
+        
+        activeLots.forEach(lot => {
           schemeUnits += lot.units;
-
-          if (lot.date <= threeMonthsAgo) {
-            u3M += lot.units;
-            cost3M += lot.units * lot.nav;
-          }
-          if (lot.date <= sixMonthsAgo) {
-            u6M += lot.units;
-            cost6M += lot.units * lot.nav;
-          }
-          if (lot.date <= oneYearAgo) {
-            u1Y += lot.units;
-            cost1Y += lot.units * lot.nav;
-          }
-          if (lot.date <= threeYearsAgo) {
+          const daysOld = getDaysDifference(lot.date, today);
+          
+          // Cumulative buckets: 3Y includes 1Y, 6M, 3M; 1Y includes 6M, 3M; etc.
+          if (daysOld >= 1095) {        // >= 3 years (365*3)
             u3Y += lot.units;
             cost3Y += lot.units * lot.nav;
+            u1Y += lot.units;
+            cost1Y += lot.units * lot.nav;
+            u6M += lot.units;
+            cost6M += lot.units * lot.nav;
+            u3M += lot.units;
+            cost3M += lot.units * lot.nav;
+          } else if (daysOld >= 365) {  // >= 1 year
+            u1Y += lot.units;
+            cost1Y += lot.units * lot.nav;
+            u6M += lot.units;
+            cost6M += lot.units * lot.nav;
+            u3M += lot.units;
+            cost3M += lot.units * lot.nav;
+          } else if (daysOld >= 180) {  // >= 6 months
+            u6M += lot.units;
+            cost6M += lot.units * lot.nav;
+            u3M += lot.units;
+            cost3M += lot.units * lot.nav;
+          } else if (daysOld >= 90) {   // >= 3 months
+            u3M += lot.units;
+            cost3M += lot.units * lot.nav;
           }
         });
 
@@ -1833,10 +1851,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           totalUnits += schemeUnits;
           totalValue += currentValue;
-          total3M += u3M; totalValue3M += v3M;
-          total6M += u6M; totalValue6M += v6M;
-          total1Y += u1Y; totalValue1Y += v1Y;
-          total3Y += u3Y; totalValue3Y += v3Y;
+          total3M += u3M; totalValue3M += v3M; totalCost3M += cost3M;
+          total6M += u6M; totalValue6M += v6M; totalCost6M += cost6M;
+          total1Y += u1Y; totalValue1Y += v1Y; totalCost1Y += cost1Y;
+          total3Y += u3Y; totalValue3Y += v3Y; totalCost3Y += cost3Y;
         }
       });
 
@@ -1848,10 +1866,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           success: true,
           totalSchemes: schemes.length,
           totalUnits, totalValue,
-          units3M: total3M, value3M: totalValue3M,
-          units6M: total6M, value6M: totalValue6M,
-          units1Y: total1Y, value1Y: totalValue1Y,
-          units3Y: total3Y, value3Y: totalValue3Y,
+          units3M: total3M, value3M: totalValue3M, cost3M: totalCost3M, profit3M: totalValue3M - totalCost3M,
+          units6M: total6M, value6M: totalValue6M, cost6M: totalCost6M, profit6M: totalValue6M - totalCost6M,
+          units1Y: total1Y, value1Y: totalValue1Y, cost1Y: totalCost1Y, profit1Y: totalValue1Y - totalCost1Y,
+          units3Y: total3Y, value3Y: totalValue3Y, cost3Y: totalCost3Y, profit3Y: totalValue3Y - totalCost3Y,
           schemes,
           asOfDate: today.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
         }
