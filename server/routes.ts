@@ -2753,6 +2753,66 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test endpoint for gettxns API (faster alternative to svc=soa)
+  app.get("/api/test-gettxns", async (req, res) => {
+    const { usr, pwd, invid, group_id, frdate, todate } = req.query;
+
+    if (!usr || !pwd) {
+      return res.status(400).json({ success: false, message: "Credentials required" });
+    }
+
+    try {
+      // Build the gettxns API URL
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&svc=gettxns&tojson=1&sort=D`;
+      
+      // Add optional parameters
+      if (frdate) {
+        apiUrl += `&frdate=${encodeURIComponent(frdate as string)}`;
+      }
+      if (todate) {
+        apiUrl += `&todate=${encodeURIComponent(todate as string)}`;
+      }
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      } else if (group_id && String(group_id) !== "" && String(group_id) !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      }
+      // txn_type_id left blank for all transactions
+
+      console.log(`Testing gettxns API: ${apiUrl}`);
+      
+      const response = await fetch(apiUrl);
+      const text = await response.text();
+      
+      console.log(`gettxns response (first 2000 chars): ${text.substring(0, 2000)}`);
+      
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        return res.json({ 
+          success: false, 
+          message: "Failed to parse API response",
+          rawResponse: text.substring(0, 5000)
+        });
+      }
+
+      // Return the raw data for analysis
+      res.json({
+        success: true,
+        apiUrl: apiUrl.replace(encodeURIComponent(pwd as string), "***"),
+        code: data.code,
+        resultCount: data.results ? data.results.length : 0,
+        sampleData: data.results ? data.results.slice(0, 5) : null,
+        allKeys: data.results && data.results[0] ? Object.keys(data.results[0]) : [],
+        rawData: data
+      });
+    } catch (error) {
+      console.error("gettxns test error:", error);
+      res.status(500).json({ success: false, message: "API call failed", error: String(error) });
+    }
+  });
+
   // Wealth chart progress tracking
   const wealthChartProgressStore = new Map<string, {
     total: number;
