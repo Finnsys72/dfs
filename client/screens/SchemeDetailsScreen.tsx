@@ -449,14 +449,6 @@ export default function SchemeDetailsScreen() {
           </View>
           <View style={[styles.bottomInfoCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
             <ThemedText style={[styles.bottomInfoLabel, { color: theme.textSecondary }]}>
-              Exp Ratio
-            </ThemedText>
-            <ThemedText style={[styles.bottomInfoValue, { color: theme.text }]}>
-              -
-            </ThemedText>
-          </View>
-          <View style={[styles.bottomInfoCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
-            <ThemedText style={[styles.bottomInfoLabel, { color: theme.textSecondary }]}>
               NAV
             </ThemedText>
             <ThemedText style={[styles.bottomInfoValue, { color: theme.text }]}>
