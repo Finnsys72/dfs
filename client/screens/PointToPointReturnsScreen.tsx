@@ -529,12 +529,15 @@ export default function PointToPointReturnsScreen() {
               </Text>
             </View>
           </View>
-          {/* Net In/Out Row */}
+          {/* Net In/Out Row - aligned with Redemptions column */}
           <View style={styles.netInOutRow}>
-            <Text style={styles.netInOutLabel}>Net In/Out</Text>
-            <Text style={[styles.netInOutValue, { color: ((data?.additions || 0) - (data?.redemptions || 0)) >= 0 ? '#00C896' : '#E53935' }]}>
-              {((data?.additions || 0) - (data?.redemptions || 0)) >= 0 ? '+' : ''}₹{formatCurrency(Math.abs((data?.additions || 0) - (data?.redemptions || 0)))}
-            </Text>
+            <View style={{ flex: 1 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.netInOutLabel}>Net In/Out</Text>
+              <Text style={[styles.netInOutValue, { color: ((data?.additions || 0) - (data?.redemptions || 0)) >= 0 ? '#00C896' : '#E53935' }]}>
+                {((data?.additions || 0) - (data?.redemptions || 0)) >= 0 ? '+' : ''}₹{formatCurrency(Math.abs((data?.additions || 0) - (data?.redemptions || 0)))}
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -856,20 +859,16 @@ const styles = StyleSheet.create({
   },
   netInOutRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: Spacing.sm,
-    paddingTop: Spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: '#E0E0E0',
+    marginTop: Spacing.md,
+    gap: Spacing.sm,
   },
   netInOutLabel: {
-    fontSize: 13,
-    color: '#333',
-    fontWeight: '600',
+    fontSize: 12,
+    color: '#666',
+    marginBottom: 4,
   },
   netInOutValue: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '700',
   },
   xirrCard: {
