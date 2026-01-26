@@ -89,6 +89,19 @@ const formatApiDate = (date: Date): string => {
   return `${year}-${month}-${day}`;
 };
 
+// Parse display date string (DD-MMM-YYYY) back to Date object
+const parseDisplayDate = (dateStr: string): Date => {
+  const months: { [key: string]: number } = {
+    'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5,
+    'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11
+  };
+  const parts = dateStr.split('-');
+  if (parts.length === 3) {
+    return new Date(parseInt(parts[2]), months[parts[1]] || 0, parseInt(parts[0]));
+  }
+  return new Date(dateStr);
+};
+
 const GOLDEN_COLOR = "#E5A525";
 const SUCCESS_COLOR = "#00C896";
 const PRIMARY_COLOR = "#0A4D68";
@@ -428,6 +441,7 @@ export default function PointToPointReturnsScreen() {
             mode="date"
             display={Platform.OS === 'ios' ? 'spinner' : 'default'}
             onChange={handleOpeningDateChange}
+            minimumDate={p2pData?.firstTransactionDate ? parseDisplayDate(p2pData.firstTransactionDate) : undefined}
             maximumDate={closingDate}
           />
         ) : null}
@@ -438,8 +452,7 @@ export default function PointToPointReturnsScreen() {
             mode="date"
             display={Platform.OS === 'ios' ? 'spinner' : 'default'}
             onChange={handleClosingDateChange}
-            minimumDate={openingDate}
-            maximumDate={new Date()}
+            minimumDate={p2pData?.firstTransactionDate ? parseDisplayDate(p2pData.firstTransactionDate) : openingDate}
           />
         ) : null}
 

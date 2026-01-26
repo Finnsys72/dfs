@@ -31,6 +31,7 @@ interface P2PData {
   totalFolios?: number;
   totalSchemes: number;
   totalTransactions: number;
+  firstTransactionDate?: string;
 }
 
 interface P2PContextType {

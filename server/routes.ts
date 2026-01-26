@@ -2180,6 +2180,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Calculate days between opening and closing dates
       const daysBetween = Math.round((closingDate.getTime() - openingDate.getTime()) / (1000 * 60 * 60 * 24));
 
+      // Get first transaction date (for UI minimum date validation)
+      const firstTxnDate = allTransactions.length > 0 ? allTransactions[0].date : openingDate;
+      const firstTransactionDate = formatDateForDisplay(firstTxnDate);
+
       updateProgress({
         status: 'complete',
         data: {
@@ -2194,7 +2198,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           fromDate: formatDateForDisplay(openingDate),
           toDate: formatDateForDisplay(closingDate),
           totalSchemes: schemeUnits.size,
-          totalTransactions: allTransactions.length
+          totalTransactions: allTransactions.length,
+          firstTransactionDate
         }
       });
     } catch (error) {
