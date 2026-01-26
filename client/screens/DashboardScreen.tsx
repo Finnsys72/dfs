@@ -657,7 +657,18 @@ export default function DashboardScreen() {
             <Feather name="chevron-down" size={20} color={theme.textSecondary} />
           </Pressable>
         </View>
-      ) : null}
+      ) : (
+        <View style={[styles.stickyMemberSelector, { backgroundColor: theme.backgroundRoot }]}>
+          <View style={[styles.memberSelector, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+            <View style={styles.memberSelectorContent}>
+              <Feather name="user" size={18} color={theme.primary} />
+              <ThemedText style={[styles.memberSelectorText, { color: theme.text }]}>
+                {user?.invname || "My Portfolio"}
+              </ThemedText>
+            </View>
+          </View>
+        </View>
+      )}
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={[
