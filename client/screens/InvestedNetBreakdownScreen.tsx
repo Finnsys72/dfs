@@ -17,6 +17,8 @@ type LedgerResponse = {
     totalDividendReinvested: number;
     totalDividendPaid: number;
     totalRedemption: number;
+    totalDtpIn: number;
+    totalDtpOut: number;
     investedNet: number;
     folioCount: number;
   };
@@ -76,14 +78,17 @@ export default function InvestedNetBreakdownScreen() {
   const addedFigures = [
     { label: "Purchase", value: summary?.totalPurchase || 0 },
     { label: "Dividend Reinvested", value: summary?.totalDividendReinvested || 0 },
+    { label: "DTP In", value: summary?.totalDtpIn || 0 },
   ];
 
   const deductedFigures = [
     { label: "Redemption", value: summary?.totalRedemption || 0 },
     { label: "Dividend Paid", value: summary?.totalDividendPaid || 0 },
+    { label: "DTP Out", value: summary?.totalDtpOut || 0 },
   ];
 
   const investedNet = summary?.investedNet || 0;
+  const currentValue = summary?.totalCurrentValue || 0;
 
   return (
     <ScrollView
@@ -160,6 +165,15 @@ export default function InvestedNetBreakdownScreen() {
             </ThemedText>
             <ThemedText style={[styles.netValue, { color: theme.primary }]}>
               {formatCurrency(investedNet)}
+            </ThemedText>
+          </View>
+
+          <View style={[styles.summaryRow, { borderTopColor: theme.border, backgroundColor: theme.cardBackground }]}>
+            <ThemedText style={[styles.summaryLabel, { color: theme.text }]}>
+              Current Value
+            </ThemedText>
+            <ThemedText style={[styles.summaryValue, { color: currentValue >= investedNet ? theme.success : theme.danger }]}>
+              {formatCurrency(currentValue)}
             </ThemedText>
           </View>
         </View>
@@ -251,6 +265,21 @@ const styles = StyleSheet.create({
   },
   netValue: {
     ...Typography.h4,
+    fontWeight: "700",
+  },
+  summaryRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    borderTopWidth: 1,
+  },
+  summaryLabel: {
+    ...Typography.body,
+    fontWeight: "600",
+  },
+  summaryValue: {
+    ...Typography.body,
     fontWeight: "700",
   },
 });

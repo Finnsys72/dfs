@@ -837,6 +837,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         let grandTotalDivr = 0;
         let grandTotalDivp = 0;
         let grandTotalRed = 0;
+        let grandTotalDtpIn = 0;
+        let grandTotalDtpOut = 0;
 
         data.results.forEach((result: any) => {
           if (result.data && Array.isArray(result.data)) {
@@ -863,6 +865,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 };
               });
               
+              // Add folio-level DTP In/Out to grand totals
+              grandTotalDtpIn += parseNum(folioItem.totdtpi);
+              grandTotalDtpOut += parseNum(folioItem.totdtpo);
+
               const folioData = {
                 folio: folioItem.folio,
                 totinvest: folioItem.totinvest,
@@ -902,6 +908,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             totalDividendReinvested: grandTotalDivr,
             totalDividendPaid: grandTotalDivp,
             totalRedemption: grandTotalRed,
+            totalDtpIn: grandTotalDtpIn,
+            totalDtpOut: grandTotalDtpOut,
             investedNet: grandInvestedNet,
             folioCount: folios.length,
           },
