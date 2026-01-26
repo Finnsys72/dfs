@@ -1234,6 +1234,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const redemptions: any[] = [];
       let totalRedemptionAmount = 0;
       let totalSwitchOutAmount = 0;
+      let totalOpportunityLoss = 0;
 
       const parseNum = (val: string | number | undefined): number => {
         if (val === undefined || val === null) return 0;
@@ -1243,9 +1244,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return isNaN(num) ? 0 : num;
       };
 
+      // Helper to parse date string
+      const parseDate = (dateStr: string): Date => {
+        const months: { [key: string]: number } = {
+          'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5,
+          'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11
+        };
+        const parts = dateStr.split('-');
+        if (parts.length === 3) {
+          const day = parseInt(parts[0]);
+          const month = months[parts[1]] || 0;
+          const year = parseInt(parts[2]);
+          return new Date(year, month, day);
+        }
+        return new Date(dateStr);
+      };
+
+      // Calculate days between two dates
+      const daysBetween = (date1: Date, date2: Date): number => {
+        const diffTime = Math.abs(date2.getTime() - date1.getTime());
+        return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      };
+
+      // Calculate CAGR
+      const calculateCAGR = (beginValue: number, endValue: number, days: number): number => {
+        if (beginValue <= 0 || days <= 0) return 0;
+        const years = days / 365;
+        return ((Math.pow(endValue / beginValue, 1 / years) - 1) * 100);
+      };
+
       // Fetch SOA for all folios in parallel batches
       const folioArray = Array.from(folios);
       const batchSize = 10;
+      const today = new Date();
       
       for (let i = 0; i < folioArray.length; i += batchSize) {
         const batch = folioArray.slice(i, i + batchSize);
@@ -1266,28 +1297,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
         for (const result of batchResults) {
           if (result.data?.code === 1 && result.data.results) {
             result.data.results.forEach((r: any) => {
+              // Get the latest NAV for this folio/scheme
+              const latestNav = parseNum(r.latestnav);
+              const latestNavDate = r.latestnavdate || '';
+              
               if (r.sdata && Array.isArray(r.sdata)) {
                 r.sdata.forEach((txn: any) => {
                   const nature = (txn.txnnature || '').toUpperCase();
                   if (nature.includes('REDEMPTION') || nature.includes('SWITCH_OUT') || nature.includes('SWITCH-OUT') || nature === 'RED' || nature === 'R' || nature === 'SOUT' || nature === 'SO') {
                     const amount = parseNum(txn.amount);
-                    const units = parseNum(txn.units);
+                    const units = Math.abs(parseNum(txn.units));
                     const nav = parseNum(txn.rate);
+                    const redeemedAmount = Math.abs(amount);
+                    
+                    // Calculate opportunity cost
+                    const currentValueIfHeld = units * latestNav;
+                    const opportunityLoss = currentValueIfHeld - redeemedAmount;
+                    
+                    // Calculate days since redemption
+                    const redemptionDate = parseDate(txn.txndate || '');
+                    const days = daysBetween(redemptionDate, today);
+                    
+                    // Calculate return - Absolute if < 365 days, CAGR if >= 365 days
+                    let returnValue = 0;
+                    let returnType = 'Abs';
+                    
+                    if (redeemedAmount > 0) {
+                      if (days >= 365) {
+                        returnType = 'CAGR';
+                        returnValue = calculateCAGR(redeemedAmount, currentValueIfHeld, days);
+                      } else {
+                        returnType = 'Abs';
+                        returnValue = ((currentValueIfHeld - redeemedAmount) / redeemedAmount) * 100;
+                      }
+                    }
                     
                     redemptions.push({
                       folio: result.folio,
                       schemeName: result.schemeName,
                       date: txn.txndate || "",
                       type: nature.includes('SWITCH') ? 'Switch Out' : 'Redemption',
-                      amount: Math.abs(amount),
-                      units: Math.abs(units),
+                      amount: redeemedAmount,
+                      units: units,
                       nav: nav,
+                      currentNav: latestNav,
+                      currentNavDate: latestNavDate,
+                      currentValueIfHeld: currentValueIfHeld,
+                      opportunityLoss: opportunityLoss,
+                      days: days,
+                      returnType: returnType,
+                      returnValue: returnValue,
                     });
 
+                    totalOpportunityLoss += opportunityLoss;
+
                     if (nature.includes('SWITCH')) {
-                      totalSwitchOutAmount += Math.abs(amount);
+                      totalSwitchOutAmount += redeemedAmount;
                     } else {
-                      totalRedemptionAmount += Math.abs(amount);
+                      totalRedemptionAmount += redeemedAmount;
                     }
                   }
                 });
@@ -1303,21 +1370,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Sort redemptions by date (most recent first)
-      const parseDate = (dateStr: string): Date => {
-        const months: { [key: string]: number } = {
-          'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5,
-          'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11
-        };
-        const parts = dateStr.split('-');
-        if (parts.length === 3) {
-          const day = parseInt(parts[0]);
-          const month = months[parts[1]] || 0;
-          const year = parseInt(parts[2]);
-          return new Date(year, month, day);
-        }
-        return new Date(dateStr);
-      };
-
       redemptions.sort((a, b) => parseDate(b.date).getTime() - parseDate(a.date).getTime());
 
       const responseData = {
@@ -1325,6 +1377,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalRedemptionAmount,
         totalSwitchOutAmount,
         totalAmount: totalRedemptionAmount + totalSwitchOutAmount,
+        totalOpportunityLoss,
         transactionCount: redemptions.length,
         redemptions,
       };
