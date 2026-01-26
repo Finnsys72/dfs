@@ -1009,6 +1009,164 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get Assetwise Performance - combines XIRR and Portfolio data
+  app.get("/api/assetwise-performance", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      // Check cache first
+      const cacheKey = getCacheKey('assetwise-performance', { usr, invid, group_id });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        console.log("Assetwise Performance API: Returning cached data");
+        res.set('X-Cache', 'HIT');
+        return res.json(cachedData);
+      }
+
+      // Build XIRR API URL
+      let xirrUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}`;
+      
+      // Build Portfolio API URL
+      let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=s`;
+      
+      // Add invid or group_id to both URLs
+      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+        xirrUrl += `&invid=${encodeURIComponent(invid as string)}`;
+        portfolioUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+        xirrUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+        portfolioUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      }
+      
+      console.log("Assetwise Performance - XIRR URL:", xirrUrl);
+      console.log("Assetwise Performance - Portfolio URL:", portfolioUrl);
+      
+      // Fetch both APIs in parallel
+      const [xirrResponse, portfolioResponse] = await Promise.all([
+        fetch(xirrUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }),
+        fetch(portfolioUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } })
+      ]);
+      
+      const xirrData = await xirrResponse.json();
+      const portfolioData = await portfolioResponse.json();
+      
+      console.log("XIRR response:", JSON.stringify(xirrData).substring(0, 300));
+      console.log("Portfolio response keys:", Object.keys(portfolioData));
+
+      // Parse XIRR data
+      const overallXirr = xirrData.code === 1 ? xirrData.xirr : "0%";
+      const assetXirr: Record<string, string> = xirrData.assets || {};
+
+      // Parse portfolio data to get asset-wise breakdown
+      const assetBreakdown: Record<string, {
+        invested: number;
+        withdrawn: number;
+        currentValue: number;
+        holdings: any[];
+      }> = {};
+
+      let totalInvested = 0;
+      let totalWithdrawn = 0;
+      let totalCurrentValue = 0;
+
+      const parseNum = (val: any): number => {
+        if (typeof val === 'number') return val;
+        if (typeof val === 'string') {
+          return parseFloat(val.replace(/,/g, '')) || 0;
+        }
+        return 0;
+      };
+
+      // Process portfolio data
+      if (portfolioData.result && Array.isArray(portfolioData.result)) {
+        portfolioData.result.forEach((folioGroup: any) => {
+          if (folioGroup.folio && Array.isArray(folioGroup.folio)) {
+            folioGroup.folio.forEach((folioItem: any) => {
+              if (folioItem.schemes && Array.isArray(folioItem.schemes)) {
+                folioItem.schemes.forEach((scheme: any) => {
+                  const assetType = scheme.assettype || "Other";
+                  const invested = parseNum(scheme.totpur) + parseNum(scheme.totdivr);
+                  const withdrawn = parseNum(scheme.totred) + parseNum(scheme.totdivp);
+                  const currentValue = parseNum(scheme.curval);
+
+                  if (!assetBreakdown[assetType]) {
+                    assetBreakdown[assetType] = {
+                      invested: 0,
+                      withdrawn: 0,
+                      currentValue: 0,
+                      holdings: [],
+                    };
+                  }
+
+                  assetBreakdown[assetType].invested += invested;
+                  assetBreakdown[assetType].withdrawn += withdrawn;
+                  assetBreakdown[assetType].currentValue += currentValue;
+                  assetBreakdown[assetType].holdings.push({
+                    schemeName: scheme.schemename,
+                    folio: folioItem.folio,
+                    invested,
+                    withdrawn,
+                    net: invested - withdrawn,
+                    currentValue,
+                  });
+
+                  totalInvested += invested;
+                  totalWithdrawn += withdrawn;
+                  totalCurrentValue += currentValue;
+                });
+              }
+            });
+          }
+        });
+      }
+
+      // Build final asset performance array
+      const assetPerformance = Object.entries(assetBreakdown).map(([assetType, data]) => {
+        const allocation = totalCurrentValue > 0 ? (data.currentValue / totalCurrentValue) * 100 : 0;
+        return {
+          assetType,
+          xirr: assetXirr[assetType] || "0%",
+          allocation: allocation.toFixed(2) + "%",
+          invested: data.invested,
+          withdrawn: data.withdrawn,
+          net: data.invested - data.withdrawn,
+          currentValue: data.currentValue,
+          holdings: data.holdings,
+        };
+      }).sort((a, b) => b.currentValue - a.currentValue); // Sort by current value descending
+
+      const responseData = {
+        success: true,
+        overallXirr,
+        summary: {
+          totalInvested,
+          totalWithdrawn,
+          totalNet: totalInvested - totalWithdrawn,
+          totalCurrentValue,
+        },
+        assetPerformance,
+      };
+      
+      // Cache the response
+      await setCache(cacheKey, responseData);
+      res.set('X-Cache', 'MISS');
+      res.json(responseData);
+    } catch (error) {
+      console.error("Assetwise Performance fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch assetwise performance",
+      });
+    }
+  });
+
   // Get SOA (Statement of Account) for a specific folio
   app.get("/api/soa", async (req, res) => {
     try {
