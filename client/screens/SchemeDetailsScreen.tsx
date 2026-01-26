@@ -186,7 +186,7 @@ export default function SchemeDetailsScreen() {
   const [swpStartDate, setSwpStartDate] = useState("");
   const [swpEndDate, setSwpEndDate] = useState("");
   const [swpFrequency, setSwpFrequency] = useState<SWPFrequency>("monthly");
-  const [swpWithdrawalAmount, setSwpWithdrawalAmount] = useState("50000");
+  const [swpWithdrawalAmount, setSwpWithdrawalAmount] = useState("75000"); // Default: ₹750 per lakh of investment
   
   const [isCalculatorExpanded, setIsCalculatorExpanded] = useState(false);
   const [isRiskRewardExpanded, setIsRiskRewardExpanded] = useState(false);
@@ -1298,7 +1298,7 @@ export default function SchemeDetailsScreen() {
                 />
               </View>
               <ThemedText style={[styles.calcInputHint, { color: theme.textTertiary }]}>
-                Amount to withdraw each period
+                Default: ₹750 per lakh of investment
               </ThemedText>
             </View>
             <View style={styles.calcInputRow}>
