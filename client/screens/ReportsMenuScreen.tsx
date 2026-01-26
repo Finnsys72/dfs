@@ -90,24 +90,24 @@ export default function ReportsMenuScreen() {
       ]}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.menuGrid}>
+      <View style={styles.menuList}>
         {menuItems.map((item) => (
           <Pressable
             key={item.id}
             style={({ pressed }) => [
-              styles.menuCard,
-              pressed && styles.menuCardPressed,
+              styles.menuRow,
+              pressed && styles.menuRowPressed,
             ]}
             onPress={() => handleMenuPress(item.screen)}
           >
             <View style={styles.iconContainer}>
-              <Feather name={item.icon} size={24} color={Colors.primary} />
+              <Feather name={item.icon} size={22} color={Colors.primary} />
             </View>
-            <Text style={styles.menuTitle}>{item.title}</Text>
-            <Text style={styles.menuDescription}>{item.description}</Text>
-            <View style={styles.arrowContainer}>
-              <Feather name="chevron-right" size={20} color={Colors.textLight} />
+            <View style={styles.textContainer}>
+              <Text style={styles.menuTitle}>{item.title}</Text>
+              <Text style={styles.menuDescription}>{item.description}</Text>
             </View>
+            <Feather name="chevron-right" size={20} color={Colors.textLight} />
           </Pressable>
         ))}
       </View>
@@ -123,45 +123,40 @@ const styles = StyleSheet.create({
   contentContainer: {
     paddingHorizontal: Spacing.md,
   },
-  menuGrid: {
-    gap: Spacing.md,
-  },
-  menuCard: {
+  menuList: {
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    position: "relative",
+    borderRadius: BorderRadius.md,
   },
-  menuCardPressed: {
+  menuRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
+  },
+  menuRowPressed: {
     opacity: 0.7,
     backgroundColor: Colors.backgroundSecondary,
   },
   iconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: BorderRadius.md,
+    width: 40,
+    height: 40,
+    borderRadius: BorderRadius.sm,
     backgroundColor: Colors.primaryLight,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: Spacing.sm,
+    marginRight: Spacing.md,
+  },
+  textContainer: {
+    flex: 1,
   },
   menuTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "600",
     color: Colors.text,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   menuDescription: {
-    fontSize: 13,
+    fontSize: 12,
     color: Colors.textLight,
-    paddingRight: 24,
-  },
-  arrowContainer: {
-    position: "absolute",
-    right: Spacing.md,
-    top: "50%",
-    marginTop: -10,
   },
 });
