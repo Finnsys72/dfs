@@ -32,14 +32,22 @@ export default function ReportsStackNavigator() {
       <Stack.Screen
         name="ReportsMenu"
         component={ReportsMenuScreen}
-        options={{
+        options={({ navigation }) => ({
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="file-text" size={20} color="#0A4D68" />
               <Text style={styles.headerTitleText}>Reports</Text>
             </View>
           ),
-        }}
+          headerLeft: () => (
+            <Pressable
+              onPress={() => navigation.getParent()?.navigate("DashboardTab")}
+              style={styles.backButton}
+            >
+              <Feather name="chevron-left" size={24} color="#0A4D68" />
+            </Pressable>
+          ),
+        })}
       />
       <Stack.Screen
         name="AssetwisePerformance"
@@ -103,5 +111,9 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "600",
     color: "#000",
+  },
+  backButton: {
+    padding: 4,
+    marginLeft: -4,
   },
 });
