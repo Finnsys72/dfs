@@ -265,50 +265,53 @@ export default function AssetwisePerformanceScreen() {
   const totalGainPercent = totalNet > 0 ? (totalGain / totalNet) * 100 : 0;
 
   return (
-    <ScrollView
-      ref={scrollViewRef}
-      style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
-      contentContainerStyle={{
-        paddingTop: headerHeight + Spacing.md,
-        paddingBottom: insets.bottom + 120,
-        paddingHorizontal: Spacing.md,
-      }}
-      nestedScrollEnabled={false}
-    >
-      {/* Hero Card with Overall XIRR */}
-      <LinearGradient
-        colors={[theme.primary, '#0D6E8A']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.heroCard}
-      >
-        <View style={styles.heroContent}>
-          <View style={styles.heroIconContainer}>
-            <Feather name="trending-up" size={28} color="#fff" />
-          </View>
-          <View style={styles.heroTextContainer}>
-            <Text style={styles.heroLabel}>Overall Portfolio XIRR</Text>
-            <Text style={styles.heroValue}>{overallXirr}</Text>
-            <Text style={styles.heroSubtext}>Annualized Returns</Text>
-          </View>
-        </View>
-        {!portfolioLoading && totalCurrentValue > 0 ? (
-          <View style={styles.heroStats}>
-            <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>Current Value</Text>
-              <Text style={styles.heroStatValue}>{formatIndianNumber(totalCurrentValue)}</Text>
+    <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
+      {/* Sticky Hero Card with Overall XIRR */}
+      <View style={{ paddingTop: headerHeight + Spacing.md, paddingHorizontal: Spacing.md }}>
+        <LinearGradient
+          colors={[theme.primary, '#0D6E8A']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.heroCard}
+        >
+          <View style={styles.heroContent}>
+            <View style={styles.heroIconContainer}>
+              <Feather name="trending-up" size={28} color="#fff" />
             </View>
-            <View style={styles.heroStatDivider} />
-            <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>Total Gain</Text>
-              <Text style={[styles.heroStatValue, { color: totalGain >= 0 ? '#A7F3D0' : '#FCA5A5' }]}>
-                {totalGain >= 0 ? '+' : ''}{formatIndianNumber(totalGain)} ({totalGainPercent >= 0 ? '+' : ''}{totalGainPercent.toFixed(2)}%)
-              </Text>
+            <View style={styles.heroTextContainer}>
+              <Text style={styles.heroLabel}>Overall Portfolio XIRR</Text>
+              <Text style={styles.heroValue}>{overallXirr}</Text>
+              <Text style={styles.heroSubtext}>Annualized Returns</Text>
             </View>
           </View>
-        ) : null}
-      </LinearGradient>
+          {!portfolioLoading && totalCurrentValue > 0 ? (
+            <View style={styles.heroStats}>
+              <View style={styles.heroStatItem}>
+                <Text style={styles.heroStatLabel}>Current Value</Text>
+                <Text style={styles.heroStatValue}>{formatIndianNumber(totalCurrentValue)}</Text>
+              </View>
+              <View style={styles.heroStatDivider} />
+              <View style={styles.heroStatItem}>
+                <Text style={styles.heroStatLabel}>Total Gain</Text>
+                <Text style={[styles.heroStatValue, { color: totalGain >= 0 ? '#A7F3D0' : '#FCA5A5' }]}>
+                  {totalGain >= 0 ? '+' : ''}{formatIndianNumber(totalGain)} ({totalGainPercent >= 0 ? '+' : ''}{totalGainPercent.toFixed(2)}%)
+                </Text>
+              </View>
+            </View>
+          ) : null}
+        </LinearGradient>
+      </View>
 
+      {/* Scrollable Content */}
+      <ScrollView
+        ref={scrollViewRef}
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          paddingTop: Spacing.md,
+          paddingBottom: insets.bottom + 120,
+          paddingHorizontal: Spacing.md,
+        }}
+      >
       {/* Portfolio Summary (Loads with Portfolio Data) */}
       {portfolioLoading ? (
         <View style={styles.detailsLoading}>
@@ -524,7 +527,8 @@ export default function AssetwisePerformanceScreen() {
             })}
         </>
       ) : null}
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
