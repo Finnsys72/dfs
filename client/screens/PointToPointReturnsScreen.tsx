@@ -483,7 +483,7 @@ export default function PointToPointReturnsScreen() {
               </ScrollView>
             </View>
             <Text style={styles.chartFooter}>
-              {formatDate(openingDate)} | Net Trxs: ₹{formatCurrency(netTransactions)} | {formatDate(closingDate)}
+              {formatDate(openingDate)} | <Text style={{ color: netTransactions >= 0 ? '#00C896' : '#E53935', fontWeight: '600' }}>Net Trxs: {netTransactions >= 0 ? '+' : '-'}₹{formatCurrency(Math.abs(netTransactions))}</Text> | {formatDate(closingDate)}
             </Text>
           </View>
         ) : null}
