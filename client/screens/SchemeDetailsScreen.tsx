@@ -310,35 +310,31 @@ export default function SchemeDetailsScreen() {
       return new Date(year, month - 1, day);
     };
 
-    const navData = scheme.navHistory
+    const today = new Date();
+    const startDate = new Date(today);
+    startDate.setFullYear(startDate.getFullYear() - years);
+
+    // Filter and sort NAV data (same as chartData logic)
+    const filteredData = scheme.navHistory
       .map(entry => ({ date: parseDate(entry.date), nav: parseFloat(entry.nav) }))
-      .sort((a, b) => b.date.getTime() - a.date.getTime()); // Sort newest first
+      .filter(entry => entry.date >= startDate)
+      .sort((a, b) => a.date.getTime() - b.date.getTime()); // Sort oldest first
 
-    if (navData.length < 2) return null;
+    if (filteredData.length < 2) return null;
 
-    // Use second-to-last NAV as end NAV (yesterday's NAV)
-    const endNav = navData.length > 1 ? navData[1].nav : navData[0].nav;
-    const endDate = navData.length > 1 ? navData[1].date : navData[0].date;
+    // Check if the first data point is within reasonable range of requested start date
+    const firstDataDate = filteredData[0].date;
+    const daysDiff = (firstDataDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24);
+    if (daysDiff > 60) return null; // Fund didn't exist at that time
 
-    // Find start NAV from X years ago
-    const targetStartDate = new Date(endDate);
-    targetStartDate.setFullYear(targetStartDate.getFullYear() - years);
+    const startNav = filteredData[0].nav;
+    // Use second-to-last entry as end NAV (yesterday's NAV)
+    const endIndex = filteredData.length > 1 ? filteredData.length - 2 : filteredData.length - 1;
+    const endNav = filteredData[endIndex].nav;
+    const endDate = filteredData[endIndex].date;
 
-    // Find the closest NAV to the target start date
-    let startEntry = navData[navData.length - 1]; // Default to oldest
-    for (let i = navData.length - 1; i >= 0; i--) {
-      if (navData[i].date <= targetStartDate) {
-        startEntry = navData[i];
-        break;
-      }
-    }
-
-    // Check if the fund existed at that time (within 7 days)
-    const daysDiff = Math.abs((startEntry.date.getTime() - targetStartDate.getTime()) / (1000 * 60 * 60 * 24));
-    if (daysDiff > 30) return null; // Fund didn't exist at that time
-
-    const startNav = startEntry.nav;
-    const actualYears = (endDate.getTime() - startEntry.date.getTime()) / (1000 * 60 * 60 * 24 * 365);
+    const diffDays = (endDate.getTime() - filteredData[0].date.getTime()) / (1000 * 60 * 60 * 24);
+    const actualYears = diffDays / 365;
 
     if (actualYears < 0.5 || startNav <= 0) return null;
 
