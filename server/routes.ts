@@ -105,6 +105,103 @@ function getDateRange() {
   };
 }
 
+// Shared function to fetch and cache all folio SOA data
+// This is expensive (~90 seconds for 80 folios) so we cache it aggressively
+interface AllFolioSoaResult {
+  folios: string[];
+  soaData: Array<{ folio: string; data: any }>;
+  timestamp: number;
+}
+
+async function getAllFolioSoaData(
+  usr: string, 
+  pwd: string, 
+  invid?: string, 
+  group_id?: string
+): Promise<AllFolioSoaResult> {
+  // Build cache key for this specific user/group combination
+  const cacheKey = getCacheKey('all-folio-soa', { usr, invid, group_id });
+  
+  // Check cache first
+  const cachedData = await getFromCache(cacheKey);
+  if (cachedData) {
+    console.log(`All-folio-soa: Cache HIT for ${usr}`);
+    return cachedData;
+  }
+  
+  console.log(`All-folio-soa: Cache MISS, fetching all folios for ${usr}`);
+  
+  // Step 1: Get all folios from portfolio API
+  let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=0`;
+  
+  if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+    ledgerUrl += `&invid=${encodeURIComponent(invid)}`;
+  } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+    ledgerUrl += `&group_id=${encodeURIComponent(group_id)}`;
+  }
+  
+  const ledgerResponse = await fetch(ledgerUrl);
+  const ledgerData = await ledgerResponse.json();
+  
+  if (ledgerData.code !== 1 || !ledgerData.results) {
+    throw new Error("Failed to fetch folio list");
+  }
+  
+  // Extract all unique folios
+  const folioSet = new Set<string>();
+  ledgerData.results.forEach((result: any) => {
+    if (result.data && Array.isArray(result.data)) {
+      result.data.forEach((folioItem: any) => {
+        if (folioItem.folio) {
+          folioSet.add(folioItem.folio);
+        }
+      });
+    }
+  });
+  
+  const folios = Array.from(folioSet);
+  console.log(`All-folio-soa: Found ${folios.length} folios for ${usr}`);
+  
+  if (folios.length === 0) {
+    const result: AllFolioSoaResult = {
+      folios: [],
+      soaData: [],
+      timestamp: Date.now()
+    };
+    await setCache(cacheKey, result);
+    return result;
+  }
+  
+  // Step 2: Fetch SOA for each folio with batching
+  const soaResults = await batchedRequests(
+    folios,
+    async (folio: string) => {
+      try {
+        const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
+        const soaResponse = await fetch(soaUrl);
+        const soaData = await soaResponse.json();
+        return { folio, data: soaData };
+      } catch (err) {
+        console.error(`SOA fetch error for folio ${folio}:`, err);
+        return { folio, data: null };
+      }
+    },
+    10, // Process 10 folios at a time
+    50  // 50ms delay between batches
+  );
+  
+  const result: AllFolioSoaResult = {
+    folios,
+    soaData: soaResults,
+    timestamp: Date.now()
+  };
+  
+  console.log(`All-folio-soa: Cached ${folios.length} folios with SOA data for ${usr}`);
+  await setCache(cacheKey, result);
+  
+  return result;
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Cache invalidation endpoint - call after transactions
   app.post("/api/cache/invalidate", async (req, res) => {
