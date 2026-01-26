@@ -405,37 +405,91 @@ export default function PointToPointReturnsScreen() {
         contentContainerStyle={{ paddingTop: headerHeight + Spacing.md, paddingBottom: insets.bottom + Spacing.xl }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Date Range Selector */}
-        <View style={styles.dateSection}>
-          <View style={styles.dateSectionHeader}>
-            <Feather name="calendar" size={18} color="#E67E22" />
-            <Text style={styles.dateSectionTitle}>Select Period</Text>
-          </View>
-          <View style={styles.datePickersRow}>
-            <View style={styles.datePickerContainer}>
-              <Text style={styles.dateLabel}>Opening Date</Text>
-              <Pressable
-                style={styles.dateButton}
-                onPress={() => setShowOpeningPicker(true)}
-              >
-                <Text style={styles.dateButtonText}>{formatDateDisplay(openingDate)}</Text>
-                <Feather name="calendar" size={16} color="#666" />
-              </Pressable>
+        {/* Date Range Selector - Native only */}
+        {Platform.OS !== 'web' ? (
+          <View style={styles.dateSection}>
+            <View style={styles.dateSectionHeader}>
+              <Feather name="calendar" size={18} color="#E67E22" />
+              <Text style={styles.dateSectionTitle}>Select Period</Text>
             </View>
-            <View style={styles.datePickerContainer}>
-              <Text style={styles.dateLabel}>Closing Date</Text>
-              <Pressable
-                style={styles.dateButton}
-                onPress={() => setShowClosingPicker(true)}
-              >
-                <Text style={styles.dateButtonText}>{formatDateDisplay(closingDate)}</Text>
-                <Feather name="calendar" size={16} color="#666" />
-              </Pressable>
+            <View style={styles.datePickersRow}>
+              <View style={styles.datePickerContainer}>
+                <Text style={styles.dateLabel}>Opening Date</Text>
+                <Pressable
+                  style={styles.dateButton}
+                  onPress={() => setShowOpeningPicker(true)}
+                >
+                  <Text style={styles.dateButtonText}>{formatDateDisplay(openingDate)}</Text>
+                  <Feather name="calendar" size={16} color="#666" />
+                </Pressable>
+              </View>
+              <View style={styles.datePickerContainer}>
+                <Text style={styles.dateLabel}>Closing Date</Text>
+                <Pressable
+                  style={styles.dateButton}
+                  onPress={() => setShowClosingPicker(true)}
+                >
+                  <Text style={styles.dateButtonText}>{formatDateDisplay(closingDate)}</Text>
+                  <Feather name="calendar" size={16} color="#666" />
+                </Pressable>
+              </View>
             </View>
           </View>
-        </View>
+        ) : null}
 
-        {showOpeningPicker ? (
+        {/* Web date inputs */}
+        {Platform.OS === 'web' ? (
+          <View style={styles.webDateInputsRow}>
+            <View style={styles.webDateInputContainer}>
+              <Text style={styles.webDateLabel}>Opening Date</Text>
+              <input
+                type="date"
+                value={formatApiDate(openingDate)}
+                min={p2pData?.firstTransactionDate ? formatApiDate(parseDisplayDate(p2pData.firstTransactionDate)) : undefined}
+                max={formatApiDate(closingDate)}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setOpeningDate(new Date(e.target.value));
+                  }
+                }}
+                style={{
+                  padding: 12,
+                  fontSize: 16,
+                  borderRadius: 8,
+                  border: '1px solid #ddd',
+                  width: '100%',
+                }}
+              />
+            </View>
+            <View style={styles.webDateInputContainer}>
+              <Text style={styles.webDateLabel}>Closing Date</Text>
+              <input
+                type="date"
+                value={formatApiDate(closingDate)}
+                min={p2pData?.firstTransactionDate ? formatApiDate(parseDisplayDate(p2pData.firstTransactionDate)) : formatApiDate(openingDate)}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setClosingDate(new Date(e.target.value));
+                  }
+                }}
+                style={{
+                  padding: 12,
+                  fontSize: 16,
+                  borderRadius: 8,
+                  border: '1px solid #ddd',
+                  width: '100%',
+                }}
+              />
+            </View>
+            <Pressable style={styles.refetchButton} onPress={handleRefetch}>
+              <Feather name="refresh-cw" size={16} color="#fff" />
+              <Text style={styles.refetchButtonText}>Apply</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {/* Native date pickers */}
+        {Platform.OS !== 'web' && showOpeningPicker ? (
           <DateTimePicker
             value={openingDate}
             mode="date"
@@ -446,7 +500,7 @@ export default function PointToPointReturnsScreen() {
           />
         ) : null}
 
-        {showClosingPicker ? (
+        {Platform.OS !== 'web' && showClosingPicker ? (
           <DateTimePicker
             value={closingDate}
             mode="date"
@@ -880,6 +934,42 @@ const styles = StyleSheet.create({
   netInOutValue: {
     fontSize: 18,
     fontWeight: '700',
+  },
+  webDateInputsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: Spacing.md,
+    marginHorizontal: Spacing.md,
+    marginBottom: Spacing.md,
+    padding: Spacing.md,
+    backgroundColor: '#fff',
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+  },
+  webDateInputContainer: {
+    flex: 1,
+  },
+  webDateLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#666',
+    marginBottom: 6,
+  },
+  refetchButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: PRIMARY_COLOR,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 8,
+  },
+  refetchButtonText: {
+    color: '#fff',
+    fontWeight: '600',
+    fontSize: 14,
   },
   xirrCard: {
     marginHorizontal: Spacing.md,
