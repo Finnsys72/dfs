@@ -1265,6 +1265,295 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Streaming Redemptions Report with progress updates
+  app.get("/api/redemptions-stream", async (req, res) => {
+    const { usr, pwd, invid, group_id } = req.query;
+
+    if (!usr || !pwd) {
+      return res.status(400).json({ success: false, message: "User credentials required" });
+    }
+
+    // Set up SSE headers
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders();
+
+    const sendProgress = (data: any) => {
+      res.write(`data: ${JSON.stringify(data)}\n\n`);
+    };
+
+    try {
+      // Step 1: Get folios
+      sendProgress({ type: 'status', message: 'Fetching folio list...' });
+      
+      let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=0`;
+      
+      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+        ledgerUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+        ledgerUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      }
+
+      const ledgerResponse = await fetch(ledgerUrl);
+      const ledgerData = await ledgerResponse.json();
+
+      if (ledgerData.code !== 1 || !ledgerData.results) {
+        sendProgress({ type: 'error', message: 'Failed to fetch folio list' });
+        res.end();
+        return;
+      }
+
+      const folioSet = new Set<string>();
+      ledgerData.results.forEach((result: any) => {
+        if (result.data && Array.isArray(result.data)) {
+          result.data.forEach((folioItem: any) => {
+            if (folioItem.folio) folioSet.add(folioItem.folio);
+          });
+        }
+      });
+
+      const folios = Array.from(folioSet);
+      const totalFolios = folios.length;
+      const completedFolios: string[] = [];
+
+      sendProgress({ type: 'folios', total: totalFolios, completed: 0, current: '', completedList: [] });
+
+      // Helper functions
+      const parseNum = (val: string | number | undefined): number => {
+        if (val === undefined || val === null) return 0;
+        if (typeof val === 'number') return val;
+        const cleaned = String(val).replace(/,/g, '').replace(/%/g, '').trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+
+      const parseDate = (dateStr: string): Date => {
+        const months: { [key: string]: number } = {
+          'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5,
+          'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11
+        };
+        const parts = dateStr.split('-');
+        if (parts.length === 3) {
+          return new Date(parseInt(parts[2]), months[parts[1]] || 0, parseInt(parts[0]));
+        }
+        return new Date(dateStr);
+      };
+
+      interface PurchaseLot { date: Date; units: number; rate: number; amount: number; }
+      const redemptionMap = new Map<string, {
+        schemeName: string; folio: string; assetType: string;
+        totalRedeemedUnits: number; totalRedeemedAmount: number; totalCostValue: number;
+        currentNav: number; currentNavDate: string;
+        firstRedemptionDate: Date | null; lastRedemptionDate: Date | null;
+        transactions: any[]; cashFlows: { amount: number; date: Date }[];
+        purchaseLots: PurchaseLot[];
+      }>();
+
+      // Step 2: Fetch SOA for each folio with progress
+      for (let i = 0; i < folios.length; i++) {
+        const folio = folios[i];
+        sendProgress({ 
+          type: 'folios', 
+          total: totalFolios, 
+          completed: i, 
+          current: folio, 
+          completedList: completedFolios.slice(-5) // Last 5 completed
+        });
+
+        try {
+          const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
+          const soaResponse = await fetch(soaUrl);
+          const soaData = await soaResponse.json();
+
+          if (soaData && soaData.code === 1 && soaData.results) {
+            // Process SOA data for redemptions
+            const schemesWithRedemptions = new Set<string>();
+            soaData.results.forEach((schemeData: any) => {
+              const schemeName = schemeData.sname || 'Unknown';
+              const key = `${schemeName}__${folio}`;
+              if (schemeData.sdata && Array.isArray(schemeData.sdata)) {
+                schemeData.sdata.forEach((txn: any) => {
+                  const nature = (txn.txnnature || '').toUpperCase();
+                  if (nature.includes('REDEMPTION') || nature.includes('SWITCH OUT') || nature.includes('REDEEM')) {
+                    schemesWithRedemptions.add(key);
+                  }
+                });
+              }
+            });
+
+            soaData.results.forEach((schemeData: any) => {
+              const schemeName = schemeData.sname || 'Unknown';
+              const assetType = schemeData.assettype || schemeData.asset_type || '';
+              const currentNav = parseNum(schemeData.latestnav);
+              const currentNavDate = schemeData.latestnavdate || '';
+              const key = `${schemeName}__${folio}`;
+
+              if (!schemesWithRedemptions.has(key)) return;
+
+              const sortedTxns = [...(schemeData.sdata || [])].sort((a: any, b: any) => 
+                parseDate(a.txndate).getTime() - parseDate(b.txndate).getTime()
+              );
+
+              sortedTxns.forEach((txn: any) => {
+                const nature = (txn.txnnature || '').toUpperCase();
+                const units = Math.abs(parseNum(txn.units));
+                const amount = Math.abs(parseNum(txn.amount));
+                const rate = parseNum(txn.rate);
+                const txnDate = parseDate(txn.txndate || '');
+
+                const isRedemption = nature.includes('REDEMPTION') || nature.includes('SWITCH OUT') || nature.includes('REDEEM');
+                const isPurchase = nature.includes('PURCHASE') || nature.includes('SIP') || nature.includes('SWITCH IN') || nature.includes('NEW') || nature.includes('DIV_REINVEST');
+
+                if (!redemptionMap.has(key)) {
+                  redemptionMap.set(key, {
+                    schemeName, folio, assetType,
+                    totalRedeemedUnits: 0, totalRedeemedAmount: 0, totalCostValue: 0,
+                    currentNav: currentNav || rate, currentNavDate,
+                    firstRedemptionDate: null, lastRedemptionDate: null,
+                    transactions: [], cashFlows: [], purchaseLots: [],
+                  });
+                }
+
+                const entry = redemptionMap.get(key)!;
+
+                if (isPurchase && units > 0) {
+                  entry.purchaseLots.push({ date: txnDate, units, rate: rate > 0 ? rate : (amount / units), amount });
+                  if (amount > 0) entry.cashFlows.push({ amount: -amount, date: txnDate });
+                }
+
+                if (isRedemption && units > 0) {
+                  let unitsToRedeem = units;
+                  let costForThis = 0;
+                  while (unitsToRedeem > 0 && entry.purchaseLots.length > 0) {
+                    const lot = entry.purchaseLots[0];
+                    if (lot.units <= unitsToRedeem) {
+                      costForThis += lot.units * lot.rate;
+                      unitsToRedeem -= lot.units;
+                      entry.purchaseLots.shift();
+                    } else {
+                      costForThis += unitsToRedeem * lot.rate;
+                      lot.units -= unitsToRedeem;
+                      unitsToRedeem = 0;
+                    }
+                  }
+                  if (unitsToRedeem > 0) costForThis += unitsToRedeem * rate;
+
+                  entry.totalRedeemedUnits += units;
+                  entry.totalRedeemedAmount += amount;
+                  entry.totalCostValue += costForThis;
+                  if (amount > 0) entry.cashFlows.push({ amount, date: txnDate });
+                  if (!entry.firstRedemptionDate || txnDate < entry.firstRedemptionDate) entry.firstRedemptionDate = txnDate;
+                  if (!entry.lastRedemptionDate || txnDate > entry.lastRedemptionDate) entry.lastRedemptionDate = txnDate;
+                  entry.transactions.push({ date: txn.txndate, type: txn.txntype, nature: txn.txnnature, units, rate, amount, costValue: costForThis });
+                }
+              });
+            });
+          }
+        } catch (err) {
+          console.error(`SOA fetch error for folio ${folio}:`, err);
+        }
+
+        completedFolios.push(folio);
+      }
+
+      // Step 3: Build final response
+      sendProgress({ type: 'status', message: 'Processing results...' });
+
+      const daysBetween = (d1: Date, d2: Date) => Math.ceil(Math.abs(d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24));
+      const calculateCAGR = (bv: number, ev: number, days: number) => bv <= 0 || days <= 0 ? 0 : ((Math.pow(ev / bv, 1 / (days / 365)) - 1) * 100);
+      const calculateXIRR = (flows: { amount: number; date: Date }[]) => {
+        if (flows.length < 2) return 0;
+        flows.sort((a, b) => a.date.getTime() - b.date.getTime());
+        const first = flows[0].date;
+        const f = flows.map(cf => ({ amount: cf.amount, years: (cf.date.getTime() - first.getTime()) / (365.25 * 24 * 60 * 60 * 1000) }));
+        let rate = 0.1;
+        for (let i = 0; i < 100; i++) {
+          let npv = 0, dnpv = 0;
+          for (const x of f) {
+            const fac = Math.pow(1 + rate, x.years);
+            npv += x.amount / fac;
+            dnpv -= x.years * x.amount / (fac * (1 + rate));
+          }
+          if (Math.abs(npv) < 0.0001 || Math.abs(dnpv) < 0.0001) break;
+          const nr = rate - npv / dnpv;
+          if (Math.abs(nr - rate) < 0.0001) break;
+          rate = Math.max(-0.99, Math.min(10, nr));
+        }
+        return rate * 100;
+      };
+
+      const redemptions: any[] = [];
+      let totalRedeemedValue = 0, totalCostValue = 0, totalOpportunityLoss = 0, totalCurrentValueIfHeld = 0, weightedDaysSum = 0;
+      const today = new Date();
+
+      redemptionMap.forEach((entry) => {
+        const units = entry.totalRedeemedUnits;
+        const redeemedValue = entry.totalRedeemedAmount;
+        const costValue = entry.totalCostValue;
+        const profitLoss = redeemedValue - costValue;
+        const absoluteReturn = costValue > 0 ? ((redeemedValue - costValue) / costValue) * 100 : 0;
+        const currentValueIfHeld = units * entry.currentNav;
+        const opportunityLoss = currentValueIfHeld - redeemedValue;
+        const days = entry.firstRedemptionDate ? daysBetween(entry.firstRedemptionDate, today) : 0;
+        
+        let oppRetVal = 0, oppRetType = 'Abs';
+        if (redeemedValue > 0 && days > 0) {
+          if (days >= 365) {
+            oppRetType = 'CAGR';
+            oppRetVal = calculateCAGR(redeemedValue, currentValueIfHeld, days);
+          } else {
+            oppRetVal = ((currentValueIfHeld - redeemedValue) / redeemedValue) * 100;
+          }
+        }
+
+        let xirrValue = 0;
+        if (entry.cashFlows.length >= 2) {
+          try {
+            xirrValue = calculateXIRR(entry.cashFlows);
+            if (!isFinite(xirrValue) || isNaN(xirrValue)) xirrValue = 0;
+          } catch { xirrValue = 0; }
+        }
+
+        redemptions.push({
+          schemeName: entry.schemeName, folio: entry.folio, units, costValue, currentValue: redeemedValue,
+          redeemedValue, profitLoss, absoluteReturn, xirr: xirrValue, latestNav: entry.currentNav,
+          latestNavDate: entry.currentNavDate, currentValueIfHeld, opportunityLoss, days,
+          opportunityReturnType: oppRetType, opportunityReturnValue: oppRetVal, assetType: entry.assetType,
+          transactionCount: entry.transactions.length,
+          firstRedemptionDate: entry.firstRedemptionDate?.toISOString().split('T')[0] || '',
+          lastRedemptionDate: entry.lastRedemptionDate?.toISOString().split('T')[0] || '',
+        });
+
+        totalRedeemedValue += redeemedValue;
+        totalCostValue += costValue;
+        totalOpportunityLoss += opportunityLoss;
+        totalCurrentValueIfHeld += currentValueIfHeld;
+        weightedDaysSum += redeemedValue * days;
+      });
+
+      redemptions.sort((a, b) => b.redeemedValue - a.redeemedValue);
+      const totalProfitLoss = totalRedeemedValue - totalCostValue;
+      const overallAbsoluteReturn = totalCostValue > 0 ? ((totalRedeemedValue - totalCostValue) / totalCostValue) * 100 : 0;
+      const weightedAvgDays = totalRedeemedValue > 0 ? Math.round(weightedDaysSum / totalRedeemedValue) : 0;
+
+      sendProgress({
+        type: 'complete',
+        data: {
+          success: true, totalRedeemedValue, totalCurrentValue: totalRedeemedValue, totalCostValue,
+          totalProfitLoss, overallAbsoluteReturn, totalOpportunityLoss, totalCurrentValueIfHeld,
+          weightedAvgDays, schemeCount: redemptions.length, redemptions
+        }
+      });
+
+      res.end();
+    } catch (error) {
+      console.error("Streaming redemptions error:", error);
+      sendProgress({ type: 'error', message: 'Failed to load redemptions data' });
+      res.end();
+    }
+  });
+
   // Get Redemptions Report - scans SOA for all folios to find redemption transactions
   app.get("/api/redemptions", async (req, res) => {
     try {
@@ -1369,7 +1658,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       // Use shared function to get all folio SOA data (cached - same data as wealth-chart)
-      console.log("Redemptions - Using shared SOA data cache");
+      console.log("Redemptions - Starting to fetch SOA data...");
+      const startTime = Date.now();
       const allSoaData = await getAllFolioSoaData(
         usr as string, 
         pwd as string, 
@@ -1378,7 +1668,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
       
       const { folios, soaData: soaResults } = allSoaData;
-      console.log("Redemptions - Using", folios.length, "folios from shared cache");
+      console.log(`Redemptions - Got ${folios.length} folios in ${Date.now() - startTime}ms`);
+      console.log(`Redemptions - Processing ${soaResults.length} SOA results...`);
 
       if (folios.length === 0) {
         const emptyResult = {
@@ -1646,7 +1937,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const overallAbsoluteReturn = totalCostValue > 0 ? ((totalRedeemedValue - totalCostValue) / totalCostValue) * 100 : 0;
       const weightedAvgDays = totalRedeemedValue > 0 ? Math.round(weightedDaysSum / totalRedeemedValue) : 0;
 
-      console.log("Redemptions - Found", redemptions.length, "redeemed schemes with total value:", totalRedeemedValue);
+      const totalTime = Date.now() - startTime;
+      console.log(`Redemptions - Complete! Found ${redemptions.length} schemes, total value: ₹${totalRedeemedValue.toFixed(0)}, took ${totalTime}ms`);
 
       const responseData = {
         success: true,

@@ -1,4 +1,4 @@
-import React, { useState, useLayoutEffect, useCallback } from "react";
+import React, { useState, useLayoutEffect, useCallback, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -7,10 +7,10 @@ import {
   ActivityIndicator,
   Pressable,
   Platform,
+  Animated,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useQuery } from "@tanstack/react-query";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -21,6 +21,13 @@ import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFamily } from "@/contexts/FamilyContext";
 import { getApiUrl } from "@/lib/query-client";
+
+interface FolioProgress {
+  total: number;
+  completed: number;
+  current: string;
+  completedList: string[];
+}
 
 interface RedeemedScheme {
   schemeName: string;
@@ -95,6 +102,34 @@ export default function WhatIRedeemedScreen() {
   const { selectedMemberId, groupId } = useFamily();
   const [expandedSchemes, setExpandedSchemes] = useState<Set<string>>(new Set());
   const navigation = useNavigation();
+  
+  // Streaming state
+  const [data, setData] = useState<RedemptionsResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isError, setIsError] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("Loading transactions...");
+  const [folioProgress, setFolioProgress] = useState<FolioProgress>({
+    total: 0,
+    completed: 0,
+    current: "",
+    completedList: [],
+  });
+  
+  const progressAnim = useRef(new Animated.Value(0)).current;
+  const spinAnim = useRef(new Animated.Value(0)).current;
+
+  // Spinning animation
+  useEffect(() => {
+    const spin = Animated.loop(
+      Animated.timing(spinAnim, {
+        toValue: 1,
+        duration: 1500,
+        useNativeDriver: true,
+      })
+    );
+    spin.start();
+    return () => spin.stop();
+  }, []);
 
   const buildQueryParams = () => {
     const params: Record<string, string> = {};
@@ -109,21 +144,98 @@ export default function WhatIRedeemedScreen() {
     return params;
   };
 
-  const { data, isLoading, isError } = useQuery<RedemptionsResponse>({
-    queryKey: ["/api/redemptions", user?.usr, selectedMemberId, groupId],
-    queryFn: async () => {
-      if (!user?.usr || !user?.pwd) throw new Error("No credentials");
-      const baseUrl = getApiUrl();
-      const url = new URL("/api/redemptions", baseUrl);
-      const params = buildQueryParams();
-      Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
-      const response = await fetch(url.toString());
-      if (!response.ok) throw new Error("Failed to fetch redemptions");
-      return response.json();
-    },
-    enabled: !!user?.usr && !!user?.pwd,
-    staleTime: 300000,
-  });
+  // Streaming fetch with progress
+  useEffect(() => {
+    if (!user?.usr || !user?.pwd) return;
+
+    const abortController = new AbortController();
+    
+    const fetchWithProgress = async () => {
+      setIsLoading(true);
+      setIsError(false);
+      setData(null);
+      setStatusMessage("Loading transactions...");
+      setFolioProgress({ total: 0, completed: 0, current: "", completedList: [] });
+      progressAnim.setValue(0);
+
+      try {
+        const baseUrl = getApiUrl();
+        const url = new URL("/api/redemptions-stream", baseUrl);
+        const params = buildQueryParams();
+        Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+
+        const response = await fetch(url.toString(), {
+          signal: abortController.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error("Failed to fetch");
+        }
+
+        const reader = response.body?.getReader();
+        if (!reader) throw new Error("No reader available");
+
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n\n");
+          buffer = lines.pop() || "";
+
+          for (const line of lines) {
+            if (line.startsWith("data: ")) {
+              try {
+                const json = JSON.parse(line.slice(6));
+                
+                if (json.type === "status") {
+                  setStatusMessage(json.message);
+                } else if (json.type === "folios") {
+                  setFolioProgress({
+                    total: json.total,
+                    completed: json.completed,
+                    current: json.current,
+                    completedList: json.completedList || [],
+                  });
+                  
+                  // Animate progress bar
+                  const progress = json.total > 0 ? json.completed / json.total : 0;
+                  Animated.timing(progressAnim, {
+                    toValue: progress,
+                    duration: 200,
+                    useNativeDriver: false,
+                  }).start();
+                } else if (json.type === "complete") {
+                  setData(json.data);
+                  setIsLoading(false);
+                } else if (json.type === "error") {
+                  setIsError(true);
+                  setStatusMessage(json.message);
+                  setIsLoading(false);
+                }
+              } catch (e) {
+                console.error("Parse error:", e);
+              }
+            }
+          }
+        }
+      } catch (error: any) {
+        if (error.name !== "AbortError") {
+          console.error("Stream error:", error);
+          setIsError(true);
+          setStatusMessage("Failed to load data");
+          setIsLoading(false);
+        }
+      }
+    };
+
+    fetchWithProgress();
+
+    return () => abortController.abort();
+  }, [user?.usr, user?.pwd, selectedMemberId, groupId]);
 
   const toggleExpand = (schemeKey: string) => {
     setExpandedSchemes((prev) => {
@@ -135,6 +247,77 @@ export default function WhatIRedeemedScreen() {
       }
       return newSet;
     });
+  };
+
+  // Spinning loader component
+  const renderProgressLoader = () => {
+    const spin = spinAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: ["0deg", "360deg"],
+    });
+
+    const progressWidth = progressAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: ["0%", "100%"],
+    });
+
+    return (
+      <View style={styles.progressContainer}>
+        {/* Spinning loader */}
+        <View style={styles.spinnerWrapper}>
+          <Animated.View style={[styles.spinnerOuter, { transform: [{ rotate: spin }] }]}>
+            <View style={styles.spinnerArc} />
+          </Animated.View>
+        </View>
+        
+        <Text style={styles.loadingText}>{statusMessage}</Text>
+
+        {folioProgress.total > 0 && (
+          <>
+            {/* Progress bar */}
+            <View style={styles.progressBarSection}>
+              <View style={styles.progressLabelRow}>
+                <Text style={styles.progressLabel}>Processing folios</Text>
+                <Text style={styles.progressCount}>
+                  {folioProgress.completed} / {folioProgress.total}
+                </Text>
+              </View>
+              <View style={styles.progressBarBg}>
+                <Animated.View 
+                  style={[
+                    styles.progressBarFill, 
+                    { width: progressWidth }
+                  ]} 
+                />
+              </View>
+            </View>
+
+            {/* Current folio */}
+            {folioProgress.current ? (
+              <View style={styles.currentFolioBox}>
+                <Text style={styles.currentFolioLabel}>Current Folio:</Text>
+                <Text style={styles.currentFolioNumber}>{folioProgress.current}</Text>
+              </View>
+            ) : null}
+
+            {/* Completed list */}
+            {folioProgress.completedList.length > 0 ? (
+              <View style={styles.completedBox}>
+                <Text style={styles.completedLabel}>
+                  Completed ({folioProgress.completed}):
+                </Text>
+                {folioProgress.completedList.map((folio, idx) => (
+                  <View key={idx} style={styles.completedItem}>
+                    <Feather name="check" size={14} color={Colors.light.success} />
+                    <Text style={styles.completedFolioText}>{folio}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+          </>
+        )}
+      </View>
+    );
   };
 
   const generatePDF = useCallback(async () => {
@@ -313,8 +496,7 @@ export default function WhatIRedeemedScreen() {
   if (isLoading) {
     return (
       <View style={[styles.loadingContainer, { paddingTop: headerHeight + Spacing.xl, backgroundColor: theme.backgroundRoot }]}>
-        <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading redemption data...</Text>
+        {renderProgressLoader()}
       </View>
     );
   }
@@ -745,5 +927,109 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "500",
     marginTop: 2,
+  },
+  progressContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.xxl,
+  },
+  spinnerWrapper: {
+    width: 80,
+    height: 80,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255, 200, 50, 0.1)",
+    borderRadius: 40,
+    marginBottom: Spacing.lg,
+  },
+  spinnerOuter: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 4,
+    borderColor: "rgba(255, 200, 50, 0.2)",
+    borderTopColor: "#FFC832",
+    borderRightColor: "#FFC832",
+  },
+  spinnerArc: {
+    display: "none",
+  },
+  loadingText: {
+    fontSize: 18,
+    fontWeight: "600",
+    color: "#FFC832",
+    marginBottom: Spacing.xl,
+  },
+  progressBarSection: {
+    width: "100%",
+    marginBottom: Spacing.lg,
+  },
+  progressLabelRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: Spacing.xs,
+  },
+  progressLabel: {
+    fontSize: 13,
+    color: "#666",
+  },
+  progressCount: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#333",
+  },
+  progressBarBg: {
+    height: 8,
+    backgroundColor: "#E5E5E5",
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  progressBarFill: {
+    height: "100%",
+    backgroundColor: "#FFC832",
+    borderRadius: 4,
+  },
+  currentFolioBox: {
+    width: "100%",
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#E5E5E5",
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  currentFolioLabel: {
+    fontSize: 12,
+    color: "#666",
+    marginBottom: 4,
+  },
+  currentFolioNumber: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#00C896",
+  },
+  completedBox: {
+    width: "100%",
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#E5E5E5",
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+  },
+  completedLabel: {
+    fontSize: 12,
+    color: "#666",
+    marginBottom: Spacing.sm,
+  },
+  completedItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 4,
+  },
+  completedFolioText: {
+    fontSize: 14,
+    color: "#00C896",
+    marginLeft: 6,
   },
 });
