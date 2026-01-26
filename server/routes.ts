@@ -2753,6 +2753,234 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Wealth chart progress tracking
+  const wealthChartProgressStore = new Map<string, {
+    total: number;
+    completed: number;
+    current: string;
+    completedList: string[];
+    status: 'loading' | 'complete' | 'error';
+    message?: string;
+    data?: any;
+  }>();
+
+  app.post("/api/wealth-chart-start", async (req, res) => {
+    const { usr, pwd, invid, group_id } = req.body.usr ? req.body : req.query;
+
+    if (!usr || !pwd) {
+      return res.status(400).json({ success: false, message: "Credentials required" });
+    }
+
+    const sessionId = `wc_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    
+    wealthChartProgressStore.set(sessionId, {
+      total: 0,
+      completed: 0,
+      current: "",
+      completedList: [],
+      status: 'loading',
+    });
+
+    res.json({ success: true, sessionId });
+
+    processWealthChartInBackground(sessionId, usr as string, pwd as string, invid as string, group_id as string);
+  });
+
+  app.get("/api/wealth-chart-progress", (req, res) => {
+    const { sessionId } = req.query;
+    
+    if (!sessionId || typeof sessionId !== 'string') {
+      return res.status(400).json({ success: false, message: "Session ID required" });
+    }
+
+    const progress = wealthChartProgressStore.get(sessionId);
+    if (!progress) {
+      return res.status(404).json({ success: false, message: "Session not found" });
+    }
+
+    res.json(progress);
+
+    if (progress.status === 'complete' || progress.status === 'error') {
+      setTimeout(() => wealthChartProgressStore.delete(sessionId), 60000);
+    }
+  });
+
+  async function processWealthChartInBackground(sessionId: string, usr: string, pwd: string, invid?: string, group_id?: string) {
+    const updateProgress = (updates: Partial<typeof wealthChartProgressStore extends Map<string, infer V> ? V : never>) => {
+      const current = wealthChartProgressStore.get(sessionId);
+      if (current) {
+        wealthChartProgressStore.set(sessionId, { ...current, ...updates });
+      }
+    };
+
+    try {
+      // Step 1: Get folios list
+      let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=0`;
+      
+      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+        ledgerUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+        ledgerUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      }
+
+      const ledgerResponse = await fetch(ledgerUrl);
+      const ledgerData = await ledgerResponse.json();
+
+      if (ledgerData.code !== 1 || !ledgerData.results) {
+        updateProgress({ status: 'error', message: 'Failed to fetch folio list' });
+        return;
+      }
+
+      const folioSet = new Set<string>();
+      ledgerData.results.forEach((result: any) => {
+        if (result.data && Array.isArray(result.data)) {
+          result.data.forEach((folioItem: any) => {
+            if (folioItem.folio) folioSet.add(folioItem.folio);
+          });
+        }
+      });
+
+      const folios = Array.from(folioSet);
+      updateProgress({ total: folios.length, message: `Processing ${folios.length} folios...` });
+
+      if (folios.length === 0) {
+        updateProgress({ 
+          status: 'complete', 
+          data: { success: true, chartData: [], summary: { investedNet: 0, totalAdded: 0, totalWithdrawn: 0 } }
+        });
+        return;
+      }
+
+      // Step 2: Fetch SOA for each folio with progress
+      const soaResults: Array<{ folio: string; data: any }> = [];
+      const completedFolios: string[] = [];
+
+      for (let i = 0; i < folios.length; i++) {
+        const folio = folios[i];
+        updateProgress({ current: folio, message: `Processing folio ${folio}...` });
+
+        try {
+          const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
+          const soaResponse = await fetch(soaUrl);
+          const soaData = await soaResponse.json();
+          soaResults.push({ folio, data: soaData });
+        } catch (err) {
+          console.error(`SOA fetch error for folio ${folio}:`, err);
+          soaResults.push({ folio, data: null });
+        }
+
+        completedFolios.push(folio);
+        updateProgress({ completed: i + 1, completedList: completedFolios.slice(-5) });
+      }
+
+      // Step 3: Process the data
+      const transactionsByDate: Map<string, { 
+        amountAdded: number; 
+        amountWithdrawn: number;
+        unitsIncreased: number;
+        unitsDecreased: number;
+        navSum: number;
+        navCount: number;
+      }> = new Map();
+
+      const parseDate = (dateStr: string): Date => {
+        const months: { [key: string]: number } = {
+          'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5,
+          'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11
+        };
+        const parts = dateStr.split('-');
+        if (parts.length === 3) {
+          return new Date(parseInt(parts[2]), months[parts[1]] || 0, parseInt(parts[0]));
+        }
+        return new Date(dateStr);
+      };
+
+      const parseNum = (val: string | number | undefined): number => {
+        if (val === undefined || val === null) return 0;
+        if (typeof val === 'number') return val;
+        const cleaned = val.replace(/,/g, '').trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+
+      soaResults.forEach(({ folio, data }) => {
+        if (data && data.code === 1 && data.results) {
+          data.results.forEach((scheme: any) => {
+            if (scheme.sdata && Array.isArray(scheme.sdata)) {
+              scheme.sdata.forEach((txn: any) => {
+                const dateKey = txn.txndate;
+                const amount = parseNum(txn.amount);
+                const units = parseNum(txn.units);
+                const nature = (txn.txnnature || '').toUpperCase();
+
+                const existing = transactionsByDate.get(dateKey) || {
+                  amountAdded: 0, amountWithdrawn: 0, unitsIncreased: 0, unitsDecreased: 0, navSum: 0, navCount: 0
+                };
+
+                const isPurchase = nature.includes('PURCHASE') || nature.includes('SIP') || 
+                                  nature.includes('SWITCH IN') || nature.includes('SWITCHIN') ||
+                                  nature.includes('NFO') || nature.includes('DIV REINVEST');
+                const isRedemption = nature.includes('REDEMPTION') || nature.includes('SWITCH OUT') ||
+                                    nature.includes('SWITCHOUT');
+
+                if (isPurchase && amount > 0) {
+                  existing.amountAdded += amount;
+                  existing.unitsIncreased += units;
+                } else if (isRedemption && amount > 0) {
+                  existing.amountWithdrawn += amount;
+                  existing.unitsDecreased += units;
+                }
+
+                transactionsByDate.set(dateKey, existing);
+              });
+            }
+          });
+        }
+      });
+
+      // Sort and build chart data
+      const sortedDates = Array.from(transactionsByDate.entries())
+        .map(([dateKey, data]) => ({ dateKey, date: parseDate(dateKey), ...data }))
+        .sort((a, b) => a.date.getTime() - b.date.getTime());
+
+      let cumulativeInvested = 0;
+      let totalAdded = 0;
+      let totalWithdrawn = 0;
+
+      const chartData = sortedDates.map(item => {
+        const netChange = item.amountAdded - item.amountWithdrawn;
+        cumulativeInvested += netChange;
+        totalAdded += item.amountAdded;
+        totalWithdrawn += item.amountWithdrawn;
+
+        return {
+          date: item.dateKey,
+          dateTimestamp: item.date.getTime(),
+          amountAdded: item.amountAdded,
+          amountWithdrawn: item.amountWithdrawn,
+          netChange,
+          cumulativeInvested,
+        };
+      });
+
+      updateProgress({
+        status: 'complete',
+        data: {
+          success: true,
+          chartData,
+          summary: {
+            investedNet: cumulativeInvested,
+            totalAdded,
+            totalWithdrawn,
+          }
+        }
+      });
+    } catch (error) {
+      console.error("Wealth chart processing error:", error);
+      updateProgress({ status: 'error', message: 'Failed to load chart data' });
+    }
+  }
+
   // Get wealth chart data (SOA for all folios consolidated)
   app.get("/api/wealth-chart", async (req, res) => {
     try {

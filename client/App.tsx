@@ -16,6 +16,7 @@ import { FamilyProvider } from "@/contexts/FamilyContext";
 import { RedemptionsProvider } from "@/contexts/RedemptionsContext";
 import { AgingProvider } from "@/contexts/AgingContext";
 import { P2PProvider } from "@/contexts/P2PContext";
+import { WealthChartProvider } from "@/contexts/WealthChartContext";
 
 export default function App() {
   return (
@@ -26,7 +27,8 @@ export default function App() {
             <RedemptionsProvider>
               <AgingProvider>
                 <P2PProvider>
-                  <SafeAreaProvider>
+                  <WealthChartProvider>
+                    <SafeAreaProvider>
                     <GestureHandlerRootView style={styles.root}>
                       <KeyboardProvider>
                         <NavigationContainer>
@@ -35,7 +37,8 @@ export default function App() {
                         <StatusBar style="auto" />
                       </KeyboardProvider>
                     </GestureHandlerRootView>
-                  </SafeAreaProvider>
+                    </SafeAreaProvider>
+                  </WealthChartProvider>
                 </P2PProvider>
               </AgingProvider>
             </RedemptionsProvider>
