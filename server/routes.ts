@@ -802,8 +802,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(cachedData);
       }
 
-      // Use svc=pandl which returns portfolio data including pur, red, divr, divp fields
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
+      // Use svc=portfolio with retperc=0 to get actual investment cheque amounts (pur, red, divr, divp)
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=0`;
       
       // If invid is provided and not 0, get specific member's data
       if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
