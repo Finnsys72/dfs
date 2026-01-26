@@ -24,10 +24,12 @@ interface P2PData {
   newAdditions: number;
   redemptions: number;
   xirr: number;
+  days: number;
   chartData: ChartDataPoint[];
   fromDate: string;
   toDate: string;
-  totalFolios: number;
+  totalFolios?: number;
+  totalSchemes: number;
   totalTransactions: number;
 }
 

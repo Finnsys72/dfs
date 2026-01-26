@@ -163,9 +163,9 @@ export default function PointToPointReturnsScreen() {
     additions: p2pData.newAdditions,
     redemptions: p2pData.redemptions,
     xirr: p2pData.xirr,
-    daysDiff: 0,
+    daysDiff: p2pData.days || 0,
     chartData: p2pData.chartData?.map(d => ({ month: d.month, purchases: d.purchase, redemptions: d.redemption })) || [],
-    folioCount: p2pData.totalFolios,
+    folioCount: p2pData.totalSchemes,
   } : null;
 
   const generatePDF = useCallback(async () => {

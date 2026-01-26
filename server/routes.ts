@@ -2248,6 +2248,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       });
 
+      // Calculate days between opening and closing dates
+      const daysBetween = Math.round((closingDate.getTime() - openingDate.getTime()) / (1000 * 60 * 60 * 24));
+
       updateProgress({
         status: 'complete',
         data: {
@@ -2257,6 +2260,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           newAdditions,
           redemptions,
           xirr: isNaN(xirr) ? 0 : xirr,
+          days: daysBetween,
           chartData,
           fromDate: formatDateForDisplay(openingDate),
           toDate: formatDateForDisplay(closingDate),
