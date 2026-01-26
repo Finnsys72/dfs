@@ -1,10 +1,9 @@
-import React, { useState, useLayoutEffect, useCallback, useEffect, useRef } from "react";
+import React, { useState, useLayoutEffect, useCallback } from "react";
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-  ActivityIndicator,
   Pressable,
   Platform,
   Animated,
@@ -18,16 +17,7 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
-import { useAuth } from "@/contexts/AuthContext";
-import { useFamily } from "@/contexts/FamilyContext";
-import { getApiUrl } from "@/lib/query-client";
-
-interface FolioProgress {
-  total: number;
-  completed: number;
-  current: string;
-  completedList: string[];
-}
+import { useRedemptions } from "@/contexts/RedemptionsContext";
 
 interface RedeemedScheme {
   schemeName: string;
@@ -98,28 +88,17 @@ export default function WhatIRedeemedScreen() {
   const { theme } = useTheme();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
-  const { selectedMemberId, groupId } = useFamily();
-  const [expandedSchemes, setExpandedSchemes] = useState<Set<string>>(new Set());
   const navigation = useNavigation();
+  const [expandedSchemes, setExpandedSchemes] = useState<Set<string>>(new Set());
   
-  // Streaming state
-  const [data, setData] = useState<RedemptionsResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isError, setIsError] = useState(false);
-  const [statusMessage, setStatusMessage] = useState("Loading transactions...");
-  const [folioProgress, setFolioProgress] = useState<FolioProgress>({
-    total: 0,
-    completed: 0,
-    current: "",
-    completedList: [],
-  });
+  // Use context for background loading
+  const { data, isLoading, isError, statusMessage, folioProgress, progressAnim, refresh } = useRedemptions();
   
-  const progressAnim = useRef(new Animated.Value(0)).current;
-  const spinAnim = useRef(new Animated.Value(0)).current;
+  // Spinning animation ref
+  const spinAnim = React.useRef(new Animated.Value(0)).current;
 
   // Spinning animation
-  useEffect(() => {
+  React.useEffect(() => {
     const spin = Animated.loop(
       Animated.timing(spinAnim, {
         toValue: 1,
@@ -129,124 +108,7 @@ export default function WhatIRedeemedScreen() {
     );
     spin.start();
     return () => spin.stop();
-  }, []);
-
-  const buildQueryParams = () => {
-    const params: Record<string, string> = {};
-    if (user?.usr) params.usr = user.usr;
-    if (user?.pwd) params.pwd = user.pwd;
-    
-    if (selectedMemberId === 0 || selectedMemberId === "0") {
-      if (groupId) params.group_id = String(groupId);
-    } else if (selectedMemberId !== null && selectedMemberId !== undefined) {
-      params.invid = String(selectedMemberId);
-    }
-    return params;
-  };
-
-  // Polling-based fetch with progress
-  useEffect(() => {
-    if (!user?.usr || !user?.pwd) return;
-
-    let isCancelled = false;
-    let pollInterval: ReturnType<typeof setInterval> | null = null;
-
-    const startFetch = async () => {
-      setIsLoading(true);
-      setIsError(false);
-      setData(null);
-      setStatusMessage("Loading transactions...");
-      setFolioProgress({ total: 0, completed: 0, current: "", completedList: [] });
-      progressAnim.setValue(0);
-
-      try {
-        const baseUrl = getApiUrl();
-        
-        // Start the processing
-        const startUrl = new URL("/api/redemptions-start", baseUrl);
-        const params = buildQueryParams();
-        
-        const startResponse = await fetch(startUrl.toString(), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(params),
-        });
-
-        if (!startResponse.ok) throw new Error("Failed to start");
-        const { sessionId } = await startResponse.json();
-
-        // Poll for progress
-        const pollProgress = async () => {
-          if (isCancelled) return;
-          
-          try {
-            const progressUrl = new URL("/api/redemptions-progress", baseUrl);
-            progressUrl.searchParams.set("sessionId", sessionId);
-            
-            const progressResponse = await fetch(progressUrl.toString());
-            const progress = await progressResponse.json();
-
-            if (isCancelled) return;
-
-            if (progress.status === "not_found") {
-              // Session expired, stop polling
-              if (pollInterval) clearInterval(pollInterval);
-              return;
-            }
-
-            if (progress.message) {
-              setStatusMessage(progress.message);
-            }
-
-            if (progress.total > 0) {
-              setFolioProgress({
-                total: progress.total,
-                completed: progress.completed,
-                current: progress.current,
-                completedList: progress.completedList || [],
-              });
-
-              const progressPct = progress.total > 0 ? progress.completed / progress.total : 0;
-              Animated.timing(progressAnim, {
-                toValue: progressPct,
-                duration: 200,
-                useNativeDriver: false,
-              }).start();
-            }
-
-            if (progress.status === "complete") {
-              if (pollInterval) clearInterval(pollInterval);
-              setData(progress.data);
-              setIsLoading(false);
-            } else if (progress.status === "error") {
-              if (pollInterval) clearInterval(pollInterval);
-              setIsError(true);
-              setStatusMessage(progress.message || "Failed to load data");
-              setIsLoading(false);
-            }
-          } catch (e) {
-            console.error("Poll error:", e);
-          }
-        };
-
-        // Start polling every 500ms
-        pollInterval = setInterval(pollProgress, 500);
-        pollProgress(); // Initial poll
-      } catch (error) {
-        console.error("Start error:", error);
-        setIsError(true);
-        setStatusMessage("Failed to load data");
-        setIsLoading(false);
-      }
-    };
-
-    startFetch();
-
-    return () => {
-      isCancelled = true;
-      if (pollInterval) clearInterval(pollInterval);
-    };
-  }, [user?.usr, user?.pwd, selectedMemberId, groupId]);
+  }, [spinAnim]);
 
   const toggleExpand = (schemeKey: string) => {
     setExpandedSchemes((prev) => {

@@ -13,6 +13,7 @@ import RootStackNavigator from "@/navigation/RootStackNavigator";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { FamilyProvider } from "@/contexts/FamilyContext";
+import { RedemptionsProvider } from "@/contexts/RedemptionsContext";
 
 export default function App() {
   return (
@@ -20,7 +21,8 @@ export default function App() {
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <FamilyProvider>
-            <SafeAreaProvider>
+            <RedemptionsProvider>
+              <SafeAreaProvider>
               <GestureHandlerRootView style={styles.root}>
                 <KeyboardProvider>
                   <NavigationContainer>
@@ -29,7 +31,8 @@ export default function App() {
                   <StatusBar style="auto" />
                 </KeyboardProvider>
               </GestureHandlerRootView>
-            </SafeAreaProvider>
+              </SafeAreaProvider>
+            </RedemptionsProvider>
           </FamilyProvider>
         </AuthProvider>
       </QueryClientProvider>
