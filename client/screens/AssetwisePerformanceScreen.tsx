@@ -82,7 +82,16 @@ const formatIndianNumber = (num: number): string => {
 const formatCurrency = (num: number): string => {
   const isNegative = num < 0;
   const absNum = Math.abs(num);
-  const formatted = absNum.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  let formatted: string;
+  if (absNum >= 10000000) {
+    formatted = (absNum / 10000000).toFixed(2) + " Cr";
+  } else if (absNum >= 100000) {
+    formatted = (absNum / 100000).toFixed(2) + " L";
+  } else if (absNum >= 1000) {
+    formatted = (absNum / 1000).toFixed(2) + " K";
+  } else {
+    formatted = absNum.toFixed(2);
+  }
   return (isNegative ? "-" : "") + formatted;
 };
 
