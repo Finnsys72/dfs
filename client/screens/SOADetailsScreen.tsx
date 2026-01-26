@@ -1,10 +1,12 @@
 import React from "react";
-import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, Share, Image } from "react-native";
+import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, Share, Image, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useRoute } from "@react-navigation/native";
 import { useQuery } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
@@ -52,6 +54,29 @@ function formatAmount(value: number): string {
   return absValue.toFixed(2);
 }
 
+function formatIndianNumber(value: number): string {
+  const absValue = Math.abs(value);
+  const formatted = absValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return formatted;
+}
+
+function formatShortDate(dateStr: string): string {
+  if (!dateStr) return "";
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const parts = dateStr.split("-");
+  if (parts.length !== 3) return dateStr;
+  
+  const day = parseInt(parts[0], 10);
+  const monthStr = parts[1];
+  const year = parts[2].slice(-2);
+  
+  const suffix = (day === 1 || day === 21 || day === 31) ? "st" : 
+                 (day === 2 || day === 22) ? "nd" : 
+                 (day === 3 || day === 23) ? "rd" : "th";
+  
+  return `${day}${suffix} ${monthStr} ${year}`;
+}
+
 export default function SOADetailsScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -81,37 +106,108 @@ export default function SOADetailsScreen() {
     enabled: !!user?.usr && !!user?.pwd && !!folio,
   });
 
-  const handleShare = async () => {
+  const handleDownloadPDF = async () => {
     try {
       const transactions = data?.transactions || [];
-      let shareText = `DURGA FINANCIAL SERVICES\n`;
-      shareText += `Mutual Fund Distributor | AMFI Registered\n`;
-      shareText += `Contact: +91 98765 43210 | info@durgafinancial.com\n\n`;
-      shareText += `Statement of Account for Folio #: ${folio}\n`;
-      if (schemeName) shareText += `Scheme: ${schemeName}\n`;
-      shareText += `\nDate | Trx Type | Trx Amt(Rs) | Units | Unit Bal\n`;
-      shareText += `${'─'.repeat(50)}\n`;
-      
+      const costVal = parseNumber(passedCostValue || data?.costValue);
+      const currVal = parseNumber(passedCurrentValue || data?.currentValue);
+      const nav = parseNumber(data?.latestnav);
+
+      const isPositive = (txn: Transaction): boolean => {
+        const nature = txn.txnnature?.toUpperCase() || '';
+        return nature.includes('PURCHASE') || nature.includes('SIP') || nature.includes('DIVIDEND REINVESTED');
+      };
+
+      let tableRows = '';
       transactions.forEach((txn) => {
         const amount = parseNumber(txn.amount);
         const units = parseNumber(txn.units);
         const balUnits = parseNumber(txn.balunits);
-        shareText += `${txn.txndate} | ${txn.txnnature} | ₹${formatAmount(amount)} | ${units.toFixed(3)} | ${balUnits.toFixed(3)}\n`;
+        const positive = isPositive(txn);
+        const color = positive ? '#00C896' : '#E53935';
+        tableRows += `
+          <tr>
+            <td>${formatShortDate(txn.txndate)}</td>
+            <td style="color: ${color}">${txn.txnnature}</td>
+            <td style="color: ${color}">${positive ? '+' : '-'}₹${formatIndianNumber(amount)}</td>
+            <td style="color: ${color}">${positive ? '+' : '-'}${units.toFixed(3)}</td>
+            <td>${balUnits.toFixed(3)}</td>
+          </tr>
+        `;
       });
-      
-      shareText += `\n${'─'.repeat(50)}\n`;
-      const costVal = parseNumber(passedCostValue || data?.costValue);
-      const currVal = parseNumber(passedCurrentValue || data?.currentValue);
-      const nav = parseNumber(data?.latestnav);
-      shareText += `Cost Value: ₹${formatAmount(costVal)} | Current Value: ₹${formatAmount(currVal)} | Latest NAV: ₹${nav.toFixed(2)}\n\n`;
-      shareText += `Disclaimer: This is a computer generated Statement and may have any discrepancy by virtue of delayed data transfer or any technical glitch. You are requested to verify this SOA with your actual transactions and report us for any discrepancy immediately.`;
 
-      await Share.share({
-        message: shareText,
-        title: `SOA - Folio ${folio}`,
-      });
+      const html = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 20px; }
+            .header { text-align: center; margin-bottom: 20px; }
+            .logo { font-size: 18px; font-weight: bold; color: #0A4D68; margin-bottom: 5px; }
+            .subtitle { font-size: 12px; color: #666; }
+            .title { font-size: 16px; font-weight: bold; margin: 20px 0 10px; }
+            .scheme { font-size: 14px; color: #666; margin-bottom: 20px; }
+            table { width: 100%; border-collapse: collapse; font-size: 11px; }
+            th { background: #0A4D68; color: white; padding: 8px 4px; text-align: left; }
+            td { padding: 8px 4px; border-bottom: 1px solid #eee; }
+            .summary { display: flex; justify-content: space-around; margin: 20px 0; padding: 15px; background: #f5f5f5; }
+            .summary-item { text-align: center; }
+            .summary-label { font-size: 11px; color: #666; }
+            .summary-value { font-size: 14px; font-weight: bold; }
+            .disclaimer { font-size: 9px; color: #999; margin-top: 20px; font-style: italic; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div class="logo">DURGA FINANCIAL SERVICES</div>
+            <div class="subtitle">Mutual Fund Distributor | AMFI Registered</div>
+            <div class="subtitle">+91 98765 43210 | info@durgafinancial.com</div>
+          </div>
+          <div class="title">Statement of Account for Folio #: ${folio}</div>
+          ${schemeName ? `<div class="scheme">${schemeName}</div>` : ''}
+          <table>
+            <tr>
+              <th>Date</th>
+              <th>Trx Type</th>
+              <th>Trx Amt(Rs)</th>
+              <th>Units</th>
+              <th>Unit Bal</th>
+            </tr>
+            ${tableRows}
+          </table>
+          <div class="summary">
+            <div class="summary-item">
+              <div class="summary-label">Cost Value</div>
+              <div class="summary-value">₹${formatIndianNumber(costVal)}</div>
+            </div>
+            <div class="summary-item">
+              <div class="summary-label">Current Value</div>
+              <div class="summary-value" style="color: ${currVal >= costVal ? '#00C896' : '#E53935'}">₹${formatIndianNumber(currVal)}</div>
+            </div>
+            <div class="summary-item">
+              <div class="summary-label">Latest NAV</div>
+              <div class="summary-value">₹${nav.toFixed(2)}</div>
+            </div>
+          </div>
+          <div class="disclaimer">
+            Disclaimer: This is a computer generated Statement and may have any discrepancy by virtue of delayed data transfer or any technical glitch. You are requested to verify this SOA with your actual transactions and report us for any discrepancy immediately.
+          </div>
+        </body>
+        </html>
+      `;
+
+      const { uri } = await Print.printToFileAsync({ html });
+      
+      if (Platform.OS === 'web') {
+        const link = document.createElement('a');
+        link.href = uri;
+        link.download = `SOA_${folio}.pdf`;
+        link.click();
+      } else {
+        await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });
+      }
     } catch (error) {
-      console.error('Error sharing:', error);
+      console.error('Error generating PDF:', error);
     }
   };
 
@@ -187,14 +283,14 @@ export default function SOADetailsScreen() {
               </ThemedText>
             ) : null}
             <Pressable 
-              onPress={handleShare}
+              onPress={handleDownloadPDF}
               style={({ pressed }) => [
                 styles.shareButton, 
                 { backgroundColor: theme.primary, opacity: pressed ? 0.8 : 1 }
               ]}
             >
-              <Feather name="share-2" size={16} color="#fff" />
-              <ThemedText style={styles.shareButtonText}>Share / Download</ThemedText>
+              <Feather name="file-text" size={16} color="#fff" />
+              <ThemedText style={styles.shareButtonText}>Download</ThemedText>
             </Pressable>
           </View>
 
@@ -228,7 +324,7 @@ export default function SOADetailsScreen() {
                   style={[styles.tableRow, { backgroundColor: rowBg }]}
                 >
                   <ThemedText style={[styles.tableCell, styles.dateCol, { color: theme.text }]}>
-                    {txn.txndate}
+                    {formatShortDate(txn.txndate)}
                   </ThemedText>
                   <ThemedText 
                     style={[styles.tableCell, styles.typeCol, { color: isPositive ? theme.success : theme.danger }]}
@@ -237,7 +333,7 @@ export default function SOADetailsScreen() {
                     {txn.txnnature}
                   </ThemedText>
                   <ThemedText style={[styles.tableCell, styles.amtCol, { color: isPositive ? theme.success : theme.danger }]}>
-                    {isPositive ? '+' : '-'}₹{formatAmount(amount)}
+                    {isPositive ? '+' : '-'}₹{formatIndianNumber(amount)}
                   </ThemedText>
                   <ThemedText style={[styles.tableCell, styles.unitsCol, { color: isPositive ? theme.success : theme.danger }]}>
                     {isPositive ? '+' : '-'}{units.toFixed(3)}
@@ -257,7 +353,7 @@ export default function SOADetailsScreen() {
                 Cost Value
               </ThemedText>
               <ThemedText style={[styles.summaryValue, { color: theme.text }]}>
-                ₹{formatAmount(costVal)}
+                ₹{formatIndianNumber(costVal)}
               </ThemedText>
             </View>
             <View style={styles.summaryDivider} />
@@ -266,7 +362,7 @@ export default function SOADetailsScreen() {
                 Current Value
               </ThemedText>
               <ThemedText style={[styles.summaryValue, { color: currVal >= costVal ? theme.success : theme.danger }]}>
-                ₹{formatAmount(currVal)}
+                ₹{formatIndianNumber(currVal)}
               </ThemedText>
             </View>
             <View style={styles.summaryDivider} />
