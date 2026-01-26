@@ -22,6 +22,7 @@ interface MenuItem {
   icon: keyof typeof Feather.glyphMap;
   screen: keyof ReportsStackParamList;
   description: string;
+  color: string;
 }
 
 const menuItems: MenuItem[] = [
@@ -31,6 +32,7 @@ const menuItems: MenuItem[] = [
     icon: "pie-chart",
     screen: "AssetwisePerformance",
     description: "View performance by asset class",
+    color: "#0A4D68",
   },
   {
     id: "p2p",
@@ -38,6 +40,7 @@ const menuItems: MenuItem[] = [
     icon: "trending-up",
     screen: "PointToPointReturns",
     description: "Calculate returns between dates",
+    color: "#00C896",
   },
   {
     id: "redeemed",
@@ -45,6 +48,7 @@ const menuItems: MenuItem[] = [
     icon: "arrow-down-circle",
     screen: "WhatIRedeemed",
     description: "View redemption history",
+    color: "#E67E22",
   },
   {
     id: "aging",
@@ -52,6 +56,7 @@ const menuItems: MenuItem[] = [
     icon: "clock",
     screen: "UnitAgingReport",
     description: "View unit holding periods",
+    color: "#9B59B6",
   },
   {
     id: "fyLedgers",
@@ -59,6 +64,7 @@ const menuItems: MenuItem[] = [
     icon: "book",
     screen: "FYLedgers",
     description: "Financial year wise ledgers",
+    color: "#3498DB",
   },
   {
     id: "capitalGain",
@@ -66,6 +72,7 @@ const menuItems: MenuItem[] = [
     icon: "file-text",
     screen: "CapitalGainTaxReports",
     description: "Tax reports for capital gains",
+    color: "#E74C3C",
   },
 ];
 
@@ -100,8 +107,8 @@ export default function ReportsMenuScreen() {
             ]}
             onPress={() => handleMenuPress(item.screen)}
           >
-            <View style={styles.iconContainer}>
-              <Feather name={item.icon} size={22} color={Colors.primary} />
+            <View style={[styles.iconContainer, { backgroundColor: item.color + "15" }]}>
+              <Feather name={item.icon} size={22} color={item.color} />
             </View>
             <View style={styles.textContainer}>
               <Text style={styles.menuTitle}>{item.title}</Text>
@@ -126,11 +133,12 @@ const styles = StyleSheet.create({
   menuList: {
     backgroundColor: Colors.surface,
     borderRadius: BorderRadius.md,
+    gap: Spacing.sm,
   },
   menuRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.lg,
     paddingHorizontal: Spacing.md,
   },
   menuRowPressed: {
@@ -138,10 +146,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.backgroundSecondary,
   },
   iconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.primaryLight,
+    width: 44,
+    height: 44,
+    borderRadius: BorderRadius.md,
     justifyContent: "center",
     alignItems: "center",
     marginRight: Spacing.md,
