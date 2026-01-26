@@ -24,24 +24,23 @@ interface XIRRResponse {
   assets: Record<string, string>;
 }
 
+interface PortfolioHolding {
+  folio: string;
+  schemename: string;
+  assettype: string;
+  subassettype?: string;
+  totpur: string | number;
+  totred: string | number;
+  totdivr: string | number;
+  totdivp: string | number;
+  curval: string | number;
+  curunt?: string | number;
+  cagr?: string | number;
+}
+
 interface PortfolioResponse {
-  result?: Array<{
-    folio?: Array<{
-      folio: string;
-      schemes?: Array<{
-        schemename: string;
-        assettype: string;
-        subassettype?: string;
-        totpur: string | number;
-        totred: string | number;
-        totdivr: string | number;
-        totdivp: string | number;
-        curval: string | number;
-        curunt?: string | number;
-        cagr?: string | number;
-      }>;
-    }>;
-  }>;
+  success?: boolean;
+  holdings?: PortfolioHolding[];
 }
 
 interface HoldingItem {
@@ -146,7 +145,7 @@ export default function AssetwisePerformanceScreen() {
   });
 
   const { data: portfolioData, isLoading: portfolioLoading } = useQuery<PortfolioResponse>({
-    queryKey: ["/api/portfolio-summary", user?.usr, selectedMemberId, groupId],
+    queryKey: ["/api/portfolio", user?.usr, selectedMemberId, groupId],
     queryFn: async () => {
       if (!user?.usr || !user?.pwd) throw new Error("No credentials");
       const baseUrl = getApiUrl();
@@ -169,54 +168,46 @@ export default function AssetwisePerformanceScreen() {
   let totalWithdrawn = 0;
   let totalCurrentValue = 0;
 
-  if (portfolioData?.result) {
-    portfolioData.result.forEach((folioGroup) => {
-      if (folioGroup.folio) {
-        folioGroup.folio.forEach((folioItem) => {
-          if (folioItem.schemes) {
-            folioItem.schemes.forEach((scheme) => {
-              const assetType = scheme.assettype || "Other";
-              const invested = parseNum(scheme.totpur) + parseNum(scheme.totdivr);
-              const withdrawn = parseNum(scheme.totred) + parseNum(scheme.totdivp);
-              const currentValue = parseNum(scheme.curval);
-              const units = parseNum(scheme.curunt);
-              const cagr = parseNum(scheme.cagr);
-              const net = invested - withdrawn;
-              const gain = currentValue - net;
-              const gainPercent = net > 0 ? (gain / net) * 100 : 0;
+  if (portfolioData?.holdings && portfolioData.holdings.length > 0) {
+    portfolioData.holdings.forEach((holding) => {
+      const assetType = holding.assettype || "Other";
+      const invested = parseNum(holding.totpur) + parseNum(holding.totdivr);
+      const withdrawn = parseNum(holding.totred) + parseNum(holding.totdivp);
+      const currentValue = parseNum(holding.curval);
+      const units = parseNum(holding.curunt);
+      const cagr = parseNum(holding.cagr);
+      const net = invested - withdrawn;
+      const gain = currentValue - net;
+      const gainPercent = net > 0 ? (gain / net) * 100 : 0;
 
-              if (!assetBreakdown[assetType]) {
-                assetBreakdown[assetType] = {
-                  invested: 0,
-                  withdrawn: 0,
-                  currentValue: 0,
-                  holdings: [],
-                };
-              }
-
-              assetBreakdown[assetType].invested += invested;
-              assetBreakdown[assetType].withdrawn += withdrawn;
-              assetBreakdown[assetType].currentValue += currentValue;
-              assetBreakdown[assetType].holdings.push({
-                schemeName: scheme.schemename,
-                folio: folioItem.folio,
-                invested,
-                withdrawn,
-                net,
-                currentValue,
-                units,
-                cagr,
-                gain,
-                gainPercent,
-              });
-
-              totalInvested += invested;
-              totalWithdrawn += withdrawn;
-              totalCurrentValue += currentValue;
-            });
-          }
-        });
+      if (!assetBreakdown[assetType]) {
+        assetBreakdown[assetType] = {
+          invested: 0,
+          withdrawn: 0,
+          currentValue: 0,
+          holdings: [],
+        };
       }
+
+      assetBreakdown[assetType].invested += invested;
+      assetBreakdown[assetType].withdrawn += withdrawn;
+      assetBreakdown[assetType].currentValue += currentValue;
+      assetBreakdown[assetType].holdings.push({
+        schemeName: holding.schemename,
+        folio: holding.folio,
+        invested,
+        withdrawn,
+        net,
+        currentValue,
+        units,
+        cagr,
+        gain,
+        gainPercent,
+      });
+
+      totalInvested += invested;
+      totalWithdrawn += withdrawn;
+      totalCurrentValue += currentValue;
     });
   }
 
