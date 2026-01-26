@@ -1168,6 +1168,180 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get Redemptions Report - fetches all redemption and switch-out transactions
+  app.get("/api/redemptions", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      // Check cache first
+      const cacheKey = getCacheKey('redemptions', { usr, invid, group_id });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        console.log("Redemptions API: Returning cached data");
+        res.set('X-Cache', 'HIT');
+        return res.json(cachedData);
+      }
+
+      // First get the list of folios from portfolio API
+      let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=0`;
+      
+      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+        portfolioUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+        portfolioUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      }
+      
+      console.log("Redemptions - Portfolio URL:", portfolioUrl);
+      
+      const portfolioResponse = await fetch(portfolioUrl);
+      const portfolioData = await portfolioResponse.json();
+
+      if (portfolioData.code !== 1) {
+        return res.status(400).json({
+          success: false,
+          message: "Unable to fetch portfolio data",
+        });
+      }
+
+      // Collect all unique folios
+      const folios: Set<string> = new Set();
+      const schemeNames: Map<string, string> = new Map(); // folio -> schemename
+      
+      const portfolioResults = portfolioData.data || portfolioData.results;
+      if (portfolioResults && Array.isArray(portfolioResults)) {
+        portfolioResults.forEach((result: any) => {
+          if (result.subdata && Array.isArray(result.subdata)) {
+            result.subdata.forEach((item: any) => {
+              if (item.folio) {
+                folios.add(item.folio);
+                schemeNames.set(item.folio, item.schemename || item.scheme || "Unknown Scheme");
+              }
+            });
+          }
+        });
+      }
+
+      console.log("Redemptions - Found folios:", folios.size);
+
+      // Fetch SOA for each folio and extract redemption transactions
+      const redemptions: any[] = [];
+      let totalRedemptionAmount = 0;
+      let totalSwitchOutAmount = 0;
+
+      const parseNum = (val: string | number | undefined): number => {
+        if (val === undefined || val === null) return 0;
+        if (typeof val === 'number') return val;
+        const cleaned = val.replace(/,/g, '').trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+
+      // Fetch SOA for all folios in parallel batches
+      const folioArray = Array.from(folios);
+      const batchSize = 10;
+      
+      for (let i = 0; i < folioArray.length; i += batchSize) {
+        const batch = folioArray.slice(i, i + batchSize);
+        const soaPromises = batch.map(async (folio) => {
+          try {
+            const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
+            const soaResponse = await fetch(soaUrl);
+            const soaData = await soaResponse.json();
+            return { folio, data: soaData, schemeName: schemeNames.get(folio) || "Unknown Scheme" };
+          } catch (err) {
+            console.error(`SOA fetch error for folio ${folio}:`, err);
+            return { folio, data: null, schemeName: schemeNames.get(folio) || "Unknown Scheme" };
+          }
+        });
+
+        const batchResults = await Promise.all(soaPromises);
+        
+        for (const result of batchResults) {
+          if (result.data?.code === 1 && result.data.results) {
+            result.data.results.forEach((r: any) => {
+              if (r.sdata && Array.isArray(r.sdata)) {
+                r.sdata.forEach((txn: any) => {
+                  const nature = (txn.txnnature || '').toUpperCase();
+                  if (nature.includes('REDEMPTION') || nature.includes('SWITCH_OUT') || nature.includes('SWITCH-OUT') || nature === 'RED' || nature === 'R' || nature === 'SOUT' || nature === 'SO') {
+                    const amount = parseNum(txn.amount);
+                    const units = parseNum(txn.units);
+                    const nav = parseNum(txn.rate);
+                    
+                    redemptions.push({
+                      folio: result.folio,
+                      schemeName: result.schemeName,
+                      date: txn.txndate || "",
+                      type: nature.includes('SWITCH') ? 'Switch Out' : 'Redemption',
+                      amount: Math.abs(amount),
+                      units: Math.abs(units),
+                      nav: nav,
+                    });
+
+                    if (nature.includes('SWITCH')) {
+                      totalSwitchOutAmount += Math.abs(amount);
+                    } else {
+                      totalRedemptionAmount += Math.abs(amount);
+                    }
+                  }
+                });
+              }
+            });
+          }
+        }
+        
+        // Small delay between batches
+        if (i + batchSize < folioArray.length) {
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+      }
+
+      // Sort redemptions by date (most recent first)
+      const parseDate = (dateStr: string): Date => {
+        const months: { [key: string]: number } = {
+          'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5,
+          'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11
+        };
+        const parts = dateStr.split('-');
+        if (parts.length === 3) {
+          const day = parseInt(parts[0]);
+          const month = months[parts[1]] || 0;
+          const year = parseInt(parts[2]);
+          return new Date(year, month, day);
+        }
+        return new Date(dateStr);
+      };
+
+      redemptions.sort((a, b) => parseDate(b.date).getTime() - parseDate(a.date).getTime());
+
+      const responseData = {
+        success: true,
+        totalRedemptionAmount,
+        totalSwitchOutAmount,
+        totalAmount: totalRedemptionAmount + totalSwitchOutAmount,
+        transactionCount: redemptions.length,
+        redemptions,
+      };
+
+      // Cache the response
+      await setCache(cacheKey, responseData, 300); // 5 min cache
+      res.set('X-Cache', 'MISS');
+      res.json(responseData);
+    } catch (error) {
+      console.error("Redemptions fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch redemptions data",
+      });
+    }
+  });
+
   // Get SOA (Statement of Account) for a specific folio
   app.get("/api/soa", async (req, res) => {
     try {
