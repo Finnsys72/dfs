@@ -54,6 +54,7 @@ interface HoldingItem {
   cagr: number;
   gain: number;
   gainPercent: number;
+  xirr: number;
 }
 
 interface AssetData {
@@ -176,6 +177,7 @@ export default function AssetwisePerformanceScreen() {
       const gain = parseNum(holding.pl);
       const units = parseNum(holding.balunits);
       const cagr = parseNum(holding.cagr);
+      const xirr = parseNum(holding.xirr);
       const net = invested;
       const withdrawn = 0;
       const gainPercent = net > 0 ? (gain / net) * 100 : 0;
@@ -203,6 +205,7 @@ export default function AssetwisePerformanceScreen() {
         cagr,
         gain,
         gainPercent,
+        xirr,
       });
 
       totalInvested += invested;
@@ -488,9 +491,17 @@ export default function AssetwisePerformanceScreen() {
                                 </Text>
                               </View>
                               <View style={styles.holdingMetricItem}>
-                                <Text style={[styles.holdingMetricLabel, { color: theme.textSecondary }]}>Return %</Text>
+                                <Text style={[styles.holdingMetricLabel, { color: theme.textSecondary }]}>Abs Returns</Text>
                                 <Text style={[styles.holdingMetricValue, { color: holding.gainPercent >= 0 ? theme.success : theme.danger }]}>
                                   {holding.gainPercent >= 0 ? '+' : ''}{holding.gainPercent.toFixed(2)}%
+                                </Text>
+                              </View>
+                            </View>
+                            <View style={styles.holdingMetricRow}>
+                              <View style={styles.holdingMetricItem}>
+                                <Text style={[styles.holdingMetricLabel, { color: theme.textSecondary }]}>XIRR Since Inception</Text>
+                                <Text style={[styles.holdingMetricValue, { color: (holding.xirr || 0) >= 0 ? theme.success : theme.danger }]}>
+                                  {(holding.xirr || 0) >= 0 ? '+' : ''}{(holding.xirr || 0).toFixed(2)}%
                                 </Text>
                               </View>
                             </View>
