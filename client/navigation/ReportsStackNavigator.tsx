@@ -3,10 +3,22 @@ import { View, Text, StyleSheet } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
-import OrderStatusScreen from "@/screens/OrderStatusScreen";
+import ReportsMenuScreen from "@/screens/ReportsMenuScreen";
+import AssetwisePerformanceScreen from "@/screens/AssetwisePerformanceScreen";
+import PointToPointReturnsScreen from "@/screens/PointToPointReturnsScreen";
+import WhatIRedeemedScreen from "@/screens/WhatIRedeemedScreen";
+import UnitAgingReportScreen from "@/screens/UnitAgingReportScreen";
+import FYLedgersScreen from "@/screens/FYLedgersScreen";
+import CapitalGainTaxReportsScreen from "@/screens/CapitalGainTaxReportsScreen";
 
 export type ReportsStackParamList = {
-  OrderStatus: undefined;
+  ReportsMenu: undefined;
+  AssetwisePerformance: undefined;
+  PointToPointReturns: undefined;
+  WhatIRedeemed: undefined;
+  UnitAgingReport: undefined;
+  FYLedgers: undefined;
+  CapitalGainTaxReports: undefined;
 };
 
 const Stack = createNativeStackNavigator<ReportsStackParamList>();
@@ -17,15 +29,57 @@ export default function ReportsStackNavigator() {
   return (
     <Stack.Navigator screenOptions={screenOptions}>
       <Stack.Screen
-        name="OrderStatus"
-        component={OrderStatusScreen}
+        name="ReportsMenu"
+        component={ReportsMenuScreen}
         options={{
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="file-text" size={20} color="#0A4D68" />
-              <Text style={styles.headerTitleText}>Order Status</Text>
+              <Text style={styles.headerTitleText}>Reports</Text>
             </View>
           ),
+        }}
+      />
+      <Stack.Screen
+        name="AssetwisePerformance"
+        component={AssetwisePerformanceScreen}
+        options={{
+          headerTitle: "Assetwise Performance",
+        }}
+      />
+      <Stack.Screen
+        name="PointToPointReturns"
+        component={PointToPointReturnsScreen}
+        options={{
+          headerTitle: "Point to Point Returns",
+        }}
+      />
+      <Stack.Screen
+        name="WhatIRedeemed"
+        component={WhatIRedeemedScreen}
+        options={{
+          headerTitle: "What I Redeemed?",
+        }}
+      />
+      <Stack.Screen
+        name="UnitAgingReport"
+        component={UnitAgingReportScreen}
+        options={{
+          headerTitle: "Unit Aging Report",
+        }}
+      />
+      <Stack.Screen
+        name="FYLedgers"
+        component={FYLedgersScreen}
+        options={{
+          headerTitle: "FY Ledgers",
+        }}
+      />
+      <Stack.Screen
+        name="CapitalGainTaxReports"
+        component={CapitalGainTaxReportsScreen}
+        options={{
+          headerTitle: "Capital Gain Tax Reports",
         }}
       />
     </Stack.Navigator>
