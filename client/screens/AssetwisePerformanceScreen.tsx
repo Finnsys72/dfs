@@ -798,13 +798,14 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   holdingRow: {
-    padding: Spacing.md,
+    padding: Spacing.lg,
+    paddingVertical: Spacing.md,
   },
   holdingRowBorder: {
     borderBottomWidth: 1,
   },
   holdingSchemeHeader: {
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.md,
   },
   holdingSchemeName: {
     fontSize: 13,
@@ -816,10 +817,11 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   holdingMetrics: {
-    gap: Spacing.xs,
+    gap: Spacing.sm,
   },
   holdingMetricRow: {
     flexDirection: "row",
+    marginBottom: Spacing.xs,
   },
   holdingMetricItem: {
     flex: 1,
