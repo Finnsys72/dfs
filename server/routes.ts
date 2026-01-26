@@ -1368,69 +1368,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return rate * 100; // Return as percentage
       };
 
-      // Step 1: Get all folios from portfolio/ledger API
-      let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=0`;
+      // Use shared function to get all folio SOA data (cached - same data as wealth-chart)
+      console.log("Redemptions - Using shared SOA data cache");
+      const allSoaData = await getAllFolioSoaData(
+        usr as string, 
+        pwd as string, 
+        invid as string | undefined, 
+        group_id as string | undefined
+      );
       
-      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
-        ledgerUrl += `&invid=${encodeURIComponent(invid as string)}`;
-      } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
-        ledgerUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      const { folios, soaData: soaResults } = allSoaData;
+      console.log("Redemptions - Using", folios.length, "folios from shared cache");
+
+      if (folios.length === 0) {
+        const emptyResult = {
+          success: true,
+          totalRedeemedValue: 0,
+          totalCurrentValue: 0,
+          totalCostValue: 0,
+          totalProfitLoss: 0,
+          overallAbsoluteReturn: 0,
+          totalOpportunityLoss: 0,
+          totalCurrentValueIfHeld: 0,
+          weightedAvgDays: 0,
+          schemeCount: 0,
+          redemptions: [],
+        };
+        await setCache(cacheKey, emptyResult);
+        return res.json(emptyResult);
       }
-      
-      console.log("Redemptions - Fetching folios from:", ledgerUrl);
-      
-      const ledgerResponse = await fetch(ledgerUrl);
-      const ledgerData = await ledgerResponse.json();
-      
-      if (ledgerData.code !== 1) {
-        return res.status(400).json({
-          success: false,
-          message: "Unable to fetch portfolio data",
-        });
-      }
 
-      // Extract unique folios and scheme info
-      // Structure is: results[].data[].subdata[]
-      const folioSchemeMap = new Map<string, { 
-        schemeName: string; 
-        schemeId: string;
-        assetType: string;
-        currentNav: number;
-        currentNavDate: string;
-      }>();
-      
-      const results = ledgerData.data || ledgerData.results || [];
-      results.forEach((resultItem: any) => {
-        // Each resultItem has a 'data' array containing folios
-        const dataItems = resultItem.data || [];
-        dataItems.forEach((folioGroup: any) => {
-          // Each folioGroup has 'subdata' with scheme details
-          const subdata = folioGroup.subdata || [];
-          subdata.forEach((scheme: any) => {
-            const folio = scheme.folio || scheme.actualfolio || '';
-            if (folio) {
-              folioSchemeMap.set(`${folio}__${scheme.schemeid}`, {
-                schemeName: scheme.schemename || scheme.scheme || 'Unknown Scheme',
-                schemeId: String(scheme.schemeid || scheme.sid || ''),
-                assetType: scheme.assettype || '',
-                currentNav: parseNum(scheme.currnav || scheme.latestnav),
-                currentNavDate: scheme.latestnavdate || '',
-              });
-            }
-          });
-        });
-      });
-
-      // Get unique folio numbers (keys are "folio__schemeid", we need just the folio)
-      const uniqueFolios = new Set<string>();
-      folioSchemeMap.forEach((_, key) => {
-        const folio = key.split('__')[0];
-        uniqueFolios.add(folio);
-      });
-      const folios = Array.from(uniqueFolios);
-      console.log("Redemptions - Found", folios.length, "unique folios to check for redemption transactions");
-
-      // Step 2: Fetch SOA for each folio and aggregate redemption transactions
+      // Step 2: Process SOA data to find redemption transactions
       const redemptionMap = new Map<string, {
         schemeName: string;
         folio: string;
@@ -1446,109 +1414,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
         cashFlows: { amount: number; date: Date }[]; // For XIRR calculation
       }>();
 
-      // Process folios in batches to avoid overwhelming the API
-      const batchSize = 10;
-      for (let i = 0; i < folios.length; i += batchSize) {
-        const batch = folios.slice(i, i + batchSize);
-        await Promise.all(batch.map(async (folioNum) => {
-          try {
-            const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&folio=${encodeURIComponent(folioNum)}&tojson=1&detrep=1`;
-            const soaResponse = await fetch(soaUrl);
-            const soaData = await soaResponse.json();
-
-            if (soaData.code === 1 && soaData.results) {
-              // First pass: Identify schemes with redemptions
-              const schemesWithRedemptions = new Set<string>();
-              soaData.results.forEach((schemeData: any) => {
-                const schemeName = schemeData.sname || 'Unknown Scheme';
-                const key = `${schemeName}__${folioNum}`;
-                if (schemeData.sdata && Array.isArray(schemeData.sdata)) {
-                  schemeData.sdata.forEach((txn: any) => {
-                    const txnNature = (txn.txnnature || '').toUpperCase();
-                    if (txnNature.includes('REDEMPTION') || txnNature.includes('SWITCH OUT') || txnNature.includes('REDEEM')) {
-                      schemesWithRedemptions.add(key);
-                    }
-                  });
+      // Process each folio's SOA data from the shared cache
+      soaResults.forEach(({ folio: folioNum, data: soaData }) => {
+        if (soaData && soaData.code === 1 && soaData.results) {
+          // First pass: Identify schemes with redemptions
+          const schemesWithRedemptions = new Set<string>();
+          soaData.results.forEach((schemeData: any) => {
+            const schemeName = schemeData.sname || 'Unknown Scheme';
+            const key = `${schemeName}__${folioNum}`;
+            if (schemeData.sdata && Array.isArray(schemeData.sdata)) {
+              schemeData.sdata.forEach((txn: any) => {
+                const txnNature = (txn.txnnature || '').toUpperCase();
+                if (txnNature.includes('REDEMPTION') || txnNature.includes('SWITCH OUT') || txnNature.includes('REDEEM')) {
+                  schemesWithRedemptions.add(key);
                 }
               });
-              
-              // Second pass: Collect all transactions for schemes with redemptions
-              soaData.results.forEach((schemeData: any) => {
-                const schemeId = schemeData.sid || '';
-                const lookupKey = `${folioNum}__${schemeId}`;
-                const schemeInfo = folioSchemeMap.get(lookupKey);
-                const schemeName = schemeData.sname || schemeInfo?.schemeName || 'Unknown Scheme';
-                const key = `${schemeName}__${folioNum}`;
+            }
+          });
+          
+          // Second pass: Collect all transactions for schemes with redemptions
+          soaData.results.forEach((schemeData: any) => {
+            const schemeId = schemeData.sid || '';
+            const schemeName = schemeData.sname || 'Unknown Scheme';
+            const assetType = schemeData.assettype || schemeData.asset_type || '';
+            const currentNav = parseNum(schemeData.latestnav);
+            const currentNavDate = schemeData.latestnavdate || '';
+            const key = `${schemeName}__${folioNum}`;
+            
+            // Only process schemes that have redemptions
+            if (!schemesWithRedemptions.has(key)) return;
+            
+            if (schemeData.sdata && Array.isArray(schemeData.sdata)) {
+              schemeData.sdata.forEach((txn: any) => {
+                const txnNature = (txn.txnnature || '').toUpperCase();
+                const units = Math.abs(parseNum(txn.units));
+                const amount = Math.abs(parseNum(txn.amount));
+                const rate = parseNum(txn.rate);
+                const txnDate = parseDate(txn.txndate || '');
                 
-                // Only process schemes that have redemptions
-                if (!schemesWithRedemptions.has(key)) return;
+                const isRedemption = txnNature.includes('REDEMPTION') || txnNature.includes('SWITCH OUT') || txnNature.includes('REDEEM');
+                const isPurchase = txnNature.includes('PURCHASE') || txnNature.includes('SIP') || txnNature.includes('SWITCH IN') || txnNature.includes('NEW');
                 
-                if (schemeData.sdata && Array.isArray(schemeData.sdata)) {
-                  schemeData.sdata.forEach((txn: any) => {
-                    const txnNature = (txn.txnnature || '').toUpperCase();
-                    const units = Math.abs(parseNum(txn.units));
-                    const amount = Math.abs(parseNum(txn.amount));
-                    const rate = parseNum(txn.rate);
-                    const txnDate = parseDate(txn.txndate || '');
-                    
-                    const isRedemption = txnNature.includes('REDEMPTION') || txnNature.includes('SWITCH OUT') || txnNature.includes('REDEEM');
-                    const isPurchase = txnNature.includes('PURCHASE') || txnNature.includes('SIP') || txnNature.includes('SWITCH IN') || txnNature.includes('NEW');
-                    
-                    if (!redemptionMap.has(key)) {
-                      redemptionMap.set(key, {
-                        schemeName,
-                        folio: folioNum,
-                        assetType: schemeInfo?.assetType || '',
-                        totalRedeemedUnits: 0,
-                        totalRedeemedAmount: 0,
-                        totalCostValue: 0,
-                        currentNav: schemeInfo?.currentNav || rate,
-                        currentNavDate: schemeInfo?.currentNavDate || '',
-                        firstRedemptionDate: null,
-                        lastRedemptionDate: null,
-                        transactions: [],
-                        cashFlows: [],
-                      });
-                    }
-                    
-                    const entry = redemptionMap.get(key)!;
-                    
-                    // Add to cash flows for XIRR (purchases negative, redemptions positive)
-                    if (isPurchase && amount > 0 && txnDate.getTime() > 0) {
-                      entry.cashFlows.push({ amount: -amount, date: txnDate });
-                    } else if (isRedemption && amount > 0 && txnDate.getTime() > 0) {
-                      entry.cashFlows.push({ amount: amount, date: txnDate });
-                      
-                      // Track redemption totals
-                      entry.totalRedeemedUnits += units;
-                      entry.totalRedeemedAmount += amount;
-                      entry.totalCostValue += units * rate * 0.8; // Rough approximation
-                      
-                      if (!entry.firstRedemptionDate || txnDate < entry.firstRedemptionDate) {
-                        entry.firstRedemptionDate = txnDate;
-                      }
-                      if (!entry.lastRedemptionDate || txnDate > entry.lastRedemptionDate) {
-                        entry.lastRedemptionDate = txnDate;
-                      }
-                      
-                      entry.transactions.push({
-                        date: txn.txndate,
-                        type: txn.txntype,
-                        nature: txn.txnnature,
-                        units,
-                        rate,
-                        amount,
-                      });
-                    }
+                if (!redemptionMap.has(key)) {
+                  redemptionMap.set(key, {
+                    schemeName,
+                    folio: folioNum,
+                    assetType,
+                    totalRedeemedUnits: 0,
+                    totalRedeemedAmount: 0,
+                    totalCostValue: 0,
+                    currentNav: currentNav || rate,
+                    currentNavDate,
+                    firstRedemptionDate: null,
+                    lastRedemptionDate: null,
+                    transactions: [],
+                    cashFlows: [],
+                  });
+                }
+                
+                const entry = redemptionMap.get(key)!;
+                
+                // Add to cash flows for XIRR (purchases negative, redemptions positive)
+                if (isPurchase && amount > 0 && txnDate.getTime() > 0) {
+                  entry.cashFlows.push({ amount: -amount, date: txnDate });
+                } else if (isRedemption && amount > 0 && txnDate.getTime() > 0) {
+                  entry.cashFlows.push({ amount: amount, date: txnDate });
+                  
+                  // Track redemption totals
+                  entry.totalRedeemedUnits += units;
+                  entry.totalRedeemedAmount += amount;
+                  entry.totalCostValue += units * rate * 0.8; // Rough approximation
+                  
+                  if (!entry.firstRedemptionDate || txnDate < entry.firstRedemptionDate) {
+                    entry.firstRedemptionDate = txnDate;
+                  }
+                  if (!entry.lastRedemptionDate || txnDate > entry.lastRedemptionDate) {
+                    entry.lastRedemptionDate = txnDate;
+                  }
+                  
+                  entry.transactions.push({
+                    date: txn.txndate,
+                    type: txn.txntype,
+                    nature: txn.txnnature,
+                    units,
+                    rate,
+                    amount,
                   });
                 }
               });
             }
-          } catch (err) {
-            console.error(`Error fetching SOA for folio ${folioNum}:`, err);
-          }
-        }));
-      }
+          });
+        }
+      });
 
       // Step 3: Build redemption response
       const redemptions: any[] = [];
@@ -1655,7 +1612,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       // Cache the response
-      await setCache(cacheKey, responseData, 300); // 5 min cache
+      await setCache(cacheKey, responseData); // Uses default 5 min cache TTL
       res.set('X-Cache', 'MISS');
       res.json(responseData);
     } catch (error) {
