@@ -49,7 +49,13 @@ export default function AssetXIRRScreen() {
   });
 
   const assets = data?.assets || {};
-  const assetEntries = Object.entries(assets).filter(([_, value]) => value && value.trim() !== "");
+  const assetEntries = Object.entries(assets)
+    .filter(([_, value]) => value && value.trim() !== "")
+    .sort((a, b) => {
+      const xirrA = parseFloat(a[1].replace("%", "")) || 0;
+      const xirrB = parseFloat(b[1].replace("%", "")) || 0;
+      return xirrB - xirrA; // Descending order
+    });
 
   return (
     <ScrollView
