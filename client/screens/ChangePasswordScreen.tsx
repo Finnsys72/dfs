@@ -41,10 +41,9 @@ export default function ChangePasswordScreen({ navigation }: Props) {
 
   const validatePassword = (password: string): string[] => {
     const errors: string[] = [];
-    if (password.length < 8) errors.push("At least 8 characters");
-    if (!/[A-Z]/.test(password)) errors.push("One uppercase letter");
-    if (!/[a-z]/.test(password)) errors.push("One lowercase letter");
-    if (!/[0-9]/.test(password)) errors.push("One number");
+    if (password.length < 6) errors.push("At least 6 characters");
+    if (!/[0-9]/.test(password)) errors.push("At least 1 number");
+    if (/\s/.test(password)) errors.push("No spaces allowed");
     return errors;
   };
 
@@ -177,7 +176,7 @@ export default function ChangePasswordScreen({ navigation }: Props) {
             </View>
             {newPassword.length > 0 ? (
               <View style={styles.requirementsContainer}>
-                {["At least 8 characters", "One uppercase letter", "One lowercase letter", "One number"].map((req, idx) => {
+                {["At least 6 characters", "At least 1 number", "No spaces allowed"].map((req, idx) => {
                   const isMet = !passwordErrors.includes(req);
                   return (
                     <View key={idx} style={styles.requirementRow}>

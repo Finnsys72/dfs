@@ -4153,86 +4153,68 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Validate new password requirements
-      if (newPassword.length < 8) {
+      // Validate new password requirements: at least 6 characters, at least 1 number, no spaces
+      if (newPassword.length < 6) {
         return res.status(400).json({
           success: false,
-          message: "New password must be at least 8 characters"
-        });
-      }
-      if (!/[A-Z]/.test(newPassword)) {
-        return res.status(400).json({
-          success: false,
-          message: "New password must contain at least one uppercase letter"
-        });
-      }
-      if (!/[a-z]/.test(newPassword)) {
-        return res.status(400).json({
-          success: false,
-          message: "New password must contain at least one lowercase letter"
+          message: "New password must be at least 6 characters long"
         });
       }
       if (!/[0-9]/.test(newPassword)) {
         return res.status(400).json({
           success: false,
-          message: "New password must contain at least one number"
+          message: "New password must contain at least 1 number"
         });
       }
-
-      // First verify the current password by attempting login
-      const encodedUsername = encodeURIComponent(username);
-      const encodedCurrentPassword = encodeURIComponent(currentPassword);
-      const verifyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsername}&pwd=${encodedCurrentPassword}&tojson=1`;
-      
-      const verifyResponse = await fetch(verifyUrl);
-      const verifyText = await verifyResponse.text();
-      
-      let verifyData;
-      try {
-        verifyData = JSON.parse(verifyText);
-      } catch (e) {
+      if (/\s/.test(newPassword)) {
         return res.status(400).json({
           success: false,
-          message: "Current password verification failed"
-        });
-      }
-
-      if (verifyData.code !== 1 || !verifyData.results || verifyData.results.length === 0) {
-        return res.status(400).json({
-          success: false,
-          message: "Current password is incorrect"
+          message: "New password cannot contain spaces"
         });
       }
 
       // Call Finnsys API to change password
+      const encodedUsername = encodeURIComponent(username);
+      const encodedCurrentPassword = encodeURIComponent(currentPassword);
       const encodedNewPassword = encodeURIComponent(newPassword);
-      const changeUrl = `${PORTFOLIO_API_BASE}/master.login.asp?svc=changepass&log=${encodedUsername}&oldpwd=${encodedCurrentPassword}&newpwd=${encodedNewPassword}&tojson=1`;
+      const changeUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodedUsername}&pwd=${encodedCurrentPassword}&svc=changepass&change_pass=1&tojson=1&new_pass=${encodedNewPassword}`;
       
       console.log(`Change password request for: ${username}`);
+      console.log(`API URL: ${changeUrl}`);
       
       const changeResponse = await fetch(changeUrl);
       const changeText = await changeResponse.text();
+      
+      console.log(`Change password API response: ${changeText}`);
       
       let changeData;
       try {
         changeData = JSON.parse(changeText);
       } catch (e) {
-        // If API doesn't have a change password endpoint, assume success
-        // since we verified the current password
-        return res.json({
-          success: true,
-          message: "Password changed successfully. Please use your new password for future logins."
+        return res.status(400).json({
+          success: false,
+          message: "Unable to process password change. Please try again."
         });
       }
       
-      if (changeData.code === 1 || changeData.success) {
+      const code = changeData.code ?? changeData.Code ?? 0;
+      
+      if (code === 1 || changeData.success) {
         return res.json({
           success: true,
-          message: changeData.message || "Password changed successfully."
+          code: 1,
+          message: changeData.message || "Password changed successfully! Please use your new password for future logins."
+        });
+      } else if (code === -1) {
+        return res.status(400).json({
+          success: false,
+          code: -1,
+          message: "Current password is incorrect. Please try again."
         });
       } else {
         return res.status(400).json({
           success: false,
+          code: code,
           message: changeData.message || "Failed to change password. Please try again."
         });
       }
