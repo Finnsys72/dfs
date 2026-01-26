@@ -55,6 +55,16 @@ export default function ReportsStackNavigator() {
         options={{
           headerTitle: "Assetwise Performance",
           headerBackVisible: true,
+          headerRight: () => (
+            <Pressable
+              onPress={() => {
+                // Download functionality - can be implemented later
+              }}
+              style={styles.downloadButton}
+            >
+              <Feather name="download" size={22} color="#0A4D68" />
+            </Pressable>
+          ),
         }}
       />
       <Stack.Screen
@@ -115,5 +125,9 @@ const styles = StyleSheet.create({
   backButton: {
     padding: 4,
     marginLeft: -4,
+  },
+  downloadButton: {
+    padding: 8,
+    marginRight: -4,
   },
 });
