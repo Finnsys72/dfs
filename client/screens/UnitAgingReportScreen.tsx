@@ -231,7 +231,7 @@ export default function UnitAgingReportScreen() {
     return (
       <View style={[styles.loaderContainer, { paddingTop: headerHeight + Spacing.xl }]}>
         <Animated.View style={[styles.spinnerContainer, { transform: [{ rotate: spin }] }]}>
-          <View style={[styles.spinnerCircle, { borderColor: GOLDEN_COLOR }]} />
+          <View style={[styles.spinnerCircle, { borderColor: GOLDEN_COLOR, borderTopColor: "transparent" }]} />
         </Animated.View>
         <Text style={[styles.loadingText, { color: GOLDEN_COLOR }]}>
           {statusMessage}
