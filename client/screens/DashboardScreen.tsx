@@ -183,9 +183,10 @@ type WealthChartProps = {
 };
 
 function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate }: WealthChartProps) {
-  const width = Dimensions.get('window').width - Spacing.lg * 4;
+  // Account for container padding (Spacing.lg * 2) + card padding (Spacing.lg * 2) + border (4)
+  const width = Dimensions.get('window').width - Spacing.lg * 4 - 8;
   const height = 140;
-  const padding = { left: 36, right: 10, top: 10, bottom: 24 };
+  const padding = { left: 36, right: 16, top: 10, bottom: 24 };
   const chartWidth = width - padding.left - padding.right;
   const chartHeight = height - padding.top - padding.bottom;
 
@@ -1168,6 +1169,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
     borderWidth: 2,
     gap: Spacing.md,
+    overflow: 'hidden',
   },
   chartTitle: {
     ...Typography.h4,
