@@ -8,10 +8,12 @@ import {
   Pressable,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useQuery } from "@tanstack/react-query";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
+import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFamily } from "@/contexts/FamilyContext";
 import { getApiUrl } from "@/lib/query-client";
@@ -76,7 +78,21 @@ const parseNum = (val: any): number => {
   return 0;
 };
 
+const ASSET_COLORS: Record<string, string> = {
+  "Equity": "#10B981",
+  "Debt": "#3B82F6",
+  "Hybrid": "#8B5CF6",
+  "Liquid": "#06B6D4",
+  "Others - Mutual Funds": "#F59E0B",
+  "Other": "#6B7280",
+};
+
+const getAssetColor = (assetType: string): string => {
+  return ASSET_COLORS[assetType] || ASSET_COLORS["Other"];
+};
+
 export default function AssetwisePerformanceScreen() {
+  const { theme } = useTheme();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -96,7 +112,6 @@ export default function AssetwisePerformanceScreen() {
     return params;
   };
 
-  // Fast query - XIRR data only (same as Asset-wise XIRR screen)
   const { data: xirrData, isLoading: xirrLoading, isError: xirrError } = useQuery<XIRRResponse>({
     queryKey: ["/api/xirr", user?.usr, selectedMemberId, groupId],
     queryFn: async () => {
@@ -113,7 +128,6 @@ export default function AssetwisePerformanceScreen() {
     staleTime: 300000,
   });
 
-  // Slower query - Portfolio data for detailed breakdown
   const { data: portfolioData, isLoading: portfolioLoading } = useQuery<PortfolioResponse>({
     queryKey: ["/api/portfolio-summary", user?.usr, selectedMemberId, groupId],
     queryFn: async () => {
@@ -130,7 +144,6 @@ export default function AssetwisePerformanceScreen() {
     staleTime: 300000,
   });
 
-  // Process XIRR data
   const overallXirr = xirrData?.sinceInceptionCagr || "0%";
   const assetXirr = xirrData?.assets || {};
   const assetEntries = Object.entries(assetXirr)
@@ -141,7 +154,6 @@ export default function AssetwisePerformanceScreen() {
       return xirrB - xirrA;
     });
 
-  // Process portfolio data for detailed breakdown
   const assetBreakdown: Record<string, AssetData> = {};
   let totalInvested = 0;
   let totalWithdrawn = 0;
@@ -203,196 +215,233 @@ export default function AssetwisePerformanceScreen() {
 
   if (xirrLoading) {
     return (
-      <View style={[styles.loadingContainer, { paddingTop: headerHeight + Spacing.xl }]}>
-        <ActivityIndicator size="large" color={Colors.primary} />
-        <Text style={styles.loadingText}>Loading...</Text>
+      <View style={[styles.loadingContainer, { paddingTop: headerHeight + Spacing.xl, backgroundColor: theme.backgroundRoot }]}>
+        <ActivityIndicator size="large" color={theme.primary} />
+        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading...</Text>
       </View>
     );
   }
 
   if (xirrError) {
     return (
-      <View style={[styles.errorContainer, { paddingTop: headerHeight + Spacing.xl }]}>
-        <Text style={styles.errorText}>Unable to load data. Please try again.</Text>
+      <View style={[styles.errorContainer, { paddingTop: headerHeight + Spacing.xl, backgroundColor: theme.backgroundRoot }]}>
+        <Text style={[styles.errorText, { color: theme.danger }]}>Unable to load data. Please try again.</Text>
       </View>
     );
   }
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
       contentContainerStyle={{
-        paddingTop: headerHeight + Spacing.lg,
+        paddingTop: headerHeight + Spacing.md,
         paddingBottom: insets.bottom + Spacing.xl,
         paddingHorizontal: Spacing.md,
       }}
       showsVerticalScrollIndicator={false}
     >
-      {/* Asset-wise XIRR Table (Loads Fast) */}
-      <View style={styles.tableCard}>
-        <View style={styles.tableHeader}>
-          <Text style={[styles.tableHeaderText, styles.assetCol]}>Asset Class</Text>
-          <Text style={[styles.tableHeaderText, styles.xirrCol]}>XIRR % p.a.</Text>
-        </View>
-        {assetEntries.map(([assetName, xirrValue], index) => (
-          <View
-            key={assetName}
-            style={[
-              styles.tableRow,
-              index < assetEntries.length - 1 && styles.tableRowBorder,
-            ]}
-          >
-            <Text style={[styles.tableText, styles.assetCol]} numberOfLines={1}>
-              {assetName}
-            </Text>
-            <Text
-              style={[
-                styles.tableText,
-                styles.xirrCol,
-                { color: parseFloat(xirrValue) >= 0 ? Colors.success : Colors.danger },
-              ]}
-            >
-              {xirrValue}
-            </Text>
+      {/* Hero Card with Overall XIRR */}
+      <LinearGradient
+        colors={[theme.primary, '#0D6E8A']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.heroCard}
+      >
+        <View style={styles.heroContent}>
+          <View style={styles.heroIconContainer}>
+            <Feather name="trending-up" size={28} color="#fff" />
           </View>
-        ))}
-        <View style={styles.overallRow}>
-          <Text style={styles.overallLabel}>Overall XIRR</Text>
-          <Text style={[styles.overallValue, { color: Colors.success }]}>
-            {overallXirr}
-          </Text>
+          <View style={styles.heroTextContainer}>
+            <Text style={styles.heroLabel}>Overall Portfolio XIRR</Text>
+            <Text style={styles.heroValue}>{overallXirr}</Text>
+            <Text style={styles.heroSubtext}>Annualized Returns</Text>
+          </View>
         </View>
+      </LinearGradient>
+
+      {/* Asset-wise XIRR Cards */}
+      <Text style={[styles.sectionTitle, { color: theme.text }]}>Asset Class Performance</Text>
+      <View style={styles.assetCardsContainer}>
+        {assetEntries.map(([assetName, xirrValue]) => {
+          const isPositive = parseFloat(xirrValue) >= 0;
+          const assetColor = getAssetColor(assetName);
+          return (
+            <View key={assetName} style={[styles.assetXirrCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+              <View style={[styles.assetColorBar, { backgroundColor: assetColor }]} />
+              <View style={styles.assetXirrContent}>
+                <Text style={[styles.assetXirrName, { color: theme.textSecondary }]} numberOfLines={1}>{assetName}</Text>
+                <View style={styles.assetXirrRow}>
+                  <Feather
+                    name={isPositive ? "trending-up" : "trending-down"}
+                    size={16}
+                    color={isPositive ? theme.success : theme.danger}
+                  />
+                  <Text
+                    style={[
+                      styles.assetXirrValue,
+                      { color: isPositive ? theme.success : theme.danger },
+                    ]}
+                  >
+                    {xirrValue}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          );
+        })}
       </View>
 
       {/* Portfolio Summary (Loads with Portfolio Data) */}
       {portfolioLoading ? (
         <View style={styles.detailsLoading}>
-          <ActivityIndicator size="small" color={Colors.primary} />
-          <Text style={styles.detailsLoadingText}>Loading investment details...</Text>
+          <ActivityIndicator size="small" color={theme.primary} />
+          <Text style={[styles.detailsLoadingText, { color: theme.textSecondary }]}>Loading investment details...</Text>
         </View>
       ) : totalCurrentValue > 0 ? (
         <>
-          {/* Summary Card */}
-          <View style={styles.summaryCard}>
-            <Text style={styles.sectionTitle}>Portfolio Summary</Text>
-            <View style={styles.summaryRow}>
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>Current Value</Text>
-                <Text style={styles.summaryValue}>
-                  {formatIndianNumber(totalCurrentValue)}
-                </Text>
+          {/* Summary Stats */}
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Investment Summary</Text>
+          <View style={styles.statsGrid}>
+            <View style={[styles.statCard, { backgroundColor: '#E8F5E9' }]}>
+              <View style={[styles.statIcon, { backgroundColor: '#C8E6C9' }]}>
+                <Feather name="dollar-sign" size={18} color={theme.success} />
               </View>
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>Net Investment</Text>
-                <Text style={[styles.summaryValue, { color: Colors.primary }]}>
-                  {formatIndianNumber(totalInvested - totalWithdrawn)}
-                </Text>
-              </View>
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Current Value</Text>
+              <Text style={[styles.statValue, { color: theme.success }]}>
+                {formatIndianNumber(totalCurrentValue)}
+              </Text>
             </View>
-            <View style={styles.summaryRow}>
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>Invested</Text>
-                <Text style={styles.summaryValueSmall}>
-                  {formatIndianNumber(totalInvested)}
-                </Text>
+            <View style={[styles.statCard, { backgroundColor: '#E3F2FD' }]}>
+              <View style={[styles.statIcon, { backgroundColor: '#BBDEFB' }]}>
+                <Feather name="arrow-up-circle" size={18} color="#1976D2" />
               </View>
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>Withdrawn</Text>
-                <Text style={styles.summaryValueSmall}>
-                  {formatIndianNumber(totalWithdrawn)}
-                </Text>
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Invested</Text>
+              <Text style={[styles.statValue, { color: '#1976D2' }]}>
+                {formatIndianNumber(totalInvested)}
+              </Text>
+            </View>
+            <View style={[styles.statCard, { backgroundColor: '#FFF3E0' }]}>
+              <View style={[styles.statIcon, { backgroundColor: '#FFE0B2' }]}>
+                <Feather name="arrow-down-circle" size={18} color="#E65100" />
               </View>
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Withdrawn</Text>
+              <Text style={[styles.statValue, { color: '#E65100' }]}>
+                {formatIndianNumber(totalWithdrawn)}
+              </Text>
+            </View>
+            <View style={[styles.statCard, { backgroundColor: '#E0F7FA' }]}>
+              <View style={[styles.statIcon, { backgroundColor: '#B2EBF2' }]}>
+                <Feather name="target" size={18} color={theme.primary} />
+              </View>
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Net Investment</Text>
+              <Text style={[styles.statValue, { color: theme.primary }]}>
+                {formatIndianNumber(totalInvested - totalWithdrawn)}
+              </Text>
             </View>
           </View>
 
           {/* Detailed Breakdown */}
-          <Text style={styles.sectionTitle}>Detailed Breakdown</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Detailed Breakdown</Text>
           {Object.entries(assetBreakdown)
             .sort((a, b) => b[1].currentValue - a[1].currentValue)
             .map(([assetType, data]) => {
               const isExpanded = expandedAssets.has(assetType);
               const allocation = totalCurrentValue > 0 
-                ? ((data.currentValue / totalCurrentValue) * 100).toFixed(2) 
-                : "0.00";
+                ? ((data.currentValue / totalCurrentValue) * 100).toFixed(1) 
+                : "0.0";
               const xirr = assetXirr[assetType] || "0%";
+              const assetColor = getAssetColor(assetType);
+              const isPositive = parseFloat(xirr) >= 0;
 
               return (
-                <View key={assetType} style={styles.assetCard}>
+                <View key={assetType} style={[styles.breakdownCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
                   <Pressable
-                    style={styles.assetHeader}
+                    style={styles.breakdownHeader}
                     onPress={() => toggleExpand(assetType)}
                   >
-                    <View style={styles.assetHeaderLeft}>
-                      <Text style={styles.assetName}>{assetType}</Text>
-                      <Text style={styles.assetAllocation}>({allocation}%)</Text>
+                    <View style={styles.breakdownLeft}>
+                      <View style={[styles.assetDot, { backgroundColor: assetColor }]} />
+                      <View>
+                        <Text style={[styles.breakdownAssetName, { color: theme.text }]}>{assetType}</Text>
+                        <Text style={[styles.breakdownAllocation, { color: theme.textSecondary }]}>{allocation}% of portfolio</Text>
+                      </View>
                     </View>
-                    <View style={styles.assetHeaderRight}>
-                      <Text
-                        style={[
-                          styles.assetXirr,
-                          { color: parseFloat(xirr) >= 0 ? Colors.success : Colors.danger },
-                        ]}
-                      >
-                        {xirr}
-                      </Text>
+                    <View style={styles.breakdownRight}>
+                      <View style={[styles.xirrBadge, { backgroundColor: theme.backgroundSecondary }]}>
+                        <Feather
+                          name={isPositive ? "trending-up" : "trending-down"}
+                          size={12}
+                          color={isPositive ? theme.success : theme.danger}
+                        />
+                        <Text
+                          style={[
+                            styles.xirrBadgeText,
+                            { color: isPositive ? theme.success : theme.danger },
+                          ]}
+                        >
+                          {xirr}
+                        </Text>
+                      </View>
                       <Feather
                         name={isExpanded ? "chevron-up" : "chevron-down"}
                         size={20}
-                        color={Colors.textLight}
+                        color={theme.textSecondary}
                       />
                     </View>
                   </Pressable>
 
-                  <View style={styles.assetSummary}>
-                    <View style={styles.assetSummaryItem}>
-                      <Text style={styles.assetSummaryLabel}>Invested</Text>
-                      <Text style={styles.assetSummaryValue}>
+                  <View style={[styles.breakdownStats, { backgroundColor: theme.backgroundSecondary, borderTopColor: theme.border }]}>
+                    <View style={styles.breakdownStatItem}>
+                      <Text style={[styles.breakdownStatLabel, { color: theme.textSecondary }]}>Invested</Text>
+                      <Text style={[styles.breakdownStatValue, { color: theme.text }]}>
                         {formatIndianNumber(data.invested)}
                       </Text>
                     </View>
-                    <View style={styles.assetSummaryItem}>
-                      <Text style={styles.assetSummaryLabel}>Withdrawn</Text>
-                      <Text style={styles.assetSummaryValue}>
+                    <View style={[styles.breakdownStatDivider, { backgroundColor: theme.border }]} />
+                    <View style={styles.breakdownStatItem}>
+                      <Text style={[styles.breakdownStatLabel, { color: theme.textSecondary }]}>Withdrawn</Text>
+                      <Text style={[styles.breakdownStatValue, { color: theme.text }]}>
                         {formatIndianNumber(data.withdrawn)}
                       </Text>
                     </View>
-                    <View style={styles.assetSummaryItem}>
-                      <Text style={styles.assetSummaryLabel}>Net</Text>
-                      <Text style={[styles.assetSummaryValue, { fontWeight: "600" }]}>
+                    <View style={[styles.breakdownStatDivider, { backgroundColor: theme.border }]} />
+                    <View style={styles.breakdownStatItem}>
+                      <Text style={[styles.breakdownStatLabel, { color: theme.textSecondary }]}>Net</Text>
+                      <Text style={[styles.breakdownStatValue, { fontWeight: "700", color: theme.primary }]}>
                         {formatIndianNumber(data.invested - data.withdrawn)}
                       </Text>
                     </View>
                   </View>
 
                   {isExpanded && data.holdings.length > 0 ? (
-                    <View style={styles.holdingsContainer}>
+                    <View style={[styles.holdingsContainer, { backgroundColor: theme.backgroundTertiary, borderTopColor: theme.border }]}>
                       {data.holdings.map((holding, idx) => (
                         <View
                           key={`${holding.folio}-${idx}`}
                           style={[
                             styles.holdingRow,
-                            idx < data.holdings.length - 1 && styles.holdingRowBorder,
+                            idx < data.holdings.length - 1 && [styles.holdingRowBorder, { borderBottomColor: theme.border }],
                           ]}
                         >
-                          <Text style={styles.holdingSchemeName} numberOfLines={2}>
+                          <Text style={[styles.holdingSchemeName, { color: theme.text }]} numberOfLines={2}>
                             {holding.schemeName}
                           </Text>
                           <View style={styles.holdingDetails}>
                             <View style={styles.holdingDetailItem}>
-                              <Text style={styles.holdingDetailLabel}>Invested</Text>
-                              <Text style={styles.holdingDetailValue}>
+                              <Text style={[styles.holdingDetailLabel, { color: theme.textSecondary }]}>Invested</Text>
+                              <Text style={[styles.holdingDetailValue, { color: theme.text }]}>
                                 {formatIndianNumber(holding.invested)}
                               </Text>
                             </View>
                             <View style={styles.holdingDetailItem}>
-                              <Text style={styles.holdingDetailLabel}>Withdrawn</Text>
-                              <Text style={styles.holdingDetailValue}>
+                              <Text style={[styles.holdingDetailLabel, { color: theme.textSecondary }]}>Withdrawn</Text>
+                              <Text style={[styles.holdingDetailValue, { color: theme.text }]}>
                                 {formatIndianNumber(holding.withdrawn)}
                               </Text>
                             </View>
                             <View style={styles.holdingDetailItem}>
-                              <Text style={styles.holdingDetailLabel}>Net</Text>
-                              <Text style={[styles.holdingDetailValue, { fontWeight: "600" }]}>
+                              <Text style={[styles.holdingDetailLabel, { color: theme.textSecondary }]}>Net</Text>
+                              <Text style={[styles.holdingDetailValue, { fontWeight: "600", color: theme.text }]}>
                                 {formatIndianNumber(holding.net)}
                               </Text>
                             </View>
@@ -413,94 +462,99 @@ export default function AssetwisePerformanceScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
   },
   loadingContainer: {
     flex: 1,
-    backgroundColor: Colors.background,
     justifyContent: "center",
     alignItems: "center",
   },
   loadingText: {
     marginTop: Spacing.md,
     fontSize: 14,
-    color: Colors.textLight,
   },
   errorContainer: {
     flex: 1,
-    backgroundColor: Colors.background,
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: Spacing.lg,
   },
   errorText: {
     fontSize: 14,
-    color: Colors.danger,
     textAlign: "center",
   },
-  tableCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.md,
+  heroCard: {
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.lg,
     marginBottom: Spacing.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
   },
-  tableHeader: {
+  heroContent: {
     flexDirection: "row",
-    paddingBottom: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    marginBottom: Spacing.xs,
+    alignItems: "center",
   },
-  tableHeaderText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: Colors.textLight,
+  heroIconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: Spacing.md,
   },
-  assetCol: {
+  heroTextContainer: {
     flex: 1,
   },
-  xirrCol: {
-    width: 80,
-    textAlign: "right",
+  heroLabel: {
+    fontSize: 13,
+    color: "rgba(255,255,255,0.8)",
+    marginBottom: 2,
   },
-  tableRow: {
-    flexDirection: "row",
-    paddingVertical: Spacing.sm,
-    alignItems: "center",
+  heroValue: {
+    fontSize: 32,
+    fontWeight: "700",
+    color: "#fff",
   },
-  tableRowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+  heroSubtext: {
+    fontSize: 12,
+    color: "rgba(255,255,255,0.7)",
+    marginTop: 2,
   },
-  tableText: {
-    fontSize: 14,
-    color: Colors.text,
-  },
-  overallRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingTop: Spacing.sm,
-    marginTop: Spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    backgroundColor: Colors.primaryLight,
-    marginHorizontal: -Spacing.md,
-    marginBottom: -Spacing.md,
-    paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.md,
-    borderBottomLeftRadius: BorderRadius.lg,
-    borderBottomRightRadius: BorderRadius.lg,
-  },
-  overallLabel: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: Colors.text,
-  },
-  overallValue: {
+  sectionTitle: {
     fontSize: 16,
+    fontWeight: "600",
+    marginBottom: Spacing.md,
+    marginTop: Spacing.sm,
+  },
+  assetCardsContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginHorizontal: -Spacing.xs,
+    marginBottom: Spacing.md,
+  },
+  assetXirrCard: {
+    width: "48%",
+    marginHorizontal: "1%",
+    marginBottom: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    overflow: "hidden",
+    borderWidth: 1,
+  },
+  assetColorBar: {
+    height: 4,
+  },
+  assetXirrContent: {
+    padding: Spacing.md,
+  },
+  assetXirrName: {
+    fontSize: 13,
+    marginBottom: 4,
+  },
+  assetXirrRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  assetXirrValue: {
+    fontSize: 18,
     fontWeight: "700",
   },
   detailsLoading: {
@@ -512,115 +566,118 @@ const styles = StyleSheet.create({
   },
   detailsLoadingText: {
     fontSize: 13,
-    color: Colors.textLight,
   },
-  summaryCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    marginBottom: Spacing.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: Colors.text,
+  statsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginHorizontal: -Spacing.xs,
     marginBottom: Spacing.md,
   },
-  summaryRow: {
-    flexDirection: "row",
+  statCard: {
+    width: "48%",
+    marginHorizontal: "1%",
     marginBottom: Spacing.sm,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
   },
-  summaryItem: {
-    flex: 1,
+  statIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: Spacing.xs,
   },
-  summaryLabel: {
+  statLabel: {
     fontSize: 12,
-    color: Colors.textLight,
     marginBottom: 2,
   },
-  summaryValue: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: Colors.text,
+  statValue: {
+    fontSize: 16,
+    fontWeight: "700",
   },
-  summaryValueSmall: {
-    fontSize: 14,
-    color: Colors.text,
-  },
-  assetCard: {
-    backgroundColor: Colors.surface,
+  breakdownCard: {
     borderRadius: BorderRadius.lg,
     marginBottom: Spacing.md,
     borderWidth: 1,
-    borderColor: Colors.border,
     overflow: "hidden",
   },
-  assetHeader: {
+  breakdownHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     padding: Spacing.md,
-    backgroundColor: Colors.primaryLight,
   },
-  assetHeaderLeft: {
+  breakdownLeft: {
     flexDirection: "row",
     alignItems: "center",
     flex: 1,
   },
-  assetName: {
+  assetDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    marginRight: Spacing.sm,
+  },
+  breakdownAssetName: {
     fontSize: 15,
     fontWeight: "600",
-    color: Colors.primary,
   },
-  assetAllocation: {
-    fontSize: 13,
-    color: Colors.textLight,
-    marginLeft: Spacing.xs,
+  breakdownAllocation: {
+    fontSize: 12,
+    marginTop: 1,
   },
-  assetHeaderRight: {
+  breakdownRight: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
   },
-  assetXirr: {
-    fontSize: 14,
+  xirrBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.sm,
+    gap: 4,
+  },
+  xirrBadgeText: {
+    fontSize: 13,
     fontWeight: "600",
   },
-  assetSummary: {
+  breakdownStats: {
     flexDirection: "row",
-    padding: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderTopWidth: 1,
   },
-  assetSummaryItem: {
+  breakdownStatItem: {
     flex: 1,
     alignItems: "center",
   },
-  assetSummaryLabel: {
+  breakdownStatDivider: {
+    width: 1,
+    marginVertical: 2,
+  },
+  breakdownStatLabel: {
     fontSize: 11,
-    color: Colors.textLight,
     marginBottom: 2,
   },
-  assetSummaryValue: {
-    fontSize: 14,
-    color: Colors.text,
+  breakdownStatValue: {
+    fontSize: 13,
+    fontWeight: "500",
   },
   holdingsContainer: {
     padding: Spacing.md,
-    backgroundColor: Colors.backgroundSecondary,
+    borderTopWidth: 1,
   },
   holdingRow: {
     paddingVertical: Spacing.sm,
   },
   holdingRowBorder: {
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
   },
   holdingSchemeName: {
     fontSize: 12,
-    color: Colors.text,
     marginBottom: Spacing.xs,
   },
   holdingDetails: {
@@ -631,10 +688,8 @@ const styles = StyleSheet.create({
   },
   holdingDetailLabel: {
     fontSize: 10,
-    color: Colors.textLight,
   },
   holdingDetailValue: {
     fontSize: 12,
-    color: Colors.text,
   },
 });
