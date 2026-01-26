@@ -77,6 +77,16 @@ function formatShortDate(dateStr: string): string {
   return `${day}${suffix} ${monthStr} ${year}`;
 }
 
+function abbreviateTxnType(txnNature: string): string {
+  if (!txnNature) return "";
+  const upper = txnNature.toUpperCase();
+  if (upper.includes('PURCHASE')) return 'Pur';
+  if (upper.includes('REDEMPTION')) return 'Red';
+  if (upper.includes('SIP')) return 'SIP';
+  if (upper.includes('DIVIDEND')) return 'Div';
+  return txnNature;
+}
+
 export default function SOADetailsScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -136,7 +146,7 @@ export default function SOADetailsScreen() {
         tableRows += `
           <tr>
             <td>${formatShortDate(txn.txndate)}</td>
-            <td style="color: ${color}">${txn.txnnature}</td>
+            <td style="color: ${color}">${abbreviateTxnType(txn.txnnature)}</td>
             <td style="color: ${color}">${positive ? '+' : '-'}₹${formatIndianNumber(amount)}</td>
             <td style="color: ${color}">${positive ? '+' : '-'}${units.toFixed(3)}</td>
             <td>${pdfRunningBalance.toFixed(3)}</td>
@@ -347,7 +357,7 @@ export default function SOADetailsScreen() {
                       style={[styles.tableCell, styles.typeCol, { color: isPositive ? theme.success : theme.danger }]}
                       numberOfLines={1}
                     >
-                      {txn.txnnature}
+                      {abbreviateTxnType(txn.txnnature)}
                     </ThemedText>
                     <ThemedText style={[styles.tableCell, styles.amtCol, { color: isPositive ? theme.success : theme.danger }]}>
                       {isPositive ? '+' : '-'}₹{formatIndianNumber(amount)}
