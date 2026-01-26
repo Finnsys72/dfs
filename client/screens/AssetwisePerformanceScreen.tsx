@@ -29,13 +29,13 @@ interface PortfolioHolding {
   schemename: string;
   assettype: string;
   subassettype?: string;
-  totpur: string | number;
-  totred: string | number;
-  totdivr: string | number;
-  totdivp: string | number;
-  curval: string | number;
-  curunt?: string | number;
+  pur: string | number;
+  cval: string | number;
+  pl: string | number;
+  balunits?: string | number;
   cagr?: string | number;
+  xirr?: string | number;
+  abs?: string | number;
 }
 
 interface PortfolioResponse {
@@ -171,13 +171,13 @@ export default function AssetwisePerformanceScreen() {
   if (portfolioData?.holdings && portfolioData.holdings.length > 0) {
     portfolioData.holdings.forEach((holding) => {
       const assetType = holding.assettype || "Other";
-      const invested = parseNum(holding.totpur) + parseNum(holding.totdivr);
-      const withdrawn = parseNum(holding.totred) + parseNum(holding.totdivp);
-      const currentValue = parseNum(holding.curval);
-      const units = parseNum(holding.curunt);
+      const invested = parseNum(holding.pur);
+      const currentValue = parseNum(holding.cval);
+      const gain = parseNum(holding.pl);
+      const units = parseNum(holding.balunits);
       const cagr = parseNum(holding.cagr);
-      const net = invested - withdrawn;
-      const gain = currentValue - net;
+      const net = invested;
+      const withdrawn = 0;
       const gainPercent = net > 0 ? (gain / net) * 100 : 0;
 
       if (!assetBreakdown[assetType]) {
