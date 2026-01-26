@@ -279,10 +279,10 @@ export default function UnitAgingReportScreen() {
     if (!data) return null;
     const maxValue = Math.max(data.value3M, data.value6M, data.value1Y, data.value3Y, 1);
     const buckets = [
-      { label: ">=3\nMonths", value: data.value3M, color: SUCCESS_COLOR },
-      { label: ">=6\nMonths", value: data.value6M, color: "#FFD93D" },
-      { label: ">=1 Year", value: data.value1Y, color: "#4A90D9" },
-      { label: ">=3 Years", value: data.value3Y, color: "#9C7AEE" },
+      { label: ">=3\nMonths", value: data.value3M, profit: data.profit3M, color: "#22C55E" },
+      { label: ">=6\nMonths", value: data.value6M, profit: data.profit6M, color: "#EAB308" },
+      { label: ">=1 Year", value: data.value1Y, profit: data.profit1Y, color: "#3B82F6" },
+      { label: ">=3 Years", value: data.value3Y, profit: data.profit3Y, color: "#A855F7" },
     ];
 
     return (
@@ -319,10 +319,10 @@ export default function UnitAgingReportScreen() {
     const schemeKey = `${scheme.schemeName}_${scheme.folio}`;
 
     const buckets = [
-      { label: ">=3M", units: scheme.units3M, value: scheme.value3M, profit: scheme.profit3M, bg: "#FFF9E6", border: "#FFD93D" },
-      { label: ">=6M", units: scheme.units6M, value: scheme.value6M, profit: scheme.profit6M, bg: "#FFF9E6", border: "#FFD93D" },
-      { label: ">=1Y", units: scheme.units1Y, value: scheme.value1Y, profit: scheme.profit1Y, bg: "#E8F5FF", border: "#4A90D9" },
-      { label: ">=3Y", units: scheme.units3Y, value: scheme.value3Y, profit: scheme.profit3Y, bg: "#F3E8FF", border: "#9C7AEE" },
+      { label: ">=3M", units: scheme.units3M, value: scheme.value3M, profit: scheme.profit3M, bg: "#DCFCE7", border: "#22C55E" },
+      { label: ">=6M", units: scheme.units6M, value: scheme.value6M, profit: scheme.profit6M, bg: "#FEF9C3", border: "#EAB308" },
+      { label: ">=1Y", units: scheme.units1Y, value: scheme.value1Y, profit: scheme.profit1Y, bg: "#DBEAFE", border: "#3B82F6" },
+      { label: ">=3Y", units: scheme.units3Y, value: scheme.value3Y, profit: scheme.profit3Y, bg: "#F3E8FF", border: "#A855F7" },
     ];
 
     return (
@@ -374,21 +374,33 @@ export default function UnitAgingReportScreen() {
             <Text style={styles.summaryLabel}>{"Units >= 3 Months"}</Text>
             <Text style={styles.summaryValue}>{formatUnits(data.units3M)}</Text>
             <Text style={styles.summarySub}>(₹{formatAmount(data.value3M)})</Text>
+            <Text style={[styles.summaryProfit, { color: data.profit3M >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
+              {formatProfit(data.profit3M)}
+            </Text>
           </View>
           <View style={styles.summaryItem}>
             <Text style={styles.summaryLabel}>{"Units >= 6 Months"}</Text>
             <Text style={styles.summaryValue}>{formatUnits(data.units6M)}</Text>
             <Text style={styles.summarySub}>(₹{formatAmount(data.value6M)})</Text>
+            <Text style={[styles.summaryProfit, { color: data.profit6M >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
+              {formatProfit(data.profit6M)}
+            </Text>
           </View>
           <View style={styles.summaryItem}>
             <Text style={styles.summaryLabel}>{"Units >= 1 Year"}</Text>
             <Text style={styles.summaryValue}>{formatUnits(data.units1Y)}</Text>
             <Text style={styles.summarySub}>(₹{formatAmount(data.value1Y)})</Text>
+            <Text style={[styles.summaryProfit, { color: data.profit1Y >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
+              {formatProfit(data.profit1Y)}
+            </Text>
           </View>
           <View style={[styles.summaryItem, styles.summaryItemFull]}>
             <Text style={styles.summaryLabel}>{"Units >= 3 Years"}</Text>
             <Text style={styles.summaryValue}>{formatUnits(data.units3Y)}</Text>
             <Text style={styles.summarySub}>(₹{formatAmount(data.value3Y)})</Text>
+            <Text style={[styles.summaryProfit, { color: data.profit3Y >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
+              {formatProfit(data.profit3Y)}
+            </Text>
           </View>
         </View>
       </View>
@@ -555,6 +567,11 @@ const styles = StyleSheet.create({
   summarySub: {
     fontSize: 12,
     color: "#666",
+    marginTop: 2,
+  },
+  summaryProfit: {
+    fontSize: 11,
+    fontWeight: "600",
     marginTop: 2,
   },
   chartContainer: {

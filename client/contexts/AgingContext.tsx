@@ -30,10 +30,10 @@ interface AgingData {
   totalSchemes: number;
   totalUnits: number;
   totalValue: number;
-  units3M: number; value3M: number;
-  units6M: number; value6M: number;
-  units1Y: number; value1Y: number;
-  units3Y: number; value3Y: number;
+  units3M: number; value3M: number; cost3M: number; profit3M: number;
+  units6M: number; value6M: number; cost6M: number; profit6M: number;
+  units1Y: number; value1Y: number; cost1Y: number; profit1Y: number;
+  units3Y: number; value3Y: number; cost3Y: number; profit3Y: number;
   schemes: SchemeAging[];
   asOfDate: string;
 }
