@@ -1621,37 +1621,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     };
 
     try {
-      // Get folios from portfolio
-      let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=0`;
+      updateProgress({ message: 'Fetching all transactions...' });
+
+      // Use faster gettxns API instead of folio-by-folio SOA
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=gettxns&tojson=1&sort=D`;
+      
       if (invid && invid !== "0" && invid !== "") {
-        ledgerUrl += `&invid=${encodeURIComponent(invid)}`;
+        apiUrl += `&invid=${encodeURIComponent(invid)}`;
       } else if (group_id && group_id !== "" && group_id !== "0") {
-        ledgerUrl += `&group_id=${encodeURIComponent(group_id)}`;
+        apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
       }
 
-      const ledgerResponse = await fetch(ledgerUrl);
-      const ledgerData = await ledgerResponse.json();
+      console.log(`Aging Report using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, 'pwd=***')}`);
+      
+      const txnResponse = await fetch(apiUrl);
+      const txnData = await txnResponse.json();
 
-      if (ledgerData.code !== 1 || !ledgerData.results) {
-        updateProgress({ status: 'error', message: 'Failed to fetch folio list' });
+      if (txnData.code !== 1 || !txnData.results) {
+        updateProgress({ status: 'error', message: 'Failed to fetch transactions' });
         return;
       }
 
-      // Collect folios
-      const folioSet = new Set<string>();
-      ledgerData.results.forEach((result: any) => {
-        if (result.data && Array.isArray(result.data)) {
-          result.data.forEach((folioItem: any) => {
-            if (folioItem.folio) folioSet.add(folioItem.folio);
-          });
-        }
-      });
-
-      const folios = Array.from(folioSet);
-      const totalFolios = folios.length;
-      const completedFolios: string[] = [];
-
-      updateProgress({ total: totalFolios, completed: 0, message: `Processing ${totalFolios} folios...` });
+      const transactions = txnData.results;
+      console.log(`Aging Report: Processing ${transactions.length} transactions`);
+      updateProgress({ total: 1, completed: 1, message: `Processing ${transactions.length} transactions...` });
 
       const parseNum = (val: string | number | undefined): number => {
         if (val === undefined || val === null) return 0;
@@ -1692,92 +1685,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const schemeAgingMap = new Map<string, SchemeAging>();
 
-      // Fetch SOA for each folio
-      const soaResults: { folio: string; data: any }[] = [];
-      for (let i = 0; i < folios.length; i++) {
-        const folioNum = folios[i];
-        updateProgress({ current: folioNum, message: `Processing folio ${folioNum}...` });
+      // Process all transactions from gettxns
+      transactions.forEach((txn: any) => {
+        const schemeName = txn.schemename || txn.scheme || '';
+        const folioNum = txn.folio || '';
+        const assetType = txn.asset || txn.assettype || '';
+        const subAssetType = txn.subasset || txn.subassettype || '';
+        const schemeKey = `${schemeName}_${folioNum}`;
 
-        try {
-          const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&folio=${encodeURIComponent(folioNum)}&tojson=1`;
-          const soaResponse = await fetch(soaUrl);
-          const soaData = await soaResponse.json();
-          soaResults.push({ folio: folioNum, data: soaData });
-        } catch (e) {
-          console.error(`Error fetching SOA for folio ${folioNum}:`, e);
-          soaResults.push({ folio: folioNum, data: null });
+        if (!schemeAgingMap.has(schemeKey)) {
+          schemeAgingMap.set(schemeKey, {
+            schemeName, folio: folioNum, assetType, subAssetType,
+            currentUnits: 0, currentValue: 0, currentNav: 0,
+            units3M: 0, value3M: 0, profit3M: 0,
+            units6M: 0, value6M: 0, profit6M: 0,
+            units1Y: 0, value1Y: 0, profit1Y: 0,
+            units3Y: 0, value3Y: 0, profit3Y: 0,
+            purchaseLots: []
+          });
         }
 
-        completedFolios.push(folioNum);
-        const lastFive = completedFolios.slice(-5);
-        updateProgress({ completed: i + 1, completedList: lastFive });
-      }
+        const schemeData = schemeAgingMap.get(schemeKey)!;
+        
+        const txnNature = (txn.txnnature || txn.type || '').toLowerCase();
+        const units = parseNum(txn.units);
+        const nav = parseNum(txn.rate || txn.nav);
+        const dateStr = txn.txndate || txn.date || '';
+        const txnDate = parseDate(dateStr);
 
-      // Process SOA results
-      soaResults.forEach(({ folio: folioNum, data: soaData }) => {
-        if (!soaData || soaData.code !== 1 || !soaData.results) return;
+        if (nav > 0) schemeData.currentNav = nav;
 
-        soaData.results.forEach((schemeResult: any) => {
-          if (!schemeResult.data) return;
+        const isPurchase = txnNature.includes('purchase') || txnNature.includes('sip') || 
+                          txnNature.includes('switch in') || txnNature.includes('div reinvest') ||
+                          txnNature === 'nfo' || txnNature.includes('bonus') ||
+                          txnNature.includes('systematic investment');
+        const isRedemption = txnNature.includes('redemption') || txnNature.includes('switch out') ||
+                            txnNature.includes('sell') || txnNature.includes('switchout') ||
+                            txnNature.includes('systematic withdrawal');
 
-          const schemeName = schemeResult.scheme || '';
-          const assetType = schemeResult.asset || '';
-          const subAssetType = schemeResult.subasset || '';
-          const schemeKey = `${schemeName}_${folioNum}`;
-
-          if (!schemeAgingMap.has(schemeKey)) {
-            schemeAgingMap.set(schemeKey, {
-              schemeName, folio: folioNum, assetType, subAssetType,
-              currentUnits: 0, currentValue: 0, currentNav: 0,
-              units3M: 0, value3M: 0, profit3M: 0,
-              units6M: 0, value6M: 0, profit6M: 0,
-              units1Y: 0, value1Y: 0, profit1Y: 0,
-              units3Y: 0, value3Y: 0, profit3Y: 0,
-              purchaseLots: []
-            });
-          }
-
-          const schemeData = schemeAgingMap.get(schemeKey)!;
-          let lastNav = 0;
-
-          // Process transactions
-          schemeResult.data.forEach((txn: any) => {
-            const txnType = (txn.type || '').toLowerCase();
-            const units = parseNum(txn.units);
-            const nav = parseNum(txn.nav);
-            const dateStr = txn.date || '';
-            const txnDate = parseDate(dateStr);
-
-            if (nav > 0) lastNav = nav;
-
-            const isPurchase = txnType.includes('purchase') || txnType.includes('sip') || 
-                              txnType.includes('switch in') || txnType.includes('div reinvest') ||
-                              txnType === 'nfo' || txnType.includes('bonus');
-            const isRedemption = txnType.includes('redemption') || txnType.includes('switch out') ||
-                                txnType.includes('sell') || txnType.includes('switchout');
-
-            if (isPurchase && units > 0 && nav > 0) {
-              schemeData.purchaseLots.push({ date: txnDate, units, nav });
-            } else if (isRedemption && units > 0) {
-              // FIFO: remove units from oldest lots purchased BEFORE redemption date
-              let unitsToRedeem = units;
-              // Sort lots by date (oldest first)
-              schemeData.purchaseLots.sort((a, b) => a.date.getTime() - b.date.getTime());
-              
-              for (let i = 0; i < schemeData.purchaseLots.length && unitsToRedeem > 0.001; i++) {
-                const lot = schemeData.purchaseLots[i];
-                // Only deduct from lots purchased BEFORE or ON redemption date
-                if (lot.date <= txnDate && lot.units > 0.001) {
-                  const deductible = Math.min(lot.units, unitsToRedeem);
-                  lot.units -= deductible;
-                  unitsToRedeem -= deductible;
-                }
-              }
+        if (isPurchase && units > 0 && nav > 0) {
+          schemeData.purchaseLots.push({ date: txnDate, units, nav });
+        } else if (isRedemption && units > 0) {
+          // FIFO: remove units from oldest lots purchased BEFORE redemption date
+          let unitsToRedeem = units;
+          // Sort lots by date (oldest first)
+          schemeData.purchaseLots.sort((a, b) => a.date.getTime() - b.date.getTime());
+          
+          for (let i = 0; i < schemeData.purchaseLots.length && unitsToRedeem > 0.001; i++) {
+            const lot = schemeData.purchaseLots[i];
+            // Only deduct from lots purchased BEFORE or ON redemption date
+            if (lot.date <= txnDate && lot.units > 0.001) {
+              const deductible = Math.min(lot.units, unitsToRedeem);
+              lot.units -= deductible;
+              unitsToRedeem -= deductible;
             }
-          });
-
-          schemeData.currentNav = lastNav;
-        });
+          }
+        }
       });
 
       // Calculate aging buckets
