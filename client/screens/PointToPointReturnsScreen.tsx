@@ -1,16 +1,15 @@
-import React, { useState, useLayoutEffect, useCallback, useMemo } from "react";
+import React, { useState, useLayoutEffect, useCallback, useMemo, useEffect, useRef } from "react";
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-  ActivityIndicator,
+  Animated,
   Pressable,
   Platform,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useQuery } from "@tanstack/react-query";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -21,7 +20,7 @@ import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFamily } from "@/contexts/FamilyContext";
-import { getApiUrl } from "@/lib/query-client";
+import { useP2P } from "@/contexts/P2PContext";
 
 interface PointToPointResponse {
   success: boolean;
@@ -90,6 +89,10 @@ const formatApiDate = (date: Date): string => {
   return `${year}-${month}-${day}`;
 };
 
+const GOLDEN_COLOR = "#E5A525";
+const SUCCESS_COLOR = "#00C896";
+const PRIMARY_COLOR = "#0A4D68";
+
 export default function PointToPointReturnsScreen() {
   const { theme } = useTheme();
   const headerHeight = useHeaderHeight();
@@ -97,6 +100,27 @@ export default function PointToPointReturnsScreen() {
   const { user } = useAuth();
   const { selectedMemberId, groupId } = useFamily();
   const navigation = useNavigation();
+  
+  // Use P2P context for background loading with progress
+  const { data: p2pData, isLoading, isError, statusMessage, folioProgress, progressAnim, fetchP2P, lastFetchKey } = useP2P();
+  
+  // Spinning animation
+  const spinAnim = useRef(new Animated.Value(0)).current;
+  
+  useEffect(() => {
+    if (isLoading) {
+      Animated.loop(
+        Animated.timing(spinAnim, {
+          toValue: 1,
+          duration: 1000,
+          useNativeDriver: false,
+        })
+      ).start();
+    } else {
+      spinAnim.stopAnimation();
+      spinAnim.setValue(0);
+    }
+  }, [isLoading, spinAnim]);
 
   // Default to April 1st of current FY for opening date
   const getCurrentFYStart = (): Date => {
@@ -109,37 +133,38 @@ export default function PointToPointReturnsScreen() {
   const [closingDate, setClosingDate] = useState<Date>(new Date());
   const [showOpeningPicker, setShowOpeningPicker] = useState(false);
   const [showClosingPicker, setShowClosingPicker] = useState(false);
+  const [hasFetched, setHasFetched] = useState(false);
 
-  const buildQueryParams = () => {
-    const params: Record<string, string> = {};
-    if (user?.usr) params.usr = user.usr;
-    if (user?.pwd) params.pwd = user.pwd;
-    params.openingDate = formatApiDate(openingDate);
-    params.closingDate = formatApiDate(closingDate);
-    
-    if (selectedMemberId === 0 || selectedMemberId === "0") {
-      if (groupId) params.group_id = String(groupId);
-    } else if (selectedMemberId !== null && selectedMemberId !== undefined) {
-      params.invid = String(selectedMemberId);
+  // Auto-fetch on mount if not already fetched
+  useEffect(() => {
+    if (user?.usr && user?.pwd && !hasFetched && !isLoading && !p2pData) {
+      const fromDate = formatApiDate(openingDate);
+      const toDate = formatApiDate(closingDate);
+      fetchP2P(fromDate, toDate);
+      setHasFetched(true);
     }
-    return params;
-  };
+  }, [user?.usr, user?.pwd, hasFetched, isLoading, p2pData, openingDate, closingDate, fetchP2P]);
 
-  const { data, isLoading, isError, refetch } = useQuery<PointToPointResponse>({
-    queryKey: ["/api/point-to-point", user?.usr, selectedMemberId, groupId, formatApiDate(openingDate), formatApiDate(closingDate)],
-    queryFn: async () => {
-      if (!user?.usr || !user?.pwd) throw new Error("No credentials");
-      const baseUrl = getApiUrl();
-      const url = new URL("/api/point-to-point", baseUrl);
-      const params = buildQueryParams();
-      Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
-      const response = await fetch(url.toString());
-      if (!response.ok) throw new Error("Failed to fetch point-to-point data");
-      return response.json();
-    },
-    enabled: !!user?.usr && !!user?.pwd,
-    staleTime: 60000,
-  });
+  const handleRefetch = () => {
+    const fromDate = formatApiDate(openingDate);
+    const toDate = formatApiDate(closingDate);
+    fetchP2P(fromDate, toDate);
+  };
+  
+  // Map p2pData to expected format
+  const data = p2pData ? {
+    success: p2pData.success,
+    openingDate: p2pData.fromDate,
+    closingDate: p2pData.toDate,
+    openingBalance: p2pData.openingBalance,
+    closingBalance: p2pData.closingBalance,
+    additions: p2pData.newAdditions,
+    redemptions: p2pData.redemptions,
+    xirr: p2pData.xirr,
+    daysDiff: 0,
+    chartData: p2pData.chartData?.map(d => ({ month: d.month, purchases: d.purchase, redemptions: d.redemption })) || [],
+    folioCount: p2pData.totalFolios,
+  } : null;
 
   const generatePDF = useCallback(async () => {
     if (!data) return;
@@ -290,14 +315,57 @@ export default function PointToPointReturnsScreen() {
     }
   };
 
-  if (isLoading) {
+  // Progress loader - same style as Aging Report
+  const renderProgressLoader = () => {
+    const spin = spinAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: ["0deg", "360deg"],
+    });
+
+    const progressWidth = progressAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: ["0%", "100%"],
+    });
+
     return (
-      <View style={[styles.loadingContainer, { paddingTop: headerHeight + Spacing.xl, backgroundColor: theme.backgroundRoot }]}>
-        <ActivityIndicator size="large" color="#E67E22" />
-        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading transactions...</Text>
-        <Text style={[styles.loadingSubtext, { color: theme.textSecondary }]}>Processing all folios...</Text>
+      <View style={[styles.loaderContainer, { paddingTop: headerHeight + Spacing.xl }]}>
+        <Animated.View style={[styles.spinnerContainer, { transform: [{ rotate: spin }] }]}>
+          <View style={[styles.spinnerCircle, { borderColor: GOLDEN_COLOR, borderTopColor: "transparent" }]} />
+        </Animated.View>
+        <Text style={[styles.loadingText, { color: GOLDEN_COLOR }]}>
+          {statusMessage}
+        </Text>
+        {folioProgress.total > 0 ? (
+          <View style={styles.progressSection}>
+            <View style={styles.progressHeader}>
+              <Text style={styles.progressLabel}>Processing folios</Text>
+              <Text style={[styles.progressCount, { color: PRIMARY_COLOR }]}>
+                {folioProgress.completed} / {folioProgress.total}
+              </Text>
+            </View>
+            <View style={styles.progressBarContainer}>
+              <Animated.View style={[styles.progressBar, { width: progressWidth, backgroundColor: SUCCESS_COLOR }]} />
+            </View>
+            {folioProgress.completedList.length > 0 ? (
+              <View style={styles.completedListSection}>
+                <Text style={styles.completedListTitle}>Recently Loaded (last 5):</Text>
+                <View style={styles.folioChipsContainer}>
+                  {folioProgress.completedList.map((folio, idx) => (
+                    <View key={idx} style={styles.folioChip}>
+                      <Text style={styles.folioChipText}>{folio}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     );
+  };
+
+  if (isLoading) {
+    return renderProgressLoader();
   }
 
   if (isError) {
@@ -488,20 +556,86 @@ const styles = StyleSheet.create({
   scrollView: {
     flex: 1,
   },
-  loadingContainer: {
+  loaderContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.xl,
+    backgroundColor: "#F8FAFB",
+  },
+  spinnerContainer: {
+    width: 60,
+    height: 60,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  spinnerCircle: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    borderWidth: 4,
+    borderColor: "#0A4D68",
+    borderTopColor: "transparent",
   },
   loadingText: {
-    marginTop: Spacing.md,
+    marginTop: Spacing.lg,
     fontSize: 16,
     fontWeight: '500',
   },
-  loadingSubtext: {
-    marginTop: Spacing.xs,
+  progressSection: {
+    width: "100%",
+    marginTop: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
+  },
+  progressHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: Spacing.sm,
+  },
+  progressLabel: {
+    color: "#666",
+    fontSize: 14,
+  },
+  progressCount: {
+    color: "#0A4D68",
+    fontWeight: "600",
+  },
+  progressBarContainer: {
+    height: 8,
+    backgroundColor: "#e0e0e0",
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  progressBar: {
+    height: "100%",
+    backgroundColor: "#00C896",
+    borderRadius: 4,
+  },
+  completedListSection: {
+    marginTop: Spacing.lg,
+  },
+  completedListTitle: {
     fontSize: 13,
-    opacity: 0.7,
+    color: "#666",
+    marginBottom: Spacing.sm,
+  },
+  folioChipsContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.xs,
+  },
+  folioChip: {
+    backgroundColor: "#F5F5F5",
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    borderColor: "#E0E0E0",
+  },
+  folioChipText: {
+    fontSize: 12,
+    color: "#333",
+    fontWeight: "500",
   },
   errorContainer: {
     flex: 1,
