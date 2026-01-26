@@ -6,7 +6,7 @@ import { useNavigation } from "@react-navigation/native";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import ReportsMenuScreen from "@/screens/ReportsMenuScreen";
 import AssetwisePerformanceScreen from "@/screens/AssetwisePerformanceScreen";
-import PointToPointReturnsScreen from "@/screens/PointToPointReturnsScreen";
+import P2PReturnsScreen from "@/screens/P2PReturnsScreen";
 import WhatIRedeemedScreen from "@/screens/WhatIRedeemedScreen";
 import UnitAgingReportScreen from "@/screens/UnitAgingReportScreen";
 import FYLedgersScreen from "@/screens/FYLedgersScreen";
@@ -59,7 +59,7 @@ export default function ReportsStackNavigator() {
       />
       <Stack.Screen
         name="PointToPointReturns"
-        component={PointToPointReturnsScreen}
+        component={P2PReturnsScreen}
         options={{
           headerTitle: "Point to Point Returns",
           headerBackVisible: true,

@@ -15,6 +15,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { FamilyProvider } from "@/contexts/FamilyContext";
 import { RedemptionsProvider } from "@/contexts/RedemptionsContext";
 import { AgingProvider } from "@/contexts/AgingContext";
+import { P2PProvider } from "@/contexts/P2PContext";
 
 export default function App() {
   return (
@@ -24,16 +25,18 @@ export default function App() {
           <FamilyProvider>
             <RedemptionsProvider>
               <AgingProvider>
-                <SafeAreaProvider>
-                  <GestureHandlerRootView style={styles.root}>
-                    <KeyboardProvider>
-                      <NavigationContainer>
-                        <RootStackNavigator />
-                      </NavigationContainer>
-                      <StatusBar style="auto" />
-                    </KeyboardProvider>
-                  </GestureHandlerRootView>
-                </SafeAreaProvider>
+                <P2PProvider>
+                  <SafeAreaProvider>
+                    <GestureHandlerRootView style={styles.root}>
+                      <KeyboardProvider>
+                        <NavigationContainer>
+                          <RootStackNavigator />
+                        </NavigationContainer>
+                        <StatusBar style="auto" />
+                      </KeyboardProvider>
+                    </GestureHandlerRootView>
+                  </SafeAreaProvider>
+                </P2PProvider>
               </AgingProvider>
             </RedemptionsProvider>
           </FamilyProvider>
