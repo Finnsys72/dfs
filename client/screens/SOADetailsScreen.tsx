@@ -163,8 +163,9 @@ export default function SOADetailsScreen() {
             .header { text-align: center; margin-bottom: 20px; }
             .logo { font-size: 18px; font-weight: bold; color: #0A4D68; margin-bottom: 5px; }
             .subtitle { font-size: 12px; color: #666; }
-            .title { font-size: 16px; font-weight: bold; margin: 20px 0 10px; }
-            .scheme { font-size: 14px; color: #666; margin-bottom: 20px; }
+            .title { font-size: 16px; font-weight: bold; margin: 20px 0 5px; text-align: center; }
+            .folio { font-size: 14px; font-weight: 600; margin-bottom: 5px; text-align: center; }
+            .scheme { font-size: 14px; color: #666; margin-bottom: 20px; text-align: center; }
             table { width: 100%; border-collapse: collapse; font-size: 11px; }
             th { background: #0A4D68; color: white; padding: 8px 4px; text-align: left; }
             td { padding: 8px 4px; border-bottom: 1px solid #eee; }
@@ -181,7 +182,8 @@ export default function SOADetailsScreen() {
             <div class="subtitle">Mutual Fund Distributor | AMFI Registered</div>
             <div class="subtitle">+91 98765 43210 | info@durgafinancial.com</div>
           </div>
-          <div class="title">Statement of Account for Folio #: ${folio}</div>
+          <div class="title">Statement of Account</div>
+          <div class="folio">Folio # ${folio}</div>
           ${schemeName ? `<div class="scheme">${schemeName}</div>` : ''}
           <table>
             <tr>
@@ -293,7 +295,10 @@ export default function SOADetailsScreen() {
           {/* Title Row */}
           <View style={styles.titleSection}>
             <ThemedText style={[styles.soaTitle, { color: theme.text }]}>
-              Statement of Account for Folio #: {folio}
+              Statement of Account
+            </ThemedText>
+            <ThemedText style={[styles.folioSubtitle, { color: theme.text }]}>
+              Folio # {folio}
             </ThemedText>
             {schemeName ? (
               <ThemedText style={[styles.schemeName, { color: theme.textSecondary }]} numberOfLines={2}>
@@ -483,6 +488,11 @@ const styles = StyleSheet.create({
   soaTitle: {
     fontSize: 16,
     fontWeight: "700",
+    textAlign: "center",
+  },
+  folioSubtitle: {
+    fontSize: 14,
+    fontWeight: "600",
     textAlign: "center",
   },
   schemeName: {
