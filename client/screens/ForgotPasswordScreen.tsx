@@ -5,6 +5,7 @@ import {
   TextInput,
   Pressable,
   ActivityIndicator,
+  Modal,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -19,19 +20,28 @@ type Props = {
   navigation: NativeStackNavigationProp<AuthStackParamList, "ForgotPassword">;
 };
 
+type ResponsePopup = {
+  visible: boolean;
+  success: boolean;
+  code: number;
+  message: string;
+};
+
 export default function ForgotPasswordScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [responsePopup, setResponsePopup] = useState<ResponsePopup>({
+    visible: false,
+    success: false,
+    code: 0,
+    message: "",
+  });
 
-  const handleResetPassword = async () => {
+  const handleSubmit = async () => {
     if (!email.trim()) return;
 
     setIsLoading(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
 
     try {
       const baseUrl = getApiUrl();
@@ -45,16 +55,41 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
 
       const data = await response.json();
 
-      if (data.success) {
-        setSuccessMessage(data.message || "Password reset instructions have been sent to your registered email/mobile.");
-      } else {
-        setErrorMessage(data.message || "Failed to send reset instructions. Please try again.");
-      }
+      setResponsePopup({
+        visible: true,
+        success: data.success,
+        code: data.code,
+        message: data.message,
+      });
     } catch (error: any) {
-      setErrorMessage(`Connection Error: ${error?.message || "Please try again."}`);
+      setResponsePopup({
+        visible: true,
+        success: false,
+        code: 0,
+        message: `Connection Error: ${error?.message || "Please try again."}`,
+      });
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const closePopup = () => {
+    setResponsePopup({ ...responsePopup, visible: false });
+    if (responsePopup.success) {
+      navigation.goBack();
+    }
+  };
+
+  const getPopupIcon = () => {
+    if (responsePopup.code === 1) return "check-circle";
+    if (responsePopup.code === -4) return "alert-triangle";
+    return "x-circle";
+  };
+
+  const getPopupColor = () => {
+    if (responsePopup.code === 1) return "#00C896";
+    if (responsePopup.code === -4) return "#E5A525";
+    return "#F6465D";
   };
 
   const canSubmit = email.trim().length > 0;
@@ -92,25 +127,24 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
       >
         <View style={[styles.formContainer, { backgroundColor: "#FFFFFF" }]}>
           <View style={styles.iconContainer}>
-            <Feather name="key" size={48} color="#0A4D68" />
+            <View style={styles.iconCircle}>
+              <Feather name="mail" size={48} color="#0A4D68" />
+            </View>
           </View>
 
           <ThemedText style={[styles.title, { color: "#1E2329" }]}>
-            Forgot Password?
-          </ThemedText>
-          <ThemedText style={[styles.subtitle, { color: "#848E9C" }]}>
-            Enter your registered email or username and we'll send you instructions to reset your password.
+            Share your Email to get your Password
           </ThemedText>
 
           <View style={styles.inputSection}>
             <ThemedText style={[styles.inputLabel, { color: "#848E9C" }]}>
-              Email / Username
+              Enter Now
             </ThemedText>
             <View style={[styles.inputContainer, { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5E5E5" }]}>
               <Feather name="mail" size={20} color="#848E9C" style={styles.inputIcon} />
               <TextInput
                 style={[styles.input, { color: "#1E2329" }]}
-                placeholder="Enter your email or username"
+                placeholder="Enter your email address"
                 placeholderTextColor="#848E9C"
                 value={email}
                 onChangeText={setEmail}
@@ -122,20 +156,6 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
             </View>
           </View>
 
-          {successMessage ? (
-            <View style={styles.successContainer}>
-              <Feather name="check-circle" size={16} color="#00C896" />
-              <ThemedText style={styles.successText}>{successMessage}</ThemedText>
-            </View>
-          ) : null}
-
-          {errorMessage ? (
-            <View style={styles.errorContainer}>
-              <Feather name="alert-circle" size={16} color="#F6465D" />
-              <ThemedText style={styles.errorText}>{errorMessage}</ThemedText>
-            </View>
-          ) : null}
-
           <Pressable
             style={[
               styles.submitButton,
@@ -143,7 +163,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
                 backgroundColor: canSubmit && !isLoading ? "#0A4D68" : "#E5E5E5",
               },
             ]}
-            onPress={handleResetPassword}
+            onPress={handleSubmit}
             disabled={!canSubmit || isLoading}
             testID="button-submit"
           >
@@ -156,7 +176,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
                   { color: canSubmit ? "#FFFFFF" : "#848E9C" },
                 ]}
               >
-                Send Reset Instructions
+                Submit
               </ThemedText>
             )}
           </Pressable>
@@ -172,6 +192,44 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
           </Pressable>
         </View>
       </KeyboardAwareScrollViewCompat>
+
+      <Modal
+        visible={responsePopup.visible}
+        transparent
+        animationType="fade"
+        onRequestClose={closePopup}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={[styles.modalIconContainer, { backgroundColor: getPopupColor() + "20" }]}>
+              <Feather name={getPopupIcon()} size={48} color={getPopupColor()} />
+            </View>
+            
+            <ThemedText style={[styles.modalTitle, { color: getPopupColor() }]}>
+              {responsePopup.code === 1 ? "Success!" : responsePopup.code === -4 ? "Email Failed" : "Not Found"}
+            </ThemedText>
+            
+            <ThemedText style={styles.modalMessage}>
+              {responsePopup.message}
+            </ThemedText>
+
+            <View style={styles.modalCodeBadge}>
+              <ThemedText style={styles.modalCodeText}>
+                Response Code: {responsePopup.code}
+              </ThemedText>
+            </View>
+
+            <Pressable
+              style={[styles.modalButton, { backgroundColor: getPopupColor() }]}
+              onPress={closePopup}
+            >
+              <ThemedText style={styles.modalButtonText}>
+                {responsePopup.success ? "Done" : "Try Again"}
+              </ThemedText>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -206,23 +264,26 @@ const styles = StyleSheet.create({
   formContainer: {
     flex: 1,
     paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing["2xl"],
+    paddingTop: Spacing["3xl"],
   },
   iconContainer: {
     alignItems: "center",
     marginBottom: Spacing.xl,
   },
-  title: {
-    fontSize: 28,
-    fontWeight: "700",
-    marginBottom: Spacing.sm,
-    textAlign: "center",
+  iconCircle: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: "#E8F4F8",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 20,
-    marginBottom: Spacing["3xl"],
+  title: {
+    fontSize: 22,
+    fontWeight: "700",
+    marginBottom: Spacing["2xl"],
     textAlign: "center",
+    lineHeight: 30,
   },
   inputSection: {
     marginBottom: Spacing.xl,
@@ -230,13 +291,14 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 14,
     marginBottom: Spacing.sm,
+    fontWeight: "500",
   },
   inputContainer: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: BorderRadius.xs,
+    borderRadius: BorderRadius.sm,
     paddingHorizontal: Spacing.lg,
-    height: 52,
+    height: 56,
   },
   inputIcon: {
     marginRight: Spacing.md,
@@ -246,39 +308,9 @@ const styles = StyleSheet.create({
     fontSize: 16,
     height: "100%",
   },
-  successContainer: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    backgroundColor: "#E8FDF5",
-    padding: Spacing.md,
-    borderRadius: BorderRadius.sm,
-    marginBottom: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  successText: {
-    flex: 1,
-    color: "#00C896",
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  errorContainer: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    backgroundColor: "#FEF2F2",
-    padding: Spacing.md,
-    borderRadius: BorderRadius.sm,
-    marginBottom: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  errorText: {
-    flex: 1,
-    color: "#F6465D",
-    fontSize: 14,
-    lineHeight: 20,
-  },
   submitButton: {
     height: 52,
-    borderRadius: BorderRadius.xs,
+    borderRadius: BorderRadius.sm,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: Spacing.xl,
@@ -296,5 +328,63 @@ const styles = StyleSheet.create({
   backToLoginText: {
     fontSize: 14,
     fontWeight: "500",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.xl,
+  },
+  modalContent: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.xl,
+    width: "100%",
+    maxWidth: 340,
+    alignItems: "center",
+  },
+  modalIconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: Spacing.lg,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    marginBottom: Spacing.sm,
+  },
+  modalMessage: {
+    fontSize: 14,
+    color: "#1E2329",
+    textAlign: "center",
+    lineHeight: 20,
+    marginBottom: Spacing.lg,
+  },
+  modalCodeBadge: {
+    backgroundColor: "#F5F5F5",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.xs,
+    marginBottom: Spacing.xl,
+  },
+  modalCodeText: {
+    fontSize: 12,
+    color: "#848E9C",
+  },
+  modalButton: {
+    width: "100%",
+    height: 48,
+    borderRadius: BorderRadius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#FFFFFF",
   },
 });

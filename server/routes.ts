@@ -4081,49 +4081,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!email) {
         return res.status(400).json({
           success: false,
-          message: "Email or username is required"
+          code: 0,
+          message: "Email is required"
         });
       }
 
-      // Call the Finnsys API for password reset
+      // Call the Finnsys API for password reminder
       const encodedEmail = encodeURIComponent(email);
-      const apiUrl = `${PORTFOLIO_API_BASE}/master.login.asp?svc=forgotpass&email=${encodedEmail}&tojson=1`;
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=passremind&getpass=1&tojson=1&loginas=1&email=${encodedEmail}`;
       
       console.log(`Forgot password request for: ${email}`);
+      console.log(`API URL: ${apiUrl}`);
       
       const response = await fetch(apiUrl);
       const text = await response.text();
+      
+      console.log(`Forgot password API response: ${text}`);
       
       let data;
       try {
         data = JSON.parse(text);
       } catch (e) {
-        // If API doesn't support forgot password, return a generic success message
-        // to prevent email enumeration attacks
         return res.json({
-          success: true,
-          message: "If an account exists with this email/username, password reset instructions will be sent."
+          success: false,
+          code: 0,
+          message: "Unable to process request. Please try again."
         });
       }
       
-      if (data.code === 1 || data.success) {
+      // Response codes: -4 = email sending failed, 0 = investor not found, 1 = success
+      const code = data.code ?? data.Code ?? 0;
+      
+      if (code === 1) {
         return res.json({
           success: true,
-          message: data.message || "Password reset instructions have been sent to your registered email."
+          code: 1,
+          message: "Password has been sent to your registered email successfully!"
+        });
+      } else if (code === -4) {
+        return res.json({
+          success: false,
+          code: -4,
+          message: "Investor found but email sending failed. Please try again later or contact support."
         });
       } else {
-        // Return generic message to prevent email enumeration
         return res.json({
-          success: true,
-          message: "If an account exists with this email/username, password reset instructions will be sent."
+          success: false,
+          code: 0,
+          message: "No investor found with this email address. Please check and try again."
         });
       }
     } catch (error) {
       console.error("Forgot password error:", error);
-      // Return success to prevent email enumeration attacks
-      res.json({
-        success: true,
-        message: "If an account exists with this email/username, password reset instructions will be sent."
+      res.status(500).json({
+        success: false,
+        code: 0,
+        message: "Unable to connect to server. Please try again later."
       });
     }
   });
