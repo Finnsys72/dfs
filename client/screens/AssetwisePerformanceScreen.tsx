@@ -231,16 +231,6 @@ export default function AssetwisePerformanceScreen() {
     });
   };
 
-  const handleAssetCardPress = (assetName: string) => {
-    if (assetBreakdown[assetName]) {
-      setExpandedAssets((prev) => {
-        const newSet = new Set(prev);
-        newSet.add(assetName);
-        return newSet;
-      });
-    }
-  };
-
   if (xirrLoading) {
     return (
       <View style={[styles.loadingContainer, { paddingTop: headerHeight + Spacing.xl, backgroundColor: theme.backgroundRoot }]}>
@@ -307,9 +297,8 @@ export default function AssetwisePerformanceScreen() {
         ) : null}
       </LinearGradient>
 
-      {/* Asset-wise XIRR Cards - Clickable */}
+      {/* Asset-wise XIRR Cards */}
       <Text style={[styles.sectionTitle, { color: theme.text }]}>Asset Class Performance</Text>
-      <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>Tap a card to view detailed holdings</Text>
       <View style={styles.assetCardsContainer}>
         {assetEntries.map(([assetName, xirrValue]) => {
           const isPositive = parseFloat(xirrValue) >= 0;
@@ -318,10 +307,9 @@ export default function AssetwisePerformanceScreen() {
           const hasData = !!assetData;
           
           return (
-            <Pressable 
+            <View 
               key={assetName} 
               style={[styles.assetXirrCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
-              onPress={() => handleAssetCardPress(assetName)}
             >
               <View style={[styles.assetColorBar, { backgroundColor: assetColor }]} />
               <View style={styles.assetXirrContent}>
@@ -349,12 +337,7 @@ export default function AssetwisePerformanceScreen() {
                   <ActivityIndicator size="small" color={theme.primary} style={styles.cardLoader} />
                 ) : null}
               </View>
-              {hasData ? (
-                <View style={[styles.assetCardChevron, { backgroundColor: theme.backgroundSecondary }]}>
-                  <Feather name="chevron-right" size={14} color={theme.textSecondary} />
-                </View>
-              ) : null}
-            </Pressable>
+            </View>
           );
         })}
       </View>
@@ -372,7 +355,7 @@ export default function AssetwisePerformanceScreen() {
           <View style={styles.statsGrid}>
             <View style={[styles.statCard, { backgroundColor: '#E8F5E9' }]}>
               <View style={[styles.statIcon, { backgroundColor: '#C8E6C9' }]}>
-                <Feather name="dollar-sign" size={18} color={theme.success} />
+                <Text style={{ fontSize: 16, fontWeight: '700', color: theme.success }}>₹</Text>
               </View>
               <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Current Value</Text>
               <Text style={[styles.statValue, { color: theme.success }]}>
@@ -657,12 +640,8 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: "600",
-    marginBottom: Spacing.xs,
-    marginTop: Spacing.sm,
-  },
-  sectionSubtitle: {
-    fontSize: 12,
     marginBottom: Spacing.md,
+    marginTop: Spacing.sm,
   },
   assetCardsContainer: {
     flexDirection: "row",
@@ -702,16 +681,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "500",
     marginTop: 4,
-  },
-  assetCardChevron: {
-    position: "absolute",
-    right: 8,
-    top: 12,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    justifyContent: "center",
-    alignItems: "center",
   },
   cardLoader: {
     marginTop: 4,
