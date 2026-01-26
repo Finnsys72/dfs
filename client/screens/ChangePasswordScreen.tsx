@@ -27,7 +27,7 @@ export default function ChangePasswordScreen({ navigation }: Props) {
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -103,7 +103,9 @@ export default function ChangePasswordScreen({ navigation }: Props) {
         visible: true,
         success: data.success,
         code: code,
-        message: data.message || (data.success ? "Password changed successfully!" : "Failed to change password."),
+        message: data.success 
+          ? "Password changed successfully! Please login with your new password." 
+          : (data.message || "Failed to change password."),
       });
 
       if (data.success) {
@@ -123,10 +125,10 @@ export default function ChangePasswordScreen({ navigation }: Props) {
     }
   };
 
-  const closePopup = () => {
+  const closePopup = async () => {
     setResponsePopup({ ...responsePopup, visible: false });
     if (responsePopup.success) {
-      navigation.goBack();
+      await logout();
     }
   };
 
@@ -327,7 +329,7 @@ export default function ChangePasswordScreen({ navigation }: Props) {
               onPress={closePopup}
             >
               <ThemedText style={styles.modalButtonText}>
-                {responsePopup.code === 1 ? "Done" : "Try Again"}
+                {responsePopup.code === 1 ? "Login Now" : "Try Again"}
               </ThemedText>
             </Pressable>
           </View>
