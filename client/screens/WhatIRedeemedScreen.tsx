@@ -212,16 +212,16 @@ export default function WhatIRedeemedScreen() {
                 <div class="summary-val">₹${formatFullCurrency(data.totalRedeemedValue)}</div>
               </div>
               <div class="summary-item">
-                <div class="summary-label">Profit/Loss</div>
-                <div class="summary-val" style="color: ${data.totalProfitLoss >= 0 ? '#A7F3D0' : '#FCA5A5'};">${data.totalProfitLoss >= 0 ? '+' : ''}₹${formatFullCurrency(data.totalProfitLoss)}</div>
+                <div class="summary-label">Curr Value If Held</div>
+                <div class="summary-val">₹${formatFullCurrency(data.totalCurrentValueIfHeld || 0)}</div>
               </div>
               <div class="summary-item">
-                <div class="summary-label">Abs Return</div>
-                <div class="summary-val" style="color: ${data.overallAbsoluteReturn >= 0 ? '#A7F3D0' : '#FCA5A5'};">${data.overallAbsoluteReturn >= 0 ? '+' : ''}${data.overallAbsoluteReturn.toFixed(2)}%</div>
+                <div class="summary-label">Wtd Avg Days</div>
+                <div class="summary-val">${data.weightedAvgDays || 0}</div>
               </div>
               <div class="summary-item">
-                <div class="summary-label">Opp. ${data.totalOpportunityLoss >= 0 ? 'Gain' : 'Loss'}</div>
-                <div class="summary-val" style="color: ${data.totalOpportunityLoss >= 0 ? '#A7F3D0' : '#FCA5A5'};">${data.totalOpportunityLoss >= 0 ? '+' : ''}₹${formatFullCurrency(data.totalOpportunityLoss)}</div>
+                <div class="summary-label">Opp. ${(data.totalOpportunityLoss || 0) >= 0 ? 'Gain' : 'Loss'}</div>
+                <div class="summary-val" style="color: ${(data.totalOpportunityLoss || 0) >= 0 ? '#A7F3D0' : '#FCA5A5'};">${(data.totalOpportunityLoss || 0) >= 0 ? '+' : ''}₹${formatFullCurrency(data.totalOpportunityLoss || 0)}</div>
               </div>
               <div class="summary-item">
                 <div class="summary-label">Schemes</div>
@@ -327,17 +327,13 @@ export default function WhatIRedeemedScreen() {
             </View>
             <View style={styles.heroStatDivider} />
             <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>Profit/Loss</Text>
-              <Text style={[styles.heroStatValue, { color: isProfitPositive ? '#A7F3D0' : '#FCA5A5' }]}>
-                {isProfitPositive ? '+' : ''}{formatCurrency(data?.totalProfitLoss || 0)}
-              </Text>
+              <Text style={styles.heroStatLabel}>Curr Value If Held</Text>
+              <Text style={styles.heroStatValue}>{formatCurrency(data?.totalCurrentValueIfHeld || 0)}</Text>
             </View>
             <View style={styles.heroStatDivider} />
             <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>Abs Return</Text>
-              <Text style={[styles.heroStatValue, { color: isProfitPositive ? '#A7F3D0' : '#FCA5A5' }]}>
-                {isProfitPositive ? '+' : ''}{(data?.overallAbsoluteReturn || 0).toFixed(2)}%
-              </Text>
+              <Text style={styles.heroStatLabel}>Wtd Avg Days</Text>
+              <Text style={styles.heroStatValue}>{data?.weightedAvgDays || 0}</Text>
             </View>
           </View>
           {/* Opportunity Section */}

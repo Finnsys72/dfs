@@ -1390,6 +1390,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let totalRedeemedValue = 0;
       let totalCostValue = 0;
       let totalOpportunityLoss = 0;
+      let totalCurrentValueIfHeld = 0;
+      let weightedDaysSum = 0;
       const today = new Date();
 
       redemptionMap.forEach((entry, key) => {
@@ -1446,6 +1448,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalRedeemedValue += redeemedValue;
         totalCostValue += costValue;
         totalOpportunityLoss += opportunityLoss;
+        totalCurrentValueIfHeld += currentValueIfHeld;
+        weightedDaysSum += redeemedValue * days;
       });
 
       // Sort by redeemed value (highest first)
@@ -1453,6 +1457,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const totalProfitLoss = totalRedeemedValue - totalCostValue;
       const overallAbsoluteReturn = totalCostValue > 0 ? ((totalRedeemedValue - totalCostValue) / totalCostValue) * 100 : 0;
+      const weightedAvgDays = totalRedeemedValue > 0 ? Math.round(weightedDaysSum / totalRedeemedValue) : 0;
 
       console.log("Redemptions - Found", redemptions.length, "redeemed schemes with total value:", totalRedeemedValue);
 
@@ -1464,6 +1469,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalProfitLoss,
         overallAbsoluteReturn,
         totalOpportunityLoss,
+        totalCurrentValueIfHeld,
+        weightedAvgDays,
         schemeCount: redemptions.length,
         redemptions,
       };
