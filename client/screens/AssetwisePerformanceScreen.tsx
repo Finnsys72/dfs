@@ -301,51 +301,6 @@ export default function AssetwisePerformanceScreen() {
         ) : null}
       </LinearGradient>
 
-      {/* Asset-wise XIRR Cards */}
-      <Text style={[styles.sectionTitle, { color: theme.text }]}>Asset Class Performance</Text>
-      <View style={styles.assetCardsContainer}>
-        {assetEntries.map(([assetName, xirrValue]) => {
-          const isPositive = parseFloat(xirrValue) >= 0;
-          const assetColor = getAssetColor(assetName);
-          const assetData = assetBreakdown[assetName];
-          const hasData = !!assetData;
-          
-          return (
-            <View 
-              key={assetName} 
-              style={[styles.assetXirrCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
-            >
-              <View style={[styles.assetColorBar, { backgroundColor: assetColor }]} />
-              <View style={styles.assetXirrContent}>
-                <Text style={[styles.assetXirrName, { color: theme.textSecondary }]} numberOfLines={1}>{assetName}</Text>
-                <View style={styles.assetXirrRow}>
-                  <Feather
-                    name={isPositive ? "trending-up" : "trending-down"}
-                    size={16}
-                    color={isPositive ? theme.success : theme.danger}
-                  />
-                  <Text
-                    style={[
-                      styles.assetXirrValue,
-                      { color: isPositive ? theme.success : theme.danger },
-                    ]}
-                  >
-                    {xirrValue}
-                  </Text>
-                </View>
-                {hasData ? (
-                  <Text style={[styles.assetCurrentValue, { color: theme.text }]}>
-                    {formatIndianNumber(assetData.currentValue)}
-                  </Text>
-                ) : portfolioLoading ? (
-                  <ActivityIndicator size="small" color={theme.primary} style={styles.cardLoader} />
-                ) : null}
-              </View>
-            </View>
-          );
-        })}
-      </View>
-
       {/* Portfolio Summary (Loads with Portfolio Data) */}
       {portfolioLoading ? (
         <View style={styles.detailsLoading}>
