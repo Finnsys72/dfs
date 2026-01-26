@@ -1,0 +1,80 @@
+import { Redis } from "@upstash/redis";
+
+let redis: Redis | null = null;
+
+export function getRedisClient(): Redis | null {
+  if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
+    return null;
+  }
+
+  if (!redis) {
+    redis = new Redis({
+      url: process.env.UPSTASH_REDIS_REST_URL,
+      token: process.env.UPSTASH_REDIS_REST_TOKEN,
+    });
+    console.log("Upstash Redis client initialized");
+  }
+
+  return redis;
+}
+
+const DEFAULT_TTL = 300;
+
+export async function getFromRedis(key: string): Promise<any | null> {
+  const client = getRedisClient();
+  if (!client) return null;
+
+  try {
+    const data = await client.get(key);
+    return data;
+  } catch (error) {
+    console.error("Redis get error:", error);
+    return null;
+  }
+}
+
+export async function setInRedis(key: string, value: any, ttlSeconds: number = DEFAULT_TTL): Promise<boolean> {
+  const client = getRedisClient();
+  if (!client) return false;
+
+  try {
+    await client.set(key, value, { ex: ttlSeconds });
+    return true;
+  } catch (error) {
+    console.error("Redis set error:", error);
+    return false;
+  }
+}
+
+export async function deleteFromRedis(key: string): Promise<boolean> {
+  const client = getRedisClient();
+  if (!client) return false;
+
+  try {
+    await client.del(key);
+    return true;
+  } catch (error) {
+    console.error("Redis delete error:", error);
+    return false;
+  }
+}
+
+export async function invalidateUserRedisCache(usr: string): Promise<void> {
+  const client = getRedisClient();
+  if (!client) return;
+
+  try {
+    const keys = await client.keys(`*usr=${usr}*`);
+    const logKeys = await client.keys(`*log=${usr}*`);
+    const allKeys = [...keys, ...logKeys];
+    
+    if (allKeys.length > 0) {
+      for (const key of allKeys) {
+        await client.del(key);
+      }
+      console.log(`Redis cache invalidated for user: ${usr}, ${allKeys.length} keys deleted`);
+    }
+  } catch (error) {
+    console.error("Redis invalidate error:", error);
+  }
+}

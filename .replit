@@ -73,3 +73,9 @@ task = "shell.exec"
 args = "npm run expo:dev"
 waitForPort = 8081
 ensurePreviewReachable = "/status"
+
+[userenv]
+
+[userenv.shared]
+UPSTASH_REDIS_REST_URL = "https://funny-buck-37316.upstash.io"
+UPSTASH_REDIS_REST_TOKEN = "AZHEAAIncDE3ODZkYWZiMzU2ZDg0YzkxOTg3ZGIyOGJkNzgzOGI1OXAxMzczMTY"

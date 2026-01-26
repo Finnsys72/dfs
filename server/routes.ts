@@ -1,10 +1,10 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
+import { getFromRedis, setInRedis, invalidateUserRedisCache } from "./redis";
 
 const NSE_API_BASE = "http://api.finnsysonline.com:81";
 const PORTFOLIO_API_BASE = "https://portfolio.honeymoneydhani.com/finnsys/app";
 
-// In-memory cache for slow APIs
 interface CacheEntry {
   data: any;
   timestamp: number;
@@ -12,7 +12,8 @@ interface CacheEntry {
 }
 
 const apiCache = new Map<string, CacheEntry>();
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const CACHE_TTL_MS = 5 * 60 * 1000;
+const CACHE_TTL_SECONDS = 300;
 
 function getCacheKey(prefix: string, params: Record<string, any>): string {
   const sortedParams = Object.keys(params)
@@ -23,7 +24,12 @@ function getCacheKey(prefix: string, params: Record<string, any>): string {
   return `${prefix}:${sortedParams}`;
 }
 
-function getFromCache(key: string): any | null {
+async function getFromCache(key: string): Promise<any | null> {
+  const redisData = await getFromRedis(key);
+  if (redisData) {
+    return redisData;
+  }
+  
   const entry = apiCache.get(key);
   if (!entry) return null;
   if (Date.now() > entry.expiresAt) {
@@ -33,7 +39,9 @@ function getFromCache(key: string): any | null {
   return entry.data;
 }
 
-function setCache(key: string, data: any): void {
+async function setCache(key: string, data: any): Promise<void> {
+  await setInRedis(key, data, CACHE_TTL_SECONDS);
+  
   const now = Date.now();
   apiCache.set(key, {
     data,
@@ -42,7 +50,9 @@ function setCache(key: string, data: any): void {
   });
 }
 
-function invalidateUserCache(usr: string): void {
+async function invalidateUserCache(usr: string): Promise<void> {
+  await invalidateUserRedisCache(usr);
+  
   for (const key of apiCache.keys()) {
     if (key.includes(`usr=${usr}`) || key.includes(`log=${usr}`)) {
       apiCache.delete(key);
@@ -421,7 +431,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Check cache first
       const cacheKey = getCacheKey('sip', { usr, invid, group_id });
-      const cachedData = getFromCache(cacheKey);
+      const cachedData = await getFromCache(cacheKey);
       if (cachedData) {
         console.log("SIP API: Returning cached data");
         res.set('X-Cache', 'HIT');
@@ -451,7 +461,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           stpData: data.stpdata || [],
         };
         
-        setCache(cacheKey, result);
+        await setCache(cacheKey, result);
         res.set('X-Cache', 'MISS');
         res.json(result);
       } else {
@@ -487,7 +497,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Check cache first
       const cacheKey = getCacheKey('portfolio', { usr, invid, group_id });
-      const cachedData = getFromCache(cacheKey);
+      const cachedData = await getFromCache(cacheKey);
       if (cachedData) {
         console.log("Portfolio API: Returning cached data");
         res.set('X-Cache', 'HIT');
@@ -714,7 +724,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         };
         
         // Cache the response
-        setCache(cacheKey, responseData);
+        await setCache(cacheKey, responseData);
         res.set('X-Cache', 'MISS');
         res.json(responseData);
       } else {
@@ -784,7 +794,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Check cache first
       const cacheKey = getCacheKey('ledger', { usr, invid, group_id });
-      const cachedData = getFromCache(cacheKey);
+      const cachedData = await getFromCache(cacheKey);
       if (cachedData) {
         console.log("Ledger API: Returning cached data");
         res.set('X-Cache', 'HIT');
@@ -899,7 +909,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         };
         
         // Cache the response
-        setCache(cacheKey, responseData);
+        await setCache(cacheKey, responseData);
         res.set('X-Cache', 'MISS');
         res.json(responseData);
       } else {
@@ -931,7 +941,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Check cache first
       const cacheKey = getCacheKey('xirr', { usr, invid, group_id });
-      const cachedData = getFromCache(cacheKey);
+      const cachedData = await getFromCache(cacheKey);
       if (cachedData) {
         console.log("XIRR API: Returning cached data");
         res.set('X-Cache', 'HIT');
@@ -978,7 +988,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
       
       // Cache the response
-      setCache(cacheKey, responseData);
+      await setCache(cacheKey, responseData);
       res.set('X-Cache', 'MISS');
       res.json(responseData);
     } catch (error) {
@@ -1697,7 +1707,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const cacheKey = getCacheKey("investor-details", { usr });
-      const cachedData = getFromCache(cacheKey);
+      const cachedData = await getFromCache(cacheKey);
       
       if (cachedData) {
         res.setHeader("X-Cache", "HIT");
@@ -1737,7 +1747,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           },
         };
         
-        setCache(cacheKey, result);
+        await setCache(cacheKey, result);
         res.setHeader("X-Cache", "MISS");
         res.json(result);
       } else {
