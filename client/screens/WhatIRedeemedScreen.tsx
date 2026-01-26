@@ -144,13 +144,14 @@ export default function WhatIRedeemedScreen() {
     return params;
   };
 
-  // Streaming fetch with progress
+  // Polling-based fetch with progress
   useEffect(() => {
     if (!user?.usr || !user?.pwd) return;
 
-    const abortController = new AbortController();
-    
-    const fetchWithProgress = async () => {
+    let isCancelled = false;
+    let pollInterval: ReturnType<typeof setInterval> | null = null;
+
+    const startFetch = async () => {
       setIsLoading(true);
       setIsError(false);
       setData(null);
@@ -160,81 +161,91 @@ export default function WhatIRedeemedScreen() {
 
       try {
         const baseUrl = getApiUrl();
-        const url = new URL("/api/redemptions-stream", baseUrl);
+        
+        // Start the processing
+        const startUrl = new URL("/api/redemptions-start", baseUrl);
         const params = buildQueryParams();
-        Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
-
-        const response = await fetch(url.toString(), {
-          signal: abortController.signal,
+        
+        const startResponse = await fetch(startUrl.toString(), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(params),
         });
 
-        if (!response.ok) {
-          throw new Error("Failed to fetch");
-        }
+        if (!startResponse.ok) throw new Error("Failed to start");
+        const { sessionId } = await startResponse.json();
 
-        const reader = response.body?.getReader();
-        if (!reader) throw new Error("No reader available");
+        // Poll for progress
+        const pollProgress = async () => {
+          if (isCancelled) return;
+          
+          try {
+            const progressUrl = new URL("/api/redemptions-progress", baseUrl);
+            progressUrl.searchParams.set("sessionId", sessionId);
+            
+            const progressResponse = await fetch(progressUrl.toString());
+            const progress = await progressResponse.json();
 
-        const decoder = new TextDecoder();
-        let buffer = "";
+            if (isCancelled) return;
 
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n\n");
-          buffer = lines.pop() || "";
-
-          for (const line of lines) {
-            if (line.startsWith("data: ")) {
-              try {
-                const json = JSON.parse(line.slice(6));
-                
-                if (json.type === "status") {
-                  setStatusMessage(json.message);
-                } else if (json.type === "folios") {
-                  setFolioProgress({
-                    total: json.total,
-                    completed: json.completed,
-                    current: json.current,
-                    completedList: json.completedList || [],
-                  });
-                  
-                  // Animate progress bar
-                  const progress = json.total > 0 ? json.completed / json.total : 0;
-                  Animated.timing(progressAnim, {
-                    toValue: progress,
-                    duration: 200,
-                    useNativeDriver: false,
-                  }).start();
-                } else if (json.type === "complete") {
-                  setData(json.data);
-                  setIsLoading(false);
-                } else if (json.type === "error") {
-                  setIsError(true);
-                  setStatusMessage(json.message);
-                  setIsLoading(false);
-                }
-              } catch (e) {
-                console.error("Parse error:", e);
-              }
+            if (progress.status === "not_found") {
+              // Session expired, stop polling
+              if (pollInterval) clearInterval(pollInterval);
+              return;
             }
+
+            if (progress.message) {
+              setStatusMessage(progress.message);
+            }
+
+            if (progress.total > 0) {
+              setFolioProgress({
+                total: progress.total,
+                completed: progress.completed,
+                current: progress.current,
+                completedList: progress.completedList || [],
+              });
+
+              const progressPct = progress.total > 0 ? progress.completed / progress.total : 0;
+              Animated.timing(progressAnim, {
+                toValue: progressPct,
+                duration: 200,
+                useNativeDriver: false,
+              }).start();
+            }
+
+            if (progress.status === "complete") {
+              if (pollInterval) clearInterval(pollInterval);
+              setData(progress.data);
+              setIsLoading(false);
+            } else if (progress.status === "error") {
+              if (pollInterval) clearInterval(pollInterval);
+              setIsError(true);
+              setStatusMessage(progress.message || "Failed to load data");
+              setIsLoading(false);
+            }
+          } catch (e) {
+            console.error("Poll error:", e);
           }
-        }
-      } catch (error: any) {
-        if (error.name !== "AbortError") {
-          console.error("Stream error:", error);
-          setIsError(true);
-          setStatusMessage("Failed to load data");
-          setIsLoading(false);
-        }
+        };
+
+        // Start polling every 500ms
+        pollInterval = setInterval(pollProgress, 500);
+        pollProgress(); // Initial poll
+      } catch (error) {
+        console.error("Start error:", error);
+        setIsError(true);
+        setStatusMessage("Failed to load data");
+        setIsLoading(false);
       }
     };
 
-    fetchWithProgress();
+    startFetch();
 
-    return () => abortController.abort();
+    return () => {
+      isCancelled = true;
+      if (pollInterval) clearInterval(pollInterval);
+    };
   }, [user?.usr, user?.pwd, selectedMemberId, groupId]);
 
   const toggleExpand = (schemeKey: string) => {
@@ -928,7 +939,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.xxl,
+    paddingTop: Spacing["2xl"],
   },
   spinnerWrapper: {
     width: 80,

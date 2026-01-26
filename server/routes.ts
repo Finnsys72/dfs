@@ -1265,42 +1265,78 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Streaming Redemptions Report with progress updates
-  app.get("/api/redemptions-stream", async (req, res) => {
-    const { usr, pwd, invid, group_id } = req.query;
+
+  // In-memory progress store for redemptions polling
+  const redemptionProgressStore = new Map<string, {
+    total: number;
+    completed: number;
+    current: string;
+    completedList: string[];
+    status: 'loading' | 'complete' | 'error';
+    data?: any;
+    message?: string;
+  }>();
+
+  // Start redemptions processing and return session ID
+  app.post("/api/redemptions-start", async (req, res) => {
+    const { usr, pwd, invid, group_id } = req.body;
 
     if (!usr || !pwd) {
       return res.status(400).json({ success: false, message: "User credentials required" });
     }
 
-    // Set up SSE headers
-    res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.setHeader('Connection', 'keep-alive');
-    res.flushHeaders();
+    const sessionId = `${usr}_${Date.now()}`;
+    redemptionProgressStore.set(sessionId, {
+      total: 0, completed: 0, current: '', completedList: [],
+      status: 'loading', message: 'Fetching folio list...'
+    });
 
-    const sendProgress = (data: any) => {
-      res.write(`data: ${JSON.stringify(data)}\n\n`);
+    res.json({ success: true, sessionId });
+
+    // Process in background (don't await)
+    processRedemptionsWithProgress(sessionId, String(usr), String(pwd), invid ? String(invid) : undefined, group_id ? String(group_id) : undefined);
+  });
+
+  // Poll for redemptions progress
+  app.get("/api/redemptions-progress", (req, res) => {
+    const { sessionId } = req.query;
+    const progress = sessionId ? redemptionProgressStore.get(sessionId as string) : null;
+    if (!progress) {
+      return res.json({ status: 'not_found' });
+    }
+    res.json(progress);
+    
+    // Clean up completed/errored sessions after retrieval
+    if (progress.status === 'complete' || progress.status === 'error') {
+      setTimeout(() => redemptionProgressStore.delete(sessionId as string), 60000);
+    }
+  });
+
+  async function processRedemptionsWithProgress(sessionId: string, usr: string, pwd: string, invid?: string, group_id?: string) {
+    const updateProgress = (data: Partial<{
+      total: number; completed: number; current: string; completedList: string[];
+      status: 'loading' | 'complete' | 'error'; data?: any; message?: string;
+    }>) => {
+      const current = redemptionProgressStore.get(sessionId);
+      if (current) {
+        redemptionProgressStore.set(sessionId, { ...current, ...data });
+      }
     };
 
     try {
-      // Step 1: Get folios
-      sendProgress({ type: 'status', message: 'Fetching folio list...' });
-      
-      let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=0`;
-      
-      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
-        ledgerUrl += `&invid=${encodeURIComponent(invid as string)}`;
-      } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
-        ledgerUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      // Get folios
+      let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=0`;
+      if (invid && invid !== "0" && invid !== "") {
+        ledgerUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id && group_id !== "" && group_id !== "0") {
+        ledgerUrl += `&group_id=${encodeURIComponent(group_id)}`;
       }
 
       const ledgerResponse = await fetch(ledgerUrl);
       const ledgerData = await ledgerResponse.json();
 
       if (ledgerData.code !== 1 || !ledgerData.results) {
-        sendProgress({ type: 'error', message: 'Failed to fetch folio list' });
-        res.end();
+        updateProgress({ status: 'error', message: 'Failed to fetch folio list' });
         return;
       }
 
@@ -1317,26 +1353,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const totalFolios = folios.length;
       const completedFolios: string[] = [];
 
-      sendProgress({ type: 'folios', total: totalFolios, completed: 0, current: '', completedList: [] });
+      updateProgress({ total: totalFolios, completed: 0, message: `Processing ${totalFolios} folios...` });
 
       // Helper functions
       const parseNum = (val: string | number | undefined): number => {
         if (val === undefined || val === null) return 0;
         if (typeof val === 'number') return val;
         const cleaned = String(val).replace(/,/g, '').replace(/%/g, '').trim();
-        const num = parseFloat(cleaned);
-        return isNaN(num) ? 0 : num;
+        return parseFloat(cleaned) || 0;
       };
 
       const parseDate = (dateStr: string): Date => {
-        const months: { [key: string]: number } = {
-          'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5,
-          'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11
-        };
+        const months: { [k: string]: number } = { 'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5, 'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11 };
         const parts = dateStr.split('-');
-        if (parts.length === 3) {
-          return new Date(parseInt(parts[2]), months[parts[1]] || 0, parseInt(parts[0]));
-        }
+        if (parts.length === 3) return new Date(parseInt(parts[2]), months[parts[1]] || 0, parseInt(parts[0]));
         return new Date(dateStr);
       };
 
@@ -1350,36 +1380,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         purchaseLots: PurchaseLot[];
       }>();
 
-      // Step 2: Fetch SOA for each folio with progress
+      // Fetch SOA for each folio
       for (let i = 0; i < folios.length; i++) {
         const folio = folios[i];
-        sendProgress({ 
-          type: 'folios', 
-          total: totalFolios, 
-          completed: i, 
-          current: folio, 
-          completedList: completedFolios.slice(-5) // Last 5 completed
-        });
+        updateProgress({ completed: i, current: folio, completedList: completedFolios.slice(-5) });
 
         try {
-          const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
+          const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
           const soaResponse = await fetch(soaUrl);
           const soaData = await soaResponse.json();
 
-          if (soaData && soaData.code === 1 && soaData.results) {
-            // Process SOA data for redemptions
+          if (soaData?.code === 1 && soaData.results) {
             const schemesWithRedemptions = new Set<string>();
             soaData.results.forEach((schemeData: any) => {
               const schemeName = schemeData.sname || 'Unknown';
               const key = `${schemeName}__${folio}`;
-              if (schemeData.sdata && Array.isArray(schemeData.sdata)) {
-                schemeData.sdata.forEach((txn: any) => {
-                  const nature = (txn.txnnature || '').toUpperCase();
-                  if (nature.includes('REDEMPTION') || nature.includes('SWITCH OUT') || nature.includes('REDEEM')) {
-                    schemesWithRedemptions.add(key);
-                  }
-                });
-              }
+              (schemeData.sdata || []).forEach((txn: any) => {
+                const nature = (txn.txnnature || '').toUpperCase();
+                if (nature.includes('REDEMPTION') || nature.includes('SWITCH OUT') || nature.includes('REDEEM')) {
+                  schemesWithRedemptions.add(key);
+                }
+              });
             });
 
             soaData.results.forEach((schemeData: any) => {
@@ -1391,9 +1412,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
               if (!schemesWithRedemptions.has(key)) return;
 
-              const sortedTxns = [...(schemeData.sdata || [])].sort((a: any, b: any) => 
-                parseDate(a.txndate).getTime() - parseDate(b.txndate).getTime()
-              );
+              const sortedTxns = [...(schemeData.sdata || [])].sort((a: any, b: any) => parseDate(a.txndate).getTime() - parseDate(b.txndate).getTime());
 
               sortedTxns.forEach((txn: any) => {
                 const nature = (txn.txnnature || '').toUpperCase();
@@ -1407,10 +1426,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
                 if (!redemptionMap.has(key)) {
                   redemptionMap.set(key, {
-                    schemeName, folio, assetType,
-                    totalRedeemedUnits: 0, totalRedeemedAmount: 0, totalCostValue: 0,
-                    currentNav: currentNav || rate, currentNavDate,
-                    firstRedemptionDate: null, lastRedemptionDate: null,
+                    schemeName, folio, assetType, totalRedeemedUnits: 0, totalRedeemedAmount: 0, totalCostValue: 0,
+                    currentNav: currentNav || rate, currentNavDate, firstRedemptionDate: null, lastRedemptionDate: null,
                     transactions: [], cashFlows: [], purchaseLots: [],
                   });
                 }
@@ -1457,8 +1474,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         completedFolios.push(folio);
       }
 
-      // Step 3: Build final response
-      sendProgress({ type: 'status', message: 'Processing results...' });
+      // Build final response
+      updateProgress({ message: 'Processing results...' });
 
       const daysBetween = (d1: Date, d2: Date) => Math.ceil(Math.abs(d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24));
       const calculateCAGR = (bv: number, ev: number, days: number) => bv <= 0 || days <= 0 ? 0 : ((Math.pow(ev / bv, 1 / (days / 365)) - 1) * 100);
@@ -1496,7 +1513,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const currentValueIfHeld = units * entry.currentNav;
         const opportunityLoss = currentValueIfHeld - redeemedValue;
         const days = entry.firstRedemptionDate ? daysBetween(entry.firstRedemptionDate, today) : 0;
-        
+
         let oppRetVal = 0, oppRetType = 'Abs';
         if (redeemedValue > 0 && days > 0) {
           if (days >= 365) {
@@ -1509,10 +1526,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         let xirrValue = 0;
         if (entry.cashFlows.length >= 2) {
-          try {
-            xirrValue = calculateXIRR(entry.cashFlows);
-            if (!isFinite(xirrValue) || isNaN(xirrValue)) xirrValue = 0;
-          } catch { xirrValue = 0; }
+          try { xirrValue = calculateXIRR(entry.cashFlows); if (!isFinite(xirrValue) || isNaN(xirrValue)) xirrValue = 0; } catch { xirrValue = 0; }
         }
 
         redemptions.push({
@@ -1537,22 +1551,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const overallAbsoluteReturn = totalCostValue > 0 ? ((totalRedeemedValue - totalCostValue) / totalCostValue) * 100 : 0;
       const weightedAvgDays = totalRedeemedValue > 0 ? Math.round(weightedDaysSum / totalRedeemedValue) : 0;
 
-      sendProgress({
-        type: 'complete',
+      updateProgress({
+        status: 'complete',
+        completed: totalFolios,
         data: {
           success: true, totalRedeemedValue, totalCurrentValue: totalRedeemedValue, totalCostValue,
           totalProfitLoss, overallAbsoluteReturn, totalOpportunityLoss, totalCurrentValueIfHeld,
           weightedAvgDays, schemeCount: redemptions.length, redemptions
         }
       });
-
-      res.end();
     } catch (error) {
-      console.error("Streaming redemptions error:", error);
-      sendProgress({ type: 'error', message: 'Failed to load redemptions data' });
-      res.end();
+      console.error("Redemptions processing error:", error);
+      updateProgress({ status: 'error', message: 'Failed to load redemptions data' });
     }
-  });
+  }
 
   // Get Redemptions Report - scans SOA for all folios to find redemption transactions
   app.get("/api/redemptions", async (req, res) => {
