@@ -188,9 +188,9 @@ export default function SchemeDetailsScreen() {
   
   const [calcType, setCalcType] = useState<CalculatorType>("sip");
   const [sipAmount, setSipAmount] = useState("5000");
-  const [sipYears, setSipYears] = useState(5);
+  const [sipYears, setSipYears] = useState(1);
   const [lumpsumAmount, setLumpsumAmount] = useState("100000");
-  const [lumpsumYears, setLumpsumYears] = useState(5);
+  const [lumpsumYears, setLumpsumYears] = useState(1);
   const [swpInvestment, setSwpInvestment] = useState("10000000");
   const [swpInvestmentDate, setSwpInvestmentDate] = useState(getDefaultInvestmentDate());
   const [swpStartDate, setSwpStartDate] = useState(getDefaultSWPDate());
