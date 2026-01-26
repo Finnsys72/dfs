@@ -1862,6 +1862,385 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   }
 
+  // Point-to-Point Returns Report
+  const p2pProgressStore = new Map<string, {
+    total: number;
+    completed: number;
+    current: string;
+    completedList: string[];
+    status: 'loading' | 'complete' | 'error';
+    message?: string;
+    data?: any;
+  }>();
+
+  app.post("/api/p2p-start", async (req, res) => {
+    const { usr, pwd, invid, group_id, fromDate, toDate } = req.body;
+
+    if (!usr || !pwd || !fromDate || !toDate) {
+      return res.status(400).json({ success: false, message: "User credentials and date range required" });
+    }
+
+    const sessionId = `p2p_${usr}_${Date.now()}`;
+    p2pProgressStore.set(sessionId, {
+      total: 0, completed: 0, current: '', completedList: [],
+      status: 'loading', message: 'Fetching folio list...'
+    });
+
+    res.json({ success: true, sessionId });
+
+    // Process in background
+    processP2PWithProgress(sessionId, String(usr), String(pwd), String(fromDate), String(toDate), 
+      invid ? String(invid) : undefined, group_id ? String(group_id) : undefined);
+  });
+
+  app.get("/api/p2p-progress", (req, res) => {
+    const { sessionId } = req.query;
+    const progress = sessionId ? p2pProgressStore.get(sessionId as string) : null;
+    if (!progress) {
+      return res.json({ status: 'not_found' });
+    }
+    res.json(progress);
+    
+    if (progress.status === 'complete' || progress.status === 'error') {
+      setTimeout(() => p2pProgressStore.delete(sessionId as string), 60000);
+    }
+  });
+
+  async function processP2PWithProgress(
+    sessionId: string, usr: string, pwd: string, 
+    fromDateStr: string, toDateStr: string,
+    invid?: string, group_id?: string
+  ) {
+    const updateProgress = (data: Partial<{
+      total: number; completed: number; current: string; completedList: string[];
+      status: 'loading' | 'complete' | 'error'; data?: any; message?: string;
+    }>) => {
+      const current = p2pProgressStore.get(sessionId);
+      if (current) {
+        p2pProgressStore.set(sessionId, { ...current, ...data });
+      }
+    };
+
+    const parseNum = (val: string | number | undefined): number => {
+      if (val === undefined || val === null) return 0;
+      if (typeof val === 'number') return val;
+      const cleaned = String(val).replace(/,/g, '').replace(/%/g, '').trim();
+      return parseFloat(cleaned) || 0;
+    };
+
+    const months: { [k: string]: number } = { 'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5, 'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11 };
+    
+    const parseDate = (dateStr: string): Date => {
+      const parts = dateStr.split('-');
+      if (parts.length === 3) {
+        // Format: DD-MMM-YYYY
+        if (months[parts[1]] !== undefined) {
+          return new Date(parseInt(parts[2]), months[parts[1]], parseInt(parts[0]));
+        }
+        // Format: YYYY-MM-DD
+        if (parts[0].length === 4) {
+          return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+        }
+      }
+      return new Date(dateStr);
+    };
+
+    const formatDateForDisplay = (date: Date): string => {
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return `${date.getDate().toString().padStart(2, '0')}-${monthNames[date.getMonth()]}-${date.getFullYear()}`;
+    };
+
+    try {
+      const openingDate = parseDate(fromDateStr);
+      const closingDate = parseDate(toDateStr);
+
+      // Get folios from portfolio
+      let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=0`;
+      if (invid && invid !== "0" && invid !== "") {
+        ledgerUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id && group_id !== "" && group_id !== "0") {
+        ledgerUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      }
+
+      const ledgerResponse = await fetch(ledgerUrl);
+      const ledgerData = await ledgerResponse.json();
+
+      if (ledgerData.code !== 1 || !ledgerData.results) {
+        updateProgress({ status: 'error', message: 'Failed to fetch folio list' });
+        return;
+      }
+
+      // Collect folios
+      const folioSet = new Set<string>();
+      ledgerData.results.forEach((result: any) => {
+        if (result.data && Array.isArray(result.data)) {
+          result.data.forEach((folioItem: any) => {
+            if (folioItem.folio) folioSet.add(folioItem.folio);
+          });
+        }
+      });
+
+      const folios = Array.from(folioSet);
+      const totalFolios = folios.length;
+      const completedFolios: string[] = [];
+
+      updateProgress({ total: totalFolios, completed: 0, message: `Processing ${totalFolios} folios...` });
+
+      // Collect all transactions
+      interface Transaction {
+        date: Date;
+        dateStr: string;
+        nature: string;
+        units: number;
+        amount: number;
+        rate: number;
+        schemeName: string;
+        folio: string;
+      }
+      
+      const allTransactions: Transaction[] = [];
+      const schemeNavs = new Map<string, number>();
+
+      for (let i = 0; i < folios.length; i++) {
+        const folio = folios[i];
+        updateProgress({ completed: i, current: folio, completedList: completedFolios.slice(-5) });
+
+        try {
+          const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
+          const soaResponse = await fetch(soaUrl);
+          const soaData = await soaResponse.json();
+
+          if (soaData?.code === 1 && soaData.results) {
+            soaData.results.forEach((schemeData: any) => {
+              const schemeName = schemeData.sname || 'Unknown';
+              const latestNav = parseNum(schemeData.latestnav);
+              if (latestNav > 0) {
+                schemeNavs.set(`${schemeName}__${folio}`, latestNav);
+              }
+
+              (schemeData.sdata || []).forEach((txn: any) => {
+                const txnDate = parseDate(txn.txndate || '');
+                const nature = (txn.txnnature || '').toUpperCase();
+                const units = Math.abs(parseNum(txn.units));
+                const amount = Math.abs(parseNum(txn.amount));
+                const rate = parseNum(txn.rate);
+
+                allTransactions.push({
+                  date: txnDate,
+                  dateStr: txn.txndate || '',
+                  nature,
+                  units,
+                  amount,
+                  rate: rate || (units > 0 ? amount / units : 0),
+                  schemeName,
+                  folio
+                });
+              });
+            });
+          }
+        } catch (err) {
+          console.error(`P2P: Error fetching SOA for folio ${folio}:`, err);
+        }
+
+        completedFolios.push(folio);
+        // Small delay to prevent overwhelming API
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+
+      updateProgress({ completed: totalFolios, message: 'Calculating returns...' });
+
+      // Sort transactions by date
+      allTransactions.sort((a, b) => a.date.getTime() - b.date.getTime());
+
+      // Calculate units at opening and closing dates
+      const isPurchase = (nature: string) => 
+        nature.includes('PURCHASE') || nature.includes('SIP') || nature.includes('SWITCH IN') || 
+        nature.includes('NEW') || nature.includes('DIV_REINVEST') || nature.includes('DIV REINVEST') ||
+        nature.includes('NFO') || nature.includes('BONUS');
+      
+      const isRedemption = (nature: string) =>
+        nature.includes('REDEMPTION') || nature.includes('SWITCH OUT') || nature.includes('REDEEM') ||
+        nature.includes('SWITCHOUT');
+
+      // Track units per scheme-folio
+      const schemeUnits = new Map<string, { openingUnits: number; closingUnits: number; openingNav: number; closingNav: number }>();
+
+      // First pass: calculate opening units (before opening date)
+      allTransactions.forEach(txn => {
+        const key = `${txn.schemeName}__${txn.folio}`;
+        if (!schemeUnits.has(key)) {
+          schemeUnits.set(key, { openingUnits: 0, closingUnits: 0, openingNav: txn.rate, closingNav: txn.rate });
+        }
+        const scheme = schemeUnits.get(key)!;
+
+        if (txn.date < openingDate) {
+          if (isPurchase(txn.nature)) {
+            scheme.openingUnits += txn.units;
+          } else if (isRedemption(txn.nature)) {
+            scheme.openingUnits -= txn.units;
+          }
+          // Track NAV closest to opening date
+          scheme.openingNav = txn.rate || scheme.openingNav;
+        }
+
+        // Calculate closing units (all transactions up to closing date)
+        if (txn.date <= closingDate) {
+          if (isPurchase(txn.nature)) {
+            scheme.closingUnits += txn.units;
+          } else if (isRedemption(txn.nature)) {
+            scheme.closingUnits -= txn.units;
+          }
+          // Track NAV closest to closing date
+          scheme.closingNav = txn.rate || scheme.closingNav;
+        }
+      });
+
+      // Use latest NAV for closing balance calculation
+      schemeUnits.forEach((scheme, key) => {
+        const latestNav = schemeNavs.get(key);
+        if (latestNav && latestNav > 0) {
+          scheme.closingNav = latestNav;
+        }
+      });
+
+      // Calculate opening and closing balances
+      let openingBalance = 0;
+      let closingBalance = 0;
+
+      schemeUnits.forEach(scheme => {
+        openingBalance += Math.max(0, scheme.openingUnits) * scheme.openingNav;
+        closingBalance += Math.max(0, scheme.closingUnits) * scheme.closingNav;
+      });
+
+      // Calculate additions and redemptions during period
+      let newAdditions = 0;
+      let redemptions = 0;
+
+      // Monthly aggregation for chart
+      const monthlyData = new Map<string, { purchase: number; redemption: number }>();
+
+      allTransactions.forEach(txn => {
+        if (txn.date >= openingDate && txn.date <= closingDate) {
+          if (isPurchase(txn.nature)) {
+            newAdditions += txn.amount;
+          } else if (isRedemption(txn.nature)) {
+            redemptions += txn.amount;
+          }
+
+          // Monthly aggregation
+          const monthKey = `${txn.date.getFullYear()}-${String(txn.date.getMonth() + 1).padStart(2, '0')}`;
+          if (!monthlyData.has(monthKey)) {
+            monthlyData.set(monthKey, { purchase: 0, redemption: 0 });
+          }
+          const monthEntry = monthlyData.get(monthKey)!;
+          if (isPurchase(txn.nature)) {
+            monthEntry.purchase += txn.amount;
+          } else if (isRedemption(txn.nature)) {
+            monthEntry.redemption += txn.amount;
+          }
+        }
+      });
+
+      // Calculate XIRR
+      const cashFlows: { date: Date; amount: number }[] = [];
+      
+      // Opening balance as outflow (negative)
+      if (openingBalance > 0) {
+        cashFlows.push({ date: openingDate, amount: -openingBalance });
+      }
+      
+      // Transactions during period
+      allTransactions.forEach(txn => {
+        if (txn.date >= openingDate && txn.date <= closingDate) {
+          if (isPurchase(txn.nature) && txn.amount > 0) {
+            cashFlows.push({ date: txn.date, amount: -txn.amount }); // Outflow
+          } else if (isRedemption(txn.nature) && txn.amount > 0) {
+            cashFlows.push({ date: txn.date, amount: txn.amount }); // Inflow
+          }
+        }
+      });
+      
+      // Closing balance as inflow (positive)
+      if (closingBalance > 0) {
+        cashFlows.push({ date: closingDate, amount: closingBalance });
+      }
+
+      // XIRR calculation using Newton-Raphson
+      const calculateXIRR = (flows: { date: Date; amount: number }[]): number => {
+        if (flows.length < 2) return 0;
+        
+        const startDate = flows[0].date;
+        const daysDiff = (d: Date) => (d.getTime() - startDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000);
+        
+        // Check if all flows have the same sign (no valid XIRR)
+        const hasPositive = flows.some(f => f.amount > 0);
+        const hasNegative = flows.some(f => f.amount < 0);
+        if (!hasPositive || !hasNegative) return 0;
+        
+        // Newton-Raphson method
+        let rate = 0.1; // Initial guess
+        for (let iter = 0; iter < 100; iter++) {
+          let npv = 0;
+          let dnpv = 0;
+          
+          for (const flow of flows) {
+            const t = daysDiff(flow.date);
+            const factor = Math.pow(1 + rate, t);
+            npv += flow.amount / factor;
+            dnpv -= t * flow.amount / (factor * (1 + rate));
+          }
+          
+          if (Math.abs(npv) < 0.001) break;
+          if (Math.abs(dnpv) < 0.0001) break;
+          
+          const newRate = rate - npv / dnpv;
+          // Clamp rate to reasonable bounds
+          if (newRate < -0.99) rate = -0.5;
+          else if (newRate > 10) rate = 5;
+          else rate = newRate;
+        }
+        
+        return rate * 100; // Return as percentage
+      };
+
+      const xirr = calculateXIRR(cashFlows);
+
+      // Prepare chart data
+      const chartData: { month: string; purchase: number; redemption: number }[] = [];
+      const sortedMonths = Array.from(monthlyData.keys()).sort();
+      sortedMonths.forEach(monthKey => {
+        const entry = monthlyData.get(monthKey)!;
+        const [year, month] = monthKey.split('-');
+        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        chartData.push({
+          month: `${monthNames[parseInt(month) - 1]}'${year.slice(2)}`,
+          purchase: entry.purchase,
+          redemption: entry.redemption
+        });
+      });
+
+      updateProgress({
+        status: 'complete',
+        data: {
+          success: true,
+          openingBalance,
+          closingBalance,
+          newAdditions,
+          redemptions,
+          xirr: isNaN(xirr) ? 0 : xirr,
+          chartData,
+          fromDate: formatDateForDisplay(openingDate),
+          toDate: formatDateForDisplay(closingDate),
+          totalFolios,
+          totalTransactions: allTransactions.length
+        }
+      });
+    } catch (error) {
+      console.error("P2P processing error:", error);
+      updateProgress({ status: 'error', message: 'Failed to calculate returns' });
+    }
+  }
+
   // Get Redemptions Report - scans SOA for all folios to find redemption transactions
   app.get("/api/redemptions", async (req, res) => {
     try {
