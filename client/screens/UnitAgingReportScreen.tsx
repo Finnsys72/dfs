@@ -58,16 +58,19 @@ export default function UnitAgingReportScreen() {
   const spinAnim = React.useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    const spin = Animated.loop(
-      Animated.timing(spinAnim, {
-        toValue: 1,
-        duration: 1500,
-        useNativeDriver: true,
-      })
-    );
-    spin.start();
-    return () => spin.stop();
-  }, [spinAnim]);
+    if (isLoading) {
+      spinAnim.setValue(0);
+      const spin = Animated.loop(
+        Animated.timing(spinAnim, {
+          toValue: 1,
+          duration: 1000,
+          useNativeDriver: false,
+        })
+      );
+      spin.start();
+      return () => spin.stop();
+    }
+  }, [isLoading, spinAnim]);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -249,7 +252,7 @@ export default function UnitAgingReportScreen() {
             </View>
             {folioProgress.completedList.length > 0 ? (
               <View style={styles.completedListSection}>
-                <Text style={styles.completedListTitle}>Loaded Folios:</Text>
+                <Text style={styles.completedListTitle}>Recently Loaded (last 5):</Text>
                 <View style={styles.folioChipsContainer}>
                   {folioProgress.completedList.map((folio, idx) => (
                     <View key={idx} style={styles.folioChip}>
