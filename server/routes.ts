@@ -1760,39 +1760,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // First, get all folios from the ledger API
-      let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=0`;
+      // Use shared function to get all folio SOA data (cached)
+      const allSoaData = await getAllFolioSoaData(
+        usr as string, 
+        pwd as string, 
+        invid as string | undefined, 
+        group_id as string | undefined
+      );
       
-      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
-        ledgerUrl += `&invid=${encodeURIComponent(invid as string)}`;
-      } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
-        ledgerUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
-      }
-
-      const ledgerResponse = await fetch(ledgerUrl);
-      const ledgerData = await ledgerResponse.json();
-
-      if (ledgerData.code !== 1 || !ledgerData.results) {
-        return res.status(400).json({
-          success: false,
-          message: "Failed to fetch folio list",
-        });
-      }
-
-      // Extract all unique folios
-      const folioSet = new Set<string>();
-      ledgerData.results.forEach((result: any) => {
-        if (result.data && Array.isArray(result.data)) {
-          result.data.forEach((folioItem: any) => {
-            if (folioItem.folio) {
-              folioSet.add(folioItem.folio);
-            }
-          });
-        }
-      });
-
-      const folios = Array.from(folioSet);
-      console.log(`Wealth chart: Found ${folios.length} folios`);
+      const { folios, soaData: soaResults } = allSoaData;
+      console.log(`Wealth chart: Using ${folios.length} folios from shared cache`);
 
       if (folios.length === 0) {
         return res.json({
@@ -1801,24 +1778,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           message: "No folios found",
         });
       }
-
-      // Fetch SOA for each folio with batching to avoid overwhelming the external API
-      const soaResults = await batchedRequests(
-        folios,
-        async (folio: string) => {
-          try {
-            const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
-            const soaResponse = await fetch(soaUrl);
-            const soaData = await soaResponse.json();
-            return { folio, data: soaData };
-          } catch (err) {
-            console.error(`SOA fetch error for folio ${folio}:`, err);
-            return { folio, data: null };
-          }
-        },
-        10, // Process 10 folios at a time
-        50  // 50ms delay between batches
-      );
 
       // Aggregate all transactions by date
       const transactionsByDate: Map<string, { 
