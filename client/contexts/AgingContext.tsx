@@ -202,6 +202,13 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Auto-fetch when user/member changes and we don't have data for this key
+  useEffect(() => {
+    if (user?.usr && user?.pwd && fetchKey !== lastFetchKey && !isFetchingRef.current) {
+      startFetch();
+    }
+  }, [user?.usr, user?.pwd, fetchKey, lastFetchKey, startFetch]);
+
   return (
     <AgingContext.Provider value={{
       data,

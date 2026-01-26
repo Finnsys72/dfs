@@ -17,11 +17,13 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { useAging } from "@/contexts/AgingContext";
+import { useFamily } from "@/contexts/FamilyContext";
 
 const PRIMARY_COLOR = "#0A4D68";
 const SUCCESS_COLOR = "#00C896";
 const ERROR_COLOR = "#e53935";
 const PRIMARY_LIGHT = "#E8F4F8";
+const GOLDEN_COLOR = "#E5A525";
 
 const formatAmount = (amount: number): string => {
   const abs = Math.abs(amount);
@@ -47,6 +49,11 @@ export default function UnitAgingReportScreen() {
   const [expandedSchemes, setExpandedSchemes] = useState<Set<string>>(new Set());
   
   const { data, isLoading, isError, statusMessage, folioProgress, progressAnim, refresh } = useAging();
+  const { selectedMemberName, selectedMemberId, groupName } = useFamily();
+  
+  const displayName = selectedMemberId === 0 || selectedMemberId === "0" 
+    ? groupName || "Group Portfolio" 
+    : selectedMemberName || "";
   
   const spinAnim = React.useRef(new Animated.Value(0)).current;
 
@@ -64,20 +71,28 @@ export default function UnitAgingReportScreen() {
 
   useLayoutEffect(() => {
     navigation.setOptions({
+      headerTitle: () => (
+        <View>
+          <Text style={{ fontSize: 17, fontWeight: "600", color: "#000" }}>Age-wise Transaction</Text>
+          {displayName ? (
+            <Text style={{ fontSize: 12, color: "#666", marginTop: 2 }}>{displayName}</Text>
+          ) : null}
+        </View>
+      ),
       headerRight: () => (
         <View style={{ flexDirection: "row", marginRight: Spacing.md }}>
           <Pressable onPress={refresh} style={{ marginRight: Spacing.md }}>
-            <Feather name="refresh-cw" size={20} color="#fff" />
+            <Feather name="refresh-cw" size={20} color={PRIMARY_COLOR} />
           </Pressable>
           {data ? (
             <Pressable onPress={handleDownloadPDF}>
-              <Feather name="download" size={20} color="#fff" />
+              <Feather name="download" size={20} color={PRIMARY_COLOR} />
             </Pressable>
           ) : null}
         </View>
       ),
     });
-  }, [navigation, data, refresh]);
+  }, [navigation, data, refresh, displayName]);
 
   const toggleExpand = (schemeKey: string) => {
     setExpandedSchemes((prev) => {
@@ -216,9 +231,9 @@ export default function UnitAgingReportScreen() {
     return (
       <View style={[styles.loaderContainer, { paddingTop: headerHeight + Spacing.xl }]}>
         <Animated.View style={[styles.spinnerContainer, { transform: [{ rotate: spin }] }]}>
-          <View style={styles.spinnerCircle} />
+          <View style={[styles.spinnerCircle, { borderColor: GOLDEN_COLOR }]} />
         </Animated.View>
-        <Text style={[styles.loadingText, { color: PRIMARY_COLOR }]}>
+        <Text style={[styles.loadingText, { color: GOLDEN_COLOR }]}>
           {statusMessage}
         </Text>
         {folioProgress.total > 0 ? (
@@ -461,16 +476,16 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   folioChip: {
-    backgroundColor: PRIMARY_LIGHT,
+    backgroundColor: "#F5F5F5",
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs,
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
-    borderColor: PRIMARY_COLOR,
+    borderColor: "#E0E0E0",
   },
   folioChipText: {
     fontSize: 12,
-    color: PRIMARY_COLOR,
+    color: "#333",
     fontWeight: "500",
   },
   errorContainer: {
