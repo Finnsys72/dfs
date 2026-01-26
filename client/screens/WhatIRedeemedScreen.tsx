@@ -431,7 +431,7 @@ export default function WhatIRedeemedScreen() {
                       {/* Opportunity Section */}
                       <View style={[styles.opportunitySection, { backgroundColor: isOppGain ? '#E8F5E9' : '#FFEBEE' }]}>
                         <Text style={[styles.opportunitySectionTitle, { color: isOppGain ? '#2E7D32' : '#C62828' }]}>
-                          Opportunity {isOppGain ? 'Gain' : 'Loss'} Analysis
+                          Opportunity {isOppGain ? 'Gain' : 'Loss'} Analysis (After: {scheme.days} Days)
                         </Text>
                         <View style={styles.detailsGrid}>
                           <View style={styles.detailItem}>
