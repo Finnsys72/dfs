@@ -15,6 +15,7 @@ import { getApiUrl } from "@/lib/query-client";
 type Holding = {
   folio?: string;
   schemename?: string;
+  schemeid?: string;
   amc_name?: string;
   amc?: string;
   assettype?: string;
@@ -126,22 +127,11 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
     setShowCartModal(true);
   };
 
-  const handleSchemePress = async () => {
-    try {
-      const baseUrl = getApiUrl();
-      const schemeUrl = new URL("/api/screener/finnsys-scheme-by-name", baseUrl);
-      schemeUrl.searchParams.set("schemeName", holding.schemename || '');
-      
-      const schemeResponse = await fetch(schemeUrl.toString());
-      const schemeData = await schemeResponse.json();
-      
-      if (schemeData.success && schemeData.data?.schmId) {
-        navigation.navigate('SchemeDetails', { schmId: schemeData.data.schmId });
-      } else {
-        navigation.navigate('SchemeDetails', { schmId: '', schemeName: holding.schemename });
-      }
-    } catch (error) {
-      console.error("Error fetching scheme details:", error);
+  const handleSchemePress = () => {
+    // Use schemeid from portfolio data if available, otherwise fall back to scheme name lookup
+    if (holding.schemeid) {
+      navigation.navigate('SchemeDetails', { schmId: holding.schemeid });
+    } else {
       navigation.navigate('SchemeDetails', { schmId: '', schemeName: holding.schemename });
     }
   };
