@@ -2004,9 +2004,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       });
 
-      // Skip MFAPI NAV fetching for speed - use transaction rate/nav data directly
-      // The closing NAV will be approximated from the most recent transaction rate
-      console.log(`P2P: Processed ${transactions.length} transactions (skipping MFAPI NAV fetch for speed)`);
+      // For closing date near today, fetch current portfolio values for accurate NAVs
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const closingIsToday = Math.abs(closingDate.getTime() - today.getTime()) < 2 * 24 * 60 * 60 * 1000; // Within 2 days
+
+      // Map to store current market values from portfolio API
+      const currentPortfolioValues = new Map<string, { currentValue: number; currentNav: number; units: number }>();
+
+      if (closingIsToday) {
+        updateProgress({ message: 'Fetching current portfolio values...' });
+        
+        // Fetch current portfolio data for accurate closing values
+        let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f`;
+        
+        if (invid && invid !== "0" && invid !== "") {
+          portfolioUrl += `&invid=${encodeURIComponent(invid)}`;
+        } else if (group_id && group_id !== "" && group_id !== "0") {
+          portfolioUrl += `&group_id=${encodeURIComponent(group_id)}`;
+        }
+
+        try {
+          const portfolioResponse = await fetch(portfolioUrl);
+          const portfolioData = await portfolioResponse.json();
+
+          if (portfolioData.code === 1 && portfolioData.results) {
+            portfolioData.results.forEach((item: any) => {
+              const schemeName = item.sname || item.scheme_name || item.schemename || '';
+              const folio = item.folio || '';
+              const key = `${schemeName}__${folio}`;
+              const currentValue = parseNum(item.currval || item.cval || 0);
+              const units = parseNum(item.units || 0);
+              const currentNav = units > 0 ? currentValue / units : parseNum(item.nav || 0);
+              
+              currentPortfolioValues.set(key, { currentValue, currentNav, units });
+            });
+            console.log(`P2P: Fetched current values for ${currentPortfolioValues.size} holdings`);
+          }
+        } catch (e) {
+          console.error('P2P: Failed to fetch current portfolio values:', e);
+        }
+      }
+
+      console.log(`P2P: Processed ${transactions.length} transactions${closingIsToday ? ' (with current NAV data)' : ' (using historical rates)'}`);
       updateProgress({ message: 'Calculating returns...' });
 
       // Sort transactions by date
@@ -2058,16 +2098,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
-      // Use the most recent transaction NAV for closing balance calculation
-      // (schemeNavs not populated since we skip MFAPI for speed)
-
       // Calculate opening and closing balances
+      // For closing: use current portfolio values if available (when closing date is today)
       let openingBalance = 0;
       let closingBalance = 0;
 
-      schemeUnits.forEach(scheme => {
+      schemeUnits.forEach((scheme, key) => {
         openingBalance += Math.max(0, scheme.openingUnits) * scheme.openingNav;
-        closingBalance += Math.max(0, scheme.closingUnits) * scheme.closingNav;
+        
+        // Use current portfolio value if available (more accurate for today's closing)
+        const currentValue = currentPortfolioValues.get(key);
+        if (currentValue && currentValue.currentValue > 0) {
+          // Use the actual current market value from portfolio API
+          closingBalance += currentValue.currentValue;
+        } else {
+          // Fall back to calculated value using last transaction NAV
+          closingBalance += Math.max(0, scheme.closingUnits) * scheme.closingNav;
+        }
       });
 
       // Calculate additions and redemptions during period
