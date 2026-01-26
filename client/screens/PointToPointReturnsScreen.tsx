@@ -133,17 +133,19 @@ export default function PointToPointReturnsScreen() {
   const [closingDate, setClosingDate] = useState<Date>(new Date());
   const [showOpeningPicker, setShowOpeningPicker] = useState(false);
   const [showClosingPicker, setShowClosingPicker] = useState(false);
-  const [hasFetched, setHasFetched] = useState(false);
+  
+  // Track if initial fetch was triggered this session
+  const initialFetchTriggered = useRef(false);
 
-  // Auto-fetch on mount if not already fetched
+  // Auto-fetch on mount if not already fetched and no data exists
   useEffect(() => {
-    if (user?.usr && user?.pwd && !hasFetched && !isLoading && !p2pData) {
+    if (user?.usr && user?.pwd && !initialFetchTriggered.current && !isLoading && !p2pData) {
       const fromDate = formatApiDate(openingDate);
       const toDate = formatApiDate(closingDate);
       fetchP2P(fromDate, toDate);
-      setHasFetched(true);
+      initialFetchTriggered.current = true;
     }
-  }, [user?.usr, user?.pwd, hasFetched, isLoading, p2pData, openingDate, closingDate, fetchP2P]);
+  }, [user?.usr, user?.pwd, isLoading, p2pData, openingDate, closingDate, fetchP2P]);
 
   const handleRefetch = () => {
     const fromDate = formatApiDate(openingDate);

@@ -179,10 +179,15 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
   }, [startFetch]);
 
   useEffect(() => {
-    if (user?.usr && user?.pwd && fetchKey !== lastFetchKey && !data) {
+    if (!user?.usr || !user?.pwd) return;
+    
+    // Fetch if: key changed (different user/member) OR we have no data and not already fetching
+    const shouldFetch = (fetchKey !== lastFetchKey) || (!data && !isLoading && !isFetchingRef.current);
+    
+    if (shouldFetch && !isFetchingRef.current) {
       startFetch();
     }
-  }, [user?.usr, user?.pwd, fetchKey, lastFetchKey, data, startFetch]);
+  }, [user?.usr, user?.pwd, fetchKey, lastFetchKey, data, isLoading, startFetch]);
 
   useEffect(() => {
     return () => {
