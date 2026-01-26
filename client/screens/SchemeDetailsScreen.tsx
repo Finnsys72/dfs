@@ -528,14 +528,6 @@ export default function SchemeDetailsScreen() {
         <View style={styles.infoRow}>
           <View style={styles.infoItem}>
             <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>
-              Risk Degree
-            </ThemedText>
-            <ThemedText style={[styles.infoValue, { color: getRiskColor(scheme.riskName, theme) }]}>
-              {scheme.riskName || "-"}
-            </ThemedText>
-          </View>
-          <View style={styles.infoItem}>
-            <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>
               1 Day NAV Change
             </ThemedText>
             <ThemedText style={[styles.infoValue, { color: (scheme.navChangePercent1D || 0) >= 0 ? theme.success : theme.danger }]}>
@@ -549,10 +541,10 @@ export default function SchemeDetailsScreen() {
         <View style={styles.bottomInfoRow}>
           <View style={[styles.bottomInfoCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
             <ThemedText style={[styles.bottomInfoLabel, { color: theme.textSecondary }]}>
-              Plan Type
+              Risk Degree
             </ThemedText>
-            <ThemedText style={[styles.bottomInfoValue, { color: theme.text }]}>
-              Regular
+            <ThemedText style={[styles.bottomInfoValue, { color: getRiskColor(scheme.riskName, theme) }]}>
+              {scheme.riskName || "-"}
             </ThemedText>
           </View>
           <View style={[styles.bottomInfoCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
