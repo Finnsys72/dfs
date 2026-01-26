@@ -2026,6 +2026,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return rate * 100;
       };
 
+      // Fetch NAV for a specific date from MFAPI
+      const fetchNavForDate = async (schemeName: string, targetDate: Date): Promise<number | null> => {
+        try {
+          // Try to find MFAPI code from scheme_master
+          const schemeResult = await db.execute(
+            sql`SELECT mapping_code FROM scheme_master WHERE LOWER(scheme_name) LIKE LOWER(${'%' + schemeName.substring(0, 30) + '%'}) LIMIT 1`
+          );
+          
+          let mfapiCode: string | null = null;
+          if (schemeResult.rows.length > 0 && schemeResult.rows[0].mapping_code) {
+            mfapiCode = String(schemeResult.rows[0].mapping_code);
+          }
+          
+          if (!mfapiCode) return null;
+          
+          const navRes = await fetch(`https://api.mfapi.in/mf/${mfapiCode}`);
+          if (!navRes.ok) return null;
+          
+          const navData = await navRes.json();
+          if (!navData.data || !Array.isArray(navData.data)) return null;
+          
+          const targetTime = targetDate.getTime();
+          let closestNav: { date: Date; nav: number } | null = null;
+          
+          for (const item of navData.data) {
+            const parts = item.date.split('-');
+            if (parts.length !== 3) continue;
+            const navDate = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
+            
+            if (navDate.getTime() <= targetTime) {
+              if (!closestNav || navDate.getTime() > closestNav.date.getTime()) {
+                closestNav = { date: navDate, nav: parseFloat(item.nav) };
+              }
+            }
+          }
+          
+          return closestNav?.nav || null;
+        } catch (e) {
+          return null;
+        }
+      };
+
       // Track scheme data: units at opening, units at closing, transactions
       interface SchemeTracker {
         schemeCode: string;
@@ -2126,6 +2168,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
+      // Fetch historical NAVs for schemes with units at opening or closing
+      const schemeNamesNeedingNav = new Set<string>();
+      schemeTrackers.forEach((tracker) => {
+        if (tracker.unitsAtOpening > 0 || tracker.unitsAtClosing > 0) {
+          schemeNamesNeedingNav.add(tracker.schemeName);
+        }
+      });
+
+      // Fetch NAVs for opening and closing dates (limit to first 20 schemes to avoid timeouts)
+      const navCache = new Map<string, { openNav: number | null; closeNav: number | null }>();
+      const schemeArray = Array.from(schemeNamesNeedingNav).slice(0, 20);
+      
+      console.log(`Point-to-point: Fetching NAVs for ${schemeArray.length} schemes...`);
+      
+      for (const schemeName of schemeArray) {
+        const openNav = await fetchNavForDate(schemeName, openDate);
+        const closeNav = await fetchNavForDate(schemeName, closeDate);
+        navCache.set(schemeName, { openNav, closeNav });
+      }
+
       // Calculate opening and closing balances
       let openingBalance = 0;
       let closingBalance = 0;
@@ -2134,14 +2196,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const allCashFlows: Array<{ amount: number; date: Date }> = [];
 
       schemeTrackers.forEach((tracker) => {
-        openingBalance += tracker.unitsAtOpening * tracker.navAtOpening;
-        closingBalance += tracker.unitsAtClosing * tracker.navAtClosing;
+        // Use historical NAV if available, otherwise fall back to current NAV
+        const cachedNav = navCache.get(tracker.schemeName);
+        const navAtOpen = cachedNav?.openNav || tracker.navAtOpening;
+        const navAtClose = cachedNav?.closeNav || tracker.navAtClosing;
+        
+        const openValue = tracker.unitsAtOpening * navAtOpen;
+        const closeValue = tracker.unitsAtClosing * navAtClose;
+        
+        openingBalance += openValue;
+        closingBalance += closeValue;
         totalAdditions += tracker.additions;
         totalRedemptions += tracker.redemptions;
 
         // Add opening balance as initial investment (negative)
-        if (tracker.unitsAtOpening > 0) {
-          allCashFlows.push({ amount: -(tracker.unitsAtOpening * tracker.navAtOpening), date: openDate });
+        if (tracker.unitsAtOpening > 0 && openValue > 0) {
+          allCashFlows.push({ amount: -openValue, date: openDate });
         }
 
         // Add individual transactions
@@ -2150,8 +2220,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
 
         // Add closing balance as final value (positive)
-        if (tracker.unitsAtClosing > 0) {
-          allCashFlows.push({ amount: tracker.unitsAtClosing * tracker.navAtClosing, date: closeDate });
+        if (tracker.unitsAtClosing > 0 && closeValue > 0) {
+          allCashFlows.push({ amount: closeValue, date: closeDate });
         }
       });
 
