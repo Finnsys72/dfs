@@ -717,7 +717,7 @@ export default function DashboardScreen() {
                 </ThemedText>
                 {costValue > 0 ? (
                   <ThemedText style={[styles.heroAbsReturn, { color: ((value - costValue) / costValue) >= 0 ? theme.success : theme.danger }]}>
-                    {` (${((value - costValue) / costValue) >= 0 ? '+' : ''}${(((value - costValue) / costValue) * 100).toFixed(2)}% Abs)`}
+                    {` (Abs Returns: ${((value - costValue) / costValue) >= 0 ? '+' : ''}${(((value - costValue) / costValue) * 100).toFixed(2)}%)`}
                   </ThemedText>
                 ) : null}
               </View>
@@ -727,10 +727,10 @@ export default function DashboardScreen() {
               <ThemedText style={[styles.heroValue, { color: theme.text }]}>
                 {formatCurrency(value)}
               </ThemedText>
-              <ThemedText style={[styles.heroGainLoss, { color: isGainPositive ? theme.success : theme.danger }]}>
-                {` (${unrealisedGainLoss >= 0 ? '+' : ''}${formatCurrency(unrealisedGainLoss)})`}
-              </ThemedText>
             </View>
+            <ThemedText style={[styles.heroGainLoss, { color: isGainPositive ? theme.success : theme.danger }]}>
+              {`(Curr P&L: ${unrealisedGainLoss >= 0 ? '+' : ''}${formatCurrency(unrealisedGainLoss)})`}
+            </ThemedText>
             
             <View style={styles.metricsGrid}>
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
