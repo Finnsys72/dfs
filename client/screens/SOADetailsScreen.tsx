@@ -522,23 +522,23 @@ const styles = StyleSheet.create({
     borderBottomColor: "#E2E8F0",
   },
   tableCell: {
-    fontSize: 10,
+    fontSize: 9,
     textAlign: "center",
   },
   dateCol: {
-    width: "18%",
-  },
-  typeCol: {
-    width: "25%",
-  },
-  amtCol: {
-    width: "22%",
-  },
-  unitsCol: {
     width: "17%",
   },
+  typeCol: {
+    width: "12%",
+  },
+  amtCol: {
+    width: "24%",
+  },
+  unitsCol: {
+    width: "22%",
+  },
   balCol: {
-    width: "18%",
+    width: "25%",
   },
   noTransactions: {
     padding: Spacing.xl,
