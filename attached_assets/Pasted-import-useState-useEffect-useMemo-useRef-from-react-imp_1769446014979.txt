@@ -1,0 +1,879 @@
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { ArrowLeft, Loader2, TrendingUp, TrendingDown, Calendar, RefreshCw, Download } from 'lucide-react';
+import { getBaseUrl } from '../api/services';
+import { getMFAPICodeForScheme } from '../api/schemeMapper';
+import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Cell, ReferenceLine } from 'recharts';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
+
+interface AgentInfo {
+  name: string;
+  phone: string;
+  email?: string;
+  arn?: string;
+}
+
+interface PointToPointReturnViewProps {
+  clientId: string;
+  clientName: string;
+  clientLogin: string;
+  clientPass: string;
+  onBack: () => void;
+  agentInfo?: AgentInfo;
+}
+
+interface FolioItem {
+  folio: string;
+  showfolio: string;
+  amc_code: string;
+  amc_name: string;
+}
+
+interface Transaction {
+  txndate: string;
+  txntype: string;
+  txnnature: string;
+  units: string;
+  rate: string;
+  amount: string;
+}
+
+interface SchemeData {
+  sid: string;
+  sname: string;
+  stype: string;
+  sdata: Transaction[];
+  balunits: string;
+  latestnav: string;
+  latestnavdate: string;
+  costval: string;
+  currval: string;
+}
+
+interface CollectedTransaction {
+  sid: string;
+  sname: string;
+  txndate: Date;
+  txndateStr: string;
+  txnnature: 'PURCHASE' | 'REDEMPTION';
+  amount: number;
+  rate: number;
+  units: number;
+}
+
+interface ChartDataPoint {
+  date: string;
+  purchase: number;
+  redemption: number;
+}
+
+function parseDate(dateStr: string): Date {
+  const parts = dateStr.split('-');
+  if (parts.length !== 3) return new Date();
+  const day = parseInt(parts[0]);
+  const monthStr = parts[1];
+  const year = parseInt(parts[2]);
+  const months: { [key: string]: number } = {
+    'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5,
+    'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11
+  };
+  return new Date(year, months[monthStr] || 0, day);
+}
+
+function formatDateForDisplay(date: Date): string {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${date.getDate().toString().padStart(2, '0')}-${months[date.getMonth()]}-${date.getFullYear()}`;
+}
+
+function formatDateForInput(date: Date): string {
+  return date.toISOString().split('T')[0];
+}
+
+function formatAmount(val: number): string {
+  const absVal = Math.abs(val);
+  const sign = val < 0 ? '-' : '';
+  if (absVal >= 10000000) {
+    return `${sign}₹${(absVal / 10000000).toFixed(2)} Cr`;
+  } else if (absVal >= 100000) {
+    return `${sign}₹${(absVal / 100000).toFixed(2)} L`;
+  } else if (absVal >= 1000) {
+    return `${sign}₹${(absVal / 1000).toFixed(2)} K`;
+  }
+  return `${sign}₹${absVal.toFixed(0)}`;
+}
+
+function formatAmountFull(val: number): string {
+  return `₹${val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function getCurrentFYStart(): Date {
+  const now = new Date();
+  const year = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  return new Date(year, 3, 1);
+}
+
+function getYesterday(): Date {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return d;
+}
+
+async function fetchNavForDate(mfapiCode: string, targetDate: Date): Promise<number | null> {
+  try {
+    const res = await fetch(`https://api.mfapi.in/mf/${mfapiCode}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data.data || !Array.isArray(data.data)) return null;
+    
+    const targetTime = targetDate.getTime();
+    let closestNav: { date: Date; nav: number } | null = null;
+    
+    for (const item of data.data) {
+      const parts = item.date.split('-');
+      if (parts.length !== 3) continue;
+      const navDate = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
+      
+      if (navDate.getTime() <= targetTime) {
+        if (!closestNav || navDate.getTime() > closestNav.date.getTime()) {
+          closestNav = { date: navDate, nav: parseFloat(item.nav) };
+        }
+      }
+    }
+    
+    return closestNav?.nav || null;
+  } catch {
+    return null;
+  }
+}
+
+function calculateXIRR(cashflows: { date: Date; amount: number }[], guess: number = 0.1): number | null {
+  if (cashflows.length < 2) return null;
+  
+  const sortedFlows = [...cashflows].sort((a, b) => a.date.getTime() - b.date.getTime());
+  const firstDate = sortedFlows[0].date;
+  
+  const yearFrac = (d: Date) => (d.getTime() - firstDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000);
+  
+  const npv = (rate: number) => {
+    return sortedFlows.reduce((sum, cf) => {
+      const t = yearFrac(cf.date);
+      return sum + cf.amount / Math.pow(1 + rate, t);
+    }, 0);
+  };
+  
+  const npvDerivative = (rate: number) => {
+    return sortedFlows.reduce((sum, cf) => {
+      const t = yearFrac(cf.date);
+      return sum - t * cf.amount / Math.pow(1 + rate, t + 1);
+    }, 0);
+  };
+  
+  let rate = guess;
+  const maxIterations = 100;
+  const tolerance = 1e-7;
+  
+  for (let i = 0; i < maxIterations; i++) {
+    const f = npv(rate);
+    const fPrime = npvDerivative(rate);
+    
+    if (Math.abs(fPrime) < 1e-10) break;
+    
+    const newRate = rate - f / fPrime;
+    
+    if (Math.abs(newRate - rate) < tolerance) {
+      return newRate * 100;
+    }
+    
+    rate = newRate;
+    
+    if (rate < -0.99) rate = -0.99;
+    if (rate > 10) rate = 10;
+  }
+  
+  return rate * 100;
+}
+
+export function PointToPointReturnView({ clientId, clientName, clientLogin, clientPass, onBack, agentInfo }: PointToPointReturnViewProps) {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [openingDate, setOpeningDate] = useState<Date>(getCurrentFYStart());
+  const [closingDate, setClosingDate] = useState<Date>(getYesterday());
+  const [transactions, setTransactions] = useState<CollectedTransaction[]>([]);
+  const [generatingPdf, setGeneratingPdf] = useState(false);
+  const reportRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<HTMLDivElement>(null);
+  const [schemeNavCache, setSchemeNavCache] = useState<Map<string, { openNav: number | null; closeNav: number | null }>>(new Map());
+  const [calculating, setCalculating] = useState(false);
+  
+  const [folioProgress, setFolioProgress] = useState<{ current: number; total: number; currentFolio: string; completedFolios: string[] }>({ 
+    current: 0, total: 0, currentFolio: '', completedFolios: [] 
+  });
+
+  const [openingBalance, setOpeningBalance] = useState<number>(0);
+  const [closingBalance, setClosingBalance] = useState<number>(0);
+  const [newAdditions, setNewAdditions] = useState<number>(0);
+  const [newRedemptions, setNewRedemptions] = useState<number>(0);
+  const [xirr, setXirr] = useState<number | null>(null);
+
+  const fetchAllData = async () => {
+    setLoading(true);
+    setError(null);
+    setFolioProgress({ current: 0, total: 0, currentFolio: '', completedFolios: [] });
+    
+    try {
+      const domain = getBaseUrl();
+      const baseUrl = `https://${domain}`;
+      
+      const folioRes = await fetch(`${baseUrl}/finnsys/app/master.service.asp?svc=invfoliolist&log=${encodeURIComponent(clientLogin)}&pwd=${encodeURIComponent(clientPass)}&tojson=1`);
+      if (!folioRes.ok) throw new Error('Failed to fetch folios');
+      const folioData = await folioRes.json();
+      
+      if (folioData.code !== 1 || !folioData.results) {
+        throw new Error('Invalid folio response');
+      }
+
+      const folios: FolioItem[] = folioData.results;
+      const allTransactions: CollectedTransaction[] = [];
+      const completedFoliosList: string[] = [];
+      
+      setFolioProgress({ current: 0, total: folios.length, currentFolio: '', completedFolios: [] });
+
+      for (let i = 0; i < folios.length; i++) {
+        const folioItem = folios[i];
+        setFolioProgress({ 
+          current: i + 1, 
+          total: folios.length, 
+          currentFolio: folioItem.showfolio || folioItem.folio,
+          completedFolios: [...completedFoliosList]
+        });
+        
+        try {
+          const soaRes = await fetch(`${baseUrl}/finnsys/app/master.service.asp?svc=soa&log=${encodeURIComponent(clientLogin)}&pwd=${encodeURIComponent(clientPass)}&folio=${encodeURIComponent(folioItem.folio)}&detrep=1&tojson=1`);
+          if (!soaRes.ok) {
+            completedFoliosList.push(folioItem.showfolio || folioItem.folio);
+            continue;
+          }
+          const soaData = await soaRes.json();
+          
+          if (soaData.code !== 1 || !soaData.results) {
+            completedFoliosList.push(folioItem.showfolio || folioItem.folio);
+            continue;
+          }
+
+          for (const scheme of soaData.results as SchemeData[]) {
+            for (const txn of scheme.sdata) {
+              if (txn.txnnature !== 'PURCHASE' && txn.txnnature !== 'REDEMPTION') continue;
+              
+              const txnDate = parseDate(txn.txndate);
+              
+              allTransactions.push({
+                sid: scheme.sid,
+                sname: scheme.sname,
+                txndate: txnDate,
+                txndateStr: txn.txndate,
+                txnnature: txn.txnnature as 'PURCHASE' | 'REDEMPTION',
+                amount: parseFloat(txn.amount) || 0,
+                rate: parseFloat(txn.rate) || 0,
+                units: parseFloat(txn.units) || 0
+              });
+            }
+          }
+          completedFoliosList.push(folioItem.showfolio || folioItem.folio);
+        } catch (e) {
+          console.error('Error fetching SOA for folio:', folioItem.folio, e);
+          completedFoliosList.push(folioItem.showfolio || folioItem.folio);
+        }
+      }
+
+      setTransactions(allTransactions);
+      setLoading(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load data');
+      setLoading(false);
+    }
+  };
+
+  const calculateReturns = async () => {
+    if (transactions.length === 0) return;
+    
+    setCalculating(true);
+    
+    try {
+      const openingTime = openingDate.getTime();
+      const closingTime = closingDate.getTime();
+
+      const txnsBeforeOpening = transactions.filter(t => t.txndate.getTime() < openingTime);
+      const txnsDuringPeriod = transactions.filter(t => 
+        t.txndate.getTime() >= openingTime && t.txndate.getTime() <= closingTime
+      );
+      const txnsUntilClosing = transactions.filter(t => t.txndate.getTime() <= closingTime);
+
+      const schemeUnitsAtOpening = new Map<string, { units: number; sid: string; sname: string }>();
+      for (const txn of txnsBeforeOpening) {
+        const current = schemeUnitsAtOpening.get(txn.sid) || { units: 0, sid: txn.sid, sname: txn.sname };
+        if (txn.txnnature === 'PURCHASE') {
+          current.units += txn.units;
+        } else {
+          current.units -= txn.units;
+        }
+        schemeUnitsAtOpening.set(txn.sid, current);
+      }
+
+      const schemeUnitsAtClosing = new Map<string, { units: number; sid: string; sname: string }>();
+      for (const txn of txnsUntilClosing) {
+        const current = schemeUnitsAtClosing.get(txn.sid) || { units: 0, sid: txn.sid, sname: txn.sname };
+        if (txn.txnnature === 'PURCHASE') {
+          current.units += txn.units;
+        } else {
+          current.units -= txn.units;
+        }
+        schemeUnitsAtClosing.set(txn.sid, current);
+      }
+
+      const allSchemeData = new Map<string, string>();
+      for (const [sid, data] of schemeUnitsAtOpening) {
+        allSchemeData.set(sid, data.sname);
+      }
+      for (const [sid, data] of schemeUnitsAtClosing) {
+        allSchemeData.set(sid, data.sname);
+      }
+      
+      const navCache = new Map<string, { openNav: number | null; closeNav: number | null }>();
+
+      for (const [sid, sname] of allSchemeData) {
+        const mfapiCode = await getMFAPICodeForScheme(sname);
+        if (mfapiCode) {
+          const openNav = await fetchNavForDate(mfapiCode, openingDate);
+          const closeNav = await fetchNavForDate(mfapiCode, closingDate);
+          navCache.set(sid, { openNav, closeNav });
+        } else {
+          navCache.set(sid, { openNav: null, closeNav: null });
+        }
+      }
+      setSchemeNavCache(navCache);
+
+      let openBal = 0;
+      for (const [sid, data] of schemeUnitsAtOpening) {
+        const nav = navCache.get(sid)?.openNav || 0;
+        openBal += data.units * nav;
+      }
+      setOpeningBalance(openBal);
+
+      let closeBal = 0;
+      for (const [sid, data] of schemeUnitsAtClosing) {
+        const nav = navCache.get(sid)?.closeNav || 0;
+        closeBal += data.units * nav;
+      }
+      setClosingBalance(closeBal);
+
+      let additions = 0;
+      let redemptions = 0;
+      for (const txn of txnsDuringPeriod) {
+        if (txn.txnnature === 'PURCHASE') {
+          additions += txn.amount;
+        } else {
+          redemptions += txn.amount;
+        }
+      }
+      setNewAdditions(additions);
+      setNewRedemptions(redemptions);
+
+      const cashflows: { date: Date; amount: number }[] = [];
+      
+      if (openBal > 0) {
+        cashflows.push({ date: openingDate, amount: -openBal });
+      }
+      
+      for (const txn of txnsDuringPeriod) {
+        if (txn.txnnature === 'PURCHASE') {
+          cashflows.push({ date: txn.txndate, amount: -txn.amount });
+        } else {
+          cashflows.push({ date: txn.txndate, amount: txn.amount });
+        }
+      }
+      
+      if (closeBal > 0) {
+        cashflows.push({ date: closingDate, amount: closeBal });
+      }
+
+      const xirrValue = calculateXIRR(cashflows);
+      setXirr(xirrValue);
+      
+    } catch (err) {
+      console.error('Error calculating returns:', err);
+    }
+    
+    setCalculating(false);
+  };
+
+  const generatePdf = async () => {
+    console.log('[PDF] Generate PDF clicked');
+    if (!reportRef.current) {
+      console.log('[PDF] reportRef not available');
+      return;
+    }
+    
+    setGeneratingPdf(true);
+    console.log('[PDF] Starting PDF generation...');
+    
+    try {
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pageWidth = 210;
+      const pageHeight = 297;
+      const margin = 15;
+      let yPos = margin;
+      
+      const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
+      
+      pdf.setFontSize(10);
+      pdf.setTextColor(100);
+      pdf.text(`Report Date: ${today}`, margin, yPos);
+      yPos += 8;
+      
+      pdf.setFontSize(16);
+      pdf.setTextColor(240, 185, 11);
+      pdf.text(agentInfo?.name || 'MF Distributor', margin, yPos);
+      yPos += 7;
+      
+      pdf.setFontSize(10);
+      pdf.setTextColor(60);
+      pdf.text(`ARN: ${agentInfo?.arn || 'ARN-20943'}`, margin, yPos);
+      yPos += 5;
+      pdf.text('An AMFI Registered Mutual Fund Distributor', margin, yPos);
+      yPos += 5;
+      pdf.text(`Phone: ${agentInfo?.phone || ''}`, margin, yPos);
+      yPos += 5;
+      if (agentInfo?.email) {
+        pdf.text(`Email: ${agentInfo.email}`, margin, yPos);
+        yPos += 5;
+      }
+      yPos += 10;
+      
+      pdf.setFontSize(18);
+      pdf.setTextColor(40);
+      pdf.text('Point to Point Returns', pageWidth / 2, yPos, { align: 'center' });
+      yPos += 10;
+      
+      pdf.setFontSize(12);
+      pdf.setTextColor(60);
+      pdf.text(`Client: ${clientName}`, margin, yPos);
+      yPos += 6;
+      
+      const fromDate = openingDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
+      const toDate = closingDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
+      const dayCount = Math.round((closingDate.getTime() - openingDate.getTime()) / (1000 * 60 * 60 * 24));
+      
+      pdf.text(`Period: ${fromDate} to ${toDate} (${dayCount} Days)`, margin, yPos);
+      yPos += 8;
+      
+      if (chartRef.current && chartData.length > 0) {
+        try {
+          const chartEl = chartRef.current;
+          const originalBg = chartEl.style.backgroundColor;
+          const originalColor = chartEl.style.color;
+          chartEl.style.backgroundColor = '#FFFFFF';
+          chartEl.style.color = '#333333';
+          
+          const allText = chartEl.querySelectorAll('text, span, p, div');
+          const originalStyles: string[] = [];
+          allText.forEach((el, i) => {
+            const htmlEl = el as HTMLElement;
+            originalStyles[i] = htmlEl.style.color;
+            if (htmlEl.style.color.includes('var(')) {
+              htmlEl.style.color = '#666666';
+            }
+          });
+          
+          const chartCanvas = await html2canvas(chartEl, {
+            backgroundColor: '#FFFFFF',
+            scale: 2,
+            logging: false,
+            useCORS: true
+          });
+          
+          chartEl.style.backgroundColor = originalBg;
+          chartEl.style.color = originalColor;
+          allText.forEach((el, i) => {
+            (el as HTMLElement).style.color = originalStyles[i];
+          });
+          
+          const chartImgData = chartCanvas.toDataURL('image/png');
+          const chartWidth = pageWidth - (2 * margin) - 20;
+          const originalRatio = chartCanvas.height / chartCanvas.width;
+          const chartHeight = Math.max(originalRatio * chartWidth, 60);
+          const xOffset = margin + 10;
+          pdf.addImage(chartImgData, 'PNG', xOffset, yPos, chartWidth, chartHeight);
+          yPos += chartHeight + 5;
+        } catch (chartErr) {
+          console.error('[PDF] Error capturing chart:', chartErr);
+        }
+      }
+      
+      yPos += 5;
+      pdf.setDrawColor(240, 185, 11);
+      pdf.setLineWidth(0.5);
+      pdf.line(margin, yPos, pageWidth - margin, yPos);
+      yPos += 10;
+      
+      pdf.setFontSize(11);
+      pdf.setTextColor(40);
+      
+      const addRow = (label: string, value: string, isBold: boolean = false, color?: [number, number, number]) => {
+        if (isBold) {
+          pdf.setFont('helvetica', 'bold');
+        } else {
+          pdf.setFont('helvetica', 'normal');
+        }
+        if (color) {
+          pdf.setTextColor(color[0], color[1], color[2]);
+        } else {
+          pdf.setTextColor(40);
+        }
+        pdf.text(label, margin, yPos);
+        pdf.text(value, pageWidth - margin, yPos, { align: 'right' });
+        yPos += 7;
+      };
+      
+      const formatForPdf = (val: number): string => {
+        return `Rs ${val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      };
+      
+      addRow('Opening Balance', formatForPdf(openingBalance), true);
+      addRow('+ New Additions', `+${formatForPdf(newAdditions)}`, false, [34, 197, 94]);
+      addRow('- Redemptions', `-${formatForPdf(newRedemptions)}`, false, [239, 68, 68]);
+      
+      yPos += 3;
+      pdf.setDrawColor(200);
+      pdf.line(margin, yPos, pageWidth - margin, yPos);
+      yPos += 7;
+      
+      addRow('Net Investment', formatForPdf(openingBalance + newAdditions - newRedemptions));
+      addRow('Closing Balance', formatForPdf(closingBalance), true);
+      
+      yPos += 5;
+      const xirrColor: [number, number, number] = xirr !== null && xirr >= 0 ? [34, 197, 94] : [239, 68, 68];
+      addRow(`XIRR (Annualised Return ${dayCount} Days)`, xirr !== null ? `${xirr >= 0 ? '+' : ''}${xirr.toFixed(2)}%` : 'N/A', true, xirrColor);
+      
+      yPos = pageHeight - 35;
+      pdf.setDrawColor(200);
+      pdf.line(margin, yPos, pageWidth - margin, yPos);
+      yPos += 5;
+      
+      pdf.setFontSize(7);
+      pdf.setTextColor(100);
+      pdf.setFont('helvetica', 'normal');
+      const disclaimer = 'Disclaimer: Mutual Fund investments are subject to market risks, read all scheme related documents carefully at: https://www.sebi.gov.in/filings/mutual-funds.html. The past performance of the mutual funds is not necessarily indicative of future performance of the schemes. The Mutual Fund is not guaranteeing or assuring any dividend under any of the schemes and the same is subject to the availability and adequacy of distributable surplus.';
+      
+      const splitDisclaimer = pdf.splitTextToSize(disclaimer, pageWidth - (2 * margin));
+      pdf.text(splitDisclaimer, margin, yPos);
+      
+      const fileName = `P2P_${clientName.replace(/\s+/g, '_')}_${fromDate}_to_${toDate}.pdf`;
+      console.log('[PDF] Saving PDF as:', fileName);
+      pdf.save(fileName);
+      console.log('[PDF] PDF saved successfully');
+      
+    } catch (err) {
+      console.error('[PDF] Error generating PDF:', err);
+      alert('Error generating PDF. Please try again.');
+    }
+    
+    setGeneratingPdf(false);
+  };
+
+  useEffect(() => {
+    fetchAllData();
+  }, [clientLogin, clientPass]);
+
+  useEffect(() => {
+    if (transactions.length > 0) {
+      calculateReturns();
+    }
+  }, [transactions, openingDate, closingDate]);
+
+  const chartData = useMemo(() => {
+    const openingTime = openingDate.getTime();
+    const closingTime = closingDate.getTime();
+    
+    const txnsDuringPeriod = transactions.filter(t => 
+      t.txndate.getTime() >= openingTime && t.txndate.getTime() <= closingTime
+    );
+
+    const monthlyData = new Map<string, { purchase: number; redemption: number }>();
+    
+    for (const txn of txnsDuringPeriod) {
+      const monthKey = `${txn.txndate.getFullYear()}-${(txn.txndate.getMonth() + 1).toString().padStart(2, '0')}`;
+      const current = monthlyData.get(monthKey) || { purchase: 0, redemption: 0 };
+      
+      if (txn.txnnature === 'PURCHASE') {
+        current.purchase += txn.amount;
+      } else {
+        current.redemption += txn.amount;
+      }
+      
+      monthlyData.set(monthKey, current);
+    }
+
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const result: ChartDataPoint[] = [];
+    
+    const sortedKeys = Array.from(monthlyData.keys()).sort();
+    for (const key of sortedKeys) {
+      const [year, month] = key.split('-');
+      const data = monthlyData.get(key)!;
+      result.push({
+        date: `${months[parseInt(month) - 1]} ${year.slice(2)}`,
+        purchase: data.purchase,
+        redemption: -data.redemption
+      });
+    }
+    
+    return result;
+  }, [transactions, openingDate, closingDate]);
+
+  const netTransactions = newAdditions - newRedemptions;
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center" style={{ backgroundColor: 'var(--bg-secondary)' }}>
+        <div className="flex flex-col items-center w-full max-w-sm px-4">
+          <div className="w-16 h-16 rounded-full flex items-center justify-center" style={{ backgroundColor: 'rgba(240, 185, 11, 0.1)' }}>
+            <Loader2 size={48} className="animate-spin" style={{ color: '#F0B90B' }} />
+          </div>
+          <p className="mt-4 text-base font-medium" style={{ color: '#F0B90B' }}>Loading transactions...</p>
+          
+          {folioProgress.total > 0 && (
+            <div className="mt-4 w-full">
+              <div className="flex justify-between text-xs mb-2" style={{ color: 'var(--text-secondary)' }}>
+                <span>Processing folios</span>
+                <span>{folioProgress.current} / {folioProgress.total}</span>
+              </div>
+              
+              <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'rgba(240, 185, 11, 0.2)' }}>
+                <div 
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{ 
+                    backgroundColor: '#F0B90B',
+                    width: `${(folioProgress.current / folioProgress.total) * 100}%`
+                  }}
+                />
+              </div>
+              
+              {folioProgress.currentFolio && (
+                <div className="mt-3 p-3 rounded-lg" style={{ backgroundColor: 'var(--bg-primary)' }}>
+                  <p className="text-xs font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>Current Folio:</p>
+                  <p className="text-sm font-semibold" style={{ color: '#F0B90B' }}>{folioProgress.currentFolio}</p>
+                </div>
+              )}
+              
+              {folioProgress.completedFolios.length > 0 && (
+                <div className="mt-3 max-h-32 overflow-y-auto rounded-lg p-2" style={{ backgroundColor: 'var(--bg-primary)' }}>
+                  <p className="text-xs font-medium mb-2 sticky top-0" style={{ color: 'var(--text-secondary)', backgroundColor: 'var(--bg-primary)' }}>
+                    Completed ({folioProgress.completedFolios.length}):
+                  </p>
+                  {folioProgress.completedFolios.slice(-5).map((folio, idx) => (
+                    <div key={idx} className="flex items-center gap-2 py-1 text-xs" style={{ color: 'var(--success)' }}>
+                      <span>✓</span>
+                      <span>{folio}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-secondary)' }}>
+        <div className="px-4 py-3 flex items-center gap-3 sticky top-0 z-50" style={{ backgroundColor: 'var(--primary)' }}>
+          <button onClick={onBack} className="p-1">
+            <ArrowLeft size={24} style={{ color: 'var(--text-on-primary)' }} />
+          </button>
+          <div>
+            <h1 className="text-lg font-semibold" style={{ color: 'var(--text-on-primary)' }}>Point-to-Point Return</h1>
+            <p className="text-sm opacity-80" style={{ color: 'var(--text-on-primary)' }}>{clientName}</p>
+          </div>
+        </div>
+        <div className="flex-1 flex items-center justify-center p-4">
+          <div className="text-center">
+            <p style={{ color: 'var(--danger)' }}>{error}</p>
+            <button onClick={fetchAllData} className="mt-4 px-4 py-2 rounded-lg" style={{ backgroundColor: 'var(--primary)', color: 'var(--text-on-primary)' }}>
+              Retry
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col pb-20" style={{ backgroundColor: 'var(--bg-secondary)' }}>
+      <div className="px-4 py-3 flex items-center gap-3 sticky top-0 z-50" style={{ backgroundColor: 'var(--primary)' }}>
+        <button onClick={onBack} className="p-1">
+          <ArrowLeft size={24} style={{ color: 'var(--text-on-primary)' }} />
+        </button>
+        <div className="flex-1">
+          <h1 className="text-lg font-semibold" style={{ color: 'var(--text-on-primary)' }}>Point-to-Point Return</h1>
+          <p className="text-sm opacity-80" style={{ color: 'var(--text-on-primary)' }}>{clientName}</p>
+        </div>
+        <button 
+            onClick={generatePdf} 
+            disabled={generatingPdf || loading}
+            className="p-2 rounded-lg disabled:opacity-50"
+            style={{ backgroundColor: 'rgba(255,255,255,0.2)' }}
+            title="Download PDF"
+          >
+            {generatingPdf ? (
+              <Loader2 size={20} className="animate-spin" style={{ color: 'var(--text-on-primary)' }} />
+            ) : (
+              <Download size={20} style={{ color: 'var(--text-on-primary)' }} />
+            )}
+          </button>
+      </div>
+
+      <div ref={reportRef} className="p-4 space-y-4">
+        <div className="rounded-xl p-4" style={{ backgroundColor: 'var(--bg-primary)' }}>
+          <div className="flex items-center gap-2 mb-3">
+            <Calendar size={18} style={{ color: 'var(--primary)' }} />
+            <span className="font-medium" style={{ color: 'var(--text-primary)' }}>Select Period</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs block mb-1" style={{ color: 'var(--text-secondary)' }}>Opening Date</label>
+              <input
+                type="date"
+                value={formatDateForInput(openingDate)}
+                onChange={(e) => setOpeningDate(new Date(e.target.value))}
+                className="w-full px-3 py-2 rounded-lg text-sm border"
+                style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-primary)', borderColor: 'var(--border)' }}
+              />
+            </div>
+            <div>
+              <label className="text-xs block mb-1" style={{ color: 'var(--text-secondary)' }}>Closing Date</label>
+              <input
+                type="date"
+                value={formatDateForInput(closingDate)}
+                onChange={(e) => setClosingDate(new Date(e.target.value))}
+                className="w-full px-3 py-2 rounded-lg text-sm border"
+                style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-primary)', borderColor: 'var(--border)' }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {chartData.length > 0 && (
+          <div ref={chartRef} className="rounded-xl p-4" style={{ backgroundColor: 'var(--bg-primary)' }}>
+            <div className="flex items-center justify-between mb-3">
+              <span className="font-medium" style={{ color: 'var(--text-primary)' }}>Transactions Chart</span>
+              <div className="flex items-center gap-3 text-xs">
+                <span className="flex items-center gap-1">
+                  <span className="w-3 h-3 rounded" style={{ backgroundColor: '#22C55E' }}></span>
+                  <span style={{ color: 'var(--text-secondary)' }}>Purchase</span>
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="w-3 h-3 rounded" style={{ backgroundColor: '#EF4444' }}></span>
+                  <span style={{ color: 'var(--text-secondary)' }}>Redemption</span>
+                </span>
+              </div>
+            </div>
+            <div style={{ width: '100%', height: 200, minHeight: 200 }}>
+              <ResponsiveContainer width="100%" height={200}>
+                <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <XAxis 
+                    dataKey="date" 
+                    tick={{ fontSize: 10, fill: 'var(--text-secondary)' }}
+                    axisLine={{ stroke: 'var(--border)' }}
+                    tickLine={false}
+                  />
+                  <YAxis 
+                    tick={{ fontSize: 10, fill: 'var(--text-secondary)' }}
+                    axisLine={{ stroke: 'var(--border)' }}
+                    tickLine={false}
+                    tickFormatter={(val) => formatAmount(Math.abs(val))}
+                  />
+                  <ReferenceLine y={0} stroke="var(--border)" />
+                  <Bar dataKey="purchase" fill="#22C55E" radius={[2, 2, 0, 0]} barSize={12} />
+                  <Bar dataKey="redemption" fill="#EF4444" radius={[0, 0, 2, 2]} barSize={12} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="text-center mt-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
+              {formatDateForDisplay(openingDate)} | Net Trxs: {formatAmount(netTransactions)} | {formatDateForDisplay(closingDate)}
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-xl p-4" style={{ backgroundColor: 'var(--bg-primary)' }}>
+            <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Opening Date</p>
+            <p className="text-sm font-medium mb-2" style={{ color: 'var(--primary)' }}>{formatDateForDisplay(openingDate)}</p>
+            <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Opening Balance</p>
+            <p className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>{formatAmount(openingBalance)}</p>
+          </div>
+          
+          <div className="rounded-xl p-4" style={{ backgroundColor: 'var(--bg-primary)' }}>
+            <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Closing Date</p>
+            <p className="text-sm font-medium mb-2" style={{ color: 'var(--primary)' }}>{formatDateForDisplay(closingDate)}</p>
+            <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Closing Balance</p>
+            <p className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>{formatAmount(closingBalance)}</p>
+          </div>
+        </div>
+
+        <div className="rounded-xl p-4" style={{ backgroundColor: 'var(--bg-primary)' }}>
+          <p className="text-sm font-medium mb-3" style={{ color: 'var(--text-primary)' }}>Transactions During Period</p>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <TrendingUp size={16} style={{ color: 'var(--success)' }} />
+                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>New Additions</p>
+              </div>
+              <p className="text-lg font-bold" style={{ color: 'var(--success)' }}>+{formatAmount(newAdditions)}</p>
+            </div>
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <TrendingDown size={16} style={{ color: 'var(--danger)' }} />
+                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Redemptions</p>
+              </div>
+              <p className="text-lg font-bold" style={{ color: 'var(--danger)' }}>-{formatAmount(newRedemptions)}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl p-4" style={{ 
+          background: xirr !== null && xirr >= 0 
+            ? 'linear-gradient(135deg, #E8F5E9 0%, #C8E6C9 100%)' 
+            : 'linear-gradient(135deg, #FFEBEE 0%, #FFCDD2 100%)'
+        }}>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>XIRR (Annualised Return {Math.round((closingDate.getTime() - openingDate.getTime()) / (1000 * 60 * 60 * 24))} Days)</p>
+              {calculating ? (
+                <div className="flex items-center gap-2">
+                  <Loader2 size={24} className="animate-spin" style={{ color: 'var(--primary)' }} />
+                  <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>Calculating...</span>
+                </div>
+              ) : (
+                <p className="text-2xl font-bold" style={{ color: xirr !== null && xirr >= 0 ? 'var(--success)' : 'var(--danger)' }}>
+                  {xirr !== null ? `${xirr >= 0 ? '+' : ''}${xirr.toFixed(2)}%` : 'N/A'}
+                </p>
+              )}
+            </div>
+            <div className="p-3 rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.5)' }}>
+              {calculating ? (
+                <TrendingUp size={28} style={{ color: 'var(--text-secondary)' }} />
+              ) : xirr !== null && xirr >= 0 ? (
+                <TrendingUp size={28} style={{ color: 'var(--success)' }} />
+              ) : (
+                <TrendingDown size={28} style={{ color: 'var(--danger)' }} />
+              )}
+            </div>
+          </div>
+        </div>
+
+              </div>
+    </div>
+  );
+}

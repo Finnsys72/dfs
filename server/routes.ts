@@ -1914,6 +1914,297 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Point-to-Point Returns Report
+  app.get("/api/point-to-point", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id, openingDate, closingDate } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "Username and password required",
+        });
+      }
+
+      if (!openingDate || !closingDate) {
+        return res.status(400).json({
+          success: false,
+          message: "Opening and closing dates required",
+        });
+      }
+
+      // Parse dates (format: YYYY-MM-DD)
+      const parseInputDate = (dateStr: string): Date => {
+        const parts = dateStr.split('-');
+        return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+      };
+
+      const openDate = parseInputDate(openingDate as string);
+      const closeDate = parseInputDate(closingDate as string);
+
+      // Use shared function to get all folio SOA data (cached)
+      const allSoaData = await getAllFolioSoaData(
+        usr as string,
+        pwd as string,
+        invid as string | undefined,
+        group_id as string | undefined
+      );
+
+      const { folios, soaData: soaResults } = allSoaData;
+      console.log(`Point-to-point: Using ${folios.length} folios from shared cache`);
+
+      if (folios.length === 0) {
+        return res.json({
+          success: true,
+          openingBalance: 0,
+          closingBalance: 0,
+          additions: 0,
+          redemptions: 0,
+          xirr: 0,
+          daysDiff: 0,
+          chartData: [],
+        });
+      }
+
+      const parseNum = (val: string | number | undefined): number => {
+        if (val === undefined || val === null) return 0;
+        if (typeof val === 'number') return val;
+        const cleaned = val.replace(/,/g, '').trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+
+      const parseDate = (dateStr: string): Date => {
+        const months: { [key: string]: number } = {
+          'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5,
+          'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11
+        };
+        const parts = dateStr.split('-');
+        if (parts.length === 3) {
+          const day = parseInt(parts[0]);
+          const month = months[parts[1]] || 0;
+          const year = parseInt(parts[2]);
+          return new Date(year, month, day);
+        }
+        return new Date(dateStr);
+      };
+
+      // Calculate XIRR using Newton-Raphson method
+      const calculateXIRR = (cashFlows: { amount: number; date: Date }[]): number => {
+        if (cashFlows.length < 2) return 0;
+        
+        cashFlows.sort((a, b) => a.date.getTime() - b.date.getTime());
+        const firstDate = cashFlows[0].date;
+        
+        const flows = cashFlows.map(cf => ({
+          amount: cf.amount,
+          years: (cf.date.getTime() - firstDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000)
+        }));
+        
+        let rate = 0.1;
+        for (let i = 0; i < 100; i++) {
+          let npv = 0;
+          let dnpv = 0;
+          
+          for (const flow of flows) {
+            const factor = Math.pow(1 + rate, flow.years);
+            npv += flow.amount / factor;
+            dnpv -= flow.years * flow.amount / (factor * (1 + rate));
+          }
+          
+          if (Math.abs(npv) < 0.0001) break;
+          if (Math.abs(dnpv) < 0.0001) break;
+          
+          const newRate = rate - npv / dnpv;
+          if (Math.abs(newRate - rate) < 0.0001) break;
+          rate = newRate;
+          
+          if (rate < -0.99) rate = -0.99;
+          if (rate > 10) rate = 10;
+        }
+        
+        return rate * 100;
+      };
+
+      // Track scheme data: units at opening, units at closing, transactions
+      interface SchemeTracker {
+        schemeCode: string;
+        schemeName: string;
+        unitsAtOpening: number;
+        unitsAtClosing: number;
+        navAtOpening: number;
+        navAtClosing: number;
+        additions: number;
+        redemptions: number;
+        transactions: Array<{ date: Date; amount: number; type: 'purchase' | 'redemption' }>;
+      }
+
+      const schemeTrackers: Map<string, SchemeTracker> = new Map();
+
+      // Aggregate transactions by month for chart
+      const monthlyData: Map<string, { purchases: number; redemptions: number }> = new Map();
+
+      soaResults.forEach(({ folio, data }) => {
+        if (data && data.code === 1 && data.results) {
+          data.results.forEach((scheme: any) => {
+            const schemeKey = `${folio}_${scheme.sid || scheme.sname}`;
+            const currentNav = parseNum(scheme.latestnav);
+
+            if (!schemeTrackers.has(schemeKey)) {
+              schemeTrackers.set(schemeKey, {
+                schemeCode: scheme.sid || '',
+                schemeName: scheme.sname || '',
+                unitsAtOpening: 0,
+                unitsAtClosing: 0,
+                navAtOpening: currentNav,
+                navAtClosing: currentNav,
+                additions: 0,
+                redemptions: 0,
+                transactions: [],
+              });
+            }
+
+            const tracker = schemeTrackers.get(schemeKey)!;
+
+            if (scheme.sdata && Array.isArray(scheme.sdata)) {
+              // Sort transactions by date
+              const sortedTxns = [...scheme.sdata].sort((a: any, b: any) => {
+                return parseDate(a.txndate).getTime() - parseDate(b.txndate).getTime();
+              });
+
+              let runningUnits = 0;
+
+              sortedTxns.forEach((txn: any) => {
+                const txnDate = parseDate(txn.txndate);
+                const amount = parseNum(txn.amount);
+                const units = parseNum(txn.units);
+                const nature = (txn.txnnature || '').toUpperCase();
+
+                const isPurchase = nature.includes('PURCHASE') || nature.includes('SWITCH_IN') || nature.includes('DIV_REINVEST') || nature.includes('SWITCH IN');
+                const isRedemption = nature.includes('REDEMPTION') || nature.includes('SWITCH_OUT') || nature.includes('REDEEM') || nature.includes('SWITCH OUT');
+
+                // Update running units
+                if (isPurchase) {
+                  runningUnits += units;
+                } else if (isRedemption) {
+                  runningUnits -= units;
+                }
+
+                // Track units at opening date (before opening)
+                if (txnDate.getTime() < openDate.getTime()) {
+                  tracker.unitsAtOpening = runningUnits;
+                }
+
+                // Track units at closing date (up to and including closing)
+                if (txnDate.getTime() <= closeDate.getTime()) {
+                  tracker.unitsAtClosing = runningUnits;
+                }
+
+                // Track transactions during the period
+                if (txnDate.getTime() >= openDate.getTime() && txnDate.getTime() <= closeDate.getTime()) {
+                  if (isPurchase && amount > 0) {
+                    tracker.additions += amount;
+                    tracker.transactions.push({ date: txnDate, amount: -amount, type: 'purchase' });
+                  } else if (isRedemption && amount > 0) {
+                    tracker.redemptions += amount;
+                    tracker.transactions.push({ date: txnDate, amount: amount, type: 'redemption' });
+                  }
+
+                  // Aggregate for chart by month
+                  const monthKey = `${txnDate.getFullYear()}-${String(txnDate.getMonth() + 1).padStart(2, '0')}`;
+                  const existing = monthlyData.get(monthKey) || { purchases: 0, redemptions: 0 };
+                  if (isPurchase) {
+                    existing.purchases += amount;
+                  } else if (isRedemption) {
+                    existing.redemptions += amount;
+                  }
+                  monthlyData.set(monthKey, existing);
+                }
+              });
+            }
+          });
+        }
+      });
+
+      // Calculate opening and closing balances
+      let openingBalance = 0;
+      let closingBalance = 0;
+      let totalAdditions = 0;
+      let totalRedemptions = 0;
+      const allCashFlows: Array<{ amount: number; date: Date }> = [];
+
+      schemeTrackers.forEach((tracker) => {
+        openingBalance += tracker.unitsAtOpening * tracker.navAtOpening;
+        closingBalance += tracker.unitsAtClosing * tracker.navAtClosing;
+        totalAdditions += tracker.additions;
+        totalRedemptions += tracker.redemptions;
+
+        // Add opening balance as initial investment (negative)
+        if (tracker.unitsAtOpening > 0) {
+          allCashFlows.push({ amount: -(tracker.unitsAtOpening * tracker.navAtOpening), date: openDate });
+        }
+
+        // Add individual transactions
+        tracker.transactions.forEach((txn) => {
+          allCashFlows.push({ amount: txn.amount, date: txn.date });
+        });
+
+        // Add closing balance as final value (positive)
+        if (tracker.unitsAtClosing > 0) {
+          allCashFlows.push({ amount: tracker.unitsAtClosing * tracker.navAtClosing, date: closeDate });
+        }
+      });
+
+      // Calculate XIRR
+      let xirrValue = 0;
+      const daysDiff = Math.floor((closeDate.getTime() - openDate.getTime()) / (1000 * 60 * 60 * 24));
+
+      if (allCashFlows.length >= 2) {
+        try {
+          xirrValue = calculateXIRR(allCashFlows);
+          if (!isFinite(xirrValue) || isNaN(xirrValue)) {
+            xirrValue = 0;
+          }
+        } catch (e) {
+          xirrValue = 0;
+        }
+      }
+
+      // Build chart data sorted by month
+      const chartData = Array.from(monthlyData.entries())
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([month, data]) => {
+          const [year, monthNum] = month.split('-');
+          const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          return {
+            month: `${monthNames[parseInt(monthNum) - 1]} ${year.slice(2)}`,
+            purchases: data.purchases,
+            redemptions: data.redemptions,
+          };
+        });
+
+      res.json({
+        success: true,
+        openingDate: openingDate,
+        closingDate: closingDate,
+        openingBalance,
+        closingBalance,
+        additions: totalAdditions,
+        redemptions: totalRedemptions,
+        xirr: xirrValue,
+        daysDiff,
+        chartData,
+        folioCount: folios.length,
+      });
+    } catch (error) {
+      console.error("Point-to-point fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch point-to-point data",
+      });
+    }
+  });
+
   // Get cart items
   app.get("/api/cart", async (req, res) => {
     try {

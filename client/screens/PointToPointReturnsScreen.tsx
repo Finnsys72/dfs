@@ -1,25 +1,482 @@
-import React from "react";
-import { View, Text, StyleSheet } from "react-native";
+import React, { useState, useLayoutEffect, useCallback, useMemo } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  ActivityIndicator,
+  Pressable,
+  Platform,
+} from "react-native";
+import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { useQuery } from "@tanstack/react-query";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Colors, Spacing } from "@/constants/theme";
+import { useNavigation } from "@react-navigation/native";
+import DateTimePicker from "@react-native-community/datetimepicker";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
+import { Colors, Spacing, BorderRadius } from "@/constants/theme";
+import { useTheme } from "@/hooks/useTheme";
+import { useAuth } from "@/contexts/AuthContext";
+import { useFamily } from "@/contexts/FamilyContext";
+import { getApiUrl } from "@/lib/query-client";
+
+interface PointToPointResponse {
+  success: boolean;
+  openingDate: string;
+  closingDate: string;
+  openingBalance: number;
+  closingBalance: number;
+  additions: number;
+  redemptions: number;
+  xirr: number;
+  daysDiff: number;
+  chartData: Array<{ month: string; purchases: number; redemptions: number }>;
+  folioCount: number;
+}
+
+const formatCurrency = (num: number): string => {
+  if (num === 0) return "0";
+  const isNegative = num < 0;
+  const absNum = Math.abs(num);
+  let formatted: string;
+  if (absNum >= 10000000) {
+    formatted = (absNum / 10000000).toFixed(2) + " Cr";
+  } else if (absNum >= 100000) {
+    formatted = (absNum / 100000).toFixed(2) + " L";
+  } else if (absNum >= 1000) {
+    formatted = (absNum / 1000).toFixed(2) + " K";
+  } else {
+    formatted = absNum.toFixed(0);
+  }
+  return (isNegative ? "-" : "") + formatted;
+};
+
+const formatFullCurrency = (num: number): string => {
+  if (num === 0) return "0.00";
+  const isNegative = num < 0;
+  const absNum = Math.abs(num);
+  if (absNum >= 10000000) {
+    return (isNegative ? "-" : "") + (absNum / 10000000).toFixed(2) + " Cr";
+  } else if (absNum >= 100000) {
+    return (isNegative ? "-" : "") + (absNum / 100000).toFixed(2) + " L";
+  } else if (absNum >= 1000) {
+    return (isNegative ? "-" : "") + (absNum / 1000).toFixed(2) + " K";
+  }
+  return (isNegative ? "-" : "") + absNum.toFixed(2);
+};
+
+const formatDate = (date: Date): string => {
+  const day = date.getDate().toString().padStart(2, '0');
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const month = months[date.getMonth()];
+  const year = date.getFullYear();
+  return `${day}-${month}-${year}`;
+};
+
+const formatDateDisplay = (date: Date): string => {
+  const day = date.getDate().toString().padStart(2, '0');
+  const month = (date.getMonth() + 1).toString().padStart(2, '0');
+  const year = date.getFullYear();
+  return `${day}/${month}/${year}`;
+};
+
+const formatApiDate = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = (date.getMonth() + 1).toString().padStart(2, '0');
+  const day = date.getDate().toString().padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 
 export default function PointToPointReturnsScreen() {
+  const { theme } = useTheme();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const { selectedMemberId, groupId } = useFamily();
+  const navigation = useNavigation();
+
+  // Default to April 1st of current FY for opening date
+  const getCurrentFYStart = (): Date => {
+    const today = new Date();
+    const year = today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1;
+    return new Date(year, 3, 1); // April 1st
+  };
+
+  const [openingDate, setOpeningDate] = useState<Date>(getCurrentFYStart());
+  const [closingDate, setClosingDate] = useState<Date>(new Date());
+  const [showOpeningPicker, setShowOpeningPicker] = useState(false);
+  const [showClosingPicker, setShowClosingPicker] = useState(false);
+
+  const buildQueryParams = () => {
+    const params: Record<string, string> = {};
+    if (user?.usr) params.usr = user.usr;
+    if (user?.pwd) params.pwd = user.pwd;
+    params.openingDate = formatApiDate(openingDate);
+    params.closingDate = formatApiDate(closingDate);
+    
+    if (selectedMemberId === 0 || selectedMemberId === "0") {
+      if (groupId) params.group_id = String(groupId);
+    } else if (selectedMemberId !== null && selectedMemberId !== undefined) {
+      params.invid = String(selectedMemberId);
+    }
+    return params;
+  };
+
+  const { data, isLoading, isError, refetch } = useQuery<PointToPointResponse>({
+    queryKey: ["/api/point-to-point", user?.usr, selectedMemberId, groupId, formatApiDate(openingDate), formatApiDate(closingDate)],
+    queryFn: async () => {
+      if (!user?.usr || !user?.pwd) throw new Error("No credentials");
+      const baseUrl = getApiUrl();
+      const url = new URL("/api/point-to-point", baseUrl);
+      const params = buildQueryParams();
+      Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+      const response = await fetch(url.toString());
+      if (!response.ok) throw new Error("Failed to fetch point-to-point data");
+      return response.json();
+    },
+    enabled: !!user?.usr && !!user?.pwd,
+    staleTime: 60000,
+  });
+
+  const generatePDF = useCallback(async () => {
+    if (!data) return;
+    
+    try {
+      const now = new Date();
+      const dateStr = `${now.getDate().toString().padStart(2, '0')}/${(now.getMonth() + 1).toString().padStart(2, '0')}/${now.getFullYear()}`;
+
+      const isPositive = data.xirr >= 0;
+      const xirrColor = isPositive ? '#00C896' : '#E53935';
+
+      const html = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <style>
+            body { font-family: Arial, sans-serif; padding: 20px; font-size: 12px; }
+            .header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #0A4D68; padding-bottom: 15px; }
+            .logo { font-size: 22px; font-weight: bold; color: #0A4D68; margin-bottom: 5px; }
+            .contact { font-size: 11px; color: #666; }
+            .report-title { text-align: center; font-size: 18px; font-weight: bold; color: #333; margin: 20px 0 5px 0; }
+            .report-date { text-align: center; font-size: 12px; color: #666; margin-bottom: 20px; }
+            .period-section { background: #FFF8E7; padding: 15px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #E67E22; }
+            .period-title { font-weight: bold; color: #E67E22; margin-bottom: 8px; }
+            .period-dates { display: flex; justify-content: space-between; }
+            .summary-grid { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; }
+            .summary-card { flex: 1; min-width: 150px; background: #f8f9fa; padding: 15px; border-radius: 8px; border: 1px solid #e0e0e0; }
+            .summary-label { font-size: 10px; color: #666; margin-bottom: 4px; }
+            .summary-value { font-size: 18px; font-weight: bold; color: #333; }
+            .xirr-section { background: linear-gradient(135deg, ${isPositive ? '#00C896' : '#E53935'}, ${isPositive ? '#00A67D' : '#C62828'}); padding: 20px; border-radius: 8px; color: white; text-align: center; margin-bottom: 20px; }
+            .xirr-label { font-size: 12px; opacity: 0.9; }
+            .xirr-value { font-size: 32px; font-weight: bold; margin: 5px 0; }
+            .xirr-days { font-size: 11px; opacity: 0.8; }
+            .transactions-section { margin-bottom: 20px; }
+            .transactions-title { font-weight: bold; color: #333; margin-bottom: 10px; }
+            .transactions-grid { display: flex; gap: 20px; }
+            .transaction-item { flex: 1; padding: 12px; border-radius: 6px; }
+            .addition { background: #E8F5E9; border-left: 3px solid #00C896; }
+            .redemption { background: #FFEBEE; border-left: 3px solid #E53935; }
+            .disclaimer { margin-top: 25px; padding: 12px; background: #fff9e6; border: 1px solid #ffd54f; border-radius: 6px; font-size: 10px; color: #666; line-height: 1.5; }
+            .disclaimer-title { font-weight: bold; color: #333; margin-bottom: 5px; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div class="logo">DURGA FINANCIAL SERVICES</div>
+            <div class="contact">+91 98765 43210 | info@durgafinancial.com</div>
+          </div>
+          
+          <div class="report-title">Point-to-Point Returns Report</div>
+          <div class="report-date">(Generated on: ${dateStr})</div>
+          
+          <div class="period-section">
+            <div class="period-title">Selected Period</div>
+            <div class="period-dates">
+              <div><strong>Opening Date:</strong> ${formatDate(openingDate)}</div>
+              <div><strong>Closing Date:</strong> ${formatDate(closingDate)}</div>
+            </div>
+          </div>
+
+          <div class="summary-grid">
+            <div class="summary-card">
+              <div class="summary-label">Opening Balance</div>
+              <div class="summary-value">₹${formatFullCurrency(data.openingBalance)}</div>
+            </div>
+            <div class="summary-card">
+              <div class="summary-label">Closing Balance</div>
+              <div class="summary-value">₹${formatFullCurrency(data.closingBalance)}</div>
+            </div>
+          </div>
+
+          <div class="transactions-section">
+            <div class="transactions-title">Transactions During Period</div>
+            <div class="transactions-grid">
+              <div class="transaction-item addition">
+                <div style="font-size: 10px; color: #666;">New Additions</div>
+                <div style="font-size: 16px; font-weight: bold; color: #00C896;">+₹${formatFullCurrency(data.additions)}</div>
+              </div>
+              <div class="transaction-item redemption">
+                <div style="font-size: 10px; color: #666;">Redemptions</div>
+                <div style="font-size: 16px; font-weight: bold; color: #E53935;">-₹${formatFullCurrency(data.redemptions)}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="xirr-section">
+            <div class="xirr-label">XIRR (Annualized Return)</div>
+            <div class="xirr-value">${data.xirr >= 0 ? '+' : ''}${data.xirr.toFixed(2)}%</div>
+            <div class="xirr-days">${data.daysDiff} Days</div>
+          </div>
+          
+          <div class="disclaimer">
+            <div class="disclaimer-title">Disclaimer:</div>
+            Mutual Fund investments are subject to market risks, read all scheme related documents carefully at: https://www.sebi.gov.in/filings/mutual-funds.html The NAVs of the schemes may go up or down depending upon the factors and forces affecting the securities market including the fluctuations in the interest rates. The past performance of the mutual funds is not necessarily indicative of future performance of the schemes.
+          </div>
+        </body>
+        </html>
+      `;
+
+      const { uri } = await Print.printToFileAsync({ html });
+      
+      if (Platform.OS === 'web') {
+        const link = document.createElement('a');
+        link.href = uri;
+        link.download = `Point_to_Point_Returns_${formatApiDate(openingDate)}_to_${formatApiDate(closingDate)}.pdf`;
+        link.click();
+      } else {
+        await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });
+      }
+    } catch (error) {
+      console.error('Error generating PDF:', error);
+    }
+  }, [data, openingDate, closingDate]);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <Pressable onPress={generatePDF} style={{ padding: 8, marginRight: -4 }}>
+          <Feather name="download" size={22} color="#0A4D68" />
+        </Pressable>
+      ),
+    });
+  }, [navigation, generatePDF]);
+
+  // Calculate max bar height for chart
+  const maxChartValue = useMemo(() => {
+    if (!data?.chartData) return 1;
+    let max = 0;
+    data.chartData.forEach((item) => {
+      if (item.purchases > max) max = item.purchases;
+      if (item.redemptions > max) max = item.redemptions;
+    });
+    return max || 1;
+  }, [data?.chartData]);
+
+  const handleOpeningDateChange = (event: any, selectedDate?: Date) => {
+    setShowOpeningPicker(false);
+    if (selectedDate) {
+      setOpeningDate(selectedDate);
+    }
+  };
+
+  const handleClosingDateChange = (event: any, selectedDate?: Date) => {
+    setShowClosingPicker(false);
+    if (selectedDate) {
+      setClosingDate(selectedDate);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <View style={[styles.loadingContainer, { paddingTop: headerHeight + Spacing.xl, backgroundColor: theme.backgroundRoot }]}>
+        <ActivityIndicator size="large" color="#E67E22" />
+        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading transactions...</Text>
+        <Text style={[styles.loadingSubtext, { color: theme.textSecondary }]}>Processing all folios...</Text>
+      </View>
+    );
+  }
+
+  if (isError) {
+    return (
+      <View style={[styles.errorContainer, { paddingTop: headerHeight + Spacing.xl, backgroundColor: theme.backgroundRoot }]}>
+        <Text style={[styles.errorText, { color: theme.danger }]}>Unable to load data. Please try again.</Text>
+      </View>
+    );
+  }
+
+  const isPositiveXIRR = (data?.xirr || 0) >= 0;
+  const netTransactions = (data?.additions || 0) - (data?.redemptions || 0);
 
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          paddingTop: headerHeight + Spacing.xl,
-          paddingBottom: insets.bottom + Spacing.xl,
-        },
-      ]}
-    >
-      <Text style={styles.placeholder}>Point to Point Returns</Text>
-      <Text style={styles.subtext}>Coming soon</Text>
+    <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={{ paddingTop: headerHeight + Spacing.md, paddingBottom: insets.bottom + Spacing.xl }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Date Range Selector */}
+        <View style={styles.dateSection}>
+          <View style={styles.dateSectionHeader}>
+            <Feather name="calendar" size={18} color="#E67E22" />
+            <Text style={styles.dateSectionTitle}>Select Period</Text>
+          </View>
+          <View style={styles.datePickersRow}>
+            <View style={styles.datePickerContainer}>
+              <Text style={styles.dateLabel}>Opening Date</Text>
+              <Pressable
+                style={styles.dateButton}
+                onPress={() => setShowOpeningPicker(true)}
+              >
+                <Text style={styles.dateButtonText}>{formatDateDisplay(openingDate)}</Text>
+                <Feather name="calendar" size={16} color="#666" />
+              </Pressable>
+            </View>
+            <View style={styles.datePickerContainer}>
+              <Text style={styles.dateLabel}>Closing Date</Text>
+              <Pressable
+                style={styles.dateButton}
+                onPress={() => setShowClosingPicker(true)}
+              >
+                <Text style={styles.dateButtonText}>{formatDateDisplay(closingDate)}</Text>
+                <Feather name="calendar" size={16} color="#666" />
+              </Pressable>
+            </View>
+          </View>
+        </View>
+
+        {showOpeningPicker ? (
+          <DateTimePicker
+            value={openingDate}
+            mode="date"
+            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+            onChange={handleOpeningDateChange}
+            maximumDate={closingDate}
+          />
+        ) : null}
+
+        {showClosingPicker ? (
+          <DateTimePicker
+            value={closingDate}
+            mode="date"
+            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+            onChange={handleClosingDateChange}
+            minimumDate={openingDate}
+            maximumDate={new Date()}
+          />
+        ) : null}
+
+        {/* Transactions Chart */}
+        {data?.chartData && data.chartData.length > 0 ? (
+          <View style={styles.chartSection}>
+            <View style={styles.chartHeader}>
+              <Text style={styles.chartTitle}>Transactions Chart</Text>
+              <View style={styles.chartLegend}>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: '#00C896' }]} />
+                  <Text style={styles.legendText}>Purchase</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: '#E53935' }]} />
+                  <Text style={styles.legendText}>Redemption</Text>
+                </View>
+              </View>
+            </View>
+            <View style={styles.chartContainer}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View style={styles.barsContainer}>
+                  {data.chartData.map((item, index) => {
+                    const purchaseHeight = (item.purchases / maxChartValue) * 120;
+                    const redemptionHeight = (item.redemptions / maxChartValue) * 120;
+                    return (
+                      <View key={index} style={styles.barGroup}>
+                        <View style={styles.barsRow}>
+                          {item.purchases > 0 ? (
+                            <View style={[styles.bar, { height: purchaseHeight, backgroundColor: '#00C896' }]} />
+                          ) : null}
+                          {item.redemptions > 0 ? (
+                            <View style={[styles.bar, { height: redemptionHeight, backgroundColor: '#E53935' }]} />
+                          ) : null}
+                        </View>
+                        <Text style={styles.barLabel}>{item.month}</Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              </ScrollView>
+            </View>
+            <Text style={styles.chartFooter}>
+              {formatDate(openingDate)} | Net Trxs: ₹{formatCurrency(netTransactions)} | {formatDate(closingDate)}
+            </Text>
+          </View>
+        ) : null}
+
+        {/* Balance Summary */}
+        <View style={styles.balanceSection}>
+          <View style={styles.balanceRow}>
+            <View style={styles.balanceCard}>
+              <Text style={styles.balanceLabel}>Opening Date</Text>
+              <Text style={[styles.balanceDate, { color: '#E67E22' }]}>{formatDate(openingDate)}</Text>
+              <Text style={styles.balanceSubLabel}>Opening Balance</Text>
+              <Text style={styles.balanceValue}>₹{formatCurrency(data?.openingBalance || 0)}</Text>
+            </View>
+            <View style={styles.balanceCard}>
+              <Text style={styles.balanceLabel}>Closing Date</Text>
+              <Text style={[styles.balanceDate, { color: '#00C896' }]}>{formatDate(closingDate)}</Text>
+              <Text style={styles.balanceSubLabel}>Closing Balance</Text>
+              <Text style={styles.balanceValue}>₹{formatCurrency(data?.closingBalance || 0)}</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Transactions During Period */}
+        <View style={styles.transactionsSection}>
+          <Text style={styles.sectionTitle}>Transactions During Period</Text>
+          <View style={styles.transactionsRow}>
+            <View style={styles.transactionCard}>
+              <View style={styles.transactionIconRow}>
+                <Feather name="trending-up" size={16} color="#00C896" />
+                <Text style={styles.transactionLabel}>New Additions</Text>
+              </View>
+              <Text style={[styles.transactionValue, { color: '#00C896' }]}>
+                +₹{formatCurrency(data?.additions || 0)}
+              </Text>
+            </View>
+            <View style={styles.transactionCard}>
+              <View style={styles.transactionIconRow}>
+                <Feather name="trending-down" size={16} color="#E53935" />
+                <Text style={styles.transactionLabel}>Redemptions</Text>
+              </View>
+              <Text style={[styles.transactionValue, { color: '#E53935' }]}>
+                -₹{formatCurrency(data?.redemptions || 0)}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* XIRR Card */}
+        <LinearGradient
+          colors={isPositiveXIRR ? ['#00C896', '#00A67D'] : ['#E53935', '#C62828']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.xirrCard}
+        >
+          <View style={styles.xirrContent}>
+            <View>
+              <Text style={styles.xirrLabel}>XIRR (Annualized Return {data?.daysDiff || 0} Days)</Text>
+              <Text style={styles.xirrValue}>
+                {(data?.xirr || 0) >= 0 ? '+' : ''}{(data?.xirr || 0).toFixed(2)}%
+              </Text>
+            </View>
+            <View style={styles.xirrIconContainer}>
+              <Feather name="trending-up" size={28} color="rgba(255,255,255,0.8)" />
+            </View>
+          </View>
+        </LinearGradient>
+      </ScrollView>
     </View>
   );
 }
@@ -27,19 +484,256 @@ export default function PointToPointReturnsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
-    justifyContent: "center",
-    alignItems: "center",
+  },
+  scrollView: {
+    flex: 1,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: Spacing.md,
+    fontSize: 16,
+    fontWeight: '500',
+  },
+  loadingSubtext: {
+    marginTop: Spacing.xs,
+    fontSize: 13,
+    opacity: 0.7,
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
     paddingHorizontal: Spacing.lg,
   },
-  placeholder: {
-    fontSize: 20,
-    fontWeight: "600",
-    color: Colors.text,
+  errorText: {
+    fontSize: 15,
+    textAlign: 'center',
+  },
+  dateSection: {
+    marginHorizontal: Spacing.md,
+    marginBottom: Spacing.md,
+    backgroundColor: '#fff',
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+  },
+  dateSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     marginBottom: Spacing.sm,
   },
-  subtext: {
+  dateSectionTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#333',
+  },
+  datePickersRow: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+  },
+  datePickerContainer: {
+    flex: 1,
+  },
+  dateLabel: {
+    fontSize: 12,
+    color: '#666',
+    marginBottom: 4,
+  },
+  dateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#f5f5f5',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    borderColor: '#ddd',
+  },
+  dateButtonText: {
     fontSize: 14,
-    color: Colors.textLight,
+    color: '#333',
+  },
+  chartSection: {
+    marginHorizontal: Spacing.md,
+    marginBottom: Spacing.md,
+    backgroundColor: '#fff',
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+  },
+  chartHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.sm,
+  },
+  chartTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#333',
+  },
+  chartLegend: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  legendDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  legendText: {
+    fontSize: 11,
+    color: '#666',
+  },
+  chartContainer: {
+    height: 150,
+    marginVertical: Spacing.sm,
+  },
+  barsContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    height: 140,
+    paddingTop: 20,
+    gap: 8,
+  },
+  barGroup: {
+    alignItems: 'center',
+    minWidth: 50,
+  },
+  barsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 2,
+    height: 120,
+  },
+  bar: {
+    width: 16,
+    borderRadius: 3,
+    minHeight: 4,
+  },
+  barLabel: {
+    fontSize: 10,
+    color: '#666',
+    marginTop: 4,
+  },
+  chartFooter: {
+    textAlign: 'center',
+    fontSize: 11,
+    color: '#666',
+    marginTop: Spacing.xs,
+  },
+  balanceSection: {
+    marginHorizontal: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  balanceRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  balanceCard: {
+    flex: 1,
+    backgroundColor: '#fff',
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+  },
+  balanceLabel: {
+    fontSize: 11,
+    color: '#666',
+    marginBottom: 2,
+  },
+  balanceDate: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: Spacing.xs,
+  },
+  balanceSubLabel: {
+    fontSize: 11,
+    color: '#666',
+    marginTop: 4,
+  },
+  balanceValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#333',
+  },
+  transactionsSection: {
+    marginHorizontal: Spacing.md,
+    marginBottom: Spacing.md,
+    backgroundColor: '#fff',
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+  },
+  sectionTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: Spacing.sm,
+  },
+  transactionsRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  transactionCard: {
+    flex: 1,
+  },
+  transactionIconRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 4,
+  },
+  transactionLabel: {
+    fontSize: 12,
+    color: '#666',
+  },
+  transactionValue: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  xirrCard: {
+    marginHorizontal: Spacing.md,
+    marginBottom: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+  },
+  xirrContent: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  xirrLabel: {
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.9)',
+    marginBottom: 4,
+  },
+  xirrValue: {
+    fontSize: 32,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  xirrIconContainer: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
