@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useLayoutEffect, useCallback } from "react";
 import {
   View,
   Text,
@@ -6,12 +6,16 @@ import {
   ScrollView,
   ActivityIndicator,
   Pressable,
+  Platform,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useQuery } from "@tanstack/react-query";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNavigation } from "@react-navigation/native";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
@@ -242,6 +246,181 @@ export default function AssetwisePerformanceScreen() {
       return newSet;
     });
   };
+
+  const navigation = useNavigation();
+
+  const generatePDF = useCallback(async () => {
+    try {
+      const now = new Date();
+      const dateStr = `${now.getDate().toString().padStart(2, '0')}/${(now.getMonth() + 1).toString().padStart(2, '0')}/${now.getFullYear()}`;
+      
+      const formatFullNumber = (num: number): string => {
+        if (num === 0) return "0.00";
+        const isNegative = num < 0;
+        const absNum = Math.abs(num);
+        if (absNum >= 10000000) {
+          return (isNegative ? "-" : "") + (absNum / 10000000).toFixed(2) + " Cr";
+        } else if (absNum >= 100000) {
+          return (isNegative ? "-" : "") + (absNum / 100000).toFixed(2) + " L";
+        } else if (absNum >= 1000) {
+          return (isNegative ? "-" : "") + (absNum / 1000).toFixed(2) + " K";
+        }
+        return (isNegative ? "-" : "") + absNum.toFixed(2);
+      };
+
+      let assetRowsHtml = '';
+      Object.entries(assetBreakdown).forEach(([assetType, data]) => {
+        const assetXirrVal = assetXirr[assetType] || '-';
+        const assetGain = data.currentValue - data.invested;
+        const assetGainPercent = data.invested > 0 ? (assetGain / data.invested) * 100 : 0;
+        
+        assetRowsHtml += `
+          <tr class="asset-header">
+            <td colspan="2"><strong>${assetType}</strong></td>
+            <td style="text-align: right;"><strong>₹${formatFullNumber(data.invested)}</strong></td>
+            <td style="text-align: right;"><strong>₹${formatFullNumber(data.currentValue)}</strong></td>
+            <td style="text-align: right; color: ${assetGain >= 0 ? '#00C896' : '#E53935'};"><strong>${assetGain >= 0 ? '+' : ''}₹${formatFullNumber(assetGain)}</strong></td>
+            <td style="text-align: right; color: ${assetGainPercent >= 0 ? '#00C896' : '#E53935'};"><strong>${assetGainPercent >= 0 ? '+' : ''}${assetGainPercent.toFixed(2)}%</strong></td>
+            <td style="text-align: right;"><strong>${assetXirrVal}</strong></td>
+          </tr>
+        `;
+        
+        data.holdings.forEach((holding) => {
+          assetRowsHtml += `
+            <tr class="holding-row">
+              <td style="padding-left: 20px; font-size: 11px;">${holding.schemeName}</td>
+              <td style="font-size: 11px;">${holding.folio}</td>
+              <td style="text-align: right; font-size: 11px;">₹${formatFullNumber(holding.invested)}</td>
+              <td style="text-align: right; font-size: 11px;">₹${formatFullNumber(holding.currentValue)}</td>
+              <td style="text-align: right; font-size: 11px; color: ${holding.gain >= 0 ? '#00C896' : '#E53935'};">${holding.gain >= 0 ? '+' : ''}₹${formatFullNumber(holding.gain)}</td>
+              <td style="text-align: right; font-size: 11px; color: ${holding.gainPercent >= 0 ? '#00C896' : '#E53935'};">${holding.gainPercent >= 0 ? '+' : ''}${holding.gainPercent.toFixed(2)}%</td>
+              <td style="text-align: right; font-size: 11px;">${holding.xirr ? holding.xirr.toFixed(2) + '%' : '-'}</td>
+            </tr>
+          `;
+        });
+      });
+
+      const totalNet = totalInvested - totalWithdrawn;
+      const totalGain = totalCurrentValue - totalNet;
+      const totalGainPercent = totalNet > 0 ? (totalGain / totalNet) * 100 : 0;
+
+      const html = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <style>
+            body { font-family: Arial, sans-serif; padding: 20px; font-size: 12px; }
+            .header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #0A4D68; padding-bottom: 15px; }
+            .logo { font-size: 22px; font-weight: bold; color: #0A4D68; margin-bottom: 5px; }
+            .contact { font-size: 11px; color: #666; }
+            .report-title { text-align: center; font-size: 18px; font-weight: bold; color: #333; margin: 20px 0 5px 0; }
+            .report-date { text-align: center; font-size: 12px; color: #666; margin-bottom: 20px; }
+            .summary-section { background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+            .summary-title { font-size: 14px; font-weight: bold; color: #0A4D68; margin-bottom: 10px; }
+            .summary-grid { display: flex; justify-content: space-between; flex-wrap: wrap; }
+            .summary-item { flex: 1; min-width: 120px; text-align: center; padding: 10px; }
+            .summary-label { font-size: 10px; color: #666; margin-bottom: 3px; }
+            .summary-value { font-size: 14px; font-weight: bold; color: #333; }
+            .xirr-badge { background: #0A4D68; color: white; padding: 8px 15px; border-radius: 20px; display: inline-block; margin: 10px auto; }
+            table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+            th { background: #0A4D68; color: white; padding: 10px 8px; text-align: left; font-size: 11px; }
+            td { padding: 8px; border-bottom: 1px solid #eee; }
+            .asset-header { background: #e8f4f8; }
+            .holding-row td { background: #fff; }
+            .totals-row { background: #0A4D68; color: white; font-weight: bold; }
+            .totals-row td { border-bottom: none; }
+            .disclaimer { margin-top: 30px; padding: 15px; background: #fff9e6; border: 1px solid #ffd54f; border-radius: 8px; font-size: 10px; color: #666; line-height: 1.5; }
+            .disclaimer-title { font-weight: bold; color: #333; margin-bottom: 5px; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div class="logo">DURGA FINANCIAL SERVICES</div>
+            <div class="contact">+91 98765 43210 | info@durgafinancial.com</div>
+          </div>
+          
+          <div class="report-title">Assetwise Performance Report</div>
+          <div class="report-date">(As on date: ${dateStr})</div>
+          
+          <div class="summary-section">
+            <div class="summary-title">Investment Summary</div>
+            <div style="text-align: center; margin-bottom: 10px;">
+              <span class="xirr-badge">Overall XIRR: ${overallXirr}</span>
+            </div>
+            <div class="summary-grid">
+              <div class="summary-item">
+                <div class="summary-label">Net Investment</div>
+                <div class="summary-value">₹${formatFullNumber(totalNet)}</div>
+              </div>
+              <div class="summary-item">
+                <div class="summary-label">Current Value</div>
+                <div class="summary-value">₹${formatFullNumber(totalCurrentValue)}</div>
+              </div>
+              <div class="summary-item">
+                <div class="summary-label">Total Gain/Loss</div>
+                <div class="summary-value" style="color: ${totalGain >= 0 ? '#00C896' : '#E53935'};">${totalGain >= 0 ? '+' : ''}₹${formatFullNumber(totalGain)}</div>
+              </div>
+              <div class="summary-item">
+                <div class="summary-label">Absolute Return</div>
+                <div class="summary-value" style="color: ${totalGainPercent >= 0 ? '#00C896' : '#E53935'};">${totalGainPercent >= 0 ? '+' : ''}${totalGainPercent.toFixed(2)}%</div>
+              </div>
+            </div>
+          </div>
+          
+          <table>
+            <tr>
+              <th>Scheme Name</th>
+              <th>Folio</th>
+              <th style="text-align: right;">Invested</th>
+              <th style="text-align: right;">Current Value</th>
+              <th style="text-align: right;">Gain/Loss</th>
+              <th style="text-align: right;">Abs Return</th>
+              <th style="text-align: right;">XIRR</th>
+            </tr>
+            ${assetRowsHtml}
+            <tr class="totals-row">
+              <td colspan="2"><strong>TOTAL</strong></td>
+              <td style="text-align: right;"><strong>₹${formatFullNumber(totalNet)}</strong></td>
+              <td style="text-align: right;"><strong>₹${formatFullNumber(totalCurrentValue)}</strong></td>
+              <td style="text-align: right;"><strong>${totalGain >= 0 ? '+' : ''}₹${formatFullNumber(totalGain)}</strong></td>
+              <td style="text-align: right;"><strong>${totalGainPercent >= 0 ? '+' : ''}${totalGainPercent.toFixed(2)}%</strong></td>
+              <td style="text-align: right;"><strong>${overallXirr}</strong></td>
+            </tr>
+          </table>
+          
+          <div class="disclaimer">
+            <div class="disclaimer-title">Disclaimer:</div>
+            Mutual Fund investments are subject to market risks, read all scheme related documents carefully at: https://www.sebi.gov.in/filings/mutual-funds.html The NAVs of the schemes may go up or down depending upon the factors and forces affecting the securities market including the fluctuations in the interest rates. The past performance of the mutual funds is not necessarily indicative of future performance of the schemes. The Mutual Fund is not guaranteeing or assuring any dividend under any of the schemes and the same is subject to the availability and adequacy of distributable surplus.
+          </div>
+        </body>
+        </html>
+      `;
+
+      const { uri } = await Print.printToFileAsync({ html });
+      
+      if (Platform.OS === 'web') {
+        const link = document.createElement('a');
+        link.href = uri;
+        link.download = `Assetwise_Performance_${dateStr.replace(/\//g, '-')}.pdf`;
+        link.click();
+      } else {
+        await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });
+      }
+    } catch (error) {
+      console.error('Error generating PDF:', error);
+    }
+  }, [assetBreakdown, assetXirr, overallXirr, totalInvested, totalWithdrawn, totalCurrentValue]);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <Pressable onPress={generatePDF} style={{ padding: 8, marginRight: -4 }}>
+          <Feather name="download" size={22} color="#0A4D68" />
+        </Pressable>
+      ),
+    });
+  }, [navigation, generatePDF]);
 
   if (xirrLoading) {
     return (
