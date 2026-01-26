@@ -1861,6 +1861,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: "rgba(0,0,0,0.1)",
     paddingTop: Spacing.sm,
+    gap: Spacing.lg,
   },
   calcMetricItem: {
     alignItems: "center",
