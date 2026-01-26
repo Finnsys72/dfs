@@ -2004,18 +2004,83 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       });
 
-      // For closing date near today, fetch current portfolio values for accurate NAVs
+      // Fetch NAVs from MFAPI for accurate opening and closing balance calculations
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const closingIsToday = Math.abs(closingDate.getTime() - today.getTime()) < 2 * 24 * 60 * 60 * 1000; // Within 2 days
 
-      // Map to store current market values from portfolio API
+      // Map to store NAVs: schemeCode -> { openingNav, closingNav }
+      const schemeNavsFromMFAPI = new Map<string, { openingNav: number; closingNav: number }>();
+      
+      // Map to store current portfolio values (for today's closing)
       const currentPortfolioValues = new Map<string, { currentValue: number; currentNav: number; units: number }>();
 
-      if (closingIsToday) {
-        updateProgress({ message: 'Fetching current portfolio values...' });
+      // Helper to find NAV on or closest before a date
+      const findNavOnDate = (navHistory: { date: string; nav: string }[], targetDate: Date): number => {
+        // NAV history is typically newest first, so reverse for chronological search
+        const sorted = [...navHistory].sort((a, b) => {
+          const dateA = new Date(a.date);
+          const dateB = new Date(b.date);
+          return dateA.getTime() - dateB.getTime();
+        });
         
-        // Fetch current portfolio data for accurate closing values
+        let closestNav = 0;
+        for (const entry of sorted) {
+          const entryDate = new Date(entry.date);
+          if (entryDate <= targetDate) {
+            closestNav = parseFloat(entry.nav) || 0;
+          } else {
+            break;
+          }
+        }
+        return closestNav || (sorted.length > 0 ? parseFloat(sorted[0].nav) || 0 : 0);
+      };
+
+      // Collect unique scheme codes
+      const uniqueSchemeCodes = Array.from(schemeCodes);
+      
+      if (uniqueSchemeCodes.length > 0) {
+        updateProgress({ message: `Fetching NAV data for ${uniqueSchemeCodes.length} schemes...` });
+        
+        // Fetch NAV history from MFAPI for each scheme (in parallel batches)
+        const batchSize = 10;
+        for (let i = 0; i < uniqueSchemeCodes.length; i += batchSize) {
+          const batch = uniqueSchemeCodes.slice(i, i + batchSize);
+          
+          await Promise.all(batch.map(async (schemeCode) => {
+            try {
+              const mfapiUrl = `https://api.mfapi.in/mf/${schemeCode}`;
+              const response = await fetch(mfapiUrl, { 
+                headers: { 'Connection': 'close' },
+                signal: AbortSignal.timeout(10000)
+              });
+              
+              if (response.ok) {
+                const data = await response.json();
+                if (data.data && Array.isArray(data.data)) {
+                  const openingNav = findNavOnDate(data.data, openingDate);
+                  const closingNav = closingIsToday 
+                    ? (data.data[0] ? parseFloat(data.data[0].nav) || 0 : 0)  // Latest NAV for today
+                    : findNavOnDate(data.data, closingDate);
+                  
+                  schemeNavsFromMFAPI.set(schemeCode, { openingNav, closingNav });
+                }
+              }
+            } catch (e) {
+              // Silent fail - will use transaction rate as fallback
+            }
+          }));
+          
+          updateProgress({ 
+            message: `Fetching NAV data... ${Math.min(i + batchSize, uniqueSchemeCodes.length)}/${uniqueSchemeCodes.length}` 
+          });
+        }
+        
+        console.log(`P2P: Fetched NAV data for ${schemeNavsFromMFAPI.size}/${uniqueSchemeCodes.length} schemes from MFAPI`);
+      }
+
+      // Also fetch current portfolio values for today's closing (as additional validation)
+      if (closingIsToday) {
         let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f`;
         
         if (invid && invid !== "0" && invid !== "") {
@@ -2039,14 +2104,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
               
               currentPortfolioValues.set(key, { currentValue, currentNav, units });
             });
-            console.log(`P2P: Fetched current values for ${currentPortfolioValues.size} holdings`);
           }
         } catch (e) {
           console.error('P2P: Failed to fetch current portfolio values:', e);
         }
       }
 
-      console.log(`P2P: Processed ${transactions.length} transactions${closingIsToday ? ' (with current NAV data)' : ' (using historical rates)'}`);
+      console.log(`P2P: Processed ${transactions.length} transactions with MFAPI NAV data`);
       updateProgress({ message: 'Calculating returns...' });
 
       // Sort transactions by date
@@ -2098,22 +2162,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
-      // Calculate opening and closing balances
-      // For closing: use current portfolio values if available (when closing date is today)
+      // Calculate opening and closing balances using MFAPI NAVs
       let openingBalance = 0;
       let closingBalance = 0;
 
       schemeUnits.forEach((scheme, key) => {
-        openingBalance += Math.max(0, scheme.openingUnits) * scheme.openingNav;
+        const openingUnits = Math.max(0, scheme.openingUnits);
+        const closingUnits = Math.max(0, scheme.closingUnits);
         
-        // Use current portfolio value if available (more accurate for today's closing)
+        // Try to get NAV from MFAPI first
+        const mfapiNavs = scheme.schemeCode ? schemeNavsFromMFAPI.get(scheme.schemeCode) : null;
+        
+        // Opening balance: use MFAPI NAV or fall back to transaction rate
+        const effectiveOpeningNav = mfapiNavs?.openingNav || scheme.openingNav;
+        openingBalance += openingUnits * effectiveOpeningNav;
+        
+        // Closing balance: for today use portfolio value, otherwise use MFAPI NAV
         const currentValue = currentPortfolioValues.get(key);
-        if (currentValue && currentValue.currentValue > 0) {
-          // Use the actual current market value from portfolio API
+        if (closingIsToday && currentValue && currentValue.currentValue > 0) {
+          // Use actual current market value from portfolio API
           closingBalance += currentValue.currentValue;
+        } else if (mfapiNavs?.closingNav) {
+          // Use MFAPI NAV for historical closing date
+          closingBalance += closingUnits * mfapiNavs.closingNav;
         } else {
-          // Fall back to calculated value using last transaction NAV
-          closingBalance += Math.max(0, scheme.closingUnits) * scheme.closingNav;
+          // Fall back to calculated value using last transaction rate
+          closingBalance += closingUnits * scheme.closingNav;
         }
       });
 
