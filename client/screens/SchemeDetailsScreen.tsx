@@ -1857,19 +1857,21 @@ const styles = StyleSheet.create({
   },
   calcMetricsRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    justifyContent: "space-around",
     borderTopWidth: 1,
     borderTopColor: "rgba(0,0,0,0.1)",
-    paddingTop: Spacing.sm,
-    gap: Spacing.lg,
+    paddingTop: Spacing.md,
+    paddingHorizontal: Spacing.sm,
   },
   calcMetricItem: {
     alignItems: "center",
     flex: 1,
+    paddingHorizontal: Spacing.xs,
   },
   calcMetricLabel: {
     ...Typography.caption,
-    marginBottom: 2,
+    marginBottom: 4,
+    textAlign: "center",
   },
   calcMetricValue: {
     ...Typography.body,
