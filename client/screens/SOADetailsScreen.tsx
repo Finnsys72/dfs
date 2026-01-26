@@ -119,11 +119,19 @@ export default function SOADetailsScreen() {
       };
 
       let tableRows = '';
+      let pdfRunningBalance = 0;
       transactions.forEach((txn) => {
         const amount = parseNumber(txn.amount);
         const units = parseNumber(txn.units);
-        const balUnits = parseNumber(txn.balunits);
         const positive = isPositive(txn);
+        
+        // Calculate running balance: add for purchases, subtract for redemptions
+        if (positive) {
+          pdfRunningBalance += units;
+        } else {
+          pdfRunningBalance -= units;
+        }
+        
         const color = positive ? '#00C896' : '#E53935';
         tableRows += `
           <tr>
@@ -131,7 +139,7 @@ export default function SOADetailsScreen() {
             <td style="color: ${color}">${txn.txnnature}</td>
             <td style="color: ${color}">${positive ? '+' : '-'}₹${formatIndianNumber(amount)}</td>
             <td style="color: ${color}">${positive ? '+' : '-'}${units.toFixed(3)}</td>
-            <td>${balUnits.toFixed(3)}</td>
+            <td>${pdfRunningBalance.toFixed(3)}</td>
           </tr>
         `;
       });
@@ -311,39 +319,49 @@ export default function SOADetailsScreen() {
               </ThemedText>
             </View>
           ) : (
-            transactions.map((txn, index) => {
-              const amount = parseNumber(txn.amount);
-              const units = parseNumber(txn.units);
-              const balUnits = parseNumber(txn.balunits);
-              const isPositive = isPositiveTransaction(txn);
-              const rowBg = index % 2 === 0 ? theme.cardBackground : `${theme.border}40`;
+            (() => {
+              let runningBalance = 0;
+              return transactions.map((txn, index) => {
+                const amount = parseNumber(txn.amount);
+                const units = parseNumber(txn.units);
+                const isPositive = isPositiveTransaction(txn);
+                
+                // Calculate running balance: add for purchases, subtract for redemptions
+                if (isPositive) {
+                  runningBalance += units;
+                } else {
+                  runningBalance -= units;
+                }
+                
+                const rowBg = index % 2 === 0 ? theme.cardBackground : `${theme.border}40`;
 
-              return (
-                <View
-                  key={`${txn.txndate}-${index}`}
-                  style={[styles.tableRow, { backgroundColor: rowBg }]}
-                >
-                  <ThemedText style={[styles.tableCell, styles.dateCol, { color: theme.text }]}>
-                    {formatShortDate(txn.txndate)}
-                  </ThemedText>
-                  <ThemedText 
-                    style={[styles.tableCell, styles.typeCol, { color: isPositive ? theme.success : theme.danger }]}
-                    numberOfLines={1}
+                return (
+                  <View
+                    key={`${txn.txndate}-${index}`}
+                    style={[styles.tableRow, { backgroundColor: rowBg }]}
                   >
-                    {txn.txnnature}
-                  </ThemedText>
-                  <ThemedText style={[styles.tableCell, styles.amtCol, { color: isPositive ? theme.success : theme.danger }]}>
-                    {isPositive ? '+' : '-'}₹{formatIndianNumber(amount)}
-                  </ThemedText>
-                  <ThemedText style={[styles.tableCell, styles.unitsCol, { color: isPositive ? theme.success : theme.danger }]}>
-                    {isPositive ? '+' : '-'}{units.toFixed(3)}
-                  </ThemedText>
-                  <ThemedText style={[styles.tableCell, styles.balCol, { color: theme.text }]}>
-                    {balUnits.toFixed(3)}
-                  </ThemedText>
-                </View>
-              );
-            })
+                    <ThemedText style={[styles.tableCell, styles.dateCol, { color: theme.text }]}>
+                      {formatShortDate(txn.txndate)}
+                    </ThemedText>
+                    <ThemedText 
+                      style={[styles.tableCell, styles.typeCol, { color: isPositive ? theme.success : theme.danger }]}
+                      numberOfLines={1}
+                    >
+                      {txn.txnnature}
+                    </ThemedText>
+                    <ThemedText style={[styles.tableCell, styles.amtCol, { color: isPositive ? theme.success : theme.danger }]}>
+                      {isPositive ? '+' : '-'}₹{formatIndianNumber(amount)}
+                    </ThemedText>
+                    <ThemedText style={[styles.tableCell, styles.unitsCol, { color: isPositive ? theme.success : theme.danger }]}>
+                      {isPositive ? '+' : '-'}{units.toFixed(3)}
+                    </ThemedText>
+                    <ThemedText style={[styles.tableCell, styles.balCol, { color: theme.text }]}>
+                      {runningBalance.toFixed(3)}
+                    </ThemedText>
+                  </View>
+                );
+              });
+            })()
           )}
 
           {/* Summary Row */}
