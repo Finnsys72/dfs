@@ -2874,36 +2874,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     };
 
     try {
-      // Step 1: Get folios list
-      let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=0`;
+      updateProgress({ message: 'Fetching all transactions...' });
+
+      // Use the faster gettxns API instead of fetching folio-by-folio
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=gettxns&tojson=1&sort=D`;
       
+      // Add member/group filter
       if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
-        ledgerUrl += `&invid=${encodeURIComponent(invid)}`;
+        apiUrl += `&invid=${encodeURIComponent(invid)}`;
       } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
-        ledgerUrl += `&group_id=${encodeURIComponent(group_id)}`;
+        apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
       }
 
-      const ledgerResponse = await fetch(ledgerUrl);
-      const ledgerData = await ledgerResponse.json();
+      console.log(`Wealth Chart using gettxns API`);
+      
+      const response = await fetch(apiUrl);
+      const data = await response.json();
 
-      if (ledgerData.code !== 1 || !ledgerData.results) {
-        updateProgress({ status: 'error', message: 'Failed to fetch folio list' });
+      if (data.code !== 1 || !data.results) {
+        updateProgress({ status: 'error', message: 'Failed to fetch transactions' });
         return;
       }
 
-      const folioSet = new Set<string>();
-      ledgerData.results.forEach((result: any) => {
-        if (result.data && Array.isArray(result.data)) {
-          result.data.forEach((folioItem: any) => {
-            if (folioItem.folio) folioSet.add(folioItem.folio);
-          });
-        }
-      });
+      const transactions = data.results;
+      updateProgress({ total: 1, completed: 1, message: `Processing ${transactions.length} transactions...` });
 
-      const folios = Array.from(folioSet);
-      updateProgress({ total: folios.length, message: `Processing ${folios.length} folios...` });
-
-      if (folios.length === 0) {
+      if (transactions.length === 0) {
         updateProgress({ 
           status: 'complete', 
           data: { success: true, chartData: [], summary: { investedNet: 0, totalAdded: 0, totalWithdrawn: 0 } }
@@ -2911,36 +2907,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return;
       }
 
-      // Step 2: Fetch SOA for each folio with progress
-      const soaResults: Array<{ folio: string; data: any }> = [];
-      const completedFolios: string[] = [];
-
-      for (let i = 0; i < folios.length; i++) {
-        const folio = folios[i];
-        updateProgress({ current: folio, message: `Processing folio ${folio}...` });
-
-        try {
-          const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
-          const soaResponse = await fetch(soaUrl);
-          const soaData = await soaResponse.json();
-          soaResults.push({ folio, data: soaData });
-        } catch (err) {
-          console.error(`SOA fetch error for folio ${folio}:`, err);
-          soaResults.push({ folio, data: null });
-        }
-
-        completedFolios.push(folio);
-        updateProgress({ completed: i + 1, completedList: completedFolios.slice(-5) });
-      }
-
-      // Step 3: Process the data
+      // Process the transactions
       const transactionsByDate: Map<string, { 
         amountAdded: number; 
         amountWithdrawn: number;
-        unitsIncreased: number;
-        unitsDecreased: number;
-        navSum: number;
-        navCount: number;
       }> = new Map();
 
       const parseDate = (dateStr: string): Date => {
@@ -2958,44 +2928,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const parseNum = (val: string | number | undefined): number => {
         if (val === undefined || val === null) return 0;
         if (typeof val === 'number') return val;
-        const cleaned = val.replace(/,/g, '').trim();
+        const cleaned = String(val).replace(/,/g, '').trim();
         const num = parseFloat(cleaned);
         return isNaN(num) ? 0 : num;
       };
 
-      soaResults.forEach(({ folio, data }) => {
-        if (data && data.code === 1 && data.results) {
-          data.results.forEach((scheme: any) => {
-            if (scheme.sdata && Array.isArray(scheme.sdata)) {
-              scheme.sdata.forEach((txn: any) => {
-                const dateKey = txn.txndate;
-                const amount = parseNum(txn.amount);
-                const units = parseNum(txn.units);
-                const nature = (txn.txnnature || '').toUpperCase();
+      transactions.forEach((txn: any) => {
+        const dateKey = txn.txndate;
+        if (!dateKey) return;
+        
+        const amount = parseNum(txn.amount);
+        const nature = (txn.txnnature || '').toUpperCase();
 
-                const existing = transactionsByDate.get(dateKey) || {
-                  amountAdded: 0, amountWithdrawn: 0, unitsIncreased: 0, unitsDecreased: 0, navSum: 0, navCount: 0
-                };
+        const existing = transactionsByDate.get(dateKey) || {
+          amountAdded: 0, amountWithdrawn: 0
+        };
 
-                const isPurchase = nature.includes('PURCHASE') || nature.includes('SIP') || 
-                                  nature.includes('SWITCH IN') || nature.includes('SWITCHIN') ||
-                                  nature.includes('NFO') || nature.includes('DIV REINVEST');
-                const isRedemption = nature.includes('REDEMPTION') || nature.includes('SWITCH OUT') ||
-                                    nature.includes('SWITCHOUT');
+        const isPurchase = nature.includes('PURCHASE') || nature.includes('SIP') || 
+                          nature.includes('SWITCH IN') || nature.includes('SWITCHIN') ||
+                          nature.includes('NFO') || nature.includes('DIV REINVEST') ||
+                          nature.includes('SYSTEMATIC INVESTMENT');
+        const isRedemption = nature.includes('REDEMPTION') || nature.includes('SWITCH OUT') ||
+                            nature.includes('SWITCHOUT') || nature.includes('SYSTEMATIC WITHDRAWAL');
 
-                if (isPurchase && amount > 0) {
-                  existing.amountAdded += amount;
-                  existing.unitsIncreased += units;
-                } else if (isRedemption && amount > 0) {
-                  existing.amountWithdrawn += amount;
-                  existing.unitsDecreased += units;
-                }
-
-                transactionsByDate.set(dateKey, existing);
-              });
-            }
-          });
+        if (isPurchase && amount > 0) {
+          existing.amountAdded += amount;
+        } else if (isRedemption && amount > 0) {
+          existing.amountWithdrawn += amount;
         }
+
+        transactionsByDate.set(dateKey, existing);
       });
 
       // Sort and build chart data
@@ -3022,6 +2984,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           cumulativeInvested,
         };
       });
+
+      console.log(`Wealth Chart: Processed ${transactions.length} transactions into ${chartData.length} data points`);
 
       updateProgress({
         status: 'complete',
