@@ -22,7 +22,7 @@ const CALCULATOR_TYPES: { id: CalculatorType; label: string }[] = [
   { id: "swp", label: "SWP" },
 ];
 
-const YEAR_OPTIONS = Array.from({ length: 30 }, (_, i) => i + 1);
+const ALL_YEAR_OPTIONS = Array.from({ length: 30 }, (_, i) => i + 1);
 
 function formatCurrencyValue(value: number): string {
   const prefix = value < 0 ? '-' : '';
@@ -300,6 +300,27 @@ export default function SchemeDetailsScreen() {
       periodLabel,
     };
   }, [scheme?.navHistory, selectedCategory, selectedPeriod]);
+
+  // Calculate max available years from NAV history
+  const maxAvailableYears = useMemo(() => {
+    if (!scheme?.navHistory || scheme.navHistory.length < 2) return 1;
+    
+    const parseDate = (dateStr: string) => {
+      const [day, month, year] = dateStr.split("-").map(Number);
+      return new Date(year, month - 1, day);
+    };
+
+    const dates = scheme.navHistory.map(entry => parseDate(entry.date));
+    const minDate = new Date(Math.min(...dates.map(d => d.getTime())));
+    const maxDate = new Date(Math.max(...dates.map(d => d.getTime())));
+    const diffYears = (maxDate.getTime() - minDate.getTime()) / (1000 * 60 * 60 * 24 * 365);
+    return Math.floor(diffYears);
+  }, [scheme?.navHistory]);
+
+  // Filter year options based on available NAV history
+  const availableYearOptions = useMemo(() => {
+    return ALL_YEAR_OPTIONS.filter(year => year <= maxAvailableYears);
+  }, [maxAvailableYears]);
 
   // Calculate CAGR from actual NAV history for a given number of years
   const getActualCAGR = (years: number): number | null => {
@@ -801,7 +822,7 @@ export default function SchemeDetailsScreen() {
               </ThemedText>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.yearScroll}>
                 <View style={styles.yearOptions}>
-                  {YEAR_OPTIONS.map(year => (
+                  {(availableYearOptions.length > 0 ? availableYearOptions : [1, 2, 3, 4, 5]).map(year => (
                     <Pressable
                       key={year}
                       style={[
@@ -827,7 +848,22 @@ export default function SchemeDetailsScreen() {
               const totalInvestment = monthlyAmount * 12 * sipYears;
               // Use actual CAGR from NAV history for the selected period
               const actualCAGR = getActualCAGR(sipYears);
-              const annualReturn = actualCAGR !== null ? actualCAGR : 12;
+              
+              // Show error message if no NAV data available for selected period
+              if (actualCAGR === null) {
+                return (
+                  <View style={[styles.calcResultBox, { backgroundColor: theme.warning + "15", borderWidth: 1, borderColor: theme.warning }]}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm }}>
+                      <Feather name="alert-circle" size={20} color={theme.warning} />
+                      <ThemedText style={[styles.calcResultLabel, { color: theme.warning, flex: 1 }]}>
+                        NAV data not available for {sipYears} year period. Please check the scheme inception date - this scheme may not have {sipYears} years of history.
+                      </ThemedText>
+                    </View>
+                  </View>
+                );
+              }
+              
+              const annualReturn = actualCAGR;
               const monthlyRate = annualReturn / 100 / 12;
               const months = sipYears * 12;
               const finalValue = monthlyRate > 0 
@@ -904,7 +940,7 @@ export default function SchemeDetailsScreen() {
               </ThemedText>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.yearScroll}>
                 <View style={styles.yearOptions}>
-                  {YEAR_OPTIONS.map(year => (
+                  {(availableYearOptions.length > 0 ? availableYearOptions : [1, 2, 3, 4, 5]).map(year => (
                     <Pressable
                       key={year}
                       style={[
@@ -929,7 +965,22 @@ export default function SchemeDetailsScreen() {
               const investment = parseInt(lumpsumAmount || "0");
               // Use actual CAGR from NAV history for the selected period
               const actualCAGR = getActualCAGR(lumpsumYears);
-              const annualReturn = actualCAGR !== null ? actualCAGR : 12;
+              
+              // Show error message if no NAV data available for selected period
+              if (actualCAGR === null) {
+                return (
+                  <View style={[styles.calcResultBox, { backgroundColor: theme.warning + "15", borderWidth: 1, borderColor: theme.warning }]}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm }}>
+                      <Feather name="alert-circle" size={20} color={theme.warning} />
+                      <ThemedText style={[styles.calcResultLabel, { color: theme.warning, flex: 1 }]}>
+                        NAV data not available for {lumpsumYears} year period. Please check the scheme inception date - this scheme may not have {lumpsumYears} years of history.
+                      </ThemedText>
+                    </View>
+                  </View>
+                );
+              }
+              
+              const annualReturn = actualCAGR;
               const rate = annualReturn / 100;
               const years = lumpsumYears;
               const finalValue = investment * Math.pow(1 + rate, years);
@@ -1051,7 +1102,7 @@ export default function SchemeDetailsScreen() {
               </ThemedText>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.yearScroll}>
                 <View style={styles.yearOptions}>
-                  {YEAR_OPTIONS.map(year => (
+                  {(availableYearOptions.length > 0 ? availableYearOptions : [1, 2, 3, 4, 5]).map(year => (
                     <Pressable
                       key={year}
                       style={[
@@ -1072,14 +1123,55 @@ export default function SchemeDetailsScreen() {
                 </View>
               </ScrollView>
             </View>
-            <View style={[styles.calcResultBox, { backgroundColor: theme.backgroundSecondary }]}>
-              <ThemedText style={[styles.calcResultLabel, { color: theme.textSecondary }]}>
-                Total Investment
-              </ThemedText>
-              <ThemedText style={[styles.calcResultValue, { color: theme.text }]}>
-                {formatCurrencyValue(parseInt(lumpsumAmount || "0") + (parseInt(sipAmount || "0") * 12 * sipYears))}
-              </ThemedText>
-            </View>
+            {(() => {
+              const actualCAGR = getActualCAGR(sipYears);
+              
+              // Show error message if no NAV data available for selected period
+              if (actualCAGR === null) {
+                return (
+                  <View style={[styles.calcResultBox, { backgroundColor: theme.warning + "15", borderWidth: 1, borderColor: theme.warning }]}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm }}>
+                      <Feather name="alert-circle" size={20} color={theme.warning} />
+                      <ThemedText style={[styles.calcResultLabel, { color: theme.warning, flex: 1 }]}>
+                        NAV data not available for {sipYears} year period. Please check the scheme inception date.
+                      </ThemedText>
+                    </View>
+                  </View>
+                );
+              }
+              
+              const monthlyAmount = parseInt(sipAmount || "0");
+              const lumpsum = parseInt(lumpsumAmount || "0");
+              const annualReturn = actualCAGR;
+              const monthlyRate = annualReturn / 100 / 12;
+              const months = sipYears * 12;
+              const sipFinalValue = monthlyRate > 0 
+                ? monthlyAmount * ((Math.pow(1 + monthlyRate, months) - 1) / monthlyRate) * (1 + monthlyRate)
+                : monthlyAmount * months;
+              const lumpsumFinalValue = lumpsum * Math.pow(1 + annualReturn / 100, sipYears);
+              const totalFinalValue = sipFinalValue + lumpsumFinalValue;
+              const totalInvestment = lumpsum + (monthlyAmount * 12 * sipYears);
+              const growth = totalFinalValue - totalInvestment;
+              
+              return (
+                <View style={[styles.calcResultBox, { backgroundColor: theme.backgroundSecondary }]}>
+                  <View style={styles.calcMetricsRow}>
+                    <View style={styles.calcMetricItem}>
+                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>Investment</ThemedText>
+                      <ThemedText style={[styles.calcMetricValue, { color: theme.text }]}>{formatCurrencyValue(totalInvestment)}</ThemedText>
+                    </View>
+                    <View style={styles.calcMetricItem}>
+                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>Final Value</ThemedText>
+                      <ThemedText style={[styles.calcMetricValue, { color: theme.text }]}>{formatCurrencyValue(totalFinalValue)}</ThemedText>
+                    </View>
+                    <View style={styles.calcMetricItem}>
+                      <ThemedText style={[styles.calcMetricLabel, { color: theme.textSecondary }]}>CAGR</ThemedText>
+                      <ThemedText style={[styles.calcMetricValue, { color: theme.success }]}>{annualReturn.toFixed(2)}%</ThemedText>
+                    </View>
+                  </View>
+                </View>
+              );
+            })()}
           </View>
         ) : (
           <View style={styles.calcInputs}>

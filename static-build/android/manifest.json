@@ -1,11 +1,11 @@
 {
-  "id": "fe0853e5-4d4e-49cf-bbe8-af657dbbf650",
-  "createdAt": "2026-01-26T11:11:14.121Z",
+  "id": "fef63400-fd07-49ad-a710-efa17d83c165",
+  "createdAt": "2026-01-26T11:21:16.266Z",
   "runtimeVersion": "exposdk:54.0.0",
   "launchAsset": {
-    "key": "bundle-1769425874121-10016",
+    "key": "bundle-1769426476266-10913",
     "contentType": "application/javascript",
-    "url": "https://df7100e2-37ce-440f-aeb2-0ad183b53500-00-1ic88o1l70oit.riker.replit.dev/1769425874121-10016/_expo/static/js/android/bundle.js"
+    "url": "https://df7100e2-37ce-440f-aeb2-0ad183b53500-00-1ic88o1l70oit.riker.replit.dev/1769426476266-10913/_expo/static/js/android/bundle.js"
   },
   "assets": [],
   "metadata": {},
