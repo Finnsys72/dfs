@@ -357,13 +357,16 @@ export default function SchemeDetailsScreen() {
     );
   }
 
-  if (isError || !scheme) {
+  if (isError || !scheme || !scheme.schmId) {
     return (
       <View style={[styles.container, { backgroundColor: theme.backgroundRoot, paddingTop: headerHeight }]}>
         <View style={[styles.errorCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
           <Feather name="alert-circle" size={48} color={theme.danger} />
           <ThemedText style={[styles.errorText, { color: theme.text }]}>
             Unable to load scheme details
+          </ThemedText>
+          <ThemedText style={[styles.errorSubText, { color: theme.textSecondary }]}>
+            This scheme may not be available in our database
           </ThemedText>
         </View>
       </View>
@@ -1430,6 +1433,11 @@ const styles = StyleSheet.create({
   errorText: {
     ...Typography.h3,
     textAlign: "center",
+  },
+  errorSubText: {
+    ...Typography.body,
+    textAlign: "center",
+    marginTop: Spacing.sm,
   },
   card: {
     padding: Spacing.lg,
