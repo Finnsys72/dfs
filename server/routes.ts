@@ -2041,36 +2041,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       });
 
-      // Fetch latest NAVs from MFAPI for unique scheme codes
-      updateProgress({ message: 'Fetching latest NAVs...' });
-      const schemeCodeArray = Array.from(schemeCodes);
-      
-      // Batch fetch NAVs (up to 10 parallel requests)
-      const batchSize = 10;
-      for (let i = 0; i < schemeCodeArray.length; i += batchSize) {
-        const batch = schemeCodeArray.slice(i, i + batchSize);
-        const navPromises = batch.map(async (code) => {
-          try {
-            const navResponse = await fetch(`https://api.mfapi.in/mf/${code}/latest`);
-            const navData = await navResponse.json();
-            if (navData?.data?.[0]?.nav) {
-              return { code, nav: parseFloat(navData.data[0].nav) };
-            }
-          } catch (e) {
-            // Ignore NAV fetch errors
-          }
-          return null;
-        });
-        
-        const results = await Promise.all(navPromises);
-        results.forEach((r) => {
-          if (r) {
-            schemeNavs.set(r.code, r.nav);
-          }
-        });
-      }
-
-      console.log(`P2P: Processed ${transactions.length} transactions, fetched ${schemeNavs.size} NAVs`);
+      // Skip MFAPI NAV fetching for speed - use transaction rate/nav data directly
+      // The closing NAV will be approximated from the most recent transaction rate
+      console.log(`P2P: Processed ${transactions.length} transactions (skipping MFAPI NAV fetch for speed)`);
       updateProgress({ message: 'Calculating returns...' });
 
       // Sort transactions by date
@@ -2122,15 +2095,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
-      // Use latest NAV from MFAPI for closing balance calculation
-      schemeUnits.forEach((scheme) => {
-        if (scheme.schemeCode) {
-          const latestNav = schemeNavs.get(scheme.schemeCode);
-          if (latestNav && latestNav > 0) {
-            scheme.closingNav = latestNav;
-          }
-        }
-      });
+      // Use the most recent transaction NAV for closing balance calculation
+      // (schemeNavs not populated since we skip MFAPI for speed)
 
       // Calculate opening and closing balances
       let openingBalance = 0;
