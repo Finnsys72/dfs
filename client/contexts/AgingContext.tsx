@@ -70,6 +70,7 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
   const progressAnim = useRef(new Animated.Value(0)).current;
   const isFetchingRef = useRef(false);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const sessionIdRef = useRef<string | null>(null);
 
   const buildQueryParams = useCallback(() => {
     const params: Record<string, string> = {};
@@ -202,12 +203,17 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Auto-fetch when user/member changes and we don't have data for this key
+  // Auto-fetch when user/member changes OR when we don't have data yet
   useEffect(() => {
-    if (user?.usr && user?.pwd && fetchKey !== lastFetchKey && !isFetchingRef.current) {
+    if (!user?.usr || !user?.pwd) return;
+    
+    // Fetch if: key changed (different user/member) OR we have no data and not already fetching
+    const shouldFetch = (fetchKey !== lastFetchKey) || (!data && !isLoading && !isFetchingRef.current);
+    
+    if (shouldFetch && !isFetchingRef.current) {
       startFetch();
     }
-  }, [user?.usr, user?.pwd, fetchKey, lastFetchKey, startFetch]);
+  }, [user?.usr, user?.pwd, fetchKey, lastFetchKey, startFetch, data, isLoading]);
 
   return (
     <AgingContext.Provider value={{

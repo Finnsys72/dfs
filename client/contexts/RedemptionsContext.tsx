@@ -203,8 +203,10 @@ export function RedemptionsProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (!user?.usr || !user?.pwd) return;
     
-    // Only fetch if fetchKey changed AND we don't already have data for this key
-    if (fetchKey !== lastFetchKey && !isFetchingRef.current && !data) {
+    // Fetch if: key changed (different user/member) OR we have no data and not already fetching
+    const shouldFetch = (fetchKey !== lastFetchKey) || (!data && !isLoading && !isFetchingRef.current);
+    
+    if (shouldFetch && !isFetchingRef.current) {
       startFetch();
     }
 
@@ -214,7 +216,7 @@ export function RedemptionsProvider({ children }: { children: React.ReactNode })
         pollIntervalRef.current = null;
       }
     };
-  }, [fetchKey, lastFetchKey, startFetch, user?.usr, user?.pwd, data]);
+  }, [fetchKey, lastFetchKey, startFetch, user?.usr, user?.pwd, data, isLoading]);
 
   return (
     <RedemptionsContext.Provider value={{
