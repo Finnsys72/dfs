@@ -375,12 +375,16 @@ export default function UnitAgingReportScreen() {
           </View>
           <View style={styles.summaryItem}>
             <Text style={styles.summaryLabel}>{"Held >= 3 Months"}</Text>
-            <Text style={styles.summaryValue}>{formatUnits(data.units3M)}</Text>
-            <Text style={styles.summaryDescriptor}>Units</Text>
-            <Text style={styles.summarySub}>₹{formatAmount(data.value3M - data.profit3M)}</Text>
-            <Text style={styles.summaryDescriptor}>Cost</Text>
-            <Text style={styles.summarySub}>₹{formatAmount(data.value3M)}</Text>
-            <Text style={styles.summaryDescriptor}>Value</Text>
+            <View style={styles.costValueRow}>
+              <View style={styles.costValueItem}>
+                <Text style={styles.summarySub}>₹{formatAmount(data.value3M - data.profit3M)}</Text>
+                <Text style={styles.summaryDescriptor}>Cost</Text>
+              </View>
+              <View style={styles.costValueItem}>
+                <Text style={styles.summarySub}>₹{formatAmount(data.value3M)}</Text>
+                <Text style={styles.summaryDescriptor}>Value</Text>
+              </View>
+            </View>
             <Text style={[styles.summaryProfit, { color: data.profit3M >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
               {formatProfit(data.profit3M)}
             </Text>
@@ -388,12 +392,16 @@ export default function UnitAgingReportScreen() {
           </View>
           <View style={styles.summaryItem}>
             <Text style={styles.summaryLabel}>{"Held >= 6 Months"}</Text>
-            <Text style={styles.summaryValue}>{formatUnits(data.units6M)}</Text>
-            <Text style={styles.summaryDescriptor}>Units</Text>
-            <Text style={styles.summarySub}>₹{formatAmount(data.value6M - data.profit6M)}</Text>
-            <Text style={styles.summaryDescriptor}>Cost</Text>
-            <Text style={styles.summarySub}>₹{formatAmount(data.value6M)}</Text>
-            <Text style={styles.summaryDescriptor}>Value</Text>
+            <View style={styles.costValueRow}>
+              <View style={styles.costValueItem}>
+                <Text style={styles.summarySub}>₹{formatAmount(data.value6M - data.profit6M)}</Text>
+                <Text style={styles.summaryDescriptor}>Cost</Text>
+              </View>
+              <View style={styles.costValueItem}>
+                <Text style={styles.summarySub}>₹{formatAmount(data.value6M)}</Text>
+                <Text style={styles.summaryDescriptor}>Value</Text>
+              </View>
+            </View>
             <Text style={[styles.summaryProfit, { color: data.profit6M >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
               {formatProfit(data.profit6M)}
             </Text>
@@ -401,12 +409,16 @@ export default function UnitAgingReportScreen() {
           </View>
           <View style={styles.summaryItem}>
             <Text style={styles.summaryLabel}>{"Held >= 1 Year"}</Text>
-            <Text style={styles.summaryValue}>{formatUnits(data.units1Y)}</Text>
-            <Text style={styles.summaryDescriptor}>Units</Text>
-            <Text style={styles.summarySub}>₹{formatAmount(data.value1Y - data.profit1Y)}</Text>
-            <Text style={styles.summaryDescriptor}>Cost</Text>
-            <Text style={styles.summarySub}>₹{formatAmount(data.value1Y)}</Text>
-            <Text style={styles.summaryDescriptor}>Value</Text>
+            <View style={styles.costValueRow}>
+              <View style={styles.costValueItem}>
+                <Text style={styles.summarySub}>₹{formatAmount(data.value1Y - data.profit1Y)}</Text>
+                <Text style={styles.summaryDescriptor}>Cost</Text>
+              </View>
+              <View style={styles.costValueItem}>
+                <Text style={styles.summarySub}>₹{formatAmount(data.value1Y)}</Text>
+                <Text style={styles.summaryDescriptor}>Value</Text>
+              </View>
+            </View>
             <Text style={[styles.summaryProfit, { color: data.profit1Y >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
               {formatProfit(data.profit1Y)}
             </Text>
@@ -414,12 +426,16 @@ export default function UnitAgingReportScreen() {
           </View>
           <View style={[styles.summaryItem, styles.summaryItemFull]}>
             <Text style={styles.summaryLabel}>{"Held >= 3 Years"}</Text>
-            <Text style={styles.summaryValue}>{formatUnits(data.units3Y)}</Text>
-            <Text style={styles.summaryDescriptor}>Units</Text>
-            <Text style={styles.summarySub}>₹{formatAmount(data.value3Y - data.profit3Y)}</Text>
-            <Text style={styles.summaryDescriptor}>Cost</Text>
-            <Text style={styles.summarySub}>₹{formatAmount(data.value3Y)}</Text>
-            <Text style={styles.summaryDescriptor}>Value</Text>
+            <View style={styles.costValueRow}>
+              <View style={styles.costValueItem}>
+                <Text style={styles.summarySub}>₹{formatAmount(data.value3Y - data.profit3Y)}</Text>
+                <Text style={styles.summaryDescriptor}>Cost</Text>
+              </View>
+              <View style={styles.costValueItem}>
+                <Text style={styles.summarySub}>₹{formatAmount(data.value3Y)}</Text>
+                <Text style={styles.summaryDescriptor}>Value</Text>
+              </View>
+            </View>
             <Text style={[styles.summaryProfit, { color: data.profit3Y >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
               {formatProfit(data.profit3Y)}
             </Text>
@@ -602,6 +618,15 @@ const styles = StyleSheet.create({
     color: "#999",
     marginTop: -1,
     marginBottom: 4,
+  },
+  costValueRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    width: "100%",
+    marginTop: 4,
+  },
+  costValueItem: {
+    alignItems: "flex-start",
   },
   chartContainer: {
     margin: Spacing.md,
