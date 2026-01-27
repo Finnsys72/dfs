@@ -2845,7 +2845,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const transactions = txnData.results;
-      console.log(`Capital Gains: Processing ${transactions.length} transactions`);
+      console.log(`Capital Gains: Processing ${transactions.length} transactions for FY ${fy}`);
 
       const parseNum = (val: string | number | undefined): number => {
         if (val === undefined || val === null) return 0;
@@ -2965,13 +2965,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
         taxRate: string;
       }
 
+      // FIFO implementation - group transactions by folio+scheme
+      interface PurchaseLot {
+        date: Date;
+        dateStr: string;
+        units: number;
+        nav: number;
+        amount: number;
+      }
+
+      interface FolioSchemeData {
+        schemeName: string;
+        schemeId: string;
+        isin: string;
+        assetType: string;
+        subAssetId: string;
+        purchaseLots: PurchaseLot[];
+      }
+
+      // Group all purchases by folio
+      const folioData: Map<string, FolioSchemeData> = new Map();
+
+      // First pass: collect all purchase transactions (sorted by date for FIFO)
+      const allTxnsSorted = [...transactions].sort((a: any, b: any) => {
+        const dateA = parseDate(a.txndate || a.date || '');
+        const dateB = parseDate(b.txndate || b.date || '');
+        return dateA.getTime() - dateB.getTime();
+      });
+
+      allTxnsSorted.forEach((txn: any) => {
+        const nature = (txn.txnnature || txn.nature || '').toUpperCase();
+        const folio = txn.folio || '';
+        if (!folio) return;
+
+        const isPurchase = nature.includes('PURCHASE') || nature.includes('SWITCH IN') || 
+          nature.includes('SIP') || nature.includes('NEW') || nature.includes('ADDITIONAL') ||
+          nature.includes('REINVEST') || nature.includes('DIV PAYOUT REINV');
+
+        if (isPurchase) {
+          const txnDate = parseDate(txn.txndate || txn.date || '');
+          const units = Math.abs(parseNum(txn.units));
+          const amount = Math.abs(parseNum(txn.amount));
+          // Calculate NAV from amount/units for consistency (more reliable than rate field)
+          const nav = units > 0 ? amount / units : parseNum(txn.rate || txn.nav);
+
+          if (units <= 0) return;
+
+          if (!folioData.has(folio)) {
+            folioData.set(folio, {
+              schemeName: txn.schemename || txn.scheme || txn.sname || '',
+              schemeId: txn.schemeid || '',
+              isin: txn.isin || txn.ISIN || '',
+              assetType: txn.assettype || txn.assettypeid || txn.asset_type || '',
+              subAssetId: txn.subassetid || txn.schemetypeid || txn.sub_asset_id || '',
+              purchaseLots: []
+            });
+          }
+
+          folioData.get(folio)!.purchaseLots.push({
+            date: txnDate,
+            dateStr: formatDateShort(txnDate),
+            units,
+            nav,
+            amount: amount > 0 ? amount : units * nav
+          });
+        }
+      });
+
       const capitalGains: CapitalGainEntry[] = [];
 
-      // Process only redemption/switch-out transactions
-      transactions.forEach((txn: any) => {
+      // Second pass: process redemptions and match against purchases using FIFO
+      allTxnsSorted.forEach((txn: any) => {
         const nature = (txn.txnnature || txn.nature || '').toUpperCase();
         
-        // Only process redemptions and switch-outs
         const isRedemption = nature.includes('REDEMPTION') || nature.includes('SWITCH OUT') || 
           nature.includes('REDEEM') || nature.includes('WITHDRAWAL') || nature.includes('SWP');
         
@@ -2985,59 +3051,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (txnDate < fyStart || txnDate > fyEnd) return;
         }
 
-        const schemeName = txn.schemename || txn.scheme || txn.sname || '';
-        const schemeId = txn.schemeid || '';
-        const isin = txn.isin || txn.ISIN || '';
         const folio = txn.folio || '';
-        const units = Math.abs(parseNum(txn.units));
-        const saleNav = parseNum(txn.nav);
-        const saleValue = Math.abs(parseNum(txn.amount));
-        
-        // Get purchase details
-        const purchaseDateStr = txn.purchasedate || txn.pdate || txn.txndate || '';
-        const purchaseDate = parseDate(purchaseDateStr);
-        const purchaseNav = parseNum(txn.purchasenav || txn.pnav || txn.nav);
-        const costValue = parseNum(txn.costvalue || txn.cost) || (units * purchaseNav);
-        
-        // Calculate holding period
-        const holdingDays = Math.floor((txnDate.getTime() - purchaseDate.getTime()) / (1000 * 60 * 60 * 24));
-        const holdingYears = Math.floor(holdingDays / 365);
-        const holdingMonths = Math.floor((holdingDays % 365) / 30);
-        const holdingPeriod = holdingYears > 0 ? `${holdingYears}Y ${holdingMonths}M` : `${holdingMonths}M`;
-        
-        // Get asset type info
-        const assetType = txn.assettype || txn.asset_type || '';
-        const subAssetId = txn.subassetid || txn.sub_asset_id || '';
-        
-        // Determine tax category
-        const fundCategory = getFundTaxCategory(assetType, subAssetId);
-        const gainType = getGainType(fundCategory, holdingDays);
-        const taxRate = getTaxRate(fundCategory, gainType);
-        
-        // Calculate gain/loss
-        const gain = saleValue - costValue;
+        if (!folio) return;
 
-        capitalGains.push({
-          saleDate: formatDateShort(txnDate),
-          saleDateObj: txnDate,
-          purchaseDate: formatDateShort(purchaseDate),
-          schemeName,
-          schemeId,
-          isin,
-          folio,
-          units,
-          purchaseNav,
-          saleNav,
-          costValue,
-          saleValue,
-          gain,
-          holdingDays,
-          holdingPeriod,
-          fundCategory,
-          gainType,
-          taxRate
-        });
+        let redemptionUnits = Math.abs(parseNum(txn.units));
+        const saleValue = Math.abs(parseNum(txn.amount));
+        // Calculate actual sale NAV from the transaction data (more reliable)
+        const saleNav = redemptionUnits > 0 ? saleValue / redemptionUnits : parseNum(txn.rate || txn.nav);
+
+        const folioInfo = folioData.get(folio);
+        if (!folioInfo) {
+          // No purchase data found - still record but with 0 cost
+          const fundCategory = getFundTaxCategory(txn.assettype || '', txn.subassetid || '');
+          capitalGains.push({
+            saleDate: formatDateShort(txnDate),
+            saleDateObj: txnDate,
+            purchaseDate: 'N/A',
+            schemeName: txn.schemename || txn.scheme || '',
+            schemeId: txn.schemeid || '',
+            isin: txn.isin || '',
+            folio,
+            units: redemptionUnits,
+            purchaseNav: 0,
+            saleNav,
+            costValue: 0,
+            saleValue,
+            gain: saleValue,
+            holdingDays: 0,
+            holdingPeriod: '0M',
+            fundCategory,
+            gainType: 'STCG',
+            taxRate: getTaxRate(fundCategory, 'STCG')
+          });
+          return;
+        }
+
+        // FIFO matching - consume from oldest purchase lots first
+        while (redemptionUnits > 0 && folioInfo.purchaseLots.length > 0) {
+          const oldestLot = folioInfo.purchaseLots[0];
+          
+          // Only use lots purchased BEFORE the redemption date
+          if (oldestLot.date > txnDate) break;
+
+          const unitsToUse = Math.min(redemptionUnits, oldestLot.units);
+          const costPerUnit = oldestLot.amount / oldestLot.units;
+          const costValue = unitsToUse * costPerUnit;
+          const redemptionValue = unitsToUse * saleNav;
+
+          // Calculate holding period from purchase date to redemption date
+          const holdingDays = Math.floor((txnDate.getTime() - oldestLot.date.getTime()) / (1000 * 60 * 60 * 24));
+          const holdingYears = Math.floor(holdingDays / 365);
+          const holdingMonths = Math.floor((holdingDays % 365) / 30);
+          const holdingPeriod = holdingYears > 0 ? `${holdingYears}Y ${holdingMonths}M` : `${Math.max(0, holdingMonths)}M`;
+
+          // Determine tax category
+          const fundCategory = getFundTaxCategory(folioInfo.assetType, folioInfo.subAssetId);
+          const gainType = getGainType(fundCategory, holdingDays);
+          const taxRate = getTaxRate(fundCategory, gainType);
+
+          capitalGains.push({
+            saleDate: formatDateShort(txnDate),
+            saleDateObj: txnDate,
+            purchaseDate: oldestLot.dateStr,
+            schemeName: folioInfo.schemeName,
+            schemeId: folioInfo.schemeId,
+            isin: folioInfo.isin,
+            folio,
+            units: unitsToUse,
+            purchaseNav: oldestLot.nav,
+            saleNav,
+            costValue,
+            saleValue: redemptionValue,
+            gain: redemptionValue - costValue,
+            holdingDays: Math.max(0, holdingDays),
+            holdingPeriod,
+            fundCategory,
+            gainType,
+            taxRate
+          });
+
+          // Update remaining units
+          redemptionUnits -= unitsToUse;
+          oldestLot.units -= unitsToUse;
+          oldestLot.amount -= costValue;
+
+          // Remove exhausted lot
+          if (oldestLot.units <= 0.001) {
+            folioInfo.purchaseLots.shift();
+          }
+        }
       });
+
+      console.log(`Capital Gains: FIFO processed ${capitalGains.length} entries`);
 
       // Sort by sale date descending
       capitalGains.sort((a, b) => b.saleDateObj.getTime() - a.saleDateObj.getTime());
