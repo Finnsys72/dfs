@@ -594,22 +594,22 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   summaryLabel: {
-    fontSize: 12,
+    fontSize: 14,
     color: "#666",
     marginBottom: 4,
   },
   summaryValue: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: "bold",
     color: "#1a1a1a",
   },
   summarySub: {
-    fontSize: 12,
+    fontSize: 14,
     color: "#666",
     marginTop: 2,
   },
   summaryProfit: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: "600",
     marginTop: 2,
   },
