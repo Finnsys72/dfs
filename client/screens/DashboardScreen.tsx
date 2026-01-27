@@ -463,7 +463,7 @@ export default function DashboardScreen() {
       return response.json();
     },
     enabled: !!user?.usr && !!user?.pwd,
-    staleTime: 60000,
+    staleTime: 30 * 60 * 1000, // 30 minutes - backend caches for 6 hours
   });
 
   // Fast XIRR query for Since Inception CAGR using svc=xirr
@@ -495,7 +495,7 @@ export default function DashboardScreen() {
       return response.json();
     },
     enabled: !!user?.usr && !!user?.pwd,
-    staleTime: 300000, // Cache for 5 minutes for better UX
+    staleTime: 30 * 60 * 1000, // 30 minutes - backend caches for 6 hours
   });
 
   const onRefresh = useCallback(() => {

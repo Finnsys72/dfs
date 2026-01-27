@@ -155,7 +155,7 @@ export default function AssetwisePerformanceScreen() {
       return response.json();
     },
     enabled: !!user?.usr && !!user?.pwd,
-    staleTime: 300000,
+    staleTime: 30 * 60 * 1000, // 30 minutes - backend caches for 6 hours
   });
 
   const { data: portfolioData, isLoading: portfolioLoading } = useQuery<PortfolioResponse>({
@@ -171,7 +171,7 @@ export default function AssetwisePerformanceScreen() {
       return response.json();
     },
     enabled: !!user?.usr && !!user?.pwd,
-    staleTime: 300000,
+    staleTime: 30 * 60 * 1000, // 30 minutes - backend caches for 6 hours
   });
 
   const overallXirr = xirrData?.sinceInceptionCagr || "0%";

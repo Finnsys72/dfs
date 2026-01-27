@@ -41,7 +41,7 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
       return response.json();
     },
     enabled: isAuthenticated && !!user?.usr,
-    staleTime: 5 * 60 * 1000,
+    staleTime: 30 * 60 * 1000, // 30 minutes - backend caches family data for 24 hours
   });
 
   useEffect(() => {

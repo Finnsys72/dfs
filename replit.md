@@ -67,3 +67,26 @@ The app adheres to a professional financial aesthetic with a light theme, clean 
 - `sub_asset_type_master` (72 records)
 - `transaction_type_master` (50 records)
 - `scheme_master` (2,996 Growth schemes, links to MFAPI via `mapping_code`)
+
+## Caching Strategy
+
+### Backend Redis Cache (server/db.ts)
+- **Portfolio data**: 6 hours (NAV updates once daily, sufficient freshness)
+- **Transaction data**: 24 hours (historical data, rarely changes)
+- **Family/Investor data**: 24 hours (rarely changes)
+- **Scheme Master**: 7 days (static reference data)
+- **Cart/Notifications**: 5 minutes (dynamic, user-changing data)
+
+### Frontend React Query Cache (client)
+- **staleTime**: 30 minutes for most queries (data considered fresh)
+- **Cart/Notifications**: 30 seconds - 1 minute (more dynamic)
+- Backend caching extends effective freshness significantly
+
+### Background Pre-loading
+- On successful login (both password and OTP), background pre-load triggers
+- Pre-loads: Portfolio, SIP data, Family data
+- Non-blocking: Login response returns immediately, caching happens asynchronously
+- Reduces perceived load time on dashboard by having data already cached
+
+### Key Insight
+NAV data only updates once per day (after market close), enabling aggressive caching without stale data concerns. This significantly reduces external API calls and improves app responsiveness.

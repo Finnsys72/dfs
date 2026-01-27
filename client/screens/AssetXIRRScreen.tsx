@@ -45,7 +45,7 @@ export default function AssetXIRRScreen() {
       return response.json();
     },
     enabled: !!user?.usr && !!user?.pwd,
-    staleTime: 300000,
+    staleTime: 30 * 60 * 1000, // 30 minutes - backend caches for 6 hours
   });
 
   const assets = data?.assets || {};

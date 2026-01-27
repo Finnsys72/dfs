@@ -153,7 +153,7 @@ export default function AccountsScreen() {
       return response.json();
     },
     enabled: !!user?.usr && !!user?.pwd,
-    staleTime: 300000,
+    staleTime: 30 * 60 * 1000, // 30 minutes - backend caches investor details for 24 hours
   });
 
   // Initialize form data when details are loaded
