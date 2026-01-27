@@ -925,7 +925,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginBottom: 4,
+    marginBottom: 8,
   },
   transactionLabel: {
     fontSize: 12,
