@@ -92,6 +92,82 @@ async function invalidateUserCache(usr: string): Promise<void> {
   }
 }
 
+async function backgroundPreloadUserData(usr: string, pwd: string, invid: number | string, group_id?: string): Promise<void> {
+  console.log(`[Pre-load] Starting background pre-load for user: ${usr}`);
+  const startTime = Date.now();
+  
+  try {
+    const encodedUsr = encodeURIComponent(usr);
+    const encodedPwd = encodeURIComponent(pwd);
+    const encodedInvid = encodeURIComponent(String(invid));
+    const encodedGroupId = group_id ? encodeURIComponent(group_id) : '';
+    
+    const preloadTasks: Promise<any>[] = [];
+    
+    const portfolioCacheKey = getCacheKey('portfolio', { usr, invid, group_id: group_id || '' });
+    const portfolioCached = await getFromCache(portfolioCacheKey);
+    if (!portfolioCached) {
+      const portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsr}&pwd=${encodedPwd}&invid=${encodedInvid}&tojson=1`;
+      preloadTasks.push(
+        fetch(portfolioUrl).then(async (res) => {
+          if (res.ok) {
+            const data = await res.json();
+            if (data.code === 1) {
+              await setCache(portfolioCacheKey, { success: true, results: data.results }, CACHE_TTL.PORTFOLIO);
+              console.log(`[Pre-load] Portfolio cached for ${usr}`);
+            }
+          }
+        }).catch(err => console.error(`[Pre-load] Portfolio error: ${err.message}`))
+      );
+    } else {
+      console.log(`[Pre-load] Portfolio already cached for ${usr}`);
+    }
+    
+    const sipCacheKey = getCacheKey('sip', { usr, invid, group_id: group_id || '' });
+    const sipCached = await getFromCache(sipCacheKey);
+    if (!sipCached) {
+      const sipUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=sip&log=${encodedUsr}&pwd=${encodedPwd}&invid=${encodedInvid}&tojson=1`;
+      preloadTasks.push(
+        fetch(sipUrl).then(async (res) => {
+          if (res.ok) {
+            const data = await res.json();
+            if (data.code === 1) {
+              await setCache(sipCacheKey, { success: true, sipData: data.sipdata || [], stpData: data.stpdata || [] }, CACHE_TTL.PORTFOLIO);
+              console.log(`[Pre-load] SIP data cached for ${usr}`);
+            }
+          }
+        }).catch(err => console.error(`[Pre-load] SIP error: ${err.message}`))
+      );
+    }
+    
+    const familyCacheKey = getCacheKey('family', { usr });
+    const familyCached = await getFromCache(familyCacheKey);
+    if (!familyCached) {
+      const familyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1`;
+      preloadTasks.push(
+        fetch(familyUrl).then(async (res) => {
+          if (res.ok) {
+            const data = await res.json();
+            if (data.code === 1) {
+              await setCache(familyCacheKey, data, CACHE_TTL.FAMILY);
+              console.log(`[Pre-load] Family data cached for ${usr}`);
+            }
+          }
+        }).catch(err => console.error(`[Pre-load] Family error: ${err.message}`))
+      );
+    }
+    
+    if (preloadTasks.length > 0) {
+      await Promise.allSettled(preloadTasks);
+    }
+    
+    const elapsed = Date.now() - startTime;
+    console.log(`[Pre-load] Completed background pre-load for ${usr} in ${elapsed}ms`);
+  } catch (error) {
+    console.error(`[Pre-load] Error during background pre-load:`, error);
+  }
+}
+
 // Batch requests to prevent overwhelming external API
 async function batchedRequests<T, R>(
   items: T[],
@@ -431,6 +507,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         // Single user or specific investor selected
         const userData = Array.isArray(data.results) ? data.results[0] : data.results;
+        
+        // Trigger background pre-load if user has credentials (non-blocking)
+        if (userData.usr && userData.pwd) {
+          backgroundPreloadUserData(userData.usr, userData.pwd, userData.invid).catch(err => {
+            console.error("Background pre-load error (OTP):", err);
+          });
+        }
+        
         return res.json({
           success: true,
           multipleUsers: false,
@@ -4231,13 +4315,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Code 1: Success with portfolio
       // Extract user info from first result if available
       const firstResult = Array.isArray(data.results) && data.results.length > 0 ? data.results[0] : null;
+      const userInvid = firstResult?.inv_id || 0;
+      
+      // Trigger background pre-load (non-blocking)
+      backgroundPreloadUserData(username, password, userInvid).catch(err => {
+        console.error("Background pre-load error:", err);
+      });
+      
       res.json({
         success: true,
         code: 1,
         hasPortfolio: true,
         message: "Login successful",
         user: {
-          invid: firstResult?.inv_id || 0,
+          invid: userInvid,
           invname: firstResult?.inv_name || username,
           usr: username,
           pwd: password,
