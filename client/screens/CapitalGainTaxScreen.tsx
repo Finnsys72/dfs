@@ -11,7 +11,9 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { Colors, Spacing, BorderRadius } from '@/constants/theme';
+import { Spacing, BorderRadius } from '@/constants/theme';
+
+const GOLDEN_COLOR = '#E5A525';
 import { useTheme } from '@/hooks/useTheme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFamily } from '@/contexts/FamilyContext';
@@ -153,10 +155,10 @@ export default function CapitalGainTaxScreen() {
       });
       
       if (selectedMemberId) {
-        params.append('invid', selectedMemberId);
+        params.append('invid', String(selectedMemberId));
       }
       if (groupId) {
-        params.append('group_id', groupId);
+        params.append('group_id', String(groupId));
       }
       
       const response = await fetch(`${getApiUrl()}/api/capital-gains?${params}`);
@@ -231,13 +233,13 @@ export default function CapitalGainTaxScreen() {
   const getCategoryColor = (category: 'equity' | 'hybrid' | 'debt') => {
     switch (category) {
       case 'equity': return theme.primary;
-      case 'hybrid': return Colors.golden;
+      case 'hybrid': return GOLDEN_COLOR;
       case 'debt': return theme.textSecondary;
     }
   };
 
   const getGainTypeColor = (gainType: 'STCG' | 'LTCG') => {
-    return gainType === 'LTCG' ? theme.success : Colors.golden;
+    return gainType === 'LTCG' ? theme.success : GOLDEN_COLOR;
   };
 
   const toggleSchemeExpand = (key: string) => {
@@ -377,10 +379,10 @@ export default function CapitalGainTaxScreen() {
           {(summary?.hybridSTCG.count || 0) > 0 && (
             <View style={[styles.taxRow, { borderBottomColor: theme.border }]}>
               <View style={styles.taxRowLeft}>
-                <View style={[styles.categoryDot, { backgroundColor: Colors.golden }]} />
+                <View style={[styles.categoryDot, { backgroundColor: GOLDEN_COLOR }]} />
                 <Text style={[styles.taxRowLabel, { color: theme.text }]}>Hybrid STCG</Text>
-                <View style={[styles.taxRateBadge, { backgroundColor: Colors.golden + '15' }]}>
-                  <Text style={[styles.taxRateText, { color: Colors.golden }]}>Slab</Text>
+                <View style={[styles.taxRateBadge, { backgroundColor: GOLDEN_COLOR + '15' }]}>
+                  <Text style={[styles.taxRateText, { color: GOLDEN_COLOR }]}>Slab</Text>
                 </View>
               </View>
               <Text style={[styles.taxRowValue, (summary?.hybridSTCG.gain || 0) >= 0 ? { color: theme.success } : { color: theme.danger }]}>
@@ -392,10 +394,10 @@ export default function CapitalGainTaxScreen() {
           {(summary?.hybridLTCG.count || 0) > 0 && (
             <View style={[styles.taxRow, { borderBottomColor: theme.border }]}>
               <View style={styles.taxRowLeft}>
-                <View style={[styles.categoryDot, { backgroundColor: Colors.golden }]} />
+                <View style={[styles.categoryDot, { backgroundColor: GOLDEN_COLOR }]} />
                 <Text style={[styles.taxRowLabel, { color: theme.text }]}>Hybrid LTCG</Text>
-                <View style={[styles.taxRateBadge, { backgroundColor: Colors.golden + '15' }]}>
-                  <Text style={[styles.taxRateText, { color: Colors.golden }]}>12.5%</Text>
+                <View style={[styles.taxRateBadge, { backgroundColor: GOLDEN_COLOR + '15' }]}>
+                  <Text style={[styles.taxRateText, { color: GOLDEN_COLOR }]}>12.5%</Text>
                 </View>
               </View>
               <Text style={[styles.taxRowValue, (summary?.hybridLTCG.gain || 0) >= 0 ? { color: theme.success } : { color: theme.danger }]}>

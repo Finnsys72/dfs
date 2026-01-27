@@ -3123,7 +3123,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       // Cache for 6 hours
-      await setInCache(cacheKey, response, CACHE_TTL.PORTFOLIO);
+      await setCache(cacheKey, response, CACHE_TTL.PORTFOLIO);
       res.set('X-Cache', 'MISS');
       res.json(response);
 
