@@ -1817,6 +1817,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         folio: string;
         assetType: string;
         subAssetType: string;
+        schemeTypeId: string;
         currentUnits: number;
         currentValue: number;
         currentNav: number;
@@ -1835,11 +1836,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const folioNum = txn.folio || '';
         const assetType = txn.asset || txn.assettype || '';
         const subAssetType = txn.subasset || txn.subassettype || '';
+        const schemeTypeId = txn.schemetypeid || txn.schemetype_id || '';
         const schemeKey = `${schemeName}_${folioNum}`;
 
         if (!schemeAgingMap.has(schemeKey)) {
           schemeAgingMap.set(schemeKey, {
-            schemeName, folio: folioNum, assetType, subAssetType,
+            schemeName, folio: folioNum, assetType, subAssetType, schemeTypeId,
             currentUnits: 0, currentValue: 0, currentNav: 0,
             units3M: 0, value3M: 0, profit3M: 0,
             units6M: 0, value6M: 0, profit6M: 0,
@@ -1953,6 +1955,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             folio: scheme.folio,
             assetType: scheme.assetType,
             subAssetType: scheme.subAssetType,
+            schemeTypeId: scheme.schemeTypeId,
             currentUnits: schemeUnits,
             currentValue,
             currentNav: nav,
