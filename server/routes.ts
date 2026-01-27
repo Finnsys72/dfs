@@ -2628,6 +2628,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const ledgerEntries: LedgerEntry[] = [];
       let runningBalance = 0;
+      let openingBalance = 0;
       let totalCredit = 0;
       let totalDebit = 0;
 
@@ -2637,6 +2638,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const dateB = parseDate(b.txndate || b.date || '');
         return dateA.getTime() - dateB.getTime();
       });
+
+      // Calculate opening balance for specific FY (all transactions before FY start)
+      if (fyStart) {
+        sortedTxns.forEach((txn: any) => {
+          const txnDateStr = txn.txndate || txn.date || '';
+          const txnDate = parseDate(txnDateStr);
+          
+          if (txnDate < fyStart) {
+            const nature = (txn.txnnature || txn.nature || '').toUpperCase();
+            const amount = Math.abs(parseNum(txn.amount));
+            
+            const isPurchase = nature.includes('PURCHASE') || nature.includes('SIP') || 
+              nature.includes('SWITCH IN') || nature.includes('NEW') || 
+              nature.includes('DIV_REINVEST') || nature.includes('ADDITIONAL');
+            
+            const isRedemption = nature.includes('REDEMPTION') || nature.includes('SWITCH OUT') || 
+              nature.includes('REDEEM') || nature.includes('WITHDRAWAL');
+            
+            if (isPurchase && amount > 0) {
+              openingBalance += amount;
+            } else if (isRedemption && amount > 0) {
+              openingBalance -= amount;
+            }
+          }
+        });
+        
+        // Start running balance from opening balance
+        runningBalance = openingBalance;
+        
+        // Add opening balance as first entry
+        if (openingBalance !== 0) {
+          const openingDate = new Date(fyStart);
+          openingDate.setDate(openingDate.getDate() - 1); // March 31
+          ledgerEntries.push({
+            date: formatDateShort(openingDate),
+            dateObj: openingDate,
+            schemeName: 'Opening Balance',
+            schemeId: '',
+            folio: '',
+            debit: 0,
+            credit: 0,
+            balance: openingBalance,
+            remarks: 'B/F',
+            units: 0,
+            nav: 0
+          });
+        }
+      }
 
       sortedTxns.forEach((txn: any) => {
         const txnDateStr = txn.txndate || txn.date || '';
@@ -2746,6 +2795,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         })),
         totalCredit,
         totalDebit,
+        openingBalance,
         netBalance: runningBalance,
         transactionCount: ledgerEntries.length,
         monthlySummary

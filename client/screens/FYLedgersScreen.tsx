@@ -40,6 +40,7 @@ interface LedgerResponse {
   entries: LedgerEntry[];
   totalCredit: number;
   totalDebit: number;
+  openingBalance: number;
   netBalance: number;
   transactionCount: number;
   monthlySummary: { month: string; credit: number; debit: number }[];
