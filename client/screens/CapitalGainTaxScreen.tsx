@@ -78,7 +78,6 @@ interface SchemeGroup {
   entries: CapitalGainEntry[];
   fundCategory: 'equity' | 'hybrid' | 'debt';
   taxCategory: 'ltcg125' | 'stcg20' | 'slab';
-  avgHoldingDays: number;
 }
 
 interface TaxCategoryGroup {
@@ -230,7 +229,6 @@ export default function CapitalGainTaxScreen() {
           entries: [],
           fundCategory: entry.fundCategory,
           taxCategory: taxCat,
-          avgHoldingDays: 0,
         };
       }
       groups[key].totalUnits += entry.units;
@@ -240,14 +238,6 @@ export default function CapitalGainTaxScreen() {
       groups[key].entries.push(entry);
       if (entry.folio && !groups[key].folios.includes(entry.folio)) {
         groups[key].folios.push(entry.folio);
-      }
-    });
-    
-    // Calculate weighted average holding days for each group
-    Object.values(groups).forEach(group => {
-      if (group.totalUnits > 0) {
-        const weightedDays = group.entries.reduce((sum, e) => sum + (e.holdingDays * e.units), 0);
-        group.avgHoldingDays = Math.round(weightedDays / group.totalUnits);
       }
     });
     
