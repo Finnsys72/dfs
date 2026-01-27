@@ -136,14 +136,20 @@ export default function CapitalGainTaxScreen() {
   const [currentPage, setCurrentPage] = useState(1);
   const [expandedScheme, setExpandedScheme] = useState<string | null>(null);
   const [data, setData] = useState<CapitalGainsResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fyOptions = useMemo(() => generateFYOptions(), []);
 
   const fetchData = useCallback(async () => {
-    if (!user) return;
+    if (!user) {
+      console.log('CapitalGainTax: No user found');
+      setIsLoading(false);
+      setError('Please login to view this report');
+      return;
+    }
     
+    console.log('CapitalGainTax: Fetching data for', user.usr);
     setIsLoading(true);
     setError(null);
     
