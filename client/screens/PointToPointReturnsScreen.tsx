@@ -454,10 +454,12 @@ export default function PointToPointReturnsScreen() {
                 }}
                 style={{
                   padding: 12,
-                  fontSize: 16,
+                  fontSize: 15,
+                  fontFamily: 'System, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
                   borderRadius: 8,
                   border: '1px solid #ddd',
                   width: '100%',
+                  backgroundColor: '#fff',
                 }}
               />
             </View>
@@ -474,10 +476,12 @@ export default function PointToPointReturnsScreen() {
                 }}
                 style={{
                   padding: 12,
-                  fontSize: 16,
+                  fontSize: 15,
+                  fontFamily: 'System, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
                   borderRadius: 8,
                   border: '1px solid #ddd',
                   width: '100%',
+                  backgroundColor: '#fff',
                 }}
               />
             </View>
