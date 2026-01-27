@@ -904,6 +904,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#333',
     marginBottom: Spacing.sm,
+    textAlign: 'center',
   },
   transactionsRow: {
     flexDirection: 'row',
