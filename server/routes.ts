@@ -2827,17 +2827,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Fetch all transactions using gettxns
-      const txnParams = new URLSearchParams({
-        svc: 'gettxns',
-        usr: String(usr),
-        pwd: String(pwd),
-        sort: 'A'
-      });
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(String(usr))}&pwd=${encodeURIComponent(String(pwd))}&svc=gettxns&tojson=1&sort=A`;
+      
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(String(invid))}`;
+      } else if (group_id) {
+        apiUrl += `&group_id=${encodeURIComponent(String(group_id))}`;
+      }
 
-      if (invid) txnParams.append('invid', String(invid));
-      if (group_id) txnParams.append('group_id', String(group_id));
-
-      const txnResponse = await fetch(`${FINNSYS_BASE_URL}/master.service.asp?${txnParams}`);
+      console.log(`Capital Gains using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, 'pwd=***')}`);
+      
+      const txnResponse = await fetch(apiUrl);
       const txnData = await txnResponse.json();
 
       if (txnData.code !== 1 || !txnData.results) {
