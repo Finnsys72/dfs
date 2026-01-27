@@ -481,9 +481,8 @@ export default function PointToPointReturnsScreen() {
                 }}
               />
             </View>
-            <Pressable style={styles.refetchButton} onPress={handleRefetch}>
-              <Feather name="refresh-cw" size={16} color="#fff" />
-              <Text style={styles.refetchButtonText}>Apply</Text>
+            <Pressable style={styles.refetchIconButton} onPress={handleRefetch}>
+              <Feather name="check-circle" size={24} color="#fff" />
             </Pressable>
           </View>
         ) : null}
@@ -965,6 +964,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 8,
+  },
+  refetchIconButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: PRIMARY_COLOR,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignSelf: 'flex-end',
   },
   refetchButtonText: {
     color: '#fff',
