@@ -466,9 +466,14 @@ export default function FYLedgersScreen() {
                       { backgroundColor: index % 2 === 0 ? theme.cardBackground : theme.backgroundRoot }
                     ]}
                   >
-                    <Text style={[styles.tableCell, styles.dateCol, { color: theme.textSecondary }]} numberOfLines={1}>
-                      {formatDate(entry.date)}
-                    </Text>
+                    <View style={styles.dateCol}>
+                      <Text style={[styles.tableCell, { color: theme.textSecondary, fontSize: 10 }]} numberOfLines={1}>
+                        {entry.date.split('-').slice(0, 2).join('-')}
+                      </Text>
+                      <Text style={[styles.tableCell, { color: theme.textSecondary, fontSize: 10 }]} numberOfLines={1}>
+                        {entry.date.split('-')[2]}
+                      </Text>
+                    </View>
                     <View style={styles.schemeCol}>
                       <Pressable
                         onPress={() => {
