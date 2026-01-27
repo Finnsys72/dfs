@@ -24,6 +24,7 @@ import { getApiUrl } from "@/lib/query-client";
 interface LedgerEntry {
   date: string;
   schemeName: string;
+  schemeId: string;
   folio: string;
   debit: number;
   credit: number;
@@ -471,13 +472,15 @@ export default function FYLedgersScreen() {
                     <View style={styles.schemeCol}>
                       <Pressable
                         onPress={() => {
-                          navigation.navigate('SchemeDetails' as never, { 
-                            schmId: '', 
-                            schemeName: entry.schemeName 
-                          } as never);
+                          if (entry.schemeId) {
+                            navigation.navigate('SchemeDetails' as never, { 
+                              schmId: entry.schemeId, 
+                              schemeName: entry.schemeName 
+                            } as never);
+                          }
                         }}
                       >
-                        <Text style={[styles.tableCell, { color: theme.primary }]} numberOfLines={2}>
+                        <Text style={[styles.tableCell, { color: entry.schemeId ? theme.primary : theme.text }]} numberOfLines={2}>
                           {entry.schemeName}
                         </Text>
                       </Pressable>

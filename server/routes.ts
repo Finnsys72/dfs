@@ -2616,6 +2616,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         date: string;
         dateObj: Date;
         schemeName: string;
+        schemeId: string;
         folio: string;
         debit: number;
         credit: number;
@@ -2647,6 +2648,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
 
         const schemeName = txn.schemename || txn.scheme || txn.sname || '';
+        const schemeId = txn.schemeid || '';
         const folio = txn.folio || '';
         const nature = (txn.txnnature || txn.nature || '').toUpperCase();
         const amount = Math.abs(parseNum(txn.amount));
@@ -2690,6 +2692,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             date: formatDateShort(txnDate),
             dateObj: txnDate,
             schemeName,
+            schemeId,
             folio,
             debit,
             credit,
@@ -2732,6 +2735,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         entries: ledgerEntries.map(e => ({
           date: e.date,
           schemeName: e.schemeName,
+          schemeId: e.schemeId,
           folio: e.folio,
           debit: e.debit,
           credit: e.credit,
@@ -5185,22 +5189,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get scheme details with NAV history for Scheme Details page
   app.get("/api/screener/scheme-details", async (req, res) => {
     try {
-      const { schmId } = req.query;
+      const { schmId, schemeName } = req.query;
       
-      if (!schmId) {
-        return res.status(400).json({ success: false, message: "schmId required" });
+      if (!schmId && !schemeName) {
+        return res.status(400).json({ success: false, message: "schmId or schemeName required" });
       }
       
-      const { eq } = await import("drizzle-orm");
+      const { eq, like, ilike, or } = await import("drizzle-orm");
       const { db } = await import("./db");
       const { schemeMaster } = await import("@shared/schema");
       
-      // Fetch scheme from database
-      const schemeResult = await db
-        .select()
-        .from(schemeMaster)
-        .where(eq(schemeMaster.schmId, schmId as string))
-        .limit(1);
+      let schemeResult: any[] = [];
+      
+      // Try by schmId first
+      if (schmId && schmId !== '') {
+        schemeResult = await db
+          .select()
+          .from(schemeMaster)
+          .where(eq(schemeMaster.schmId, schmId as string))
+          .limit(1);
+      }
+      
+      // If not found by ID, try by scheme name
+      if (schemeResult.length === 0 && schemeName) {
+        const nameStr = String(schemeName).trim();
+        console.log(`Scheme Details: Searching by name: "${nameStr}"`);
+        
+        // Try exact match first (case insensitive)
+        schemeResult = await db
+          .select()
+          .from(schemeMaster)
+          .where(ilike(schemeMaster.schemeName, nameStr))
+          .limit(1);
+        console.log(`Scheme Details: Exact match found: ${schemeResult.length}`);
+        
+        // Try partial match if exact match fails
+        if (schemeResult.length === 0) {
+          schemeResult = await db
+            .select()
+            .from(schemeMaster)
+            .where(ilike(schemeMaster.schemeName, `%${nameStr}%`))
+            .limit(1);
+          console.log(`Scheme Details: Partial match found: ${schemeResult.length}`);
+        }
+        
+        // Try extracting key parts and matching (e.g., "Franklin India Opportunities Fund" from "Franklin India Opportunities Fund - Reg - Gr")
+        if (schemeResult.length === 0) {
+          // Remove common suffixes and try matching
+          const cleanedName = nameStr
+            .replace(/\s*-\s*(Reg|Dir|Regular|Direct|Gr|Growth|Div|IDCW|Reinv|Reinvestment)[\s-]*/gi, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          
+          console.log(`Scheme Details: Cleaned name: "${cleanedName}"`);
+          
+          if (cleanedName !== nameStr) {
+            schemeResult = await db
+              .select()
+              .from(schemeMaster)
+              .where(ilike(schemeMaster.schemeName, `%${cleanedName}%`))
+              .limit(1);
+            console.log(`Scheme Details: Cleaned match found: ${schemeResult.length}`);
+          }
+        }
+      }
       
       if (schemeResult.length === 0) {
         return res.json({ success: false, message: "Scheme not found" });

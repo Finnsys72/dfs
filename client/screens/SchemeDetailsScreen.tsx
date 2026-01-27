@@ -195,27 +195,16 @@ export default function SchemeDetailsScreen() {
   const { data, isLoading, isError } = useQuery<{ success: boolean; data: SchemeData }>({
     queryKey: ["/api/screener/scheme-details", schmId, passedSchemeName],
     queryFn: async () => {
+      const url = new URL("/api/screener/scheme-details", getApiUrl());
       if (schmId) {
-        const url = new URL("/api/screener/scheme-details", getApiUrl());
         url.searchParams.set("schmId", schmId);
-        const response = await fetch(url.toString());
-        if (!response.ok) throw new Error("Failed to fetch scheme details");
-        return response.json();
-      } else if (passedSchemeName) {
-        const nameUrl = new URL("/api/screener/finnsys-scheme-by-name", getApiUrl());
-        nameUrl.searchParams.set("schemeName", passedSchemeName);
-        const nameResponse = await fetch(nameUrl.toString());
-        const nameData = await nameResponse.json();
-        if (nameData.success && nameData.data?.schmId) {
-          const url = new URL("/api/screener/scheme-details", getApiUrl());
-          url.searchParams.set("schmId", nameData.data.schmId);
-          const response = await fetch(url.toString());
-          if (!response.ok) throw new Error("Failed to fetch scheme details");
-          return response.json();
-        }
-        return { success: true, data: { schemeName: passedSchemeName, navHistory: [] } };
       }
-      throw new Error("No scheme identifier provided");
+      if (passedSchemeName) {
+        url.searchParams.set("schemeName", passedSchemeName);
+      }
+      const response = await fetch(url.toString());
+      if (!response.ok) throw new Error("Failed to fetch scheme details");
+      return response.json();
     },
     enabled: !!schmId || !!passedSchemeName,
   });
