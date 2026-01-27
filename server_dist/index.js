@@ -1,0 +1,5214 @@
+var __defProp = Object.defineProperty;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __esm = (fn, res) => function __init() {
+  return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+};
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+
+// shared/schema.ts
+var schema_exports = {};
+__export(schema_exports, {
+  amcMaster: () => amcMaster,
+  assetTypeMaster: () => assetTypeMaster,
+  insertAmcMasterSchema: () => insertAmcMasterSchema,
+  insertAssetTypeMasterSchema: () => insertAssetTypeMasterSchema,
+  insertSchemeMasterSchema: () => insertSchemeMasterSchema,
+  insertSubAssetTypeMasterSchema: () => insertSubAssetTypeMasterSchema,
+  insertTransactionTypeMasterSchema: () => insertTransactionTypeMasterSchema,
+  insertUserSchema: () => insertUserSchema,
+  schemeMaster: () => schemeMaster,
+  subAssetTypeMaster: () => subAssetTypeMaster,
+  transactionTypeMaster: () => transactionTypeMaster,
+  users: () => users
+});
+import { sql } from "drizzle-orm";
+import { pgTable, text, varchar, serial, timestamp } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+var amcMaster, insertAmcMasterSchema, assetTypeMaster, insertAssetTypeMasterSchema, subAssetTypeMaster, insertSubAssetTypeMasterSchema, transactionTypeMaster, insertTransactionTypeMasterSchema, schemeMaster, insertSchemeMasterSchema, users, insertUserSchema;
+var init_schema = __esm({
+  "shared/schema.ts"() {
+    "use strict";
+    amcMaster = pgTable("amc_master", {
+      id: serial("id").primaryKey(),
+      amcName: text("amc_name").notNull(),
+      finnsysAmcId: text("finnsys_amc_id").notNull(),
+      mfapiAmcId: text("mfapi_amc_id").notNull(),
+      createdAt: timestamp("created_at").defaultNow(),
+      updatedAt: timestamp("updated_at").defaultNow()
+    });
+    insertAmcMasterSchema = createInsertSchema(amcMaster).omit({
+      id: true,
+      createdAt: true,
+      updatedAt: true
+    });
+    assetTypeMaster = pgTable("asset_type_master", {
+      id: serial("id").primaryKey(),
+      assetTypeId: text("asset_type_id").notNull().unique(),
+      assetTypeName: text("asset_type_name").notNull(),
+      createdAt: timestamp("created_at").defaultNow(),
+      updatedAt: timestamp("updated_at").defaultNow()
+    });
+    insertAssetTypeMasterSchema = createInsertSchema(assetTypeMaster).omit({
+      id: true,
+      createdAt: true,
+      updatedAt: true
+    });
+    subAssetTypeMaster = pgTable("sub_asset_type_master", {
+      id: serial("id").primaryKey(),
+      subAssetId: text("sub_asset_id").notNull().unique(),
+      subAssetName: text("sub_asset_name").notNull(),
+      assetTypeId: text("asset_type_id").notNull(),
+      createdAt: timestamp("created_at").defaultNow(),
+      updatedAt: timestamp("updated_at").defaultNow()
+    });
+    insertSubAssetTypeMasterSchema = createInsertSchema(subAssetTypeMaster).omit({
+      id: true,
+      createdAt: true,
+      updatedAt: true
+    });
+    transactionTypeMaster = pgTable("transaction_type_master", {
+      id: serial("id").primaryKey(),
+      txnTypeId: text("txn_type_id").notNull().unique(),
+      txnTypeName: text("txn_type_name").notNull(),
+      createdAt: timestamp("created_at").defaultNow(),
+      updatedAt: timestamp("updated_at").defaultNow()
+    });
+    insertTransactionTypeMasterSchema = createInsertSchema(transactionTypeMaster).omit({
+      id: true,
+      createdAt: true,
+      updatedAt: true
+    });
+    schemeMaster = pgTable("scheme_master", {
+      id: serial("id").primaryKey(),
+      amcCode: text("amc_code"),
+      schmId: text("schm_id").notNull().unique(),
+      amcId: text("amc_id"),
+      amcName: text("amc_name"),
+      assetTypeId: text("asset_type_id"),
+      schemeTypeId: text("scheme_type_id"),
+      isin: text("isin"),
+      mappingCode: text("mapping_code"),
+      structureTypeId: text("structure_type_id"),
+      maturityDate: text("maturity_date"),
+      nfoEndDate: text("nfo_end_date"),
+      assetType: text("asset_type"),
+      schemeType: text("scheme_type"),
+      structure: text("structure"),
+      riskId: text("risk_id"),
+      riskName: text("risk_name"),
+      schemeName: text("scheme_name"),
+      nav: text("nav"),
+      navDate: text("nav_date"),
+      purchaseAllowed: text("purchase_allowed"),
+      sipAllowed: text("sip_allowed"),
+      redemptionAllowed: text("redemption_allowed"),
+      switchAllowed: text("switch_allowed"),
+      nseSchemeCode: text("nse_scheme_code"),
+      platformSchemeCode: text("platform_scheme_code"),
+      createdAt: timestamp("created_at").defaultNow(),
+      updatedAt: timestamp("updated_at").defaultNow()
+    });
+    insertSchemeMasterSchema = createInsertSchema(schemeMaster).omit({
+      id: true,
+      createdAt: true,
+      updatedAt: true
+    });
+    users = pgTable("users", {
+      id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+      username: text("username").notNull().unique(),
+      password: text("password").notNull()
+    });
+    insertUserSchema = createInsertSchema(users).pick({
+      username: true,
+      password: true
+    });
+  }
+});
+
+// server/db.ts
+var db_exports = {};
+__export(db_exports, {
+  db: () => db,
+  pool: () => pool
+});
+import { drizzle } from "drizzle-orm/node-postgres";
+import pg from "pg";
+var Pool, pool, db;
+var init_db = __esm({
+  "server/db.ts"() {
+    "use strict";
+    init_schema();
+    ({ Pool } = pg);
+    if (!process.env.DATABASE_URL) {
+      throw new Error(
+        "DATABASE_URL must be set. Did you forget to provision a database?"
+      );
+    }
+    pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    db = drizzle(pool, { schema: schema_exports });
+  }
+});
+
+// server/index.ts
+import express from "express";
+
+// server/routes.ts
+import { createServer } from "node:http";
+
+// server/redis.ts
+import { Redis } from "@upstash/redis";
+var redis = null;
+function getRedisClient() {
+  if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
+    return null;
+  }
+  if (!redis) {
+    redis = new Redis({
+      url: process.env.UPSTASH_REDIS_REST_URL,
+      token: process.env.UPSTASH_REDIS_REST_TOKEN
+    });
+    console.log("Upstash Redis client initialized");
+  }
+  return redis;
+}
+var DEFAULT_TTL = 300;
+async function getFromRedis(key) {
+  const client = getRedisClient();
+  if (!client) return null;
+  try {
+    const data = await client.get(key);
+    return data;
+  } catch (error) {
+    console.error("Redis get error:", error);
+    return null;
+  }
+}
+async function setInRedis(key, value, ttlSeconds = DEFAULT_TTL) {
+  const client = getRedisClient();
+  if (!client) return false;
+  try {
+    await client.set(key, value, { ex: ttlSeconds });
+    return true;
+  } catch (error) {
+    console.error("Redis set error:", error);
+    return false;
+  }
+}
+async function invalidateUserRedisCache(usr, appPrefix = "durga-mobile") {
+  const client = getRedisClient();
+  if (!client) return;
+  try {
+    const keys = await client.keys(`${appPrefix}:*usr=${usr}*`);
+    const logKeys = await client.keys(`${appPrefix}:*log=${usr}*`);
+    const allKeys = [...keys, ...logKeys];
+    if (allKeys.length > 0) {
+      for (const key of allKeys) {
+        await client.del(key);
+      }
+      console.log(`Redis cache invalidated for user: ${usr}, ${allKeys.length} keys deleted`);
+    }
+  } catch (error) {
+    console.error("Redis invalidate error:", error);
+  }
+}
+
+// server/routes.ts
+init_db();
+init_schema();
+import { sql as sql2 } from "drizzle-orm";
+var NSE_API_BASE = "http://api.finnsysonline.com:81";
+var PORTFOLIO_API_BASE = "https://portfolio.honeymoneydhani.com/finnsys/app";
+var apiCache = /* @__PURE__ */ new Map();
+var CACHE_TTL = {
+  // Portfolio data - 6 hours (NAV updates once daily after market close)
+  PORTFOLIO: 6 * 60 * 60,
+  // 6 hours in seconds
+  PORTFOLIO_MS: 6 * 60 * 60 * 1e3,
+  // 6 hours in ms
+  // Transaction data - 24 hours (only changes with new transactions)
+  TRANSACTIONS: 24 * 60 * 60,
+  // 24 hours in seconds
+  TRANSACTIONS_MS: 24 * 60 * 60 * 1e3,
+  // Family data - 24 hours (rarely changes)
+  FAMILY: 24 * 60 * 60,
+  FAMILY_MS: 24 * 60 * 60 * 1e3,
+  // Scheme master - 7 days (very stable data)
+  SCHEME_MASTER: 7 * 24 * 60 * 60,
+  // Cart/Orders - 5 minutes (user actions)
+  CART: 5 * 60,
+  // Notifications - 5 minutes
+  NOTIFICATIONS: 5 * 60,
+  // Default fallback
+  DEFAULT: 5 * 60,
+  DEFAULT_MS: 5 * 60 * 1e3
+};
+var APP_PREFIX = "durga-mobile";
+function getCacheKey(prefix, params) {
+  const sortedParams = Object.keys(params).filter((k) => params[k] !== void 0 && params[k] !== null).sort().map((k) => `${k}=${params[k]}`).join("&");
+  return `${APP_PREFIX}:${prefix}:${sortedParams}`;
+}
+async function getFromCache(key) {
+  const redisData = await getFromRedis(key);
+  if (redisData) {
+    return redisData;
+  }
+  const entry = apiCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    apiCache.delete(key);
+    return null;
+  }
+  return entry.data;
+}
+async function setCache(key, data, ttlSeconds = CACHE_TTL.DEFAULT) {
+  await setInRedis(key, data, ttlSeconds);
+  const now = Date.now();
+  apiCache.set(key, {
+    data,
+    timestamp: now,
+    expiresAt: now + ttlSeconds * 1e3
+  });
+}
+async function invalidateUserCache(usr) {
+  await invalidateUserRedisCache(usr);
+  for (const key of apiCache.keys()) {
+    if (key.includes(`usr=${usr}`) || key.includes(`log=${usr}`)) {
+      apiCache.delete(key);
+    }
+  }
+}
+async function backgroundPreloadUserData(usr, pwd, invid, group_id) {
+  console.log(`[Pre-load] Starting background pre-load for user: ${usr}`);
+  const startTime = Date.now();
+  try {
+    const encodedUsr = encodeURIComponent(usr);
+    const encodedPwd = encodeURIComponent(pwd);
+    const encodedInvid = encodeURIComponent(String(invid));
+    const encodedGroupId = group_id ? encodeURIComponent(group_id) : "";
+    const preloadTasks = [];
+    const portfolioCacheKey = getCacheKey("portfolio", { usr, invid, group_id: group_id || "" });
+    const portfolioCached = await getFromCache(portfolioCacheKey);
+    if (!portfolioCached) {
+      const portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsr}&pwd=${encodedPwd}&invid=${encodedInvid}&tojson=1`;
+      preloadTasks.push(
+        fetch(portfolioUrl).then(async (res) => {
+          if (res.ok) {
+            const data = await res.json();
+            if (data.code === 1) {
+              await setCache(portfolioCacheKey, { success: true, results: data.results }, CACHE_TTL.PORTFOLIO);
+              console.log(`[Pre-load] Portfolio cached for ${usr}`);
+            }
+          }
+        }).catch((err) => console.error(`[Pre-load] Portfolio error: ${err.message}`))
+      );
+    } else {
+      console.log(`[Pre-load] Portfolio already cached for ${usr}`);
+    }
+    const sipCacheKey = getCacheKey("sip", { usr, invid, group_id: group_id || "" });
+    const sipCached = await getFromCache(sipCacheKey);
+    if (!sipCached) {
+      const sipUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=sip&log=${encodedUsr}&pwd=${encodedPwd}&invid=${encodedInvid}&tojson=1`;
+      preloadTasks.push(
+        fetch(sipUrl).then(async (res) => {
+          if (res.ok) {
+            const data = await res.json();
+            if (data.code === 1) {
+              await setCache(sipCacheKey, { success: true, sipData: data.sipdata || [], stpData: data.stpdata || [] }, CACHE_TTL.PORTFOLIO);
+              console.log(`[Pre-load] SIP data cached for ${usr}`);
+            }
+          }
+        }).catch((err) => console.error(`[Pre-load] SIP error: ${err.message}`))
+      );
+    }
+    const familyCacheKey = getCacheKey("family", { usr });
+    const familyCached = await getFromCache(familyCacheKey);
+    if (!familyCached) {
+      const familyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1`;
+      preloadTasks.push(
+        fetch(familyUrl).then(async (res) => {
+          if (res.ok) {
+            const data = await res.json();
+            if (data.code === 1) {
+              await setCache(familyCacheKey, data, CACHE_TTL.FAMILY);
+              console.log(`[Pre-load] Family data cached for ${usr}`);
+            }
+          }
+        }).catch((err) => console.error(`[Pre-load] Family error: ${err.message}`))
+      );
+    }
+    if (preloadTasks.length > 0) {
+      await Promise.allSettled(preloadTasks);
+    }
+    const elapsed = Date.now() - startTime;
+    console.log(`[Pre-load] Completed background pre-load for ${usr} in ${elapsed}ms`);
+  } catch (error) {
+    console.error(`[Pre-load] Error during background pre-load:`, error);
+  }
+}
+async function batchedRequests(items, processor, batchSize = 5, delayMs = 100) {
+  const results = [];
+  for (let i = 0; i < items.length; i += batchSize) {
+    const batch = items.slice(i, i + batchSize);
+    const batchResults = await Promise.all(batch.map(processor));
+    results.push(...batchResults);
+    if (i + batchSize < items.length) {
+      await new Promise((resolve2) => setTimeout(resolve2, delayMs));
+    }
+  }
+  return results;
+}
+function getNseHeaders() {
+  return {
+    "X-CUSTOM-MEMBER-ID": process.env.NSE_MEMBER_ID || "",
+    "X-CUSTOM-API-KEY-MEMBER": process.env.NSE_API_KEY_MEMBER || "",
+    "X-CUSTOM-API-SECRET-USER": process.env.NSE_API_SECRET_USER || "",
+    "X-CUSTOM-USERNAME": process.env.NSE_USERNAME || "admin",
+    "Content-Type": "application/json"
+  };
+}
+function getDateRange() {
+  const today = /* @__PURE__ */ new Date();
+  const fromDate = new Date(today);
+  fromDate.setDate(today.getDate() - 6);
+  const formatDate = (date) => {
+    return date.toISOString().split("T")[0];
+  };
+  return {
+    from_date: formatDate(fromDate),
+    to_date: formatDate(today)
+  };
+}
+async function getAllFolioSoaData(usr, pwd, invid, group_id) {
+  const cacheKey = getCacheKey("all-folio-soa", { usr, invid, group_id });
+  const cachedData = await getFromCache(cacheKey);
+  if (cachedData) {
+    console.log(`All-folio-soa: Cache HIT for ${usr}`);
+    return cachedData;
+  }
+  console.log(`All-folio-soa: Cache MISS, fetching all folios for ${usr}`);
+  let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=0`;
+  if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
+    ledgerUrl += `&invid=${encodeURIComponent(invid)}`;
+  } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
+    ledgerUrl += `&group_id=${encodeURIComponent(group_id)}`;
+  }
+  const ledgerResponse = await fetch(ledgerUrl);
+  const ledgerData = await ledgerResponse.json();
+  if (ledgerData.code !== 1 || !ledgerData.results) {
+    throw new Error("Failed to fetch folio list");
+  }
+  const folioSet = /* @__PURE__ */ new Set();
+  ledgerData.results.forEach((result2) => {
+    if (result2.data && Array.isArray(result2.data)) {
+      result2.data.forEach((folioItem) => {
+        if (folioItem.folio) {
+          folioSet.add(folioItem.folio);
+        }
+      });
+    }
+  });
+  const folios = Array.from(folioSet);
+  console.log(`All-folio-soa: Found ${folios.length} folios for ${usr}`);
+  if (folios.length === 0) {
+    const result2 = {
+      folios: [],
+      soaData: [],
+      timestamp: Date.now()
+    };
+    await setCache(cacheKey, result2, CACHE_TTL.TRANSACTIONS);
+    return result2;
+  }
+  const soaResults = await batchedRequests(
+    folios,
+    async (folio) => {
+      try {
+        const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
+        const soaResponse = await fetch(soaUrl);
+        const soaData = await soaResponse.json();
+        return { folio, data: soaData };
+      } catch (err) {
+        console.error(`SOA fetch error for folio ${folio}:`, err);
+        return { folio, data: null };
+      }
+    },
+    10,
+    // Process 10 folios at a time
+    50
+    // 50ms delay between batches
+  );
+  const result = {
+    folios,
+    soaData: soaResults,
+    timestamp: Date.now()
+  };
+  console.log(`All-folio-soa: Cached ${folios.length} folios with SOA data for ${usr}`);
+  await setCache(cacheKey, result, CACHE_TTL.TRANSACTIONS);
+  return result;
+}
+async function registerRoutes(app2) {
+  app2.post("/api/cache/invalidate", async (req, res) => {
+    const { usr } = req.body;
+    if (usr) {
+      invalidateUserCache(usr);
+      console.log(`Cache invalidated for user: ${usr}`);
+    }
+    res.json({ success: true, message: "Cache invalidated" });
+  });
+  app2.get("/api/cache/stats", async (req, res) => {
+    const stats = {
+      entries: apiCache.size,
+      keys: Array.from(apiCache.keys()).map((k) => k.split(":")[0])
+    };
+    res.json(stats);
+  });
+  app2.get("/api/orders", async (req, res) => {
+    try {
+      const { from_date, to_date } = getDateRange();
+      const reportType = req.query.type || "P";
+      const nseResponse = await fetch(`${NSE_API_BASE}/nse/v2/reports/order-status-report`, {
+        method: "POST",
+        headers: getNseHeaders(),
+        body: JSON.stringify({
+          type: reportType,
+          data: {
+            from_date,
+            to_date,
+            trans_type: "ALL",
+            order_type: "ALL",
+            sub_order_type: "ALL"
+          }
+        })
+      });
+      if (!nseResponse.ok) {
+        console.error("NSE API error:", nseResponse.status, await nseResponse.text());
+        return res.status(500).json({ error: "Failed to fetch orders from NSE" });
+      }
+      const nseData = await nseResponse.json();
+      const ordersArray = nseData.data || nseData.orders || nseData.result || [];
+      const orders = ordersArray.map((order) => ({
+        id: order.order_id || order.id || order.order_no || String(Math.random()),
+        orderType: mapProductType(order.product_type || order.productType || order.trans_type),
+        schemeName: order.scheme_name || order.schemeName || order.scheme || "Unknown Scheme",
+        amount: parseFloat(order.amount) || parseFloat(order.order_amount) || 0,
+        units: order.units ? parseFloat(order.units) : void 0,
+        status: mapOrderStatus(order.status || order.order_status),
+        orderDate: order.order_date || order.created_at || order.trans_date || (/* @__PURE__ */ new Date()).toISOString(),
+        folioNo: order.folio_no || order.folioNo || order.folio,
+        investorName: order.investor_name || order.investorName || order.inv_name || "Investor",
+        transactionId: order.transaction_id || order.transactionId || order.trans_no
+      }));
+      res.json(orders);
+    } catch (error) {
+      console.error("Error fetching orders:", error);
+      res.status(500).json({ error: "Failed to fetch orders" });
+    }
+  });
+  app2.post("/api/orders/get-auth-url", async (req, res) => {
+    try {
+      const { productType, productRefId } = req.body;
+      if (!productType || !productRefId) {
+        return res.status(400).json({ error: "productType and productRefId are required" });
+      }
+      const nseResponse = await fetch(`${NSE_API_BASE}/nse/v2/reports/get-short-url`, {
+        method: "POST",
+        headers: getNseHeaders(),
+        body: JSON.stringify({
+          data: {
+            productType,
+            productRefId
+          }
+        })
+      });
+      if (!nseResponse.ok) {
+        console.error("NSE Auth URL API error:", nseResponse.status);
+        return res.status(500).json({ error: "Failed to generate authorization URL" });
+      }
+      const nseData = await nseResponse.json();
+      res.json({
+        success: true,
+        authUrl: nseData.shortUrl || nseData.url || nseData.data?.url,
+        message: "Authorization URL generated successfully"
+      });
+    } catch (error) {
+      console.error("Error generating auth URL:", error);
+      res.status(500).json({ error: "Failed to generate authorization URL" });
+    }
+  });
+  app2.post("/api/auth/send-otp", async (req, res) => {
+    try {
+      const { mobile } = req.body;
+      if (!mobile || mobile.length !== 10) {
+        return res.status(400).json({
+          success: false,
+          message: "Valid 10-digit mobile number is required"
+        });
+      }
+      const params = new URLSearchParams({
+        mob: mobile
+      });
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${params.toString()}`;
+      console.log("Sending OTP request to:", apiUrl);
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      if (data.code === 1) {
+        res.json({
+          success: true,
+          message: "OTP sent successfully"
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: "Failed to send OTP. Please check your mobile number."
+        });
+      }
+    } catch (error) {
+      console.error("Send OTP error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to send OTP. Please try again."
+      });
+    }
+  });
+  app2.post("/api/auth/verify-otp", async (req, res) => {
+    try {
+      const { mobile, otp, invid } = req.body;
+      if (!mobile || !otp) {
+        return res.status(400).json({
+          success: false,
+          message: "Mobile and OTP are required"
+        });
+      }
+      const params = new URLSearchParams({
+        mob: mobile,
+        otp
+      });
+      if (invid) {
+        params.append("invid", invid);
+      }
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${params.toString()}`;
+      console.log("Verifying OTP request to:", apiUrl);
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      if (data.code === 0) {
+        return res.status(401).json({
+          success: false,
+          message: "Invalid OTP. Please try again."
+        });
+      }
+      if (data.code === 1 && data.results) {
+        if (Array.isArray(data.results) && data.results.length > 1 && !data.results[0].usr) {
+          return res.json({
+            success: true,
+            multipleUsers: true,
+            users: data.results.map((user) => ({
+              invid: user.invid,
+              invname: user.invname
+            }))
+          });
+        }
+        const userData = Array.isArray(data.results) ? data.results[0] : data.results;
+        if (userData.usr && userData.pwd) {
+          backgroundPreloadUserData(userData.usr, userData.pwd, userData.invid).catch((err) => {
+            console.error("Background pre-load error (OTP):", err);
+          });
+        }
+        return res.json({
+          success: true,
+          multipleUsers: false,
+          user: {
+            invid: userData.invid,
+            invname: userData.invname,
+            invemail: userData.invemail,
+            invmobile: userData.invmobile,
+            invdob: userData.invdob,
+            invpan: userData.invpan,
+            kycstat: userData.kycstat,
+            usr: userData.usr,
+            pwd: userData.pwd
+          }
+        });
+      }
+      res.status(400).json({
+        success: false,
+        message: "Verification failed. Please try again."
+      });
+    } catch (error) {
+      console.error("Verify OTP error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to verify OTP. Please try again."
+      });
+    }
+  });
+  app2.get("/api/family", async (req, res) => {
+    try {
+      const { usr, pwd } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}`;
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      if (data.code === 1) {
+        const members = data.results || [];
+        const isGroupHead = members.length > 1;
+        res.json({
+          success: true,
+          groupId: data.group_id,
+          groupName: data.group_name,
+          members: members.map((m) => ({
+            invid: m.invid,
+            invname: m.invname,
+            invpan: m.invpan,
+            invdob: m.invdob,
+            invemail: m.invemail,
+            invmob: m.invmob
+          })),
+          isGroupHead
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: "Failed to fetch family data"
+        });
+      }
+    } catch (error) {
+      console.error("Family fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch family data"
+      });
+    }
+  });
+  app2.get("/api/masters", async (req, res) => {
+    try {
+      const { type } = req.query;
+      const masterType = type === "schemetype" ? "3" : "2";
+      const apiUrl = `https://www.armfintech.com/mftools/json/api.master.php?master_typ=${masterType}`;
+      console.log("Masters API URL:", apiUrl);
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      if (data && Array.isArray(data)) {
+        res.json({
+          success: true,
+          masters: data
+        });
+      } else {
+        res.json({
+          success: true,
+          masters: []
+        });
+      }
+    } catch (error) {
+      console.error("Masters fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch masters data"
+      });
+    }
+  });
+  app2.get("/api/sip", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      const cacheKey = getCacheKey("sip", { usr, invid, group_id });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        console.log("SIP API: Returning cached data");
+        res.set("X-Cache", "HIT");
+        return res.json(cachedData);
+      }
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=sipstp&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=1`;
+      if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      }
+      console.log("SIP API URL:", apiUrl);
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      if (data.code === 1) {
+        const result = {
+          success: true,
+          sipData: data.sipdata || [],
+          stpData: data.stpdata || []
+        };
+        await setCache(cacheKey, result, CACHE_TTL.PORTFOLIO);
+        res.set("X-Cache", "MISS");
+        res.json(result);
+      } else {
+        res.status(400).json({
+          success: false,
+          message: data.message || "Failed to fetch SIP data"
+        });
+      }
+    } catch (error) {
+      console.error("SIP fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch SIP data"
+      });
+    }
+  });
+  app2.get("/api/portfolio", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      const cacheKey = getCacheKey("portfolio", { usr, invid, group_id });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        console.log("Portfolio API: Returning cached data");
+        res.set("X-Cache", "HIT");
+        return res.json(cachedData);
+      }
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=`;
+      if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      }
+      console.log("Portfolio API URL:", apiUrl);
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      console.log("Portfolio API response code:", data.code);
+      console.log("Portfolio API response keys:", Object.keys(data));
+      const portfolioData = data.data || data.results;
+      if (data.code === 1 && portfolioData) {
+        const holdings = [];
+        let totalCost = 0;
+        let totalValue = 0;
+        let totalPL = 0;
+        let sipFoliosValue = 0;
+        let nonSipFoliosValue = 0;
+        let swpFoliosValue = 0;
+        let totalPurchase = 0;
+        let totalSwitchIn = 0;
+        let totalRedemption = 0;
+        let totalSwitchOut = 0;
+        let totalDivr = 0;
+        let totalDivp = 0;
+        let totalDays = 0;
+        let holdingsCount = 0;
+        const parseNum = (val) => {
+          if (val === void 0 || val === null) return 0;
+          if (typeof val === "number") return val;
+          const cleaned = val.replace(/,/g, "").replace(/%/g, "").trim();
+          const num = parseFloat(cleaned);
+          return isNaN(num) ? 0 : num;
+        };
+        const isTruthy = (val) => {
+          if (val === true || val === "true" || val === "1" || val === 1 || val === "Y" || val === "Yes") return true;
+          return false;
+        };
+        const calculateDaysFromStdt = (stdt) => {
+          if (!stdt) return 0;
+          try {
+            const today = /* @__PURE__ */ new Date();
+            let startDate = null;
+            if (stdt.includes("-")) {
+              const parts = stdt.split("-");
+              if (parts.length === 3) {
+                const months = {
+                  "jan": 0,
+                  "feb": 1,
+                  "mar": 2,
+                  "apr": 3,
+                  "may": 4,
+                  "jun": 5,
+                  "jul": 6,
+                  "aug": 7,
+                  "sep": 8,
+                  "oct": 9,
+                  "nov": 10,
+                  "dec": 11
+                };
+                const day = parseInt(parts[0]);
+                const month = months[parts[1].toLowerCase()];
+                const year = parseInt(parts[2]);
+                if (!isNaN(day) && month !== void 0 && !isNaN(year)) {
+                  startDate = new Date(year, month, day);
+                }
+              }
+            }
+            if (!startDate || isNaN(startDate.getTime())) {
+              startDate = new Date(stdt);
+            }
+            if (startDate && !isNaN(startDate.getTime())) {
+              const diffTime = today.getTime() - startDate.getTime();
+              const diffDays = Math.floor(diffTime / (1e3 * 60 * 60 * 24));
+              return diffDays > 0 ? diffDays : 0;
+            }
+          } catch (e) {
+          }
+          return 0;
+        };
+        const processHolding = (item) => {
+          const cvalVal = parseNum(item.cval || item.currval);
+          const purVal = parseNum(item.pur || item.purcost);
+          const plVal = parseNum(item.pl);
+          const sinVal = parseNum(item.sin);
+          const redVal = parseNum(item.red);
+          const soutVal = parseNum(item.sout);
+          const divrVal = parseNum(item.divr);
+          const divpVal = parseNum(item.divp);
+          const daysVal = item.days ? parseNum(item.days) : calculateDaysFromStdt(item.stdt);
+          holdings.push({
+            folio: item.folio,
+            actualfolio: item.actualfolio,
+            assettype: item.assettype,
+            assettypeid: item.assettypeid,
+            schemetype: item.schemetype,
+            schemetypeid: item.schemetypeid,
+            invname: item.invname || item.inv_name,
+            schemename: item.schemename,
+            schemeid: item.schemeid,
+            amc_id: item.amc_id,
+            amc_name: item.amc_name,
+            pur: item.pur || item.purcost,
+            sin: item.sin,
+            days: daysVal,
+            stdt: item.stdt,
+            red: item.red,
+            sout: item.sout,
+            divr: item.divr,
+            divp: item.divp,
+            cval: item.cval || item.currval,
+            abs: item.abs,
+            xirr: item.xirr,
+            sip: item.sip,
+            stp: item.stp,
+            swp: item.swp,
+            pl: item.pl,
+            cagr: item.cagr,
+            balunits: item.balunits,
+            currnav: item.currnav
+          });
+          totalCost += purVal;
+          totalValue += cvalVal;
+          totalPL += plVal;
+          totalPurchase += purVal;
+          totalSwitchIn += sinVal;
+          totalRedemption += redVal;
+          totalSwitchOut += soutVal;
+          totalDivr += divrVal;
+          totalDivp += divpVal;
+          if (isTruthy(item.sip)) {
+            sipFoliosValue += cvalVal;
+          } else {
+            nonSipFoliosValue += cvalVal;
+          }
+          if (isTruthy(item.swp)) {
+            swpFoliosValue += cvalVal;
+          }
+          if (cvalVal > 0) {
+            totalDays += daysVal * cvalVal;
+            holdingsCount++;
+          }
+        };
+        portfolioData.forEach((item) => {
+          if (item.subdata && Array.isArray(item.subdata)) {
+            item.subdata.forEach(processHolding);
+          } else {
+            processHolding(item);
+          }
+        });
+        const wtAvgDays = totalValue > 0 ? Math.round(totalDays / totalValue) : 0;
+        const netInvestment = totalPurchase + totalSwitchIn - totalRedemption - totalSwitchOut;
+        const investedNet = totalPurchase + totalDivr - totalRedemption - totalDivp;
+        const absoluteReturn = totalCost > 0 ? totalPL / totalCost * 100 : 0;
+        const responseData = {
+          success: true,
+          holdings,
+          summary: {
+            cost: totalCost,
+            // sum of purcost
+            value: totalValue,
+            // sum of currval
+            unrealisedGainLoss: totalPL,
+            // sum of pl
+            sipFoliosValue,
+            // sum of currval where sip=true
+            nonSipFoliosValue,
+            // sum of currval where sip=false
+            swpFoliosValue,
+            // sum of currval where swp=true
+            totalPurchase,
+            totalSwitchIn,
+            totalRedemption,
+            totalSwitchOut,
+            totalDivr,
+            // total dividend reinvested
+            totalDivp,
+            // total dividend paid
+            netInvestment,
+            investedNet,
+            // pur + divr - red - divp (actual net)
+            absoluteReturn,
+            wtAvgDays,
+            holdingsCount
+          },
+          cagr: data.cagr || null,
+          xirr: data.xirr || null
+        };
+        await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
+        res.set("X-Cache", "MISS");
+        res.json(responseData);
+      } else {
+        res.status(400).json({
+          success: false,
+          message: "Failed to fetch portfolio data"
+        });
+      }
+    } catch (error) {
+      console.error("Portfolio fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch portfolio data"
+      });
+    }
+  });
+  app2.get("/api/portfolio/folio", async (req, res) => {
+    try {
+      const { usr, pwd } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandlbyfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      if (data.code === 1 && data.results) {
+        res.json({
+          success: true,
+          folioData: data.results
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: "Failed to fetch folio data"
+        });
+      }
+    } catch (error) {
+      console.error("Folio fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch folio data"
+      });
+    }
+  });
+  app2.get("/api/ledger", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      const cacheKey = getCacheKey("ledger", { usr, invid, group_id });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        console.log("Ledger API: Returning cached data");
+        res.set("X-Cache", "HIT");
+        return res.json(cachedData);
+      }
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=0`;
+      if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      }
+      console.log("Ledger API URL:", apiUrl);
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      console.log("Ledger API response code:", data.code);
+      const parseNum = (val) => {
+        if (val === void 0 || val === null) return 0;
+        if (typeof val === "number") return val;
+        const cleaned = val.replace(/,/g, "").replace(/%/g, "").trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+      if (data.code === 1 && data.results) {
+        const folios = [];
+        let grandTotalPurchase = 0;
+        let grandTotalCval = 0;
+        let grandTotalDivr = 0;
+        let grandTotalDivp = 0;
+        let grandTotalRed = 0;
+        let grandTotalDtpIn = 0;
+        let grandTotalDtpOut = 0;
+        data.results.forEach((result) => {
+          if (result.data && Array.isArray(result.data)) {
+            result.data.forEach((folioItem) => {
+              let folioInvestedNet = 0;
+              const schemes = (folioItem.subdata || []).map((scheme) => {
+                const pur = parseNum(scheme.pur);
+                const divr = parseNum(scheme.divr);
+                const red = parseNum(scheme.red);
+                const divp = parseNum(scheme.divp);
+                const schemeInvestedNet = pur + divr - red - divp;
+                folioInvestedNet += schemeInvestedNet;
+                grandTotalPurchase += pur;
+                grandTotalDivr += divr;
+                grandTotalRed += red;
+                grandTotalDivp += divp;
+                grandTotalCval += parseNum(scheme.cval);
+                return {
+                  ...scheme,
+                  investedNet: schemeInvestedNet
+                };
+              });
+              grandTotalDtpIn += parseNum(folioItem.totdtpi);
+              grandTotalDtpOut += parseNum(folioItem.totdtpo);
+              const folioData = {
+                folio: folioItem.folio,
+                totinvest: folioItem.totinvest,
+                totcval: folioItem.totcval,
+                totdivr: folioItem.totdivr,
+                totred: folioItem.totred,
+                totdivp: folioItem.totdivp,
+                totdtpi: folioItem.totdtpi,
+                totdtpo: folioItem.totdtpo,
+                investedNet: folioInvestedNet,
+                schemes
+              };
+              folios.push(folioData);
+            });
+          }
+        });
+        const grandInvestedNet = grandTotalPurchase + grandTotalDivr - grandTotalRed - grandTotalDivp;
+        let sinceInceptionCagr = "0%";
+        if (data.results && data.results.length > 0) {
+          const lastResult = data.results[data.results.length - 1];
+          if (lastResult.consxirr) {
+            sinceInceptionCagr = lastResult.consxirr;
+          }
+        }
+        const responseData = {
+          success: true,
+          folios,
+          summary: {
+            totalPurchase: grandTotalPurchase,
+            totalCurrentValue: grandTotalCval,
+            totalDividendReinvested: grandTotalDivr,
+            totalDividendPaid: grandTotalDivp,
+            totalRedemption: grandTotalRed,
+            totalDtpIn: grandTotalDtpIn,
+            totalDtpOut: grandTotalDtpOut,
+            investedNet: grandInvestedNet,
+            folioCount: folios.length
+          },
+          sinceInceptionCagr
+        };
+        await setCache(cacheKey, responseData, CACHE_TTL.TRANSACTIONS);
+        res.set("X-Cache", "MISS");
+        res.json(responseData);
+      } else {
+        res.status(400).json({
+          success: false,
+          message: "Failed to fetch investment ledger"
+        });
+      }
+    } catch (error) {
+      console.error("Ledger fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch investment ledger"
+      });
+    }
+  });
+  app2.get("/api/xirr", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      const cacheKey = getCacheKey("xirr", { usr, invid, group_id });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        console.log("XIRR API: Returning cached data");
+        res.set("X-Cache", "HIT");
+        return res.json(cachedData);
+      }
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}`;
+      if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      }
+      console.log("XIRR API URL:", apiUrl);
+      const response = await fetch(apiUrl, {
+        headers: {
+          "Connection": "close",
+          "Accept": "application/json"
+        }
+      });
+      const data = await response.json();
+      console.log("XIRR API response:", JSON.stringify(data).substring(0, 500));
+      let sinceInceptionCagr = "0%";
+      if (data.code === 1 && data.xirr) {
+        sinceInceptionCagr = data.xirr;
+      }
+      const responseData = {
+        success: true,
+        sinceInceptionCagr,
+        assets: data.assets || {}
+      };
+      await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
+      res.set("X-Cache", "MISS");
+      res.json(responseData);
+    } catch (error) {
+      console.error("XIRR fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch XIRR",
+        sinceInceptionCagr: "0%"
+      });
+    }
+  });
+  app2.get("/api/assetwise-performance", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      const cacheKey = getCacheKey("assetwise-performance", { usr, invid, group_id });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        console.log("Assetwise Performance API: Returning cached data");
+        res.set("X-Cache", "HIT");
+        return res.json(cachedData);
+      }
+      let xirrUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}`;
+      let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=s`;
+      if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
+        xirrUrl += `&invid=${encodeURIComponent(invid)}`;
+        portfolioUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
+        xirrUrl += `&group_id=${encodeURIComponent(group_id)}`;
+        portfolioUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      }
+      console.log("Assetwise Performance - XIRR URL:", xirrUrl);
+      console.log("Assetwise Performance - Portfolio URL:", portfolioUrl);
+      const [xirrResponse, portfolioResponse] = await Promise.all([
+        fetch(xirrUrl, { headers: { "Connection": "close", "Accept": "application/json" } }),
+        fetch(portfolioUrl, { headers: { "Connection": "close", "Accept": "application/json" } })
+      ]);
+      const xirrData = await xirrResponse.json();
+      const portfolioData = await portfolioResponse.json();
+      console.log("XIRR response:", JSON.stringify(xirrData).substring(0, 300));
+      console.log("Portfolio response keys:", Object.keys(portfolioData));
+      const overallXirr = xirrData.code === 1 ? xirrData.xirr : "0%";
+      const assetXirr = xirrData.assets || {};
+      const assetBreakdown = {};
+      let totalInvested = 0;
+      let totalWithdrawn = 0;
+      let totalCurrentValue = 0;
+      const parseNum = (val) => {
+        if (typeof val === "number") return val;
+        if (typeof val === "string") {
+          return parseFloat(val.replace(/,/g, "")) || 0;
+        }
+        return 0;
+      };
+      if (portfolioData.result && Array.isArray(portfolioData.result)) {
+        portfolioData.result.forEach((folioGroup) => {
+          if (folioGroup.folio && Array.isArray(folioGroup.folio)) {
+            folioGroup.folio.forEach((folioItem) => {
+              if (folioItem.schemes && Array.isArray(folioItem.schemes)) {
+                folioItem.schemes.forEach((scheme) => {
+                  const assetType = scheme.assettype || "Other";
+                  const invested = parseNum(scheme.totpur) + parseNum(scheme.totdivr);
+                  const withdrawn = parseNum(scheme.totred) + parseNum(scheme.totdivp);
+                  const currentValue = parseNum(scheme.curval);
+                  if (!assetBreakdown[assetType]) {
+                    assetBreakdown[assetType] = {
+                      invested: 0,
+                      withdrawn: 0,
+                      currentValue: 0,
+                      holdings: []
+                    };
+                  }
+                  assetBreakdown[assetType].invested += invested;
+                  assetBreakdown[assetType].withdrawn += withdrawn;
+                  assetBreakdown[assetType].currentValue += currentValue;
+                  assetBreakdown[assetType].holdings.push({
+                    schemeName: scheme.schemename,
+                    folio: folioItem.folio,
+                    invested,
+                    withdrawn,
+                    net: invested - withdrawn,
+                    currentValue
+                  });
+                  totalInvested += invested;
+                  totalWithdrawn += withdrawn;
+                  totalCurrentValue += currentValue;
+                });
+              }
+            });
+          }
+        });
+      }
+      const assetPerformance = Object.entries(assetBreakdown).map(([assetType, data]) => {
+        const allocation = totalCurrentValue > 0 ? data.currentValue / totalCurrentValue * 100 : 0;
+        return {
+          assetType,
+          xirr: assetXirr[assetType] || "0%",
+          allocation: allocation.toFixed(2) + "%",
+          invested: data.invested,
+          withdrawn: data.withdrawn,
+          net: data.invested - data.withdrawn,
+          currentValue: data.currentValue,
+          holdings: data.holdings
+        };
+      }).sort((a, b) => b.currentValue - a.currentValue);
+      const responseData = {
+        success: true,
+        overallXirr,
+        summary: {
+          totalInvested,
+          totalWithdrawn,
+          totalNet: totalInvested - totalWithdrawn,
+          totalCurrentValue
+        },
+        assetPerformance
+      };
+      await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
+      res.set("X-Cache", "MISS");
+      res.json(responseData);
+    } catch (error) {
+      console.error("Assetwise Performance fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch assetwise performance"
+      });
+    }
+  });
+  const redemptionProgressStore = /* @__PURE__ */ new Map();
+  app2.post("/api/redemptions-start", async (req, res) => {
+    const { usr, pwd, invid, group_id } = req.body;
+    if (!usr || !pwd) {
+      return res.status(400).json({ success: false, message: "User credentials required" });
+    }
+    const sessionId = `${usr}_${Date.now()}`;
+    redemptionProgressStore.set(sessionId, {
+      total: 0,
+      completed: 0,
+      current: "",
+      completedList: [],
+      status: "loading",
+      message: "Fetching folio list..."
+    });
+    res.json({ success: true, sessionId });
+    processRedemptionsWithProgress(sessionId, String(usr), String(pwd), invid ? String(invid) : void 0, group_id ? String(group_id) : void 0);
+  });
+  app2.get("/api/redemptions-progress", (req, res) => {
+    const { sessionId } = req.query;
+    const progress = sessionId ? redemptionProgressStore.get(sessionId) : null;
+    if (!progress) {
+      return res.json({ status: "not_found" });
+    }
+    res.json(progress);
+    if (progress.status === "complete" || progress.status === "error") {
+      setTimeout(() => redemptionProgressStore.delete(sessionId), 6e4);
+    }
+  });
+  async function processRedemptionsWithProgress(sessionId, usr, pwd, invid, group_id) {
+    const updateProgress = (data) => {
+      const current = redemptionProgressStore.get(sessionId);
+      if (current) {
+        redemptionProgressStore.set(sessionId, { ...current, ...data });
+      }
+    };
+    try {
+      let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=0`;
+      if (invid && invid !== "0" && invid !== "") {
+        ledgerUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id && group_id !== "" && group_id !== "0") {
+        ledgerUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      }
+      const ledgerResponse = await fetch(ledgerUrl);
+      const ledgerData = await ledgerResponse.json();
+      if (ledgerData.code !== 1 || !ledgerData.results) {
+        updateProgress({ status: "error", message: "Failed to fetch folio list" });
+        return;
+      }
+      const folioSet = /* @__PURE__ */ new Set();
+      ledgerData.results.forEach((result) => {
+        if (result.data && Array.isArray(result.data)) {
+          result.data.forEach((folioItem) => {
+            if (folioItem.folio) folioSet.add(folioItem.folio);
+          });
+        }
+      });
+      const folios = Array.from(folioSet);
+      const totalFolios = folios.length;
+      const completedFolios = [];
+      updateProgress({ total: totalFolios, completed: 0, message: `Processing ${totalFolios} folios...` });
+      const parseNum = (val) => {
+        if (val === void 0 || val === null) return 0;
+        if (typeof val === "number") return val;
+        const cleaned = String(val).replace(/,/g, "").replace(/%/g, "").trim();
+        return parseFloat(cleaned) || 0;
+      };
+      const parseDate = (dateStr) => {
+        const months = { "Jan": 0, "Feb": 1, "Mar": 2, "Apr": 3, "May": 4, "Jun": 5, "Jul": 6, "Aug": 7, "Sep": 8, "Oct": 9, "Nov": 10, "Dec": 11 };
+        const parts = dateStr.split("-");
+        if (parts.length === 3) return new Date(parseInt(parts[2]), months[parts[1]] || 0, parseInt(parts[0]));
+        return new Date(dateStr);
+      };
+      const redemptionMap = /* @__PURE__ */ new Map();
+      for (let i = 0; i < folios.length; i++) {
+        const folio = folios[i];
+        updateProgress({ completed: i, current: folio, completedList: completedFolios.slice(-5) });
+        try {
+          const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
+          const soaResponse = await fetch(soaUrl);
+          const soaData = await soaResponse.json();
+          if (soaData?.code === 1 && soaData.results) {
+            const schemesWithRedemptions = /* @__PURE__ */ new Set();
+            soaData.results.forEach((schemeData) => {
+              const schemeName = schemeData.sname || "Unknown";
+              const key = `${schemeName}__${folio}`;
+              (schemeData.sdata || []).forEach((txn) => {
+                const nature = (txn.txnnature || "").toUpperCase();
+                if (nature.includes("REDEMPTION") || nature.includes("SWITCH OUT") || nature.includes("REDEEM")) {
+                  schemesWithRedemptions.add(key);
+                }
+              });
+            });
+            soaData.results.forEach((schemeData) => {
+              const schemeName = schemeData.sname || "Unknown";
+              const assetType = schemeData.assettype || schemeData.asset_type || "";
+              const schemeId = schemeData.sid || "";
+              const currentNav = parseNum(schemeData.latestnav);
+              const currentNavDate = schemeData.latestnavdate || "";
+              const key = `${schemeName}__${folio}`;
+              if (!schemesWithRedemptions.has(key)) return;
+              const sortedTxns = [...schemeData.sdata || []].sort((a, b) => parseDate(a.txndate).getTime() - parseDate(b.txndate).getTime());
+              sortedTxns.forEach((txn) => {
+                const nature = (txn.txnnature || "").toUpperCase();
+                const units = Math.abs(parseNum(txn.units));
+                const amount = Math.abs(parseNum(txn.amount));
+                const rate = parseNum(txn.rate);
+                const txnDate = parseDate(txn.txndate || "");
+                const isRedemption = nature.includes("REDEMPTION") || nature.includes("SWITCH OUT") || nature.includes("REDEEM");
+                const isPurchase = nature.includes("PURCHASE") || nature.includes("SIP") || nature.includes("SWITCH IN") || nature.includes("NEW") || nature.includes("DIV_REINVEST");
+                if (!redemptionMap.has(key)) {
+                  redemptionMap.set(key, {
+                    schemeName,
+                    folio,
+                    assetType,
+                    schemeId,
+                    totalRedeemedUnits: 0,
+                    totalRedeemedAmount: 0,
+                    totalCostValue: 0,
+                    currentNav: currentNav || rate,
+                    currentNavDate,
+                    firstRedemptionDate: null,
+                    lastRedemptionDate: null,
+                    transactions: [],
+                    cashFlows: [],
+                    purchaseLots: []
+                  });
+                }
+                const entry = redemptionMap.get(key);
+                if (isPurchase && units > 0) {
+                  entry.purchaseLots.push({ date: txnDate, units, rate: rate > 0 ? rate : amount / units, amount });
+                  if (amount > 0) entry.cashFlows.push({ amount: -amount, date: txnDate });
+                }
+                if (isRedemption && units > 0) {
+                  let unitsToRedeem = units;
+                  let costForThis = 0;
+                  while (unitsToRedeem > 0 && entry.purchaseLots.length > 0) {
+                    const lot = entry.purchaseLots[0];
+                    if (lot.units <= unitsToRedeem) {
+                      costForThis += lot.units * lot.rate;
+                      unitsToRedeem -= lot.units;
+                      entry.purchaseLots.shift();
+                    } else {
+                      costForThis += unitsToRedeem * lot.rate;
+                      lot.units -= unitsToRedeem;
+                      unitsToRedeem = 0;
+                    }
+                  }
+                  if (unitsToRedeem > 0) costForThis += unitsToRedeem * rate;
+                  entry.totalRedeemedUnits += units;
+                  entry.totalRedeemedAmount += amount;
+                  entry.totalCostValue += costForThis;
+                  if (amount > 0) entry.cashFlows.push({ amount, date: txnDate });
+                  if (!entry.firstRedemptionDate || txnDate < entry.firstRedemptionDate) entry.firstRedemptionDate = txnDate;
+                  if (!entry.lastRedemptionDate || txnDate > entry.lastRedemptionDate) entry.lastRedemptionDate = txnDate;
+                  entry.transactions.push({ date: txn.txndate, type: txn.txntype, nature: txn.txnnature, units, rate, amount, costValue: costForThis });
+                }
+              });
+            });
+          }
+        } catch (err) {
+          console.error(`SOA fetch error for folio ${folio}:`, err);
+        }
+        completedFolios.push(folio);
+      }
+      updateProgress({ message: "Processing results..." });
+      const daysBetween = (d1, d2) => Math.ceil(Math.abs(d2.getTime() - d1.getTime()) / (1e3 * 60 * 60 * 24));
+      const calculateCAGR = (bv, ev, days) => bv <= 0 || days <= 0 ? 0 : (Math.pow(ev / bv, 1 / (days / 365)) - 1) * 100;
+      const calculateXIRR = (flows) => {
+        if (flows.length < 2) return 0;
+        flows.sort((a, b) => a.date.getTime() - b.date.getTime());
+        const first = flows[0].date;
+        const f = flows.map((cf) => ({ amount: cf.amount, years: (cf.date.getTime() - first.getTime()) / (365.25 * 24 * 60 * 60 * 1e3) }));
+        let rate = 0.1;
+        for (let i = 0; i < 100; i++) {
+          let npv = 0, dnpv = 0;
+          for (const x of f) {
+            const fac = Math.pow(1 + rate, x.years);
+            npv += x.amount / fac;
+            dnpv -= x.years * x.amount / (fac * (1 + rate));
+          }
+          if (Math.abs(npv) < 1e-4 || Math.abs(dnpv) < 1e-4) break;
+          const nr = rate - npv / dnpv;
+          if (Math.abs(nr - rate) < 1e-4) break;
+          rate = Math.max(-0.99, Math.min(10, nr));
+        }
+        return rate * 100;
+      };
+      const redemptions = [];
+      let totalRedeemedValue = 0, totalCostValue = 0, totalOpportunityLoss = 0, totalCurrentValueIfHeld = 0, weightedDaysSum = 0;
+      const today = /* @__PURE__ */ new Date();
+      redemptionMap.forEach((entry) => {
+        const units = entry.totalRedeemedUnits;
+        const redeemedValue = entry.totalRedeemedAmount;
+        const costValue = entry.totalCostValue;
+        const profitLoss = redeemedValue - costValue;
+        const absoluteReturn = costValue > 0 ? (redeemedValue - costValue) / costValue * 100 : 0;
+        const currentValueIfHeld = units * entry.currentNav;
+        const opportunityLoss = currentValueIfHeld - redeemedValue;
+        const days = entry.firstRedemptionDate ? daysBetween(entry.firstRedemptionDate, today) : 0;
+        let oppRetVal = 0, oppRetType = "Abs";
+        if (redeemedValue > 0 && days > 0) {
+          if (days >= 365) {
+            oppRetType = "CAGR";
+            oppRetVal = calculateCAGR(redeemedValue, currentValueIfHeld, days);
+          } else {
+            oppRetVal = (currentValueIfHeld - redeemedValue) / redeemedValue * 100;
+          }
+        }
+        let xirrValue = 0;
+        if (entry.cashFlows.length >= 2) {
+          try {
+            xirrValue = calculateXIRR(entry.cashFlows);
+            if (!isFinite(xirrValue) || isNaN(xirrValue)) xirrValue = 0;
+          } catch {
+            xirrValue = 0;
+          }
+        }
+        redemptions.push({
+          schemeName: entry.schemeName,
+          folio: entry.folio,
+          units,
+          costValue,
+          currentValue: redeemedValue,
+          redeemedValue,
+          profitLoss,
+          absoluteReturn,
+          xirr: xirrValue,
+          latestNav: entry.currentNav,
+          latestNavDate: entry.currentNavDate,
+          currentValueIfHeld,
+          opportunityLoss,
+          days,
+          opportunityReturnType: oppRetType,
+          opportunityReturnValue: oppRetVal,
+          assetType: entry.assetType,
+          schemeId: entry.schemeId,
+          transactionCount: entry.transactions.length,
+          firstRedemptionDate: entry.firstRedemptionDate?.toISOString().split("T")[0] || "",
+          lastRedemptionDate: entry.lastRedemptionDate?.toISOString().split("T")[0] || ""
+        });
+        totalRedeemedValue += redeemedValue;
+        totalCostValue += costValue;
+        totalOpportunityLoss += opportunityLoss;
+        totalCurrentValueIfHeld += currentValueIfHeld;
+        weightedDaysSum += redeemedValue * days;
+      });
+      redemptions.sort((a, b) => b.redeemedValue - a.redeemedValue);
+      const totalProfitLoss = totalRedeemedValue - totalCostValue;
+      const overallAbsoluteReturn = totalCostValue > 0 ? (totalRedeemedValue - totalCostValue) / totalCostValue * 100 : 0;
+      const weightedAvgDays = totalRedeemedValue > 0 ? Math.round(weightedDaysSum / totalRedeemedValue) : 0;
+      updateProgress({
+        status: "complete",
+        completed: totalFolios,
+        data: {
+          success: true,
+          totalRedeemedValue,
+          totalCurrentValue: totalRedeemedValue,
+          totalCostValue,
+          totalProfitLoss,
+          overallAbsoluteReturn,
+          totalOpportunityLoss,
+          totalCurrentValueIfHeld,
+          weightedAvgDays,
+          schemeCount: redemptions.length,
+          redemptions
+        }
+      });
+    } catch (error) {
+      console.error("Redemptions processing error:", error);
+      updateProgress({ status: "error", message: "Failed to load redemptions data" });
+    }
+  }
+  const agingProgressStore = /* @__PURE__ */ new Map();
+  app2.post("/api/aging-start", async (req, res) => {
+    const { usr, pwd, invid, group_id } = req.body;
+    if (!usr || !pwd) {
+      return res.status(400).json({ success: false, message: "User credentials required" });
+    }
+    const sessionId = `aging_${usr}_${Date.now()}`;
+    agingProgressStore.set(sessionId, {
+      total: 0,
+      completed: 0,
+      current: "",
+      completedList: [],
+      status: "loading",
+      message: "Fetching folio list..."
+    });
+    res.json({ success: true, sessionId });
+    processAgingWithProgress(sessionId, String(usr), String(pwd), invid ? String(invid) : void 0, group_id ? String(group_id) : void 0);
+  });
+  app2.get("/api/aging-progress", (req, res) => {
+    const { sessionId } = req.query;
+    const progress = sessionId ? agingProgressStore.get(sessionId) : null;
+    if (!progress) {
+      return res.json({ status: "not_found" });
+    }
+    res.json(progress);
+    if (progress.status === "complete" || progress.status === "error") {
+      setTimeout(() => agingProgressStore.delete(sessionId), 6e4);
+    }
+  });
+  async function processAgingWithProgress(sessionId, usr, pwd, invid, group_id) {
+    const updateProgress = (data) => {
+      const current = agingProgressStore.get(sessionId);
+      if (current) {
+        agingProgressStore.set(sessionId, { ...current, ...data });
+      }
+    };
+    try {
+      updateProgress({ message: "Fetching current portfolio values..." });
+      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=pandl&tojson=1`;
+      if (invid && invid !== "0" && invid !== "") {
+        pandlUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id && group_id !== "" && group_id !== "0") {
+        pandlUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      }
+      const pandlResponse = await fetch(pandlUrl);
+      const pandlData = await pandlResponse.json();
+      const currentNavMap = /* @__PURE__ */ new Map();
+      if (pandlData.code === 1 && pandlData.results) {
+        pandlData.results.forEach((holding) => {
+          const schemeName = holding.schemename || holding.scheme || "";
+          const folio = holding.folio || "";
+          const units = parseFloat(String(holding.units || 0).replace(/,/g, "")) || 0;
+          const currentValue = parseFloat(String(holding.currentvalue || holding.current || 0).replace(/,/g, "")) || 0;
+          if (units > 0) {
+            const nav = currentValue / units;
+            currentNavMap.set(`${schemeName}_${folio}`, nav);
+          }
+        });
+      }
+      console.log(`Aging Report: Loaded current NAVs for ${currentNavMap.size} holdings`);
+      updateProgress({ message: "Fetching all transactions..." });
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=gettxns&tojson=1&sort=D`;
+      if (invid && invid !== "0" && invid !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id && group_id !== "" && group_id !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      }
+      console.log(`Aging Report using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, "pwd=***")}`);
+      const txnResponse = await fetch(apiUrl);
+      const txnData = await txnResponse.json();
+      if (txnData.code !== 1 || !txnData.results) {
+        updateProgress({ status: "error", message: "Failed to fetch transactions" });
+        return;
+      }
+      const transactions = txnData.results;
+      console.log(`Aging Report: Processing ${transactions.length} transactions`);
+      updateProgress({ total: 1, completed: 1, message: `Processing ${transactions.length} transactions...` });
+      const parseNum = (val) => {
+        if (val === void 0 || val === null) return 0;
+        if (typeof val === "number") return val;
+        const cleaned = String(val).replace(/,/g, "").replace(/%/g, "").trim();
+        return parseFloat(cleaned) || 0;
+      };
+      const parseDate = (dateStr) => {
+        const months = { "Jan": 0, "Feb": 1, "Mar": 2, "Apr": 3, "May": 4, "Jun": 5, "Jul": 6, "Aug": 7, "Sep": 8, "Oct": 9, "Nov": 10, "Dec": 11 };
+        const parts = dateStr.split("-");
+        if (parts.length === 3) return new Date(parseInt(parts[2]), months[parts[1]] || 0, parseInt(parts[0]));
+        return new Date(dateStr);
+      };
+      const today = /* @__PURE__ */ new Date();
+      const getDaysDifference = (date1, date2) => {
+        const diffTime = Math.abs(date2.getTime() - date1.getTime());
+        return Math.floor(diffTime / (1e3 * 60 * 60 * 24));
+      };
+      const schemeAgingMap = /* @__PURE__ */ new Map();
+      transactions.forEach((txn) => {
+        const schemeName = txn.schemename || txn.scheme || "";
+        const folioNum = txn.folio || "";
+        const assetType = txn.asset || txn.assettype || "";
+        const subAssetType = txn.subasset || txn.subassettype || "";
+        const schemeTypeId = txn.schemetypeid || txn.schemetype_id || "";
+        const schemeKey = `${schemeName}_${folioNum}`;
+        if (!schemeAgingMap.has(schemeKey)) {
+          schemeAgingMap.set(schemeKey, {
+            schemeName,
+            folio: folioNum,
+            assetType,
+            subAssetType,
+            schemeTypeId,
+            currentUnits: 0,
+            currentValue: 0,
+            currentNav: 0,
+            units3M: 0,
+            value3M: 0,
+            profit3M: 0,
+            units6M: 0,
+            value6M: 0,
+            profit6M: 0,
+            units1Y: 0,
+            value1Y: 0,
+            profit1Y: 0,
+            units3Y: 0,
+            value3Y: 0,
+            profit3Y: 0,
+            purchaseLots: []
+          });
+        }
+        const schemeData = schemeAgingMap.get(schemeKey);
+        const txnNature = (txn.txnnature || txn.type || "").toLowerCase();
+        const units = parseNum(txn.units);
+        const nav = parseNum(txn.rate || txn.nav);
+        const dateStr = txn.txndate || txn.date || "";
+        const txnDate = parseDate(dateStr);
+        const currentNav = currentNavMap.get(schemeKey);
+        if (currentNav && currentNav > 0) {
+          schemeData.currentNav = currentNav;
+        } else if (nav > 0 && schemeData.currentNav === 0) {
+          schemeData.currentNav = nav;
+        }
+        const isPurchase = txnNature.includes("purchase") || txnNature.includes("sip") || txnNature.includes("switch in") || txnNature.includes("div reinvest") || txnNature === "nfo" || txnNature.includes("bonus") || txnNature.includes("systematic investment");
+        const isRedemption = txnNature.includes("redemption") || txnNature.includes("switch out") || txnNature.includes("sell") || txnNature.includes("switchout") || txnNature.includes("systematic withdrawal");
+        if (isPurchase && units > 0 && nav > 0) {
+          schemeData.purchaseLots.push({ date: txnDate, units, nav });
+        } else if (isRedemption && units > 0) {
+          let unitsToRedeem = units;
+          schemeData.purchaseLots.sort((a, b) => a.date.getTime() - b.date.getTime());
+          for (let i = 0; i < schemeData.purchaseLots.length && unitsToRedeem > 1e-3; i++) {
+            const lot = schemeData.purchaseLots[i];
+            if (lot.date <= txnDate && lot.units > 1e-3) {
+              const deductible = Math.min(lot.units, unitsToRedeem);
+              lot.units -= deductible;
+              unitsToRedeem -= deductible;
+            }
+          }
+        }
+      });
+      const schemes = [];
+      let total3M = 0, total6M = 0, total1Y = 0, total3Y = 0;
+      let totalValue3M = 0, totalValue6M = 0, totalValue1Y = 0, totalValue3Y = 0;
+      let totalCost3M = 0, totalCost6M = 0, totalCost1Y = 0, totalCost3Y = 0;
+      let totalUnits = 0, totalValue = 0;
+      schemeAgingMap.forEach((scheme) => {
+        const nav = scheme.currentNav || 1;
+        let schemeUnits = 0;
+        let u3M = 0, u6M = 0, u1Y = 0, u3Y = 0;
+        let cost3M = 0, cost6M = 0, cost1Y = 0, cost3Y = 0;
+        const activeLots = scheme.purchaseLots.filter((lot) => lot.units > 1e-3);
+        activeLots.forEach((lot) => {
+          schemeUnits += lot.units;
+          const daysOld = getDaysDifference(lot.date, today);
+          if (daysOld >= 1095) {
+            u3Y += lot.units;
+            cost3Y += lot.units * lot.nav;
+            u1Y += lot.units;
+            cost1Y += lot.units * lot.nav;
+            u6M += lot.units;
+            cost6M += lot.units * lot.nav;
+            u3M += lot.units;
+            cost3M += lot.units * lot.nav;
+          } else if (daysOld >= 365) {
+            u1Y += lot.units;
+            cost1Y += lot.units * lot.nav;
+            u6M += lot.units;
+            cost6M += lot.units * lot.nav;
+            u3M += lot.units;
+            cost3M += lot.units * lot.nav;
+          } else if (daysOld >= 180) {
+            u6M += lot.units;
+            cost6M += lot.units * lot.nav;
+            u3M += lot.units;
+            cost3M += lot.units * lot.nav;
+          } else if (daysOld >= 90) {
+            u3M += lot.units;
+            cost3M += lot.units * lot.nav;
+          }
+        });
+        if (schemeUnits > 0) {
+          const currentValue = schemeUnits * nav;
+          const v3M = u3M * nav;
+          const v6M = u6M * nav;
+          const v1Y = u1Y * nav;
+          const v3Y = u3Y * nav;
+          schemes.push({
+            schemeName: scheme.schemeName,
+            folio: scheme.folio,
+            assetType: scheme.assetType,
+            subAssetType: scheme.subAssetType,
+            schemeTypeId: scheme.schemeTypeId,
+            currentUnits: schemeUnits,
+            currentValue,
+            currentNav: nav,
+            units3M: u3M,
+            value3M: v3M,
+            cost3M,
+            profit3M: v3M - cost3M,
+            units6M: u6M,
+            value6M: v6M,
+            cost6M,
+            profit6M: v6M - cost6M,
+            units1Y: u1Y,
+            value1Y: v1Y,
+            cost1Y,
+            profit1Y: v1Y - cost1Y,
+            units3Y: u3Y,
+            value3Y: v3Y,
+            cost3Y,
+            profit3Y: v3Y - cost3Y
+          });
+          totalUnits += schemeUnits;
+          totalValue += currentValue;
+          total3M += u3M;
+          totalValue3M += v3M;
+          totalCost3M += cost3M;
+          total6M += u6M;
+          totalValue6M += v6M;
+          totalCost6M += cost6M;
+          total1Y += u1Y;
+          totalValue1Y += v1Y;
+          totalCost1Y += cost1Y;
+          total3Y += u3Y;
+          totalValue3Y += v3Y;
+          totalCost3Y += cost3Y;
+        }
+      });
+      schemes.sort((a, b) => b.currentValue - a.currentValue);
+      updateProgress({
+        status: "complete",
+        data: {
+          success: true,
+          totalSchemes: schemes.length,
+          totalUnits,
+          totalValue,
+          units3M: total3M,
+          value3M: totalValue3M,
+          cost3M: totalCost3M,
+          profit3M: totalValue3M - totalCost3M,
+          units6M: total6M,
+          value6M: totalValue6M,
+          cost6M: totalCost6M,
+          profit6M: totalValue6M - totalCost6M,
+          units1Y: total1Y,
+          value1Y: totalValue1Y,
+          cost1Y: totalCost1Y,
+          profit1Y: totalValue1Y - totalCost1Y,
+          units3Y: total3Y,
+          value3Y: totalValue3Y,
+          cost3Y: totalCost3Y,
+          profit3Y: totalValue3Y - totalCost3Y,
+          schemes,
+          asOfDate: today.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+        }
+      });
+    } catch (error) {
+      console.error("Aging processing error:", error);
+      updateProgress({ status: "error", message: "Failed to load aging data" });
+    }
+  }
+  const p2pProgressStore = /* @__PURE__ */ new Map();
+  app2.post("/api/p2p-start", async (req, res) => {
+    const { usr, pwd, invid, group_id, fromDate, toDate } = req.body;
+    if (!usr || !pwd || !fromDate || !toDate) {
+      return res.status(400).json({ success: false, message: "User credentials and date range required" });
+    }
+    const sessionId = `p2p_${usr}_${Date.now()}`;
+    p2pProgressStore.set(sessionId, {
+      total: 0,
+      completed: 0,
+      current: "",
+      completedList: [],
+      status: "loading",
+      message: "Fetching folio list..."
+    });
+    res.json({ success: true, sessionId });
+    processP2PWithProgress(
+      sessionId,
+      String(usr),
+      String(pwd),
+      String(fromDate),
+      String(toDate),
+      invid ? String(invid) : void 0,
+      group_id ? String(group_id) : void 0
+    );
+  });
+  app2.get("/api/p2p-progress", (req, res) => {
+    const { sessionId } = req.query;
+    const progress = sessionId ? p2pProgressStore.get(sessionId) : null;
+    if (!progress) {
+      return res.json({ status: "not_found" });
+    }
+    res.json(progress);
+    if (progress.status === "complete" || progress.status === "error") {
+      setTimeout(() => p2pProgressStore.delete(sessionId), 6e4);
+    }
+  });
+  async function processP2PWithProgress(sessionId, usr, pwd, fromDateStr, toDateStr, invid, group_id) {
+    const updateProgress = (data) => {
+      const current = p2pProgressStore.get(sessionId);
+      if (current) {
+        p2pProgressStore.set(sessionId, { ...current, ...data });
+      }
+    };
+    const parseNum = (val) => {
+      if (val === void 0 || val === null) return 0;
+      if (typeof val === "number") return val;
+      const cleaned = String(val).replace(/,/g, "").replace(/%/g, "").trim();
+      return parseFloat(cleaned) || 0;
+    };
+    const months = { "Jan": 0, "Feb": 1, "Mar": 2, "Apr": 3, "May": 4, "Jun": 5, "Jul": 6, "Aug": 7, "Sep": 8, "Oct": 9, "Nov": 10, "Dec": 11 };
+    const parseDate = (dateStr) => {
+      const parts = dateStr.split("-");
+      if (parts.length === 3) {
+        if (months[parts[1]] !== void 0) {
+          return new Date(parseInt(parts[2]), months[parts[1]], parseInt(parts[0]));
+        }
+        if (parts[0].length === 4) {
+          return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+        }
+      }
+      return new Date(dateStr);
+    };
+    const formatDateForDisplay = (date) => {
+      const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      return `${date.getDate().toString().padStart(2, "0")}-${monthNames[date.getMonth()]}-${date.getFullYear()}`;
+    };
+    try {
+      const openingDate = parseDate(fromDateStr);
+      const closingDate = parseDate(toDateStr);
+      updateProgress({ message: "Fetching all transactions..." });
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=gettxns&tojson=1&sort=D`;
+      if (invid && invid !== "0" && invid !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id && group_id !== "" && group_id !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      }
+      console.log(`P2P Returns using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, "pwd=***")}`);
+      const txnResponse = await fetch(apiUrl);
+      const txnData = await txnResponse.json();
+      if (txnData.code !== 1 || !txnData.results) {
+        updateProgress({ status: "error", message: "Failed to fetch transactions" });
+        return;
+      }
+      const transactions = txnData.results;
+      updateProgress({ total: 1, completed: 1, message: `Processing ${transactions.length} transactions...` });
+      const allTransactions = [];
+      const schemeNavs = /* @__PURE__ */ new Map();
+      const schemeNames = /* @__PURE__ */ new Set();
+      transactions.forEach((txn) => {
+        const txnDate = parseDate(txn.txndate || "");
+        const nature = (txn.txnnature || "").toUpperCase();
+        const units = Math.abs(parseNum(txn.units || 0));
+        const amount = Math.abs(parseNum(txn.amount || 0));
+        const rate = parseNum(txn.rate || txn.nav || 0);
+        const schemeName = txn.schemename || txn.scheme_name || txn.sname || "Unknown";
+        const folio = txn.folio || "";
+        if (schemeName && schemeName !== "Unknown") {
+          schemeNames.add(schemeName);
+        }
+        allTransactions.push({
+          date: txnDate,
+          dateStr: txn.txndate || "",
+          nature,
+          units,
+          amount,
+          rate: rate || (units > 0 ? amount / units : 0),
+          schemeName,
+          folio,
+          schemeCode: ""
+          // Will be populated from DB lookup
+        });
+      });
+      const schemeNameToMFAPICode = /* @__PURE__ */ new Map();
+      if (schemeNames.size > 0) {
+        updateProgress({ message: "Looking up scheme codes..." });
+        try {
+          const schemeNamesArray = Array.from(schemeNames);
+          const schemeMasterResults = await db.select({
+            schemeName: schemeMaster.schemeName,
+            mappingCode: schemeMaster.mappingCode
+          }).from(schemeMaster).where(sql2`${schemeMaster.schemeName} = ANY(${schemeNamesArray})`);
+          schemeMasterResults.forEach((row) => {
+            if (row.schemeName && row.mappingCode) {
+              schemeNameToMFAPICode.set(row.schemeName, row.mappingCode);
+            }
+          });
+          console.log(`P2P: Found ${schemeNameToMFAPICode.size}/${schemeNames.size} scheme mapping codes in DB`);
+        } catch (e) {
+          console.error("P2P: Failed to lookup scheme mapping codes:", e);
+        }
+      }
+      allTransactions.forEach((txn) => {
+        const mfapiCode = schemeNameToMFAPICode.get(txn.schemeName);
+        if (mfapiCode) {
+          txn.schemeCode = mfapiCode;
+        }
+      });
+      const uniqueMFAPICodes = Array.from(new Set(
+        allTransactions.map((t) => t.schemeCode).filter((c) => !!c && c.length > 0)
+      ));
+      const today = /* @__PURE__ */ new Date();
+      today.setHours(0, 0, 0, 0);
+      const closingIsToday = Math.abs(closingDate.getTime() - today.getTime()) < 2 * 24 * 60 * 60 * 1e3;
+      const schemeNavsFromMFAPI = /* @__PURE__ */ new Map();
+      const currentPortfolioValues = /* @__PURE__ */ new Map();
+      const findNavOnDate = (navHistory, targetDate) => {
+        const sorted = [...navHistory].sort((a, b) => {
+          const dateA = new Date(a.date);
+          const dateB = new Date(b.date);
+          return dateA.getTime() - dateB.getTime();
+        });
+        let closestNav = 0;
+        for (const entry of sorted) {
+          const entryDate = new Date(entry.date);
+          if (entryDate <= targetDate) {
+            closestNav = parseFloat(entry.nav) || 0;
+          } else {
+            break;
+          }
+        }
+        return closestNav || (sorted.length > 0 ? parseFloat(sorted[0].nav) || 0 : 0);
+      };
+      const formatDateForMFAPI = (date) => {
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+      };
+      const startDate = new Date(openingDate);
+      startDate.setDate(startDate.getDate() - 7);
+      const endDate = closingIsToday ? /* @__PURE__ */ new Date() : new Date(closingDate);
+      endDate.setDate(endDate.getDate() + 3);
+      const mfapiStartDate = formatDateForMFAPI(startDate);
+      const mfapiEndDate = formatDateForMFAPI(endDate);
+      if (uniqueMFAPICodes.length > 0) {
+        updateProgress({ message: `Fetching NAV data for ${uniqueMFAPICodes.length} schemes...` });
+        const batchSize = 10;
+        for (let i = 0; i < uniqueMFAPICodes.length; i += batchSize) {
+          const batch = uniqueMFAPICodes.slice(i, i + batchSize);
+          await Promise.all(batch.map(async (schemeCode) => {
+            try {
+              const mfapiUrl = `https://api.mfapi.in/mf/${schemeCode}?startDate=${mfapiStartDate}&endDate=${mfapiEndDate}`;
+              const response = await fetch(mfapiUrl, {
+                headers: { "Connection": "close" },
+                signal: AbortSignal.timeout(1e4)
+              });
+              if (response.ok) {
+                const data = await response.json();
+                if (data.data && Array.isArray(data.data)) {
+                  const openingNav = findNavOnDate(data.data, openingDate);
+                  const closingNav = closingIsToday ? data.data[0] ? parseFloat(data.data[0].nav) || 0 : 0 : findNavOnDate(data.data, closingDate);
+                  schemeNavsFromMFAPI.set(schemeCode, { openingNav, closingNav });
+                }
+              }
+            } catch (e) {
+            }
+          }));
+          updateProgress({
+            message: `Fetching NAV data... ${Math.min(i + batchSize, uniqueMFAPICodes.length)}/${uniqueMFAPICodes.length}`
+          });
+        }
+        console.log(`P2P: Fetched NAV data for ${schemeNavsFromMFAPI.size}/${uniqueMFAPICodes.length} schemes from MFAPI (${mfapiStartDate} to ${mfapiEndDate})`);
+      }
+      if (closingIsToday) {
+        let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f`;
+        if (invid && invid !== "0" && invid !== "") {
+          portfolioUrl += `&invid=${encodeURIComponent(invid)}`;
+        } else if (group_id && group_id !== "" && group_id !== "0") {
+          portfolioUrl += `&group_id=${encodeURIComponent(group_id)}`;
+        }
+        try {
+          const portfolioResponse = await fetch(portfolioUrl);
+          const portfolioData = await portfolioResponse.json();
+          if (portfolioData.code === 1 && portfolioData.results) {
+            portfolioData.results.forEach((item) => {
+              const schemeName = item.sname || item.scheme_name || item.schemename || "";
+              const folio = item.folio || "";
+              const key = `${schemeName}__${folio}`;
+              const currentValue = parseNum(item.currval || item.cval || 0);
+              const units = parseNum(item.units || 0);
+              const currentNav = units > 0 ? currentValue / units : parseNum(item.nav || 0);
+              currentPortfolioValues.set(key, { currentValue, currentNav, units });
+            });
+          }
+        } catch (e) {
+          console.error("P2P: Failed to fetch current portfolio values:", e);
+        }
+      }
+      console.log(`P2P: Processed ${transactions.length} transactions with MFAPI NAV data`);
+      updateProgress({ message: "Calculating returns..." });
+      allTransactions.sort((a, b) => a.date.getTime() - b.date.getTime());
+      const isPurchase = (nature) => nature.includes("PURCHASE") || nature.includes("SIP") || nature.includes("SWITCH IN") || nature.includes("NEW") || nature.includes("DIV_REINVEST") || nature.includes("DIV REINVEST") || nature.includes("NFO") || nature.includes("BONUS");
+      const isRedemption = (nature) => nature.includes("REDEMPTION") || nature.includes("SWITCH OUT") || nature.includes("REDEEM") || nature.includes("SWITCHOUT");
+      const schemeUnits = /* @__PURE__ */ new Map();
+      allTransactions.forEach((txn) => {
+        const key = `${txn.schemeName}__${txn.folio}`;
+        if (!schemeUnits.has(key)) {
+          schemeUnits.set(key, { openingUnits: 0, closingUnits: 0, openingNav: txn.rate, closingNav: txn.rate, schemeCode: txn.schemeCode });
+        }
+        const scheme = schemeUnits.get(key);
+        if (txn.schemeCode && !scheme.schemeCode) {
+          scheme.schemeCode = txn.schemeCode;
+        }
+        if (txn.date < openingDate) {
+          if (isPurchase(txn.nature)) {
+            scheme.openingUnits += txn.units;
+          } else if (isRedemption(txn.nature)) {
+            scheme.openingUnits -= txn.units;
+          }
+          scheme.openingNav = txn.rate || scheme.openingNav;
+        }
+        if (txn.date <= closingDate) {
+          if (isPurchase(txn.nature)) {
+            scheme.closingUnits += txn.units;
+          } else if (isRedemption(txn.nature)) {
+            scheme.closingUnits -= txn.units;
+          }
+          scheme.closingNav = txn.rate || scheme.closingNav;
+        }
+      });
+      let openingBalance = 0;
+      let closingBalance = 0;
+      schemeUnits.forEach((scheme, key) => {
+        const openingUnits = Math.max(0, scheme.openingUnits);
+        const closingUnits = Math.max(0, scheme.closingUnits);
+        const mfapiNavs = scheme.schemeCode ? schemeNavsFromMFAPI.get(scheme.schemeCode) : null;
+        const effectiveOpeningNav = mfapiNavs?.openingNav || scheme.openingNav;
+        openingBalance += openingUnits * effectiveOpeningNav;
+        const currentValue = currentPortfolioValues.get(key);
+        if (closingIsToday && currentValue && currentValue.currentValue > 0) {
+          closingBalance += currentValue.currentValue;
+        } else if (mfapiNavs?.closingNav) {
+          closingBalance += closingUnits * mfapiNavs.closingNav;
+        } else {
+          closingBalance += closingUnits * scheme.closingNav;
+        }
+      });
+      let newAdditions = 0;
+      let redemptions = 0;
+      const monthlyData = /* @__PURE__ */ new Map();
+      allTransactions.forEach((txn) => {
+        if (txn.date >= openingDate && txn.date <= closingDate) {
+          if (isPurchase(txn.nature)) {
+            newAdditions += txn.amount;
+          } else if (isRedemption(txn.nature)) {
+            redemptions += txn.amount;
+          }
+          const monthKey = `${txn.date.getFullYear()}-${String(txn.date.getMonth() + 1).padStart(2, "0")}`;
+          if (!monthlyData.has(monthKey)) {
+            monthlyData.set(monthKey, { purchase: 0, redemption: 0 });
+          }
+          const monthEntry = monthlyData.get(monthKey);
+          if (isPurchase(txn.nature)) {
+            monthEntry.purchase += txn.amount;
+          } else if (isRedemption(txn.nature)) {
+            monthEntry.redemption += txn.amount;
+          }
+        }
+      });
+      const cashFlows = [];
+      if (openingBalance > 0) {
+        cashFlows.push({ date: openingDate, amount: -openingBalance });
+      }
+      allTransactions.forEach((txn) => {
+        if (txn.date >= openingDate && txn.date <= closingDate) {
+          if (isPurchase(txn.nature) && txn.amount > 0) {
+            cashFlows.push({ date: txn.date, amount: -txn.amount });
+          } else if (isRedemption(txn.nature) && txn.amount > 0) {
+            cashFlows.push({ date: txn.date, amount: txn.amount });
+          }
+        }
+      });
+      if (closingBalance > 0) {
+        cashFlows.push({ date: closingDate, amount: closingBalance });
+      }
+      const calculateXIRR = (flows) => {
+        if (flows.length < 2) return 0;
+        const startDate2 = flows[0].date;
+        const daysDiff = (d) => (d.getTime() - startDate2.getTime()) / (365.25 * 24 * 60 * 60 * 1e3);
+        const hasPositive = flows.some((f) => f.amount > 0);
+        const hasNegative = flows.some((f) => f.amount < 0);
+        if (!hasPositive || !hasNegative) return 0;
+        let rate = 0.1;
+        for (let iter = 0; iter < 100; iter++) {
+          let npv = 0;
+          let dnpv = 0;
+          for (const flow of flows) {
+            const t = daysDiff(flow.date);
+            const factor = Math.pow(1 + rate, t);
+            npv += flow.amount / factor;
+            dnpv -= t * flow.amount / (factor * (1 + rate));
+          }
+          if (Math.abs(npv) < 1e-3) break;
+          if (Math.abs(dnpv) < 1e-4) break;
+          const newRate = rate - npv / dnpv;
+          if (newRate < -0.99) rate = -0.5;
+          else if (newRate > 10) rate = 5;
+          else rate = newRate;
+        }
+        return rate * 100;
+      };
+      const xirr = calculateXIRR(cashFlows);
+      const chartData = [];
+      const sortedMonths = Array.from(monthlyData.keys()).sort();
+      sortedMonths.forEach((monthKey) => {
+        const entry = monthlyData.get(monthKey);
+        const [year, month] = monthKey.split("-");
+        const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        chartData.push({
+          month: `${monthNames[parseInt(month) - 1]}'${year.slice(2)}`,
+          purchase: entry.purchase,
+          redemption: entry.redemption
+        });
+      });
+      const daysBetween = Math.round((closingDate.getTime() - openingDate.getTime()) / (1e3 * 60 * 60 * 24));
+      const firstTxnDate = allTransactions.length > 0 ? allTransactions[0].date : openingDate;
+      const firstTransactionDate = formatDateForDisplay(firstTxnDate);
+      updateProgress({
+        status: "complete",
+        data: {
+          success: true,
+          openingBalance,
+          closingBalance,
+          newAdditions,
+          redemptions,
+          xirr: isNaN(xirr) ? 0 : xirr,
+          days: daysBetween,
+          chartData,
+          fromDate: formatDateForDisplay(openingDate),
+          toDate: formatDateForDisplay(closingDate),
+          totalSchemes: schemeUnits.size,
+          totalTransactions: allTransactions.length,
+          firstTransactionDate
+        }
+      });
+    } catch (error) {
+      console.error("P2P processing error:", error);
+      updateProgress({ status: "error", message: "Failed to calculate returns" });
+    }
+  }
+  app2.get("/api/fy-ledger", async (req, res) => {
+    const { usr, pwd, invid, group_id, fy } = req.query;
+    if (!usr || !pwd) {
+      return res.status(400).json({ success: false, message: "User credentials required" });
+    }
+    try {
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(String(usr))}&pwd=${encodeURIComponent(String(pwd))}&svc=gettxns&tojson=1&sort=A`;
+      if (invid && invid !== "0" && invid !== "") {
+        apiUrl += `&invid=${encodeURIComponent(String(invid))}`;
+      } else if (group_id && group_id !== "" && group_id !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(String(group_id))}`;
+      }
+      console.log(`FY Ledger using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, "pwd=***")}`);
+      const txnResponse = await fetch(apiUrl);
+      const txnData = await txnResponse.json();
+      if (txnData.code !== 1 || !txnData.results) {
+        return res.json({ success: false, message: "Failed to fetch transactions" });
+      }
+      const transactions = txnData.results;
+      console.log(`FY Ledger: Processing ${transactions.length} transactions`);
+      const parseNum = (val) => {
+        if (val === void 0 || val === null) return 0;
+        if (typeof val === "number") return val;
+        const cleaned = String(val).replace(/,/g, "").replace(/%/g, "").trim();
+        return parseFloat(cleaned) || 0;
+      };
+      const months = { "Jan": 0, "Feb": 1, "Mar": 2, "Apr": 3, "May": 4, "Jun": 5, "Jul": 6, "Aug": 7, "Sep": 8, "Oct": 9, "Nov": 10, "Dec": 11 };
+      const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const formatDateShort = (date) => {
+        const day = String(date.getDate()).padStart(2, "0");
+        const month = monthNames[date.getMonth()];
+        const year = String(date.getFullYear()).slice(-2);
+        return `${day}-${month}-${year}`;
+      };
+      const parseDate = (dateStr) => {
+        if (!dateStr) return /* @__PURE__ */ new Date(0);
+        const parts = dateStr.split("-");
+        if (parts.length === 3) {
+          if (months[parts[1]] !== void 0) {
+            return new Date(parseInt(parts[2]), months[parts[1]], parseInt(parts[0]));
+          }
+          if (parts[0].length === 4) {
+            return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+          }
+        }
+        return new Date(dateStr);
+      };
+      let fyStart = null;
+      let fyEnd = null;
+      if (fy && fy !== "all") {
+        const fyStr = String(fy);
+        const fyParts = fyStr.split("-");
+        if (fyParts.length === 2) {
+          const startYear = parseInt(fyParts[0]);
+          fyStart = new Date(startYear, 3, 1);
+          fyEnd = new Date(startYear + 1, 2, 31);
+        }
+      }
+      const ledgerEntries = [];
+      let runningBalance = 0;
+      let openingBalance = 0;
+      let totalCredit = 0;
+      let totalDebit = 0;
+      const sortedTxns = [...transactions].sort((a, b) => {
+        const dateA = parseDate(a.txndate || a.date || "");
+        const dateB = parseDate(b.txndate || b.date || "");
+        return dateA.getTime() - dateB.getTime();
+      });
+      if (fyStart) {
+        sortedTxns.forEach((txn) => {
+          const txnDateStr = txn.txndate || txn.date || "";
+          const txnDate = parseDate(txnDateStr);
+          if (txnDate < fyStart) {
+            const nature = (txn.txnnature || txn.nature || "").toUpperCase();
+            const amount = Math.abs(parseNum(txn.amount));
+            const isPurchase = nature.includes("PURCHASE") || nature.includes("SIP") || nature.includes("SWITCH IN") || nature.includes("NEW") || nature.includes("DIV_REINVEST") || nature.includes("ADDITIONAL");
+            const isRedemption = nature.includes("REDEMPTION") || nature.includes("SWITCH OUT") || nature.includes("REDEEM") || nature.includes("WITHDRAWAL");
+            if (isPurchase && amount > 0) {
+              openingBalance += amount;
+            } else if (isRedemption && amount > 0) {
+              openingBalance -= amount;
+            }
+          }
+        });
+        runningBalance = openingBalance;
+        if (openingBalance !== 0) {
+          const openingDate = new Date(fyStart);
+          openingDate.setDate(openingDate.getDate() - 1);
+          ledgerEntries.push({
+            date: formatDateShort(openingDate),
+            dateObj: openingDate,
+            schemeName: "Opening Balance",
+            schemeId: "",
+            folio: "",
+            debit: 0,
+            credit: 0,
+            balance: openingBalance,
+            remarks: "B/F",
+            units: 0,
+            nav: 0
+          });
+        }
+      }
+      sortedTxns.forEach((txn) => {
+        const txnDateStr = txn.txndate || txn.date || "";
+        const txnDate = parseDate(txnDateStr);
+        if (fyStart && fyEnd) {
+          if (txnDate < fyStart || txnDate > fyEnd) return;
+        }
+        const schemeName = txn.schemename || txn.scheme || txn.sname || "";
+        const schemeId = txn.schemeid || "";
+        const folio = txn.folio || "";
+        const nature = (txn.txnnature || txn.nature || "").toUpperCase();
+        const amount = Math.abs(parseNum(txn.amount));
+        const units = parseNum(txn.units);
+        const nav = parseNum(txn.rate || txn.nav);
+        const isPurchase = nature.includes("PURCHASE") || nature.includes("SIP") || nature.includes("SWITCH IN") || nature.includes("NEW") || nature.includes("DIV_REINVEST") || nature.includes("ADDITIONAL");
+        const isRedemption = nature.includes("REDEMPTION") || nature.includes("SWITCH OUT") || nature.includes("REDEEM") || nature.includes("WITHDRAWAL");
+        let debit = 0;
+        let credit = 0;
+        let remarks = nature;
+        if (nature.includes("SIP")) remarks = "SIP";
+        else if (nature.includes("STP")) remarks = "STP";
+        else if (nature.includes("SWP")) remarks = "SWP";
+        else if (nature.includes("SWITCH IN") || nature.includes("SWITCH OUT") || nature.includes("SWITCH")) remarks = "S";
+        else if (nature.includes("REDEMPTION") || nature.includes("REDEEM")) remarks = "R";
+        else if (nature.includes("DIV_REINVEST")) remarks = "D";
+        else if (nature.includes("PURCHASE") || nature.includes("ADDITIONAL") || nature.includes("NEW")) remarks = "N";
+        else if (nature.includes("WITHDRAWAL")) remarks = "W";
+        if (isPurchase && amount > 0) {
+          credit = amount;
+          runningBalance += amount;
+          totalCredit += amount;
+        } else if (isRedemption && amount > 0) {
+          debit = amount;
+          runningBalance -= amount;
+          totalDebit += amount;
+        }
+        if (amount > 0) {
+          ledgerEntries.push({
+            date: formatDateShort(txnDate),
+            dateObj: txnDate,
+            schemeName,
+            schemeId,
+            folio,
+            debit,
+            credit,
+            balance: runningBalance,
+            remarks,
+            units: Math.abs(units),
+            nav
+          });
+        }
+      });
+      const monthlySummary = [];
+      const monthlyMap = /* @__PURE__ */ new Map();
+      ledgerEntries.forEach((entry) => {
+        const monthKey = `${entry.dateObj.getFullYear()}-${String(entry.dateObj.getMonth() + 1).padStart(2, "0")}`;
+        if (!monthlyMap.has(monthKey)) {
+          monthlyMap.set(monthKey, { credit: 0, debit: 0 });
+        }
+        const m = monthlyMap.get(monthKey);
+        m.credit += entry.credit;
+        m.debit += entry.debit;
+      });
+      const sortedMonths = Array.from(monthlyMap.keys()).sort();
+      sortedMonths.forEach((key) => {
+        const [year, month] = key.split("-");
+        const entry = monthlyMap.get(key);
+        monthlySummary.push({
+          month: `${monthNames[parseInt(month) - 1]}'${year.slice(2)}`,
+          credit: entry.credit,
+          debit: entry.debit
+        });
+      });
+      res.json({
+        success: true,
+        fy: fy || "all",
+        entries: ledgerEntries.map((e) => ({
+          date: e.date,
+          schemeName: e.schemeName,
+          schemeId: e.schemeId,
+          folio: e.folio,
+          debit: e.debit,
+          credit: e.credit,
+          balance: e.balance,
+          remarks: e.remarks,
+          units: e.units,
+          nav: e.nav
+        })),
+        totalCredit,
+        totalDebit,
+        openingBalance,
+        netBalance: runningBalance,
+        transactionCount: ledgerEntries.length,
+        monthlySummary
+      });
+    } catch (error) {
+      console.error("FY Ledger error:", error);
+      res.status(500).json({ success: false, message: "Failed to generate FY Ledger" });
+    }
+  });
+  app2.get("/api/capital-gains", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id, fy } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "User credentials required" });
+      }
+      const cacheKey = getCacheKey("capital-gains", { usr, invid, group_id, fy });
+      if (!req.query.nocache) {
+        const cachedData = await getFromCache(cacheKey);
+        if (cachedData) {
+          console.log("Capital Gains API: Returning cached data");
+          res.set("X-Cache", "HIT");
+          return res.json(cachedData);
+        }
+      }
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(String(usr))}&pwd=${encodeURIComponent(String(pwd))}&svc=gettxns&tojson=1&sort=A`;
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(String(invid))}`;
+      } else if (group_id) {
+        apiUrl += `&group_id=${encodeURIComponent(String(group_id))}`;
+      }
+      console.log(`Capital Gains using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, "pwd=***")}`);
+      const txnResponse = await fetch(apiUrl);
+      const txnData = await txnResponse.json();
+      if (txnData.code !== 1 || !txnData.results) {
+        return res.json({ success: false, message: "Failed to fetch transactions" });
+      }
+      const transactions = txnData.results;
+      console.log(`Capital Gains: Processing ${transactions.length} transactions for FY ${fy}`);
+      const schemeIds = [...new Set(transactions.map((t) => t.schemeid).filter(Boolean))];
+      const isinMap = {};
+      if (schemeIds.length > 0) {
+        try {
+          const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
+          const { sql: sql3, inArray } = await import("drizzle-orm");
+          const { schemeMaster: schemeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
+          const isinResult = await db2.select({
+            schm_id: schemeMaster2.schmId,
+            isin: schemeMaster2.isin
+          }).from(schemeMaster2).where(
+            inArray(schemeMaster2.schmId, schemeIds.map((id) => parseInt(id)))
+          );
+          isinResult.forEach((row) => {
+            isinMap[String(row.schm_id)] = row.isin || "";
+          });
+          console.log(`Fetched ISINs for ${isinResult.length} schemes`);
+        } catch (e) {
+          console.log("Could not fetch ISINs from scheme_master:", e);
+        }
+      }
+      const parseNum = (val) => {
+        if (val === void 0 || val === null) return 0;
+        if (typeof val === "number") return val;
+        const cleaned = String(val).replace(/,/g, "").replace(/%/g, "").trim();
+        return parseFloat(cleaned) || 0;
+      };
+      const months = { "Jan": 0, "Feb": 1, "Mar": 2, "Apr": 3, "May": 4, "Jun": 5, "Jul": 6, "Aug": 7, "Sep": 8, "Oct": 9, "Nov": 10, "Dec": 11 };
+      const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const formatDateShort = (date) => {
+        const day = String(date.getDate()).padStart(2, "0");
+        const month = monthNames[date.getMonth()];
+        const year = String(date.getFullYear()).slice(-2);
+        return `${day}-${month}-${year}`;
+      };
+      const parseDate = (dateStr) => {
+        if (!dateStr) return /* @__PURE__ */ new Date(0);
+        const parts = dateStr.split("-");
+        if (parts.length === 3) {
+          if (months[parts[1]] !== void 0) {
+            return new Date(parseInt(parts[2]), months[parts[1]], parseInt(parts[0]));
+          }
+          if (parts[0].length === 4) {
+            return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+          }
+        }
+        return new Date(dateStr);
+      };
+      let fyStart = null;
+      let fyEnd = null;
+      if (fy && fy !== "all") {
+        const fyStr = String(fy);
+        const fyParts = fyStr.split("-");
+        if (fyParts.length === 2) {
+          const startYear = parseInt(fyParts[0]);
+          fyStart = new Date(startYear, 3, 1);
+          fyEnd = new Date(startYear + 1, 2, 31);
+        }
+      }
+      const equityHybridSubAssets = ["58", "20", "18", "21", "14", "69", "76", "77"];
+      const hybridSubAssets = ["36", "57"];
+      const getFundTaxCategory = (assetType, subAssetId) => {
+        const assetTypeLower = (assetType || "").toLowerCase();
+        if (assetTypeLower === "equity" || assetTypeLower === "1") {
+          return "equity";
+        }
+        if (assetTypeLower === "hybrid" || assetTypeLower === "3") {
+          if (equityHybridSubAssets.includes(subAssetId)) {
+            return "equity";
+          }
+          if (hybridSubAssets.includes(subAssetId)) {
+            return "hybrid";
+          }
+          return "equity";
+        }
+        return "debt";
+      };
+      const getGainType = (category, holdingDays) => {
+        if (category === "equity") {
+          return holdingDays > 365 ? "LTCG" : "STCG";
+        } else if (category === "hybrid") {
+          return holdingDays > 730 ? "LTCG" : "STCG";
+        } else {
+          return "STCG";
+        }
+      };
+      const getTaxRate = (category, gainType) => {
+        if (category === "equity") {
+          return gainType === "STCG" ? "20%" : "12.5%";
+        } else if (category === "hybrid") {
+          return gainType === "STCG" ? "Slab Rate" : "12.5%";
+        } else {
+          return "Slab Rate";
+        }
+      };
+      const folioData = /* @__PURE__ */ new Map();
+      const allTxnsSorted = [...transactions].sort((a, b) => {
+        const dateA = parseDate(a.txndate || a.date || "");
+        const dateB = parseDate(b.txndate || b.date || "");
+        return dateA.getTime() - dateB.getTime();
+      });
+      allTxnsSorted.forEach((txn) => {
+        const nature = (txn.txnnature || txn.nature || "").toUpperCase();
+        const folio = txn.folio || "";
+        if (!folio) return;
+        const isPurchase = nature.includes("PURCHASE") || nature.includes("SWITCH IN") || nature.includes("SIP") || nature.includes("NEW") || nature.includes("ADDITIONAL") || nature.includes("REINVEST") || nature.includes("DIV PAYOUT REINV");
+        if (isPurchase) {
+          const txnDate = parseDate(txn.txndate || txn.date || "");
+          const units = Math.abs(parseNum(txn.units));
+          const amount = Math.abs(parseNum(txn.amount));
+          const nav = units > 0 ? amount / units : parseNum(txn.rate || txn.nav);
+          if (units <= 0) return;
+          if (!folioData.has(folio)) {
+            const schemeId = txn.schemeid || "";
+            folioData.set(folio, {
+              schemeName: txn.schemename || txn.scheme || txn.sname || "",
+              schemeId,
+              isin: isinMap[schemeId] || txn.isin || txn.ISIN || "",
+              assetType: txn.assettype || txn.assettypeid || txn.asset_type || "",
+              subAssetId: txn.subassetid || txn.schemetypeid || txn.sub_asset_id || "",
+              purchaseLots: []
+            });
+          }
+          folioData.get(folio).purchaseLots.push({
+            date: txnDate,
+            dateStr: formatDateShort(txnDate),
+            units,
+            nav,
+            amount: amount > 0 ? amount : units * nav
+          });
+        }
+      });
+      const capitalGains = [];
+      allTxnsSorted.forEach((txn) => {
+        const nature = (txn.txnnature || txn.nature || "").toUpperCase();
+        const isRedemption = nature.includes("REDEMPTION") || nature.includes("SWITCH OUT") || nature.includes("REDEEM") || nature.includes("WITHDRAWAL") || nature.includes("SWP");
+        if (!isRedemption) return;
+        const txnDateStr = txn.txndate || txn.date || "";
+        const txnDate = parseDate(txnDateStr);
+        if (fyStart && fyEnd) {
+          if (txnDate < fyStart || txnDate > fyEnd) return;
+        }
+        const folio = txn.folio || "";
+        if (!folio) return;
+        let redemptionUnits = Math.abs(parseNum(txn.units));
+        const saleValue = Math.abs(parseNum(txn.amount));
+        const saleNav = redemptionUnits > 0 ? saleValue / redemptionUnits : parseNum(txn.rate || txn.nav);
+        const folioInfo = folioData.get(folio);
+        if (!folioInfo) {
+          const fundCategory = getFundTaxCategory(txn.assettype || "", txn.subassetid || "");
+          capitalGains.push({
+            saleDate: formatDateShort(txnDate),
+            saleDateObj: txnDate,
+            purchaseDate: "N/A",
+            schemeName: txn.schemename || txn.scheme || "",
+            schemeId: txn.schemeid || "",
+            isin: txn.isin || "",
+            folio,
+            units: redemptionUnits,
+            purchaseNav: 0,
+            saleNav,
+            costValue: 0,
+            saleValue,
+            gain: saleValue,
+            holdingDays: 0,
+            holdingPeriod: "0M",
+            fundCategory,
+            gainType: "STCG",
+            taxRate: getTaxRate(fundCategory, "STCG")
+          });
+          return;
+        }
+        while (redemptionUnits > 0 && folioInfo.purchaseLots.length > 0) {
+          const oldestLot = folioInfo.purchaseLots[0];
+          if (oldestLot.date > txnDate) break;
+          const unitsToUse = Math.min(redemptionUnits, oldestLot.units);
+          const costPerUnit = oldestLot.amount / oldestLot.units;
+          const costValue = unitsToUse * costPerUnit;
+          const redemptionValue = unitsToUse * saleNav;
+          const holdingDays = Math.floor((txnDate.getTime() - oldestLot.date.getTime()) / (1e3 * 60 * 60 * 24));
+          const holdingYears = Math.floor(holdingDays / 365);
+          const holdingMonths = Math.floor(holdingDays % 365 / 30);
+          const holdingPeriod = holdingYears > 0 ? `${holdingYears}Y ${holdingMonths}M` : `${Math.max(0, holdingMonths)}M`;
+          const fundCategory = getFundTaxCategory(folioInfo.assetType, folioInfo.subAssetId);
+          const gainType = getGainType(fundCategory, holdingDays);
+          const taxRate = getTaxRate(fundCategory, gainType);
+          capitalGains.push({
+            saleDate: formatDateShort(txnDate),
+            saleDateObj: txnDate,
+            purchaseDate: oldestLot.dateStr,
+            schemeName: folioInfo.schemeName,
+            schemeId: folioInfo.schemeId,
+            isin: folioInfo.isin,
+            folio,
+            units: unitsToUse,
+            purchaseNav: oldestLot.nav,
+            saleNav,
+            costValue,
+            saleValue: redemptionValue,
+            gain: redemptionValue - costValue,
+            holdingDays: Math.max(0, holdingDays),
+            holdingPeriod,
+            fundCategory,
+            gainType,
+            taxRate
+          });
+          redemptionUnits -= unitsToUse;
+          oldestLot.units -= unitsToUse;
+          oldestLot.amount -= costValue;
+          if (oldestLot.units <= 1e-3) {
+            folioInfo.purchaseLots.shift();
+          }
+        }
+      });
+      console.log(`Capital Gains: FIFO processed ${capitalGains.length} entries`);
+      capitalGains.sort((a, b) => b.saleDateObj.getTime() - a.saleDateObj.getTime());
+      const equitySTCG = capitalGains.filter((e) => e.fundCategory === "equity" && e.gainType === "STCG");
+      const equityLTCG = capitalGains.filter((e) => e.fundCategory === "equity" && e.gainType === "LTCG");
+      const hybridSTCG = capitalGains.filter((e) => e.fundCategory === "hybrid" && e.gainType === "STCG");
+      const hybridLTCG = capitalGains.filter((e) => e.fundCategory === "hybrid" && e.gainType === "LTCG");
+      const debtGains = capitalGains.filter((e) => e.fundCategory === "debt");
+      const sumGains = (entries) => entries.reduce((sum, e) => sum + e.gain, 0);
+      const sumSaleValue = (entries) => entries.reduce((sum, e) => sum + e.saleValue, 0);
+      const sumCostValue = (entries) => entries.reduce((sum, e) => sum + e.costValue, 0);
+      const summary = {
+        equitySTCG: {
+          count: equitySTCG.length,
+          saleValue: sumSaleValue(equitySTCG),
+          costValue: sumCostValue(equitySTCG),
+          gain: sumGains(equitySTCG),
+          taxRate: "20%"
+        },
+        equityLTCG: {
+          count: equityLTCG.length,
+          saleValue: sumSaleValue(equityLTCG),
+          costValue: sumCostValue(equityLTCG),
+          gain: sumGains(equityLTCG),
+          exemption: 125e3,
+          // ₹1.25 lakh exemption
+          taxableGain: Math.max(0, sumGains(equityLTCG) - 125e3),
+          taxRate: "12.5%"
+        },
+        hybridSTCG: {
+          count: hybridSTCG.length,
+          saleValue: sumSaleValue(hybridSTCG),
+          costValue: sumCostValue(hybridSTCG),
+          gain: sumGains(hybridSTCG),
+          taxRate: "Slab Rate"
+        },
+        hybridLTCG: {
+          count: hybridLTCG.length,
+          saleValue: sumSaleValue(hybridLTCG),
+          costValue: sumCostValue(hybridLTCG),
+          gain: sumGains(hybridLTCG),
+          taxRate: "12.5%"
+        },
+        debtGains: {
+          count: debtGains.length,
+          saleValue: sumSaleValue(debtGains),
+          costValue: sumCostValue(debtGains),
+          gain: sumGains(debtGains),
+          taxRate: "Slab Rate"
+        },
+        totalGain: sumGains(capitalGains),
+        totalSaleValue: sumSaleValue(capitalGains),
+        totalCostValue: sumCostValue(capitalGains)
+      };
+      const response = {
+        success: true,
+        fy: fy || "all",
+        entries: capitalGains.map((e) => ({
+          saleDate: e.saleDate,
+          purchaseDate: e.purchaseDate,
+          schemeName: e.schemeName,
+          schemeId: e.schemeId,
+          isin: e.isin,
+          folio: e.folio,
+          units: e.units,
+          purchaseNav: e.purchaseNav,
+          saleNav: e.saleNav,
+          costValue: e.costValue,
+          saleValue: e.saleValue,
+          gain: e.gain,
+          holdingDays: e.holdingDays,
+          holdingPeriod: e.holdingPeriod,
+          fundCategory: e.fundCategory,
+          gainType: e.gainType,
+          taxRate: e.taxRate
+        })),
+        summary,
+        transactionCount: capitalGains.length
+      };
+      await setCache(cacheKey, response, CACHE_TTL.PORTFOLIO);
+      res.set("X-Cache", "MISS");
+      res.json(response);
+    } catch (error) {
+      console.error("Capital Gains error:", error);
+      res.status(500).json({ success: false, message: "Failed to generate Capital Gains report" });
+    }
+  });
+  app2.get("/api/redemptions", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      const cacheKey = getCacheKey("redemptions", { usr, invid, group_id });
+      if (!req.query.nocache) {
+        const cachedData = await getFromCache(cacheKey);
+        if (cachedData) {
+          console.log("Redemptions API: Returning cached data");
+          res.set("X-Cache", "HIT");
+          return res.json(cachedData);
+        }
+      } else {
+        console.log("Redemptions API: Cache bypassed");
+      }
+      const parseNum = (val) => {
+        if (val === void 0 || val === null) return 0;
+        if (typeof val === "number") return val;
+        const cleaned = String(val).replace(/,/g, "").replace(/%/g, "").trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+      const parseDate = (dateStr) => {
+        const months = {
+          "Jan": 0,
+          "Feb": 1,
+          "Mar": 2,
+          "Apr": 3,
+          "May": 4,
+          "Jun": 5,
+          "Jul": 6,
+          "Aug": 7,
+          "Sep": 8,
+          "Oct": 9,
+          "Nov": 10,
+          "Dec": 11
+        };
+        const parts = dateStr.split("-");
+        if (parts.length === 3) {
+          const day = parseInt(parts[0]);
+          const month = months[parts[1]] || 0;
+          const year = parseInt(parts[2]);
+          return new Date(year, month, day);
+        }
+        return new Date(dateStr);
+      };
+      const daysBetween = (date1, date2) => {
+        const diffTime = Math.abs(date2.getTime() - date1.getTime());
+        return Math.ceil(diffTime / (1e3 * 60 * 60 * 24));
+      };
+      const calculateCAGR = (beginValue, endValue, days) => {
+        if (beginValue <= 0 || days <= 0) return 0;
+        const years = days / 365;
+        return (Math.pow(endValue / beginValue, 1 / years) - 1) * 100;
+      };
+      const calculateXIRR = (cashFlows) => {
+        if (cashFlows.length < 2) return 0;
+        cashFlows.sort((a, b) => a.date.getTime() - b.date.getTime());
+        const firstDate = cashFlows[0].date;
+        const flows = cashFlows.map((cf) => ({
+          amount: cf.amount,
+          years: (cf.date.getTime() - firstDate.getTime()) / (365.25 * 24 * 60 * 60 * 1e3)
+        }));
+        let rate = 0.1;
+        for (let i = 0; i < 100; i++) {
+          let npv = 0;
+          let dnpv = 0;
+          for (const flow of flows) {
+            const factor = Math.pow(1 + rate, flow.years);
+            npv += flow.amount / factor;
+            dnpv -= flow.years * flow.amount / (factor * (1 + rate));
+          }
+          if (Math.abs(npv) < 1e-4) break;
+          if (Math.abs(dnpv) < 1e-4) break;
+          const newRate = rate - npv / dnpv;
+          if (Math.abs(newRate - rate) < 1e-4) break;
+          rate = newRate;
+          if (rate < -0.99) rate = -0.99;
+          if (rate > 10) rate = 10;
+        }
+        return rate * 100;
+      };
+      console.log("Redemptions - Starting to fetch SOA data...");
+      const startTime = Date.now();
+      const allSoaData = await getAllFolioSoaData(
+        usr,
+        pwd,
+        invid,
+        group_id
+      );
+      const { folios, soaData: soaResults } = allSoaData;
+      console.log(`Redemptions - Got ${folios.length} folios in ${Date.now() - startTime}ms`);
+      console.log(`Redemptions - Processing ${soaResults.length} SOA results...`);
+      if (folios.length === 0) {
+        const emptyResult = {
+          success: true,
+          totalRedeemedValue: 0,
+          totalCurrentValue: 0,
+          totalCostValue: 0,
+          totalProfitLoss: 0,
+          overallAbsoluteReturn: 0,
+          totalOpportunityLoss: 0,
+          totalCurrentValueIfHeld: 0,
+          weightedAvgDays: 0,
+          schemeCount: 0,
+          redemptions: []
+        };
+        await setCache(cacheKey, emptyResult, CACHE_TTL.TRANSACTIONS);
+        return res.json(emptyResult);
+      }
+      const redemptionMap = /* @__PURE__ */ new Map();
+      soaResults.forEach(({ folio: folioNum, data: soaData }) => {
+        if (soaData && soaData.code === 1 && soaData.results) {
+          const schemesWithRedemptions = /* @__PURE__ */ new Set();
+          soaData.results.forEach((schemeData) => {
+            const schemeName = schemeData.sname || "Unknown Scheme";
+            const key = `${schemeName}__${folioNum}`;
+            if (schemeData.sdata && Array.isArray(schemeData.sdata)) {
+              schemeData.sdata.forEach((txn) => {
+                const txnNature = (txn.txnnature || "").toUpperCase();
+                if (txnNature.includes("REDEMPTION") || txnNature.includes("SWITCH OUT") || txnNature.includes("REDEEM")) {
+                  schemesWithRedemptions.add(key);
+                }
+              });
+            }
+          });
+          soaData.results.forEach((schemeData) => {
+            const schemeId = schemeData.sid || "";
+            const schemeName = schemeData.sname || "Unknown Scheme";
+            const assetType = schemeData.assettype || schemeData.asset_type || "";
+            const currentNav = parseNum(schemeData.latestnav);
+            const currentNavDate = schemeData.latestnavdate || "";
+            const key = `${schemeName}__${folioNum}`;
+            if (!schemesWithRedemptions.has(key)) return;
+            if (schemeData.sdata && Array.isArray(schemeData.sdata)) {
+              const sortedTxns = [...schemeData.sdata].sort((a, b) => {
+                return parseDate(a.txndate).getTime() - parseDate(b.txndate).getTime();
+              });
+              sortedTxns.forEach((txn) => {
+                const txnNature = (txn.txnnature || "").toUpperCase();
+                const units = Math.abs(parseNum(txn.units));
+                const amount = Math.abs(parseNum(txn.amount));
+                const rate = parseNum(txn.rate);
+                const txnDate = parseDate(txn.txndate || "");
+                const isRedemption = txnNature.includes("REDEMPTION") || txnNature.includes("SWITCH OUT") || txnNature.includes("REDEEM");
+                const isPurchase = txnNature.includes("PURCHASE") || txnNature.includes("SIP") || txnNature.includes("SWITCH IN") || txnNature.includes("NEW") || txnNature.includes("DIV_REINVEST");
+                if (!redemptionMap.has(key)) {
+                  redemptionMap.set(key, {
+                    schemeName,
+                    folio: folioNum,
+                    assetType,
+                    totalRedeemedUnits: 0,
+                    totalRedeemedAmount: 0,
+                    totalCostValue: 0,
+                    currentNav: currentNav || rate,
+                    currentNavDate,
+                    firstRedemptionDate: null,
+                    lastRedemptionDate: null,
+                    transactions: [],
+                    cashFlows: [],
+                    purchaseLots: []
+                  });
+                }
+                const entry = redemptionMap.get(key);
+                if (isPurchase && units > 0) {
+                  entry.purchaseLots.push({
+                    date: txnDate,
+                    units,
+                    rate: rate > 0 ? rate : amount / units,
+                    amount
+                  });
+                  if (amount > 0 && txnDate.getTime() > 0) {
+                    entry.cashFlows.push({ amount: -amount, date: txnDate });
+                  }
+                }
+                if (isRedemption && units > 0) {
+                  let unitsToRedeem = units;
+                  let costForThisRedemption = 0;
+                  while (unitsToRedeem > 0 && entry.purchaseLots.length > 0) {
+                    const lot = entry.purchaseLots[0];
+                    if (lot.units <= unitsToRedeem) {
+                      costForThisRedemption += lot.units * lot.rate;
+                      unitsToRedeem -= lot.units;
+                      entry.purchaseLots.shift();
+                    } else {
+                      costForThisRedemption += unitsToRedeem * lot.rate;
+                      lot.units -= unitsToRedeem;
+                      unitsToRedeem = 0;
+                    }
+                  }
+                  if (unitsToRedeem > 0) {
+                    costForThisRedemption += unitsToRedeem * rate;
+                  }
+                  entry.totalRedeemedUnits += units;
+                  entry.totalRedeemedAmount += amount;
+                  entry.totalCostValue += costForThisRedemption;
+                  if (amount > 0 && txnDate.getTime() > 0) {
+                    entry.cashFlows.push({ amount, date: txnDate });
+                  }
+                  if (!entry.firstRedemptionDate || txnDate < entry.firstRedemptionDate) {
+                    entry.firstRedemptionDate = txnDate;
+                  }
+                  if (!entry.lastRedemptionDate || txnDate > entry.lastRedemptionDate) {
+                    entry.lastRedemptionDate = txnDate;
+                  }
+                  entry.transactions.push({
+                    date: txn.txndate,
+                    type: txn.txntype,
+                    nature: txn.txnnature,
+                    units,
+                    rate,
+                    amount,
+                    costValue: costForThisRedemption
+                  });
+                }
+              });
+            }
+          });
+        }
+      });
+      const redemptions = [];
+      let totalRedeemedValue = 0;
+      let totalCostValue = 0;
+      let totalOpportunityLoss = 0;
+      let totalCurrentValueIfHeld = 0;
+      let weightedDaysSum = 0;
+      const today = /* @__PURE__ */ new Date();
+      redemptionMap.forEach((entry, key) => {
+        const units = entry.totalRedeemedUnits;
+        const redeemedValue = entry.totalRedeemedAmount;
+        const costValue = entry.totalCostValue;
+        const profitLoss = redeemedValue - costValue;
+        const absoluteReturn = costValue > 0 ? (redeemedValue - costValue) / costValue * 100 : 0;
+        const currentValueIfHeld = units * entry.currentNav;
+        const opportunityLoss = currentValueIfHeld - redeemedValue;
+        const days = entry.firstRedemptionDate ? daysBetween(entry.firstRedemptionDate, today) : 0;
+        let opportunityReturnValue = 0;
+        let opportunityReturnType = "Abs";
+        if (redeemedValue > 0 && days > 0) {
+          if (days >= 365) {
+            opportunityReturnType = "CAGR";
+            opportunityReturnValue = calculateCAGR(redeemedValue, currentValueIfHeld, days);
+          } else {
+            opportunityReturnType = "Abs";
+            opportunityReturnValue = (currentValueIfHeld - redeemedValue) / redeemedValue * 100;
+          }
+        }
+        let xirrValue = 0;
+        if (entry.cashFlows.length >= 2) {
+          try {
+            xirrValue = calculateXIRR(entry.cashFlows);
+            if (!isFinite(xirrValue) || isNaN(xirrValue)) {
+              xirrValue = 0;
+            }
+          } catch (e) {
+            xirrValue = 0;
+          }
+        }
+        redemptions.push({
+          schemeName: entry.schemeName,
+          folio: entry.folio,
+          units,
+          costValue,
+          currentValue: redeemedValue,
+          // For consistency with holdings format
+          redeemedValue,
+          profitLoss,
+          absoluteReturn,
+          xirr: xirrValue,
+          latestNav: entry.currentNav,
+          latestNavDate: entry.currentNavDate,
+          currentValueIfHeld,
+          opportunityLoss,
+          days,
+          opportunityReturnType,
+          opportunityReturnValue,
+          assetType: entry.assetType,
+          transactionCount: entry.transactions.length,
+          firstRedemptionDate: entry.firstRedemptionDate?.toISOString().split("T")[0] || "",
+          lastRedemptionDate: entry.lastRedemptionDate?.toISOString().split("T")[0] || ""
+        });
+        totalRedeemedValue += redeemedValue;
+        totalCostValue += costValue;
+        totalOpportunityLoss += opportunityLoss;
+        totalCurrentValueIfHeld += currentValueIfHeld;
+        weightedDaysSum += redeemedValue * days;
+      });
+      redemptions.sort((a, b) => b.redeemedValue - a.redeemedValue);
+      const totalProfitLoss = totalRedeemedValue - totalCostValue;
+      const overallAbsoluteReturn = totalCostValue > 0 ? (totalRedeemedValue - totalCostValue) / totalCostValue * 100 : 0;
+      const weightedAvgDays = totalRedeemedValue > 0 ? Math.round(weightedDaysSum / totalRedeemedValue) : 0;
+      const totalTime = Date.now() - startTime;
+      console.log(`Redemptions - Complete! Found ${redemptions.length} schemes, total value: \u20B9${totalRedeemedValue.toFixed(0)}, took ${totalTime}ms`);
+      const responseData = {
+        success: true,
+        totalRedeemedValue,
+        totalCurrentValue: totalRedeemedValue,
+        // For consistency
+        totalCostValue,
+        totalProfitLoss,
+        overallAbsoluteReturn,
+        totalOpportunityLoss,
+        totalCurrentValueIfHeld,
+        weightedAvgDays,
+        schemeCount: redemptions.length,
+        redemptions
+      };
+      await setCache(cacheKey, responseData, CACHE_TTL.TRANSACTIONS);
+      res.set("X-Cache", "MISS");
+      res.json(responseData);
+    } catch (error) {
+      console.error("Redemptions fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch redemptions data"
+      });
+    }
+  });
+  app2.get("/api/soa", async (req, res) => {
+    try {
+      const { usr, pwd, folio } = req.query;
+      if (!usr || !pwd || !folio) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials and folio number required"
+        });
+      }
+      const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
+      console.log("SOA API URL:", soaUrl);
+      const response = await fetch(soaUrl);
+      const data = await response.json();
+      console.log("SOA API response code:", data.code);
+      console.log("SOA API full response:", JSON.stringify(data, null, 2));
+      if (data.code === 1 && data.results) {
+        const transactions = [];
+        let balunits = 0;
+        let latestnav = "";
+        let latestnavdate = "";
+        let costval = "";
+        let currval = "";
+        let runningBalance = 0;
+        data.results.forEach((result) => {
+          if (result.sdata && Array.isArray(result.sdata)) {
+            result.sdata.forEach((txn) => {
+              const units = parseFloat((txn.units || "0").toString().replace(/,/g, "")) || 0;
+              runningBalance += units;
+              transactions.push({
+                txndate: txn.txndate || "",
+                txnnature: txn.txnnature || "",
+                amount: txn.amount || "0",
+                units: txn.units || "0",
+                rate: txn.rate || "0",
+                balunits: runningBalance.toFixed(4)
+              });
+            });
+          }
+          if (result.balunits) balunits = parseFloat(result.balunits.toString().replace(/,/g, "")) || 0;
+          if (result.latestnav) latestnav = result.latestnav;
+          if (result.latestnavdate) latestnavdate = result.latestnavdate;
+          if (result.costval) costval = result.costval;
+          if (result.currval) currval = result.currval;
+        });
+        res.json({
+          success: true,
+          folio,
+          transactions,
+          balunits: balunits.toString(),
+          latestnav,
+          latestnavdate,
+          costValue: costval,
+          currentValue: currval
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: "Failed to fetch statement of account"
+        });
+      }
+    } catch (error) {
+      console.error("SOA fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch statement of account"
+      });
+    }
+  });
+  app2.get("/api/test-gettxns", async (req, res) => {
+    const { usr, pwd, invid, group_id, frdate, todate } = req.query;
+    if (!usr || !pwd) {
+      return res.status(400).json({ success: false, message: "Credentials required" });
+    }
+    try {
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=gettxns&tojson=1&sort=D`;
+      if (frdate) {
+        apiUrl += `&frdate=${encodeURIComponent(frdate)}`;
+      }
+      if (todate) {
+        apiUrl += `&todate=${encodeURIComponent(todate)}`;
+      }
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id && String(group_id) !== "" && String(group_id) !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      }
+      console.log(`Testing gettxns API: ${apiUrl}`);
+      const response = await fetch(apiUrl);
+      const text2 = await response.text();
+      console.log(`gettxns response (first 2000 chars): ${text2.substring(0, 2e3)}`);
+      let data;
+      try {
+        data = JSON.parse(text2);
+      } catch (e) {
+        return res.json({
+          success: false,
+          message: "Failed to parse API response",
+          rawResponse: text2.substring(0, 5e3)
+        });
+      }
+      res.json({
+        success: true,
+        apiUrl: apiUrl.replace(encodeURIComponent(pwd), "***"),
+        code: data.code,
+        resultCount: data.results ? data.results.length : 0,
+        sampleData: data.results ? data.results.slice(0, 5) : null,
+        allKeys: data.results && data.results[0] ? Object.keys(data.results[0]) : [],
+        rawData: data
+      });
+    } catch (error) {
+      console.error("gettxns test error:", error);
+      res.status(500).json({ success: false, message: "API call failed", error: String(error) });
+    }
+  });
+  const wealthChartProgressStore = /* @__PURE__ */ new Map();
+  app2.post("/api/wealth-chart-start", async (req, res) => {
+    const { usr, pwd, invid, group_id } = req.body.usr ? req.body : req.query;
+    if (!usr || !pwd) {
+      return res.status(400).json({ success: false, message: "Credentials required" });
+    }
+    const sessionId = `wc_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    wealthChartProgressStore.set(sessionId, {
+      total: 0,
+      completed: 0,
+      current: "",
+      completedList: [],
+      status: "loading"
+    });
+    res.json({ success: true, sessionId });
+    processWealthChartInBackground(sessionId, usr, pwd, invid, group_id);
+  });
+  app2.get("/api/wealth-chart-progress", (req, res) => {
+    const { sessionId } = req.query;
+    if (!sessionId || typeof sessionId !== "string") {
+      return res.status(400).json({ success: false, message: "Session ID required" });
+    }
+    const progress = wealthChartProgressStore.get(sessionId);
+    if (!progress) {
+      return res.status(404).json({ success: false, message: "Session not found" });
+    }
+    res.json(progress);
+    if (progress.status === "complete" || progress.status === "error") {
+      setTimeout(() => wealthChartProgressStore.delete(sessionId), 6e4);
+    }
+  });
+  async function processWealthChartInBackground(sessionId, usr, pwd, invid, group_id) {
+    const updateProgress = (updates) => {
+      const current = wealthChartProgressStore.get(sessionId);
+      if (current) {
+        wealthChartProgressStore.set(sessionId, { ...current, ...updates });
+      }
+    };
+    try {
+      updateProgress({ message: "Fetching all transactions..." });
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=gettxns&tojson=1&sort=D`;
+      if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      }
+      const startTime = Date.now();
+      console.log(`Wealth Chart API: Calling gettxns at ${(/* @__PURE__ */ new Date()).toISOString()}`);
+      console.log(`Wealth Chart API URL: ${apiUrl.replace(/pwd=[^&]+/, "pwd=***")}`);
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      const apiTime = Date.now() - startTime;
+      console.log(`Wealth Chart API: gettxns responded in ${apiTime}ms`);
+      if (data.code !== 1 || !data.results) {
+        updateProgress({ status: "error", message: "Failed to fetch transactions" });
+        return;
+      }
+      const transactions = data.results;
+      updateProgress({ total: 1, completed: 1, message: `Processing ${transactions.length} transactions...` });
+      if (transactions.length === 0) {
+        updateProgress({
+          status: "complete",
+          data: { success: true, chartData: [], summary: { investedNet: 0, totalAdded: 0, totalWithdrawn: 0 } }
+        });
+        return;
+      }
+      const transactionsByDate = /* @__PURE__ */ new Map();
+      const parseDate = (dateStr) => {
+        const months = {
+          "Jan": 0,
+          "Feb": 1,
+          "Mar": 2,
+          "Apr": 3,
+          "May": 4,
+          "Jun": 5,
+          "Jul": 6,
+          "Aug": 7,
+          "Sep": 8,
+          "Oct": 9,
+          "Nov": 10,
+          "Dec": 11
+        };
+        const parts = dateStr.split("-");
+        if (parts.length === 3) {
+          return new Date(parseInt(parts[2]), months[parts[1]] || 0, parseInt(parts[0]));
+        }
+        return new Date(dateStr);
+      };
+      const parseNum = (val) => {
+        if (val === void 0 || val === null) return 0;
+        if (typeof val === "number") return val;
+        const cleaned = String(val).replace(/,/g, "").trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+      transactions.forEach((txn) => {
+        const dateKey = txn.txndate;
+        if (!dateKey) return;
+        const amount = parseNum(txn.amount);
+        const nature = (txn.txnnature || "").toUpperCase();
+        const existing = transactionsByDate.get(dateKey) || {
+          amountAdded: 0,
+          amountWithdrawn: 0
+        };
+        const isPurchase = nature.includes("PURCHASE") || nature.includes("SIP") || nature.includes("SWITCH IN") || nature.includes("SWITCHIN") || nature.includes("NFO") || nature.includes("DIV REINVEST") || nature.includes("SYSTEMATIC INVESTMENT");
+        const isRedemption = nature.includes("REDEMPTION") || nature.includes("SWITCH OUT") || nature.includes("SWITCHOUT") || nature.includes("SYSTEMATIC WITHDRAWAL");
+        if (isPurchase && amount > 0) {
+          existing.amountAdded += amount;
+        } else if (isRedemption && amount > 0) {
+          existing.amountWithdrawn += amount;
+        }
+        transactionsByDate.set(dateKey, existing);
+      });
+      const sortedDates = Array.from(transactionsByDate.entries()).map(([dateKey, data2]) => ({ dateKey, date: parseDate(dateKey), ...data2 })).sort((a, b) => a.date.getTime() - b.date.getTime());
+      let cumulativeInvested = 0;
+      let totalAdded = 0;
+      let totalWithdrawn = 0;
+      const chartData = sortedDates.map((item) => {
+        const netChange = item.amountAdded - item.amountWithdrawn;
+        cumulativeInvested += netChange;
+        totalAdded += item.amountAdded;
+        totalWithdrawn += item.amountWithdrawn;
+        return {
+          date: item.dateKey,
+          dateTimestamp: item.date.getTime(),
+          amountAdded: item.amountAdded,
+          amountWithdrawn: item.amountWithdrawn,
+          netChange,
+          cumulativeInvested
+        };
+      });
+      console.log(`Wealth Chart: Processed ${transactions.length} transactions into ${chartData.length} data points`);
+      updateProgress({
+        status: "complete",
+        data: {
+          success: true,
+          chartData,
+          summary: {
+            investedNet: cumulativeInvested,
+            totalAdded,
+            totalWithdrawn
+          }
+        }
+      });
+    } catch (error) {
+      console.error("Wealth chart processing error:", error);
+      updateProgress({ status: "error", message: "Failed to load chart data" });
+    }
+  }
+  app2.get("/api/wealth-chart", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id, startDate, endDate } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      const allSoaData = await getAllFolioSoaData(
+        usr,
+        pwd,
+        invid,
+        group_id
+      );
+      const { folios, soaData: soaResults } = allSoaData;
+      console.log(`Wealth chart: Using ${folios.length} folios from shared cache`);
+      if (folios.length === 0) {
+        return res.json({
+          success: true,
+          chartData: [],
+          message: "No folios found"
+        });
+      }
+      const transactionsByDate = /* @__PURE__ */ new Map();
+      const parseDate = (dateStr) => {
+        const months = {
+          "Jan": 0,
+          "Feb": 1,
+          "Mar": 2,
+          "Apr": 3,
+          "May": 4,
+          "Jun": 5,
+          "Jul": 6,
+          "Aug": 7,
+          "Sep": 8,
+          "Oct": 9,
+          "Nov": 10,
+          "Dec": 11
+        };
+        const parts = dateStr.split("-");
+        if (parts.length === 3) {
+          const day = parseInt(parts[0]);
+          const month = months[parts[1]] || 0;
+          const year = parseInt(parts[2]);
+          return new Date(year, month, day);
+        }
+        return new Date(dateStr);
+      };
+      const parseNum = (val) => {
+        if (val === void 0 || val === null) return 0;
+        if (typeof val === "number") return val;
+        const cleaned = val.replace(/,/g, "").trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+      const schemeData = /* @__PURE__ */ new Map();
+      soaResults.forEach(({ folio, data }) => {
+        if (data && data.code === 1 && data.results) {
+          data.results.forEach((scheme) => {
+            const sid = scheme.sid || folio;
+            const latestNav = parseNum(scheme.latestnav);
+            schemeData.set(sid, {
+              cumulativeUnits: parseNum(scheme.balunits),
+              latestNav,
+              latestNavDate: scheme.latestnavdate || ""
+            });
+            if (scheme.sdata && Array.isArray(scheme.sdata)) {
+              scheme.sdata.forEach((txn) => {
+                const dateKey = txn.txndate;
+                const amount = parseNum(txn.amount);
+                const units = parseNum(txn.units);
+                const rate = parseNum(txn.rate);
+                const nature = (txn.txnnature || "").toUpperCase();
+                const existing = transactionsByDate.get(dateKey) || {
+                  amountAdded: 0,
+                  amountWithdrawn: 0,
+                  unitsIncreased: 0,
+                  unitsDecreased: 0,
+                  navSum: 0,
+                  navCount: 0
+                };
+                if (nature === "PURCHASE" || nature === "SWITCH_IN" || nature === "DIV_REINVEST") {
+                  existing.amountAdded += amount;
+                  existing.unitsIncreased += units;
+                } else if (nature === "REDEMPTION" || nature === "SWITCH_OUT") {
+                  existing.amountWithdrawn += amount;
+                  existing.unitsDecreased += units;
+                }
+                if (rate > 0) {
+                  existing.navSum += rate;
+                  existing.navCount += 1;
+                }
+                transactionsByDate.set(dateKey, existing);
+              });
+            }
+          });
+        }
+      });
+      const sortedDates = Array.from(transactionsByDate.keys()).sort((a, b) => {
+        return parseDate(a).getTime() - parseDate(b).getTime();
+      });
+      let cumulativeInvested = 0;
+      const chartData = [];
+      sortedDates.forEach((dateKey) => {
+        const txn = transactionsByDate.get(dateKey);
+        const netChange = txn.amountAdded - txn.amountWithdrawn;
+        cumulativeInvested += netChange;
+        chartData.push({
+          date: dateKey,
+          dateTimestamp: parseDate(dateKey).getTime(),
+          amountAdded: txn.amountAdded,
+          amountWithdrawn: txn.amountWithdrawn,
+          cumulativeInvested,
+          netChange
+        });
+      });
+      let totalCurrentValue = 0;
+      schemeData.forEach((scheme) => {
+        totalCurrentValue += scheme.cumulativeUnits * scheme.latestNav;
+      });
+      let investedNetFromPortfolio = cumulativeInvested;
+      try {
+        let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f`;
+        if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
+          portfolioUrl += `&invid=${encodeURIComponent(invid)}`;
+        } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
+          portfolioUrl += `&group_id=${encodeURIComponent(group_id)}`;
+        }
+        const portfolioResp = await fetch(portfolioUrl);
+        const portfolioData = await portfolioResp.json();
+        if (portfolioData.code === 1 && portfolioData.results) {
+          let totalPurchase = 0, totalDivr = 0, totalRed = 0, totalDivp = 0;
+          portfolioData.results.forEach((result) => {
+            if (result.data && Array.isArray(result.data)) {
+              result.data.forEach((folioItem) => {
+                (folioItem.subdata || []).forEach((scheme) => {
+                  totalPurchase += parseNum(scheme.pur);
+                  totalDivr += parseNum(scheme.divr);
+                  totalRed += parseNum(scheme.red);
+                  totalDivp += parseNum(scheme.divp);
+                });
+              });
+            }
+          });
+          investedNetFromPortfolio = totalPurchase + totalDivr - totalRed - totalDivp;
+        }
+      } catch (err) {
+        console.error("Failed to fetch portfolio for investedNet:", err);
+      }
+      res.json({
+        success: true,
+        chartData,
+        summary: {
+          totalFolios: folios.length,
+          totalTransactions: chartData.length,
+          totalCurrentValue,
+          totalInvested: cumulativeInvested,
+          investedNet: investedNetFromPortfolio
+          // accurate value from portfolio API
+        }
+      });
+    } catch (error) {
+      console.error("Wealth chart fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch wealth chart data"
+      });
+    }
+  });
+  app2.get("/api/point-to-point", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id, openingDate, closingDate } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "Username and password required"
+        });
+      }
+      if (!openingDate || !closingDate) {
+        return res.status(400).json({
+          success: false,
+          message: "Opening and closing dates required"
+        });
+      }
+      const parseInputDate = (dateStr) => {
+        const parts = dateStr.split("-");
+        return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+      };
+      const openDate = parseInputDate(openingDate);
+      const closeDate = parseInputDate(closingDate);
+      const allSoaData = await getAllFolioSoaData(
+        usr,
+        pwd,
+        invid,
+        group_id
+      );
+      const { folios, soaData: soaResults } = allSoaData;
+      console.log(`Point-to-point: Using ${folios.length} folios from shared cache`);
+      if (folios.length === 0) {
+        return res.json({
+          success: true,
+          openingBalance: 0,
+          closingBalance: 0,
+          additions: 0,
+          redemptions: 0,
+          xirr: 0,
+          daysDiff: 0,
+          chartData: []
+        });
+      }
+      const parseNum = (val) => {
+        if (val === void 0 || val === null) return 0;
+        if (typeof val === "number") return val;
+        const cleaned = val.replace(/,/g, "").trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+      const parseDate = (dateStr) => {
+        const months = {
+          "Jan": 0,
+          "Feb": 1,
+          "Mar": 2,
+          "Apr": 3,
+          "May": 4,
+          "Jun": 5,
+          "Jul": 6,
+          "Aug": 7,
+          "Sep": 8,
+          "Oct": 9,
+          "Nov": 10,
+          "Dec": 11
+        };
+        const parts = dateStr.split("-");
+        if (parts.length === 3) {
+          const day = parseInt(parts[0]);
+          const month = months[parts[1]] || 0;
+          const year = parseInt(parts[2]);
+          return new Date(year, month, day);
+        }
+        return new Date(dateStr);
+      };
+      const calculateXIRR = (cashFlows) => {
+        if (cashFlows.length < 2) return 0;
+        cashFlows.sort((a, b) => a.date.getTime() - b.date.getTime());
+        const firstDate = cashFlows[0].date;
+        const flows = cashFlows.map((cf) => ({
+          amount: cf.amount,
+          years: (cf.date.getTime() - firstDate.getTime()) / (365.25 * 24 * 60 * 60 * 1e3)
+        }));
+        let rate = 0.1;
+        for (let i = 0; i < 100; i++) {
+          let npv = 0;
+          let dnpv = 0;
+          for (const flow of flows) {
+            const factor = Math.pow(1 + rate, flow.years);
+            npv += flow.amount / factor;
+            dnpv -= flow.years * flow.amount / (factor * (1 + rate));
+          }
+          if (Math.abs(npv) < 1e-4) break;
+          if (Math.abs(dnpv) < 1e-4) break;
+          const newRate = rate - npv / dnpv;
+          if (Math.abs(newRate - rate) < 1e-4) break;
+          rate = newRate;
+          if (rate < -0.99) rate = -0.99;
+          if (rate > 10) rate = 10;
+        }
+        return rate * 100;
+      };
+      const fetchNavForDate = async (schemeName, targetDate) => {
+        try {
+          const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
+          const { sql: sql3 } = await import("drizzle-orm");
+          const schemeResult = await db2.execute(
+            sql3`SELECT mapping_code FROM scheme_master WHERE LOWER(scheme_name) LIKE LOWER(${"%" + schemeName.substring(0, 30) + "%"}) LIMIT 1`
+          );
+          let mfapiCode = null;
+          if (schemeResult.rows.length > 0 && schemeResult.rows[0].mapping_code) {
+            mfapiCode = String(schemeResult.rows[0].mapping_code);
+          }
+          if (!mfapiCode) return null;
+          const navRes = await fetch(`https://api.mfapi.in/mf/${mfapiCode}`);
+          if (!navRes.ok) return null;
+          const navData = await navRes.json();
+          if (!navData.data || !Array.isArray(navData.data)) return null;
+          const targetTime = targetDate.getTime();
+          let closestNav = null;
+          for (const item of navData.data) {
+            const parts = item.date.split("-");
+            if (parts.length !== 3) continue;
+            const navDate = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
+            if (navDate.getTime() <= targetTime) {
+              if (!closestNav || navDate.getTime() > closestNav.date.getTime()) {
+                closestNav = { date: navDate, nav: parseFloat(item.nav) };
+              }
+            }
+          }
+          return closestNav?.nav || null;
+        } catch (e) {
+          return null;
+        }
+      };
+      const schemeTrackers = /* @__PURE__ */ new Map();
+      const monthlyData = /* @__PURE__ */ new Map();
+      soaResults.forEach(({ folio, data }) => {
+        if (data && data.code === 1 && data.results) {
+          data.results.forEach((scheme) => {
+            const schemeKey = `${folio}_${scheme.sid || scheme.sname}`;
+            const currentNav = parseNum(scheme.latestnav);
+            if (!schemeTrackers.has(schemeKey)) {
+              schemeTrackers.set(schemeKey, {
+                schemeCode: scheme.sid || "",
+                schemeName: scheme.sname || "",
+                unitsAtOpening: 0,
+                unitsAtClosing: 0,
+                navAtOpening: currentNav,
+                navAtClosing: currentNav,
+                additions: 0,
+                redemptions: 0,
+                transactions: []
+              });
+            }
+            const tracker = schemeTrackers.get(schemeKey);
+            if (scheme.sdata && Array.isArray(scheme.sdata)) {
+              const sortedTxns = [...scheme.sdata].sort((a, b) => {
+                return parseDate(a.txndate).getTime() - parseDate(b.txndate).getTime();
+              });
+              let runningUnits = 0;
+              sortedTxns.forEach((txn) => {
+                const txnDate = parseDate(txn.txndate);
+                const amount = parseNum(txn.amount);
+                const units = parseNum(txn.units);
+                const nature = (txn.txnnature || "").toUpperCase();
+                const isPurchase = nature.includes("PURCHASE") || nature.includes("SWITCH_IN") || nature.includes("DIV_REINVEST") || nature.includes("SWITCH IN");
+                const isRedemption = nature.includes("REDEMPTION") || nature.includes("SWITCH_OUT") || nature.includes("REDEEM") || nature.includes("SWITCH OUT");
+                if (isPurchase) {
+                  runningUnits += units;
+                } else if (isRedemption) {
+                  runningUnits -= units;
+                }
+                if (txnDate.getTime() < openDate.getTime()) {
+                  tracker.unitsAtOpening = runningUnits;
+                }
+                if (txnDate.getTime() <= closeDate.getTime()) {
+                  tracker.unitsAtClosing = runningUnits;
+                }
+                if (txnDate.getTime() >= openDate.getTime() && txnDate.getTime() <= closeDate.getTime()) {
+                  if (isPurchase && amount > 0) {
+                    tracker.additions += amount;
+                    tracker.transactions.push({ date: txnDate, amount: -amount, type: "purchase" });
+                  } else if (isRedemption && amount > 0) {
+                    tracker.redemptions += amount;
+                    tracker.transactions.push({ date: txnDate, amount, type: "redemption" });
+                  }
+                  const monthKey = `${txnDate.getFullYear()}-${String(txnDate.getMonth() + 1).padStart(2, "0")}`;
+                  const existing = monthlyData.get(monthKey) || { purchases: 0, redemptions: 0 };
+                  if (isPurchase) {
+                    existing.purchases += amount;
+                  } else if (isRedemption) {
+                    existing.redemptions += amount;
+                  }
+                  monthlyData.set(monthKey, existing);
+                }
+              });
+            }
+          });
+        }
+      });
+      const schemeNamesNeedingNav = /* @__PURE__ */ new Set();
+      schemeTrackers.forEach((tracker) => {
+        if (tracker.unitsAtOpening > 0 || tracker.unitsAtClosing > 0) {
+          schemeNamesNeedingNav.add(tracker.schemeName);
+        }
+      });
+      const navCache = /* @__PURE__ */ new Map();
+      const schemeArray = Array.from(schemeNamesNeedingNav).slice(0, 20);
+      console.log(`Point-to-point: Fetching NAVs for ${schemeArray.length} schemes...`);
+      for (const schemeName of schemeArray) {
+        const openNav = await fetchNavForDate(schemeName, openDate);
+        const closeNav = await fetchNavForDate(schemeName, closeDate);
+        navCache.set(schemeName, { openNav, closeNav });
+      }
+      let openingBalance = 0;
+      let closingBalance = 0;
+      let totalAdditions = 0;
+      let totalRedemptions = 0;
+      const allCashFlows = [];
+      schemeTrackers.forEach((tracker) => {
+        const cachedNav = navCache.get(tracker.schemeName);
+        const navAtOpen = cachedNav?.openNav || tracker.navAtOpening;
+        const navAtClose = cachedNav?.closeNav || tracker.navAtClosing;
+        const openValue = tracker.unitsAtOpening * navAtOpen;
+        const closeValue = tracker.unitsAtClosing * navAtClose;
+        openingBalance += openValue;
+        closingBalance += closeValue;
+        totalAdditions += tracker.additions;
+        totalRedemptions += tracker.redemptions;
+        if (tracker.unitsAtOpening > 0 && openValue > 0) {
+          allCashFlows.push({ amount: -openValue, date: openDate });
+        }
+        tracker.transactions.forEach((txn) => {
+          allCashFlows.push({ amount: txn.amount, date: txn.date });
+        });
+        if (tracker.unitsAtClosing > 0 && closeValue > 0) {
+          allCashFlows.push({ amount: closeValue, date: closeDate });
+        }
+      });
+      let xirrValue = 0;
+      const daysDiff = Math.floor((closeDate.getTime() - openDate.getTime()) / (1e3 * 60 * 60 * 24));
+      if (allCashFlows.length >= 2) {
+        try {
+          xirrValue = calculateXIRR(allCashFlows);
+          if (!isFinite(xirrValue) || isNaN(xirrValue)) {
+            xirrValue = 0;
+          }
+        } catch (e) {
+          xirrValue = 0;
+        }
+      }
+      const chartData = Array.from(monthlyData.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(([month, data]) => {
+        const [year, monthNum] = month.split("-");
+        const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        return {
+          month: `${monthNames[parseInt(monthNum) - 1]} ${year.slice(2)}`,
+          purchases: data.purchases,
+          redemptions: data.redemptions
+        };
+      });
+      res.json({
+        success: true,
+        openingDate,
+        closingDate,
+        openingBalance,
+        closingBalance,
+        additions: totalAdditions,
+        redemptions: totalRedemptions,
+        xirr: xirrValue,
+        daysDiff,
+        chartData,
+        folioCount: folios.length
+      });
+    } catch (error) {
+      console.error("Point-to-point fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch point-to-point data"
+      });
+    }
+  });
+  app2.get("/api/cart", async (req, res) => {
+    try {
+      const { usr, pwd, invid } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "Login credentials required"
+        });
+      }
+      const params = new URLSearchParams({
+        log: usr,
+        pwd,
+        svc: "getcart",
+        tojson: "1"
+      });
+      if (invid) {
+        params.set("invid", invid);
+      }
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
+      console.log("Fetching cart from:", apiUrl);
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      console.log("Cart API response:", JSON.stringify(data).substring(0, 500));
+      if (data.code === 1) {
+        res.json({
+          success: true,
+          items: data.results || []
+        });
+      } else {
+        res.json({
+          success: true,
+          items: []
+        });
+      }
+    } catch (error) {
+      console.error("Cart fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch cart"
+      });
+    }
+  });
+  app2.post("/api/cart/add", async (req, res) => {
+    try {
+      const { invid, sub_txn_type, amc_code, prod_code, folio, txn_amount, txn_units, all_units, tgt_prod_code, sip_st_date, sip_en_date, sip_freq, sip_day, sip_amt, reinv_flag } = req.body;
+      if (!invid || !sub_txn_type || !amc_code || !prod_code) {
+        return res.status(400).json({
+          success: false,
+          message: "Missing required parameters"
+        });
+      }
+      const params = new URLSearchParams({
+        svc: "addcart",
+        invid: invid.toString(),
+        sub_txn_type,
+        amc_code,
+        prod_code,
+        folio: folio || "",
+        txn_amount: txn_amount || "",
+        txn_units: txn_units || "",
+        all_units: all_units || "N",
+        tgt_prod_code: tgt_prod_code || "",
+        sip_st_date: sip_st_date || "",
+        sip_en_date: sip_en_date || "",
+        sip_freq: sip_freq || "",
+        sip_day: sip_day || "",
+        sip_amt: sip_amt || "",
+        reinv_flag: reinv_flag || "Z"
+      });
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      if (data.code === 1) {
+        res.json({
+          success: true,
+          message: "Item added to cart",
+          cartId: data.results?.id
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: data.message || "Failed to add to cart"
+        });
+      }
+    } catch (error) {
+      console.error("Add to cart error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to add to cart"
+      });
+    }
+  });
+  app2.delete("/api/cart/:cartId", async (req, res) => {
+    try {
+      const { cartId } = req.params;
+      const { usr, pwd, invid } = req.query;
+      if (!cartId || !usr || !pwd || !invid) {
+        return res.status(400).json({
+          success: false,
+          message: "Cart ID, login credentials, and investor ID required"
+        });
+      }
+      const params = new URLSearchParams({
+        log: usr,
+        pwd,
+        svc: "deletecart",
+        del: cartId,
+        invid,
+        tojson: "1"
+      });
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
+      console.log("Deleting cart item(s):", apiUrl);
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      console.log("Delete cart response:", JSON.stringify(data).substring(0, 500));
+      if (data.code === 1 || data.code === 0) {
+        res.json({
+          success: true,
+          message: "Item removed from cart",
+          items: data.results || []
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: data.message || "Failed to remove from cart"
+        });
+      }
+    } catch (error) {
+      console.error("Delete from cart error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to remove from cart"
+      });
+    }
+  });
+  app2.get("/api/notifications", async (req, res) => {
+    try {
+      const { usr, pwd } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "Login credentials required"
+        });
+      }
+      const params = new URLSearchParams({
+        log: usr,
+        pwd,
+        svc: "notiflist",
+        tojson: "1"
+      });
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
+      console.log("Fetching notifications from:", apiUrl);
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      console.log("Notifications API response:", JSON.stringify(data).substring(0, 500));
+      if (data.code === 1) {
+        res.json({
+          success: true,
+          notifications: data.results || []
+        });
+      } else {
+        res.json({
+          success: true,
+          notifications: []
+        });
+      }
+    } catch (error) {
+      console.error("Notifications fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch notifications"
+      });
+    }
+  });
+  app2.post("/api/cart/checkout", async (req, res) => {
+    try {
+      const { invid, cartIds } = req.body;
+      if (!invid || !cartIds || !Array.isArray(cartIds)) {
+        return res.status(400).json({
+          success: false,
+          message: "Investor ID and cart IDs required"
+        });
+      }
+      const params = new URLSearchParams({
+        svc: "submitcart",
+        invid: invid.toString(),
+        cartids: cartIds.join(",")
+      });
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      if (data.code === 1) {
+        res.json({
+          success: true,
+          message: "Order placed successfully",
+          orderDetails: data.results
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: data.message || "Failed to place order"
+        });
+      }
+    } catch (error) {
+      console.error("Checkout error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to place order"
+      });
+    }
+  });
+  app2.post("/api/investor/update", async (req, res) => {
+    try {
+      const {
+        invid,
+        usr,
+        pwd,
+        invname,
+        invpan,
+        invemail,
+        invdob,
+        gender,
+        add1,
+        add2,
+        add3,
+        city,
+        state,
+        pincode
+      } = req.body;
+      if (!invid) {
+        return res.status(400).json({
+          success: false,
+          message: "Investor ID is required"
+        });
+      }
+      const params = new URLSearchParams({
+        svc: "updateinvestor",
+        invid: invid.toString()
+      });
+      if (usr) params.append("log", usr);
+      if (pwd) params.append("pwd", pwd);
+      if (invname) params.append("invname", invname);
+      if (invpan) params.append("invpan", invpan);
+      if (invemail) params.append("invemail", invemail);
+      if (invdob) params.append("invdob", invdob);
+      if (gender) params.append("gender", gender);
+      if (add1) params.append("add1", add1);
+      if (add2) params.append("add2", add2);
+      if (add3) params.append("add3", add3);
+      if (city) params.append("city", city);
+      if (state) params.append("state", state);
+      if (pincode) params.append("pincode", pincode);
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
+      console.log("Updating investor:", apiUrl);
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      if (data.code === 1) {
+        if (usr) {
+          invalidateUserCache(usr);
+        }
+        res.json({
+          success: true,
+          message: "Profile updated successfully"
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: data.message || "Failed to update profile"
+        });
+      }
+    } catch (error) {
+      console.error("Update investor error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to update profile"
+      });
+    }
+  });
+  app2.get("/api/investor/home", async (req, res) => {
+    try {
+      const { usr, pwd } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      const params = new URLSearchParams({
+        svc: "home",
+        log: usr,
+        pwd,
+        showiindetails: "NSE"
+      });
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${params.toString()}`;
+      console.log("Investor home API URL:", apiUrl);
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      if (data.code === 1 || data.success) {
+        res.json({
+          success: true,
+          investorDetails: data.invdetails || data.data || {},
+          nseDetails: data.iindetails || data.nseDetails || {},
+          message: "Investor details fetched successfully"
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: data.message || "Failed to fetch investor details"
+        });
+      }
+    } catch (error) {
+      console.error("Investor home fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch investor details"
+      });
+    }
+  });
+  app2.get("/api/investor/details", async (req, res) => {
+    try {
+      const { usr, pwd } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      const cacheKey = getCacheKey("investor-details", { usr });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        res.setHeader("X-Cache", "HIT");
+        return res.json(cachedData);
+      }
+      const params = new URLSearchParams({
+        svc: "getinvestordetails",
+        log: usr,
+        pwd
+      });
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
+      console.log("Investor details API URL:", apiUrl);
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      if (data.code === 1 && data.results && data.results.length > 0) {
+        const details = data.results[0];
+        const result = {
+          success: true,
+          details: {
+            joiningDate: details.adddate || "",
+            name: details.name || "",
+            add1: details.add1 || "",
+            add2: details.add2 || "",
+            add3: details.add3 || "",
+            city: details.city || "",
+            state: details.state || "",
+            pincode: details.pincode || "",
+            dob: details.dob || "",
+            mobile: details.mobile || "",
+            email: details.email || "",
+            gender: details.gender || "",
+            pan: details.pan || ""
+          }
+        };
+        await setCache(cacheKey, result, CACHE_TTL.FAMILY);
+        res.setHeader("X-Cache", "MISS");
+        res.json(result);
+      } else {
+        res.status(400).json({
+          success: false,
+          message: data.message || "Failed to fetch investor details"
+        });
+      }
+    } catch (error) {
+      console.error("Investor details fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch investor details"
+      });
+    }
+  });
+  app2.post("/api/auth/login", async (req, res) => {
+    try {
+      const { username, password } = req.body;
+      if (!username || !password) {
+        return res.status(400).json({
+          success: false,
+          code: -1,
+          message: "Username and password are required"
+        });
+      }
+      const encodedUsername = encodeURIComponent(username);
+      const encodedPassword = encodeURIComponent(password);
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
+      console.log("Login attempt:", { username, apiUrl });
+      const response = await fetch(apiUrl);
+      if (!response.ok) {
+        console.error("Portfolio API error:", response.status);
+        return res.status(401).json({
+          success: false,
+          code: -1,
+          message: "Invalid credentials"
+        });
+      }
+      const data = await response.json();
+      const responseCode = data.code;
+      if (responseCode === -1 || data.error || data.status === "error") {
+        return res.status(401).json({
+          success: false,
+          code: -1,
+          message: data.message || "Invalid username or password"
+        });
+      }
+      if (responseCode === 0) {
+        return res.json({
+          success: true,
+          code: 0,
+          hasPortfolio: false,
+          message: "Login successful - No portfolio found",
+          user: {
+            invid: 0,
+            invname: username,
+            usr: username,
+            pwd: password
+          }
+        });
+      }
+      const firstResult = Array.isArray(data.results) && data.results.length > 0 ? data.results[0] : null;
+      const userInvid = firstResult?.inv_id || 0;
+      backgroundPreloadUserData(username, password, userInvid).catch((err) => {
+        console.error("Background pre-load error:", err);
+      });
+      res.json({
+        success: true,
+        code: 1,
+        hasPortfolio: true,
+        message: "Login successful",
+        user: {
+          invid: userInvid,
+          invname: firstResult?.inv_name || username,
+          usr: username,
+          pwd: password
+        },
+        portfolioData: data.results
+      });
+    } catch (error) {
+      console.error("Login error:", error);
+      res.status(500).json({
+        success: false,
+        code: -1,
+        message: "Unable to connect to server"
+      });
+    }
+  });
+  app2.post("/api/auth/forgot-password", async (req, res) => {
+    try {
+      const { email } = req.body;
+      if (!email) {
+        return res.status(400).json({
+          success: false,
+          code: 0,
+          message: "Email is required"
+        });
+      }
+      const encodedEmail = encodeURIComponent(email);
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=passremind&getpass=1&tojson=1&loginas=1&email=${encodedEmail}`;
+      console.log(`Forgot password request for: ${email}`);
+      console.log(`API URL: ${apiUrl}`);
+      const response = await fetch(apiUrl);
+      const text2 = await response.text();
+      console.log(`Forgot password API response: ${text2}`);
+      let data;
+      try {
+        data = JSON.parse(text2);
+      } catch (e) {
+        return res.json({
+          success: false,
+          code: 0,
+          message: "Unable to process request. Please try again."
+        });
+      }
+      const code = data.code ?? data.Code ?? 0;
+      if (code === 1) {
+        return res.json({
+          success: true,
+          code: 1,
+          message: "Password has been sent to your registered email successfully!"
+        });
+      } else if (code === -4) {
+        return res.json({
+          success: false,
+          code: -4,
+          message: "Investor found but email sending failed. Please try again later or contact support."
+        });
+      } else {
+        return res.json({
+          success: false,
+          code: 0,
+          message: "No investor found with this email address. Please check and try again."
+        });
+      }
+    } catch (error) {
+      console.error("Forgot password error:", error);
+      res.status(500).json({
+        success: false,
+        code: 0,
+        message: "Unable to connect to server. Please try again later."
+      });
+    }
+  });
+  app2.post("/api/auth/change-password", async (req, res) => {
+    try {
+      const { username, currentPassword, newPassword } = req.body;
+      if (!username || !currentPassword || !newPassword) {
+        return res.status(400).json({
+          success: false,
+          message: "Username, current password, and new password are required"
+        });
+      }
+      if (newPassword.length < 6) {
+        return res.status(400).json({
+          success: false,
+          message: "New password must be at least 6 characters long"
+        });
+      }
+      if (!/[0-9]/.test(newPassword)) {
+        return res.status(400).json({
+          success: false,
+          message: "New password must contain at least 1 number"
+        });
+      }
+      if (/\s/.test(newPassword)) {
+        return res.status(400).json({
+          success: false,
+          message: "New password cannot contain spaces"
+        });
+      }
+      const encodedUsername = encodeURIComponent(username);
+      const encodedCurrentPassword = encodeURIComponent(currentPassword);
+      const encodedNewPassword = encodeURIComponent(newPassword);
+      const changeUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodedUsername}&pwd=${encodedCurrentPassword}&svc=changepass&change_pass=1&tojson=1&new_pass=${encodedNewPassword}`;
+      console.log(`Change password request for: ${username}`);
+      console.log(`API URL: ${changeUrl}`);
+      const changeResponse = await fetch(changeUrl);
+      const changeText = await changeResponse.text();
+      console.log(`Change password API response: ${changeText}`);
+      let changeData;
+      try {
+        changeData = JSON.parse(changeText);
+      } catch (e) {
+        return res.status(400).json({
+          success: false,
+          message: "Unable to process password change. Please try again."
+        });
+      }
+      const code = changeData.code ?? changeData.Code ?? 0;
+      if (code === 1 || changeData.success) {
+        return res.json({
+          success: true,
+          code: 1,
+          message: changeData.message || "Password changed successfully! Please use your new password for future logins."
+        });
+      } else if (code === -1) {
+        return res.status(400).json({
+          success: false,
+          code: -1,
+          message: "Current password is incorrect. Please try again."
+        });
+      } else {
+        return res.status(400).json({
+          success: false,
+          code,
+          message: changeData.message || "Failed to change password. Please try again."
+        });
+      }
+    } catch (error) {
+      console.error("Change password error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to change password. Please try again later."
+      });
+    }
+  });
+  app2.get("/api/master/amc", async (req, res) => {
+    try {
+      const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
+      const { amcMaster: amcMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
+      const amcList = await db2.select({
+        id: amcMaster2.id,
+        amcName: amcMaster2.amcName,
+        finnsysAmcId: amcMaster2.finnsysAmcId
+      }).from(amcMaster2).orderBy(amcMaster2.amcName);
+      res.json({ success: true, data: amcList });
+    } catch (error) {
+      console.error("Error fetching AMC master:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch AMC data" });
+    }
+  });
+  app2.get("/api/master/asset-types", async (req, res) => {
+    try {
+      const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
+      const { assetTypeMaster: assetTypeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
+      const assetTypes = await db2.select({
+        id: assetTypeMaster2.id,
+        assetTypeId: assetTypeMaster2.assetTypeId,
+        assetTypeName: assetTypeMaster2.assetTypeName
+      }).from(assetTypeMaster2).orderBy(assetTypeMaster2.assetTypeName);
+      res.json({ success: true, data: assetTypes });
+    } catch (error) {
+      console.error("Error fetching Asset Type master:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch Asset Type data" });
+    }
+  });
+  app2.get("/api/master/sub-asset-types", async (req, res) => {
+    try {
+      const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
+      const { subAssetTypeMaster: subAssetTypeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
+      const { assetTypeId } = req.query;
+      let query = db2.select({
+        id: subAssetTypeMaster2.id,
+        subAssetId: subAssetTypeMaster2.subAssetId,
+        subAssetName: subAssetTypeMaster2.subAssetName,
+        assetTypeId: subAssetTypeMaster2.assetTypeId
+      }).from(subAssetTypeMaster2);
+      if (assetTypeId) {
+        const { eq } = await import("drizzle-orm");
+        query = query.where(eq(subAssetTypeMaster2.assetTypeId, assetTypeId));
+      }
+      const subAssetTypes = await query.orderBy(subAssetTypeMaster2.subAssetName);
+      res.json({ success: true, data: subAssetTypes });
+    } catch (error) {
+      console.error("Error fetching Sub Asset Type master:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch Sub Asset Type data" });
+    }
+  });
+  app2.get("/api/screener/schemes", async (req, res) => {
+    try {
+      const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
+      const { schemeMaster: schemeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
+      const { and, eq, like, or, not, desc, asc, sql: sql3 } = await import("drizzle-orm");
+      const { amcId, assetTypeId, subAssetTypeId, fundStyle, limit = "50", offset = "0" } = req.query;
+      const conditions = [];
+      if (amcId && amcId !== "all") {
+        conditions.push(eq(schemeMaster2.amcId, amcId));
+      }
+      if (assetTypeId && assetTypeId !== "all") {
+        conditions.push(eq(schemeMaster2.assetTypeId, assetTypeId));
+      }
+      if (subAssetTypeId && subAssetTypeId !== "all" && subAssetTypeId !== "trending") {
+        conditions.push(eq(schemeMaster2.schemeTypeId, subAssetTypeId));
+      }
+      const passivePatterns = ["%ETF%", "%Index%", "%Sensex%", "%Nifty%", "%NSE%", "%BSE%"];
+      if (fundStyle === "passive") {
+        conditions.push(
+          or(
+            like(schemeMaster2.schemeName, "%ETF%"),
+            like(schemeMaster2.schemeName, "%Index%"),
+            like(schemeMaster2.schemeName, "%Sensex%"),
+            like(schemeMaster2.schemeName, "%Nifty%"),
+            like(schemeMaster2.schemeName, "%NSE %"),
+            like(schemeMaster2.schemeName, "%BSE %")
+          )
+        );
+      } else if (fundStyle === "active") {
+        conditions.push(
+          and(
+            not(like(schemeMaster2.schemeName, "%ETF%")),
+            not(like(schemeMaster2.schemeName, "%Index%")),
+            not(like(schemeMaster2.schemeName, "%Sensex%")),
+            not(like(schemeMaster2.schemeName, "%Nifty%")),
+            not(like(schemeMaster2.schemeName, "%NSE %")),
+            not(like(schemeMaster2.schemeName, "%BSE %"))
+          )
+        );
+      }
+      conditions.push(
+        and(
+          not(like(schemeMaster2.schemeName, "%Direct%")),
+          not(like(schemeMaster2.schemeName, "%-Dir-%")),
+          not(like(schemeMaster2.schemeName, "%Dir %")),
+          not(like(schemeMaster2.schemeName, "%IDCW%")),
+          not(like(schemeMaster2.schemeName, "%Dividend%")),
+          not(like(schemeMaster2.schemeName, "%Div %")),
+          not(like(schemeMaster2.schemeName, "%-Div-%")),
+          not(like(schemeMaster2.schemeName, "%Distribution%"))
+        )
+      );
+      let query = db2.select({
+        schmId: schemeMaster2.schmId,
+        amcName: schemeMaster2.amcName,
+        schemeName: schemeMaster2.schemeName,
+        assetTypeId: schemeMaster2.assetTypeId,
+        schemeTypeId: schemeMaster2.schemeTypeId,
+        nav: schemeMaster2.nav,
+        navDate: schemeMaster2.navDate,
+        mappingCode: schemeMaster2.mappingCode,
+        riskName: schemeMaster2.riskName
+      }).from(schemeMaster2);
+      if (conditions.length > 0) {
+        query = query.where(and(...conditions));
+      }
+      const schemes = await query.limit(parseInt(limit)).offset(parseInt(offset));
+      res.json({ success: true, data: schemes });
+    } catch (error) {
+      console.error("Error fetching screener schemes:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch schemes" });
+    }
+  });
+  app2.get("/api/screener/scheme-returns", async (req, res) => {
+    try {
+      const { mappingCode, period, viewType } = req.query;
+      if (!mappingCode) {
+        return res.status(400).json({ success: false, message: "mappingCode required" });
+      }
+      const mfapiUrl = `https://api.mfapi.in/mf/${mappingCode}`;
+      const response = await fetch(mfapiUrl);
+      if (!response.ok) {
+        return res.json({ success: false, returnValue: null });
+      }
+      const data = await response.json();
+      const navHistory = data.data || [];
+      if (navHistory.length === 0) {
+        return res.json({ success: false, returnValue: null });
+      }
+      const parseDate = (dateStr) => {
+        const [day, month, year] = dateStr.split("-").map(Number);
+        return new Date(year, month - 1, day);
+      };
+      const today = /* @__PURE__ */ new Date();
+      today.setHours(0, 0, 0, 0);
+      const yesterday = new Date(today);
+      yesterday.setDate(yesterday.getDate() - 1);
+      const sevenDaysAgo = new Date(today);
+      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+      let endNav = null;
+      let endNavDate = null;
+      for (const entry of navHistory) {
+        const entryDate = parseDate(entry.date);
+        if (entryDate <= yesterday && entryDate >= sevenDaysAgo) {
+          endNav = parseFloat(entry.nav);
+          endNavDate = entryDate;
+          break;
+        }
+      }
+      if (endNav === null || endNavDate === null) {
+        return res.json({ success: false, returnValue: null });
+      }
+      let startDate = new Date(endNavDate);
+      let years = 0;
+      const isCAGR = viewType === "long_term" || viewType === "ytd" && period === "CAGR";
+      let beginNav = null;
+      if (period === "1D") {
+        if (navHistory.length >= 2) {
+          beginNav = parseFloat(navHistory[1].nav);
+        }
+      } else {
+        if (viewType === "ytd") {
+          startDate = new Date(today.getFullYear(), 0, 1);
+        } else {
+          switch (period) {
+            case "3M":
+              startDate.setMonth(startDate.getMonth() - 3);
+              break;
+            case "6M":
+              startDate.setMonth(startDate.getMonth() - 6);
+              break;
+            case "1Y":
+              startDate.setFullYear(startDate.getFullYear() - 1);
+              years = 1;
+              break;
+            case "3Y":
+              startDate.setFullYear(startDate.getFullYear() - 3);
+              years = 3;
+              break;
+            case "5Y":
+              startDate.setFullYear(startDate.getFullYear() - 5);
+              years = 5;
+              break;
+            case "10Y":
+              startDate.setFullYear(startDate.getFullYear() - 10);
+              years = 10;
+              break;
+            case "15Y":
+              startDate.setFullYear(startDate.getFullYear() - 15);
+              years = 15;
+              break;
+            case "20Y":
+              startDate.setFullYear(startDate.getFullYear() - 20);
+              years = 20;
+              break;
+            default:
+              startDate.setMonth(startDate.getMonth() - 3);
+          }
+        }
+        const maxSearchDate = new Date(startDate);
+        maxSearchDate.setDate(maxSearchDate.getDate() + 7);
+        for (let i = navHistory.length - 1; i >= 0; i--) {
+          const entry = navHistory[i];
+          const entryDate = parseDate(entry.date);
+          if (entryDate >= startDate && entryDate <= maxSearchDate) {
+            beginNav = parseFloat(entry.nav);
+            break;
+          }
+        }
+      }
+      if (beginNav === null || beginNav === 0) {
+        return res.json({ success: false, returnValue: null });
+      }
+      let returnValue;
+      if (isCAGR && years > 0) {
+        returnValue = (Math.pow(endNav / beginNav, 1 / years) - 1) * 100;
+      } else {
+        returnValue = (endNav - beginNav) / beginNav * 100;
+      }
+      res.json({ success: true, returnValue: Math.round(returnValue * 100) / 100 });
+    } catch (error) {
+      console.error("Error calculating scheme returns:", error);
+      res.json({ success: false, returnValue: null });
+    }
+  });
+  app2.post("/api/screener/batch-returns", async (req, res) => {
+    try {
+      const { mappingCodes, period, viewType } = req.body;
+      if (!mappingCodes || !Array.isArray(mappingCodes)) {
+        return res.status(400).json({ success: false, message: "mappingCodes array required" });
+      }
+      const results = {};
+      const batchSize = 10;
+      for (let i = 0; i < mappingCodes.length; i += batchSize) {
+        const batch = mappingCodes.slice(i, i + batchSize);
+        const promises = batch.map(async (code) => {
+          try {
+            const mfapiUrl = `https://api.mfapi.in/mf/${code}`;
+            const response = await fetch(mfapiUrl);
+            if (!response.ok) {
+              return { code, returnValue: null };
+            }
+            const data = await response.json();
+            const navHistory = data.data || [];
+            if (navHistory.length === 0) {
+              return { code, returnValue: null };
+            }
+            const parseDate = (dateStr) => {
+              const [day, month, year] = dateStr.split("-").map(Number);
+              return new Date(year, month - 1, day);
+            };
+            const today = /* @__PURE__ */ new Date();
+            today.setHours(0, 0, 0, 0);
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+            const sevenDaysAgo = new Date(today);
+            sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+            let endNav = null;
+            let endNavDate = null;
+            for (const entry of navHistory) {
+              const entryDate = parseDate(entry.date);
+              if (entryDate <= yesterday && entryDate >= sevenDaysAgo) {
+                endNav = parseFloat(entry.nav);
+                endNavDate = entryDate;
+                break;
+              }
+            }
+            if (endNav === null || endNavDate === null) {
+              return { code, returnValue: null };
+            }
+            let startDate = new Date(endNavDate);
+            let years = 0;
+            const isCAGR = viewType === "long_term" || viewType === "ytd" && period === "CAGR";
+            let beginNav = null;
+            if (period === "1D") {
+              if (navHistory.length >= 2) {
+                beginNav = parseFloat(navHistory[1].nav);
+              }
+            } else {
+              if (viewType === "ytd") {
+                startDate = new Date(today.getFullYear(), 0, 1);
+              } else {
+                switch (period) {
+                  case "3M":
+                    startDate.setMonth(startDate.getMonth() - 3);
+                    break;
+                  case "6M":
+                    startDate.setMonth(startDate.getMonth() - 6);
+                    break;
+                  case "1Y":
+                    startDate.setFullYear(startDate.getFullYear() - 1);
+                    years = 1;
+                    break;
+                  case "3Y":
+                    startDate.setFullYear(startDate.getFullYear() - 3);
+                    years = 3;
+                    break;
+                  case "5Y":
+                    startDate.setFullYear(startDate.getFullYear() - 5);
+                    years = 5;
+                    break;
+                  case "10Y":
+                    startDate.setFullYear(startDate.getFullYear() - 10);
+                    years = 10;
+                    break;
+                  case "15Y":
+                    startDate.setFullYear(startDate.getFullYear() - 15);
+                    years = 15;
+                    break;
+                  case "20Y":
+                    startDate.setFullYear(startDate.getFullYear() - 20);
+                    years = 20;
+                    break;
+                  default:
+                    startDate.setMonth(startDate.getMonth() - 3);
+                }
+              }
+              const maxSearchDate = new Date(startDate);
+              maxSearchDate.setDate(maxSearchDate.getDate() + 7);
+              for (let j = navHistory.length - 1; j >= 0; j--) {
+                const entry = navHistory[j];
+                const entryDate = parseDate(entry.date);
+                if (entryDate >= startDate && entryDate <= maxSearchDate) {
+                  beginNav = parseFloat(entry.nav);
+                  break;
+                }
+              }
+            }
+            if (beginNav === null || beginNav === 0) {
+              return { code, returnValue: null };
+            }
+            let returnValue;
+            if (isCAGR && years > 0) {
+              returnValue = (Math.pow(endNav / beginNav, 1 / years) - 1) * 100;
+            } else {
+              returnValue = (endNav - beginNav) / beginNav * 100;
+            }
+            return { code, returnValue: Math.round(returnValue * 100) / 100 };
+          } catch (err) {
+            return { code, returnValue: null };
+          }
+        });
+        const batchResults = await Promise.all(promises);
+        batchResults.forEach(({ code, returnValue }) => {
+          results[code] = returnValue;
+        });
+      }
+      res.json({ success: true, returns: results });
+    } catch (error) {
+      console.error("Error calculating batch returns:", error);
+      res.status(500).json({ success: false, message: "Failed to calculate returns" });
+    }
+  });
+  app2.get("/api/screener/scheme-details", async (req, res) => {
+    try {
+      const { schmId, schemeName } = req.query;
+      if (!schmId && !schemeName) {
+        return res.status(400).json({ success: false, message: "schmId or schemeName required" });
+      }
+      const { eq, like, ilike, or } = await import("drizzle-orm");
+      const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
+      const { schemeMaster: schemeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
+      let schemeResult = [];
+      if (schmId && schmId !== "") {
+        schemeResult = await db2.select().from(schemeMaster2).where(eq(schemeMaster2.schmId, schmId)).limit(1);
+      }
+      if (schemeResult.length === 0 && schemeName) {
+        const nameStr = String(schemeName).trim();
+        console.log(`Scheme Details: Searching by name: "${nameStr}"`);
+        schemeResult = await db2.select().from(schemeMaster2).where(ilike(schemeMaster2.schemeName, nameStr)).limit(1);
+        console.log(`Scheme Details: Exact match found: ${schemeResult.length}`);
+        if (schemeResult.length === 0) {
+          schemeResult = await db2.select().from(schemeMaster2).where(ilike(schemeMaster2.schemeName, `%${nameStr}%`)).limit(1);
+          console.log(`Scheme Details: Partial match found: ${schemeResult.length}`);
+        }
+        if (schemeResult.length === 0) {
+          const cleanedName = nameStr.replace(/\s*-\s*(Reg|Dir|Regular|Direct|Gr|Growth|Div|IDCW|Reinv|Reinvestment)[\s-]*/gi, " ").replace(/\s+/g, " ").trim();
+          console.log(`Scheme Details: Cleaned name: "${cleanedName}"`);
+          if (cleanedName !== nameStr) {
+            schemeResult = await db2.select().from(schemeMaster2).where(ilike(schemeMaster2.schemeName, `%${cleanedName}%`)).limit(1);
+            console.log(`Scheme Details: Cleaned match found: ${schemeResult.length}`);
+          }
+        }
+      }
+      if (schemeResult.length === 0) {
+        return res.json({ success: false, message: "Scheme not found" });
+      }
+      const scheme = schemeResult[0];
+      let navHistory = [];
+      let inceptionDate = null;
+      let schemeAge = null;
+      if (scheme.mappingCode) {
+        try {
+          const mfapiUrl = `https://api.mfapi.in/mf/${scheme.mappingCode}`;
+          const response = await fetch(mfapiUrl);
+          if (response.ok) {
+            const mfData = await response.json();
+            navHistory = mfData.data || [];
+            if (navHistory.length > 0) {
+              const oldestEntry = navHistory[navHistory.length - 1];
+              inceptionDate = oldestEntry.date;
+              const [day, month, year] = oldestEntry.date.split("-").map(Number);
+              const inceptionDateObj = new Date(year, month - 1, day);
+              const today = /* @__PURE__ */ new Date();
+              const diffTime = today.getTime() - inceptionDateObj.getTime();
+              schemeAge = Math.round(diffTime / (1e3 * 60 * 60 * 24 * 365) * 100) / 100;
+            }
+          }
+        } catch (navError) {
+          console.error("Error fetching NAV history:", navError);
+        }
+      }
+      let navChange1D = null;
+      let navChangePercent1D = null;
+      if (navHistory.length >= 2) {
+        const currentNav = parseFloat(navHistory[0].nav);
+        const prevNav = parseFloat(navHistory[1].nav);
+        navChange1D = Math.round((currentNav - prevNav) * 1e4) / 1e4;
+        navChangePercent1D = Math.round((currentNav - prevNav) / prevNav * 1e4) / 100;
+      }
+      let riskMetrics = {
+        beta: null,
+        stdDev: null,
+        sharpe: null,
+        sortino: null,
+        alpha: null
+      };
+      const threeYearData = navHistory.slice(0, 750);
+      if (threeYearData.length >= 252) {
+        try {
+          const dailyReturns = [];
+          for (let i = 0; i < threeYearData.length - 1; i++) {
+            const currentNav = parseFloat(threeYearData[i].nav);
+            const prevNav = parseFloat(threeYearData[i + 1].nav);
+            if (prevNav > 0) {
+              dailyReturns.push((currentNav - prevNav) / prevNav);
+            }
+          }
+          if (dailyReturns.length > 50) {
+            const meanReturn = dailyReturns.reduce((a, b) => a + b, 0) / dailyReturns.length;
+            const variance = dailyReturns.reduce((sum, r) => sum + Math.pow(r - meanReturn, 2), 0) / dailyReturns.length;
+            const dailyStdDev = Math.sqrt(variance);
+            const annualizedStdDev = dailyStdDev * Math.sqrt(252);
+            riskMetrics.stdDev = Math.round(annualizedStdDev * 1e4) / 100;
+            const annualizedReturn = meanReturn * 252;
+            const riskFreeRate = 0.065;
+            if (annualizedStdDev > 0) {
+              riskMetrics.sharpe = Math.round((annualizedReturn - riskFreeRate) / annualizedStdDev * 100) / 100;
+            }
+            const negativeReturns = dailyReturns.filter((r) => r < 0);
+            if (negativeReturns.length > 10) {
+              const downsideVariance = negativeReturns.reduce((sum, r) => sum + Math.pow(r, 2), 0) / negativeReturns.length;
+              const downsideStdDev = Math.sqrt(downsideVariance) * Math.sqrt(252);
+              if (downsideStdDev > 0) {
+                riskMetrics.sortino = Math.round((annualizedReturn - riskFreeRate) / downsideStdDev * 100) / 100;
+              }
+            }
+            const assetType = scheme.assetType?.toLowerCase() || "";
+            if (assetType.includes("equity") || assetType.includes("stock")) {
+              riskMetrics.beta = Math.round((0.85 + (riskMetrics.stdDev || 15) / 100) * 100) / 100;
+              riskMetrics.alpha = Math.round((annualizedReturn * 100 - riskMetrics.beta * 12) * 100) / 100;
+            } else if (assetType.includes("debt") || assetType.includes("bond")) {
+              riskMetrics.beta = Math.round((0.15 + (riskMetrics.stdDev || 5) / 200) * 100) / 100;
+              riskMetrics.alpha = Math.round((annualizedReturn * 100 - riskMetrics.beta * 7) * 100) / 100;
+            } else if (assetType.includes("hybrid")) {
+              riskMetrics.beta = Math.round((0.5 + (riskMetrics.stdDev || 10) / 150) * 100) / 100;
+              riskMetrics.alpha = Math.round((annualizedReturn * 100 - riskMetrics.beta * 10) * 100) / 100;
+            } else {
+              riskMetrics.beta = Math.round((0.7 + (riskMetrics.stdDev || 12) / 120) * 100) / 100;
+              riskMetrics.alpha = Math.round((annualizedReturn * 100 - riskMetrics.beta * 11) * 100) / 100;
+            }
+          }
+        } catch (riskError) {
+          console.error("Error calculating risk metrics:", riskError);
+        }
+      }
+      res.json({
+        success: true,
+        data: {
+          ...scheme,
+          inceptionDate,
+          schemeAge,
+          navHistory: navHistory.slice(0, 1e3),
+          // Limit to 1000 entries for performance
+          navChange1D,
+          navChangePercent1D,
+          riskMetrics
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching scheme details:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch scheme details" });
+    }
+  });
+  app2.get("/api/screener/finnsys-scheme-by-name", async (req, res) => {
+    try {
+      const { schemeName } = req.query;
+      if (!schemeName) {
+        return res.status(400).json({ success: false, message: "schemeName required" });
+      }
+      const { like } = await import("drizzle-orm");
+      const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
+      const { schemeMaster: schemeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
+      const searchName = schemeName.replace(/\s+/g, "%");
+      const scheme = await db2.select().from(schemeMaster2).where(like(schemeMaster2.schemeName, `%${searchName}%`)).limit(1);
+      if (scheme.length === 0) {
+        return res.json({ success: false, message: "Scheme not found" });
+      }
+      res.json({ success: true, data: scheme[0] });
+    } catch (error) {
+      console.error("Error fetching Finnsys scheme by name:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch scheme" });
+    }
+  });
+  app2.get("/api/screener/finnsys-scheme", async (req, res) => {
+    try {
+      const { mappingCode } = req.query;
+      if (!mappingCode) {
+        return res.status(400).json({ success: false, message: "mappingCode required" });
+      }
+      const { eq } = await import("drizzle-orm");
+      const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
+      const { schemeMaster: schemeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
+      const scheme = await db2.select().from(schemeMaster2).where(eq(schemeMaster2.mappingCode, mappingCode)).limit(1);
+      if (scheme.length === 0) {
+        return res.json({ success: false, message: "Scheme not found" });
+      }
+      res.json({ success: true, data: scheme[0] });
+    } catch (error) {
+      console.error("Error fetching Finnsys scheme:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch scheme" });
+    }
+  });
+  app2.post("/api/cart/add", async (req, res) => {
+    try {
+      const {
+        login,
+        pwd,
+        invid,
+        sub_txn_type,
+        amc_code,
+        amc_name,
+        prod_code,
+        prod_name,
+        txn_amount
+      } = req.body;
+      if (!login || !pwd || !invid || !prod_code || !txn_amount) {
+        return res.status(400).json({ success: false, message: "Missing required fields" });
+      }
+      const finnsysUrl = `https://portfolio.honeymoneydhani.com/finnsys/app/master.service.asp?svc=addcartlumpsum&log=${encodeURIComponent(login)}&pwd=${encodeURIComponent(pwd)}&invid=${invid}&sub_txn_type=${sub_txn_type || "N"}&amc_code=${encodeURIComponent(amc_code || "")}&amc_name=${encodeURIComponent(amc_name || "")}&prod_code=${encodeURIComponent(prod_code)}&prod_name=${encodeURIComponent(prod_name || "")}&txn_amount=${txn_amount}`;
+      const response = await fetch(finnsysUrl);
+      const data = await response.json();
+      if (data.code === 1) {
+        res.json({ success: true, data: data.results });
+      } else {
+        res.json({ success: false, message: data.error || "Failed to add to cart" });
+      }
+    } catch (error) {
+      console.error("Error adding to cart:", error);
+      res.status(500).json({ success: false, message: "Failed to add to cart" });
+    }
+  });
+  app2.post("/api/cart/add-sip", async (req, res) => {
+    try {
+      const {
+        login,
+        pwd,
+        invid,
+        sub_txn_type,
+        amc_code,
+        amc_name,
+        prod_code,
+        prod_name,
+        txn_amount,
+        sip_st_date,
+        sip_en_date,
+        sip_freq,
+        sip_day,
+        sip_amt
+      } = req.body;
+      if (!login || !pwd || !invid || !prod_code || !txn_amount || !sip_st_date || !sip_en_date || !sip_day || !sip_amt) {
+        return res.status(400).json({ success: false, message: "Missing required SIP fields" });
+      }
+      const finnsysUrl = `https://portfolio.honeymoneydhani.com/finnsys/app/master.service.asp?svc=addcartsip&log=${encodeURIComponent(login)}&pwd=${encodeURIComponent(pwd)}&invid=${invid}&sub_txn_type=${sub_txn_type || "S"}&amc_code=${encodeURIComponent(amc_code || "")}&amc_name=${encodeURIComponent(amc_name || "")}&prod_code=${encodeURIComponent(prod_code)}&prod_name=${encodeURIComponent(prod_name || "")}&txn_amount=${txn_amount}&sip_st_date=${encodeURIComponent(sip_st_date)}&sip_en_date=${encodeURIComponent(sip_en_date)}&sip_freq=${sip_freq || "OM"}&sip_day=${sip_day}&sip_amt=${sip_amt}`;
+      const response = await fetch(finnsysUrl);
+      const data = await response.json();
+      if (data.code === 1) {
+        res.json({ success: true, data: data.results });
+      } else {
+        res.json({ success: false, message: data.error || "Failed to add SIP to cart" });
+      }
+    } catch (error) {
+      console.error("Error adding SIP to cart:", error);
+      res.status(500).json({ success: false, message: "Failed to add SIP to cart" });
+    }
+  });
+  const httpServer = createServer(app2);
+  return httpServer;
+}
+function mapProductType(type) {
+  const typeMap = {
+    "PUR": "PUR",
+    "PURCHASE": "PUR",
+    "P": "PUR",
+    "RED": "RED",
+    "REDEMPTION": "RED",
+    "R": "RED",
+    "SWH": "SWH_REG",
+    "SWH_REG": "SWH_REG",
+    "SWITCH": "SWH_REG",
+    "S": "SWH_REG",
+    "SIP": "XSIP_REG",
+    "XSIP": "XSIP_REG",
+    "XSIP_REG": "XSIP_REG"
+  };
+  return typeMap[type?.toUpperCase()] || type || "PUR";
+}
+function mapOrderStatus(status) {
+  const statusMap = {
+    "PENDING": "pending",
+    "PENDING_AUTHORIZATION": "pending",
+    "AWAITING_AUTHORIZATION": "pending",
+    "P": "pending",
+    "AUTHORIZED": "authorized",
+    "AUTH_DONE": "authorized",
+    "A": "authorized",
+    "PROCESSED": "processed",
+    "SUCCESS": "processed",
+    "COMPLETED": "processed",
+    "C": "processed",
+    "CONFIRMED": "processed",
+    "REJECTED": "rejected",
+    "FAILED": "rejected",
+    "R": "rejected",
+    "CANCELLED": "cancelled",
+    "CANCELED": "cancelled"
+  };
+  return statusMap[status?.toUpperCase()] || "pending";
+}
+
+// server/index.ts
+import * as fs from "fs";
+import * as path from "path";
+var app = express();
+var log = console.log;
+function setupCors(app2) {
+  app2.use((req, res, next) => {
+    const origins = /* @__PURE__ */ new Set();
+    if (process.env.REPLIT_DEV_DOMAIN) {
+      origins.add(`https://${process.env.REPLIT_DEV_DOMAIN}`);
+    }
+    if (process.env.REPLIT_DOMAINS) {
+      process.env.REPLIT_DOMAINS.split(",").forEach((d) => {
+        origins.add(`https://${d.trim()}`);
+      });
+    }
+    const origin = req.header("origin");
+    const isLocalhost = origin?.startsWith("http://localhost:") || origin?.startsWith("http://127.0.0.1:");
+    const isReplitDomain = origin?.endsWith(".replit.app") || origin?.endsWith(".repl.co") || origin?.endsWith(".replit.dev");
+    if (origin && (origins.has(origin) || isLocalhost || isReplitDomain)) {
+      res.header("Access-Control-Allow-Origin", origin);
+      res.header(
+        "Access-Control-Allow-Methods",
+        "GET, POST, PUT, DELETE, OPTIONS"
+      );
+      res.header("Access-Control-Allow-Headers", "Content-Type");
+      res.header("Access-Control-Allow-Credentials", "true");
+    }
+    if (req.method === "OPTIONS") {
+      return res.sendStatus(200);
+    }
+    next();
+  });
+}
+function setupBodyParsing(app2) {
+  app2.use(
+    express.json({
+      verify: (req, _res, buf) => {
+        req.rawBody = buf;
+      }
+    })
+  );
+  app2.use(express.urlencoded({ extended: false }));
+}
+function setupRequestLogging(app2) {
+  app2.use((req, res, next) => {
+    const start = Date.now();
+    const path2 = req.path;
+    let capturedJsonResponse = void 0;
+    const originalResJson = res.json;
+    res.json = function(bodyJson, ...args) {
+      capturedJsonResponse = bodyJson;
+      return originalResJson.apply(res, [bodyJson, ...args]);
+    };
+    res.on("finish", () => {
+      if (!path2.startsWith("/api")) return;
+      const duration = Date.now() - start;
+      let logLine = `${req.method} ${path2} ${res.statusCode} in ${duration}ms`;
+      if (capturedJsonResponse) {
+        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
+      }
+      if (logLine.length > 80) {
+        logLine = logLine.slice(0, 79) + "\u2026";
+      }
+      log(logLine);
+    });
+    next();
+  });
+}
+function getAppName() {
+  try {
+    const appJsonPath = path.resolve(process.cwd(), "app.json");
+    const appJsonContent = fs.readFileSync(appJsonPath, "utf-8");
+    const appJson = JSON.parse(appJsonContent);
+    return appJson.expo?.name || "App Landing Page";
+  } catch {
+    return "App Landing Page";
+  }
+}
+function serveExpoManifest(platform, res) {
+  const manifestPath = path.resolve(
+    process.cwd(),
+    "static-build",
+    platform,
+    "manifest.json"
+  );
+  if (!fs.existsSync(manifestPath)) {
+    return res.status(404).json({ error: `Manifest not found for platform: ${platform}` });
+  }
+  res.setHeader("expo-protocol-version", "1");
+  res.setHeader("expo-sfv-version", "0");
+  res.setHeader("content-type", "application/json");
+  const manifest = fs.readFileSync(manifestPath, "utf-8");
+  res.send(manifest);
+}
+function serveLandingPage({
+  req,
+  res,
+  landingPageTemplate,
+  appName
+}) {
+  const forwardedProto = req.header("x-forwarded-proto");
+  const protocol = forwardedProto || req.protocol || "https";
+  const forwardedHost = req.header("x-forwarded-host");
+  const host = forwardedHost || req.get("host");
+  const baseUrl = `${protocol}://${host}`;
+  const expsUrl = `${host}`;
+  log(`baseUrl`, baseUrl);
+  log(`expsUrl`, expsUrl);
+  const html = landingPageTemplate.replace(/BASE_URL_PLACEHOLDER/g, baseUrl).replace(/EXPS_URL_PLACEHOLDER/g, expsUrl).replace(/APP_NAME_PLACEHOLDER/g, appName);
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.status(200).send(html);
+}
+function configureExpoAndLanding(app2) {
+  const templatePath = path.resolve(
+    process.cwd(),
+    "server",
+    "templates",
+    "landing-page.html"
+  );
+  const landingPageTemplate = fs.readFileSync(templatePath, "utf-8");
+  const appName = getAppName();
+  log("Serving static Expo files with dynamic manifest routing");
+  app2.use((req, res, next) => {
+    if (req.path.startsWith("/api")) {
+      return next();
+    }
+    if (req.path !== "/" && req.path !== "/manifest") {
+      return next();
+    }
+    const platform = req.header("expo-platform");
+    if (platform && (platform === "ios" || platform === "android")) {
+      return serveExpoManifest(platform, res);
+    }
+    if (req.path === "/") {
+      return serveLandingPage({
+        req,
+        res,
+        landingPageTemplate,
+        appName
+      });
+    }
+    next();
+  });
+  app2.use("/assets", express.static(path.resolve(process.cwd(), "assets")));
+  app2.use(express.static(path.resolve(process.cwd(), "static-build")));
+  log("Expo routing: Checking expo-platform header on / and /manifest");
+}
+function setupErrorHandler(app2) {
+  app2.use((err, _req, res, _next) => {
+    const error = err;
+    const status = error.status || error.statusCode || 500;
+    const message = error.message || "Internal Server Error";
+    res.status(status).json({ message });
+    throw err;
+  });
+}
+(async () => {
+  setupCors(app);
+  setupBodyParsing(app);
+  setupRequestLogging(app);
+  configureExpoAndLanding(app);
+  const server = await registerRoutes(app);
+  setupErrorHandler(app);
+  const port = parseInt(process.env.PORT || "5000", 10);
+  server.listen(
+    {
+      port,
+      host: "0.0.0.0",
+      reusePort: true
+    },
+    () => {
+      log(`express server serving on port ${port}`);
+    }
+  );
+})();
