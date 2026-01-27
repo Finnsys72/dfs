@@ -373,73 +373,83 @@ export default function UnitAgingReportScreen() {
             <Text style={styles.summaryLabel}>Total Schemes</Text>
             <Text style={styles.summaryValue}>{data.totalSchemes}</Text>
           </View>
-          <View style={styles.summaryItem}>
-            <Text style={styles.summaryLabel}>{"Held >= 3 Months"}</Text>
-            <View style={styles.costValueRow}>
-              <View style={styles.costValueItem}>
-                <Text style={styles.summarySub}>₹{formatAmount(data.cost3M)}</Text>
-                <Text style={styles.summaryDescriptor}>Cost</Text>
+          
+          <View style={styles.summaryRow}>
+            <View style={styles.summaryItem}>
+              <Text style={styles.summaryLabel}>{"Held >= 3 Months"}</Text>
+              <View style={styles.costValueRow}>
+                <View style={styles.costValueItem}>
+                  <Text style={styles.summarySub}>₹{formatAmount(data.cost3M)}</Text>
+                  <Text style={styles.summaryDescriptor}>Cost</Text>
+                </View>
+                <View style={styles.costValueItem}>
+                  <Text style={styles.summarySub}>₹{formatAmount(data.value3M)}</Text>
+                  <Text style={styles.summaryDescriptor}>Value</Text>
+                </View>
               </View>
-              <View style={styles.costValueItem}>
-                <Text style={styles.summarySub}>₹{formatAmount(data.value3M)}</Text>
-                <Text style={styles.summaryDescriptor}>Value</Text>
-              </View>
+              <Text style={[styles.summaryProfit, { color: data.profit3M >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
+                {formatProfit(data.profit3M)}
+              </Text>
+              <Text style={styles.summaryDescriptor}>Gain</Text>
             </View>
-            <Text style={[styles.summaryProfit, { color: data.profit3M >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
-              {formatProfit(data.profit3M)}
-            </Text>
-            <Text style={styles.summaryDescriptor}>Gain</Text>
+            <View style={styles.columnDivider} />
+            <View style={styles.summaryItem}>
+              <Text style={styles.summaryLabel}>{"Held >= 6 Months"}</Text>
+              <View style={styles.costValueRow}>
+                <View style={styles.costValueItem}>
+                  <Text style={styles.summarySub}>₹{formatAmount(data.cost6M)}</Text>
+                  <Text style={styles.summaryDescriptor}>Cost</Text>
+                </View>
+                <View style={styles.costValueItem}>
+                  <Text style={styles.summarySub}>₹{formatAmount(data.value6M)}</Text>
+                  <Text style={styles.summaryDescriptor}>Value</Text>
+                </View>
+              </View>
+              <Text style={[styles.summaryProfit, { color: data.profit6M >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
+                {formatProfit(data.profit6M)}
+              </Text>
+              <Text style={styles.summaryDescriptor}>Gain</Text>
+            </View>
           </View>
-          <View style={styles.summaryItem}>
-            <Text style={styles.summaryLabel}>{"Held >= 6 Months"}</Text>
-            <View style={styles.costValueRow}>
-              <View style={styles.costValueItem}>
-                <Text style={styles.summarySub}>₹{formatAmount(data.cost6M)}</Text>
-                <Text style={styles.summaryDescriptor}>Cost</Text>
+          
+          <View style={styles.rowDivider} />
+          
+          <View style={styles.summaryRow}>
+            <View style={styles.summaryItem}>
+              <Text style={styles.summaryLabel}>{"Held >= 1 Year"}</Text>
+              <View style={styles.costValueRow}>
+                <View style={styles.costValueItem}>
+                  <Text style={styles.summarySub}>₹{formatAmount(data.cost1Y)}</Text>
+                  <Text style={styles.summaryDescriptor}>Cost</Text>
+                </View>
+                <View style={styles.costValueItem}>
+                  <Text style={styles.summarySub}>₹{formatAmount(data.value1Y)}</Text>
+                  <Text style={styles.summaryDescriptor}>Value</Text>
+                </View>
               </View>
-              <View style={styles.costValueItem}>
-                <Text style={styles.summarySub}>₹{formatAmount(data.value6M)}</Text>
-                <Text style={styles.summaryDescriptor}>Value</Text>
-              </View>
+              <Text style={[styles.summaryProfit, { color: data.profit1Y >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
+                {formatProfit(data.profit1Y)}
+              </Text>
+              <Text style={styles.summaryDescriptor}>Gain</Text>
             </View>
-            <Text style={[styles.summaryProfit, { color: data.profit6M >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
-              {formatProfit(data.profit6M)}
-            </Text>
-            <Text style={styles.summaryDescriptor}>Gain</Text>
-          </View>
-          <View style={styles.summaryItem}>
-            <Text style={styles.summaryLabel}>{"Held >= 1 Year"}</Text>
-            <View style={styles.costValueRow}>
-              <View style={styles.costValueItem}>
-                <Text style={styles.summarySub}>₹{formatAmount(data.cost1Y)}</Text>
-                <Text style={styles.summaryDescriptor}>Cost</Text>
+            <View style={styles.columnDivider} />
+            <View style={styles.summaryItem}>
+              <Text style={styles.summaryLabel}>{"Held >= 3 Years"}</Text>
+              <View style={styles.costValueRow}>
+                <View style={styles.costValueItem}>
+                  <Text style={styles.summarySub}>₹{formatAmount(data.cost3Y)}</Text>
+                  <Text style={styles.summaryDescriptor}>Cost</Text>
+                </View>
+                <View style={styles.costValueItem}>
+                  <Text style={styles.summarySub}>₹{formatAmount(data.value3Y)}</Text>
+                  <Text style={styles.summaryDescriptor}>Value</Text>
+                </View>
               </View>
-              <View style={styles.costValueItem}>
-                <Text style={styles.summarySub}>₹{formatAmount(data.value1Y)}</Text>
-                <Text style={styles.summaryDescriptor}>Value</Text>
-              </View>
+              <Text style={[styles.summaryProfit, { color: data.profit3Y >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
+                {formatProfit(data.profit3Y)}
+              </Text>
+              <Text style={styles.summaryDescriptor}>Gain</Text>
             </View>
-            <Text style={[styles.summaryProfit, { color: data.profit1Y >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
-              {formatProfit(data.profit1Y)}
-            </Text>
-            <Text style={styles.summaryDescriptor}>Gain</Text>
-          </View>
-          <View style={styles.summaryItem}>
-            <Text style={styles.summaryLabel}>{"Held >= 3 Years"}</Text>
-            <View style={styles.costValueRow}>
-              <View style={styles.costValueItem}>
-                <Text style={styles.summarySub}>₹{formatAmount(data.cost3Y)}</Text>
-                <Text style={styles.summaryDescriptor}>Cost</Text>
-              </View>
-              <View style={styles.costValueItem}>
-                <Text style={styles.summarySub}>₹{formatAmount(data.value3Y)}</Text>
-                <Text style={styles.summaryDescriptor}>Value</Text>
-              </View>
-            </View>
-            <Text style={[styles.summaryProfit, { color: data.profit3Y >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
-              {formatProfit(data.profit3Y)}
-            </Text>
-            <Text style={styles.summaryDescriptor}>Gain</Text>
           </View>
         </View>
       </View>
@@ -581,17 +591,33 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   summaryGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+    flexDirection: "column",
     padding: Spacing.md,
   },
+  summaryRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
   summaryItem: {
-    width: "50%",
+    flex: 1,
     paddingVertical: Spacing.sm,
-    paddingRight: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
   },
   summaryItemFull: {
     width: "100%",
+    paddingHorizontal: Spacing.sm,
+  },
+  columnDivider: {
+    width: 1,
+    backgroundColor: "#E5E5E5",
+    alignSelf: "stretch",
+    marginVertical: Spacing.xs,
+  },
+  rowDivider: {
+    height: 1,
+    backgroundColor: "#E5E5E5",
+    marginHorizontal: Spacing.sm,
+    marginVertical: Spacing.sm,
   },
   summaryLabel: {
     fontSize: 14,
