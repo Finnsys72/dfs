@@ -574,7 +574,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
   },
   errorText: {
-    fontSize: 14,
+    fontSize: 16,
     textAlign: "center",
   },
   heroCard: {
@@ -600,17 +600,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   heroLabel: {
-    fontSize: 12,
+    fontSize: 14,
     color: "rgba(255,255,255,0.8)",
     marginBottom: 4,
   },
   heroValue: {
-    fontSize: 28,
+    fontSize: 30,
     fontWeight: "700",
     color: "#fff",
   },
   heroSubtext: {
-    fontSize: 11,
+    fontSize: 13,
     color: "rgba(255,255,255,0.7)",
     marginTop: 2,
   },
@@ -629,12 +629,12 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.3)",
   },
   heroStatLabel: {
-    fontSize: 9,
+    fontSize: 11,
     color: "rgba(255,255,255,0.7)",
     marginBottom: 2,
   },
   heroStatValue: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: "600",
     color: "#fff",
   },
@@ -648,11 +648,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   opportunityLabel: {
-    fontSize: 11,
+    fontSize: 13,
     color: "rgba(255,255,255,0.9)",
   },
   opportunityValue: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: "700",
   },
   scrollView: {
@@ -663,7 +663,7 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.md,
   },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: "600",
     marginBottom: Spacing.md,
   },
@@ -676,7 +676,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     marginTop: Spacing.md,
-    fontSize: 14,
+    fontSize: 16,
   },
   schemeCard: {
     borderRadius: BorderRadius.md,
@@ -693,12 +693,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   schemeName: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: "500",
-    lineHeight: 18,
+    lineHeight: 20,
   },
   folioText: {
-    fontSize: 10,
+    fontSize: 12,
     marginTop: 2,
   },
   schemeAmountContainer: {
@@ -706,11 +706,11 @@ const styles = StyleSheet.create({
     marginLeft: Spacing.sm,
   },
   schemeAmount: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: "600",
   },
   xirrText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: "500",
     marginTop: 2,
   },
@@ -728,11 +728,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   detailLabel: {
-    fontSize: 9,
+    fontSize: 11,
     marginBottom: 2,
   },
   detailValue: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: "500",
   },
   opportunitySection: {
@@ -741,7 +741,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
   },
   opportunitySectionTitle: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: "600",
     marginBottom: Spacing.xs,
     textAlign: "center",
@@ -761,12 +761,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   assetTypeName: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: "700",
     color: "#fff",
   },
   assetTypeCount: {
-    fontSize: 11,
+    fontSize: 13,
     color: "rgba(255,255,255,0.8)",
     marginTop: 2,
   },
@@ -774,12 +774,12 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   assetTypeTotalValue: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: "700",
     color: "#fff",
   },
   assetTypePL: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: "500",
     marginTop: 2,
   },
@@ -806,7 +806,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: Spacing.lg,
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: "500",
   },
   progressSection: {
@@ -821,7 +821,7 @@ const styles = StyleSheet.create({
   },
   progressLabel: {
     color: "#666",
-    fontSize: 14,
+    fontSize: 16,
   },
   progressCount: {
     color: "#0A4D68",
@@ -842,7 +842,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.lg,
   },
   completedListTitle: {
-    fontSize: 13,
+    fontSize: 15,
     color: "#666",
     marginBottom: Spacing.sm,
   },
@@ -860,7 +860,7 @@ const styles = StyleSheet.create({
     borderColor: "#E0E0E0",
   },
   folioChipText: {
-    fontSize: 12,
+    fontSize: 14,
     color: "#333",
     fontWeight: "500",
   },
