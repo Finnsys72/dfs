@@ -1959,10 +1959,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             currentUnits: schemeUnits,
             currentValue,
             currentNav: nav,
-            units3M: u3M, value3M: v3M, profit3M: v3M - cost3M,
-            units6M: u6M, value6M: v6M, profit6M: v6M - cost6M,
-            units1Y: u1Y, value1Y: v1Y, profit1Y: v1Y - cost1Y,
-            units3Y: u3Y, value3Y: v3Y, profit3Y: v3Y - cost3Y,
+            units3M: u3M, value3M: v3M, cost3M, profit3M: v3M - cost3M,
+            units6M: u6M, value6M: v6M, cost6M, profit6M: v6M - cost6M,
+            units1Y: u1Y, value1Y: v1Y, cost1Y, profit1Y: v1Y - cost1Y,
+            units3Y: u3Y, value3Y: v3Y, cost3Y, profit3Y: v3Y - cost3Y,
           });
 
           totalUnits += schemeUnits;

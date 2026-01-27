@@ -322,10 +322,10 @@ export default function UnitAgingReportScreen() {
     const schemeKey = `${scheme.schemeName}_${scheme.folio}`;
 
     const buckets = [
-      { label: ">=3M", units: scheme.units3M, value: scheme.value3M, profit: scheme.profit3M, bg: "#DCFCE7", border: "#22C55E" },
-      { label: ">=6M", units: scheme.units6M, value: scheme.value6M, profit: scheme.profit6M, bg: "#FEF9C3", border: "#EAB308" },
-      { label: ">=1Y", units: scheme.units1Y, value: scheme.value1Y, profit: scheme.profit1Y, bg: "#DBEAFE", border: "#3B82F6" },
-      { label: ">=3Y", units: scheme.units3Y, value: scheme.value3Y, profit: scheme.profit3Y, bg: "#F3E8FF", border: "#A855F7" },
+      { label: ">=3M", units: scheme.units3M, value: scheme.value3M, cost: scheme.cost3M || 0, profit: scheme.profit3M, bg: "#DCFCE7", border: "#22C55E" },
+      { label: ">=6M", units: scheme.units6M, value: scheme.value6M, cost: scheme.cost6M || 0, profit: scheme.profit6M, bg: "#FEF9C3", border: "#EAB308" },
+      { label: ">=1Y", units: scheme.units1Y, value: scheme.value1Y, cost: scheme.cost1Y || 0, profit: scheme.profit1Y, bg: "#DBEAFE", border: "#3B82F6" },
+      { label: ">=3Y", units: scheme.units3Y, value: scheme.value3Y, cost: scheme.cost3Y || 0, profit: scheme.profit3Y, bg: "#F3E8FF", border: "#A855F7" },
     ];
 
     return (
@@ -343,7 +343,7 @@ export default function UnitAgingReportScreen() {
             <View key={bIdx} style={[styles.bucketCard, { backgroundColor: bucket.bg, borderColor: bucket.border }]}>
               <Text style={styles.bucketLabel}>{bucket.label}</Text>
               <Text style={styles.bucketUnits}>{formatUnits(bucket.units)}</Text>
-              <Text style={styles.bucketValue}>(₹{formatAmount(bucket.value)})</Text>
+              <Text style={styles.bucketValue}>(C=₹{formatAmount(bucket.cost)} | V=₹{formatAmount(bucket.value)})</Text>
               <Text style={[styles.bucketProfit, { color: bucket.profit >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
                 {formatProfit(bucket.profit)}
               </Text>
