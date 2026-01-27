@@ -430,39 +430,55 @@ export default function CapitalGainTaxScreen() {
               return (
                 <View key={key} style={[styles.schemeCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
                   <Pressable style={styles.schemeHeader} onPress={() => toggleSchemeExpand(key)}>
-                    <View style={styles.schemeInfo}>
-                      <View style={styles.schemeNameRow}>
-                        <View style={[styles.categoryIndicator, { backgroundColor: getCategoryColor(group.fundCategory) }]} />
-                        <Pressable onPress={() => handleSchemePress(group.schemeId, group.schemeName)}>
-                          <Text style={[styles.schemeName, { color: theme.primary }]} numberOfLines={2}>{group.schemeName}</Text>
-                        </Pressable>
-                      </View>
-                      <Text style={[styles.isinText, { color: theme.textSecondary }]}>ISIN: {group.isin || 'N/A'}</Text>
-                      <View style={styles.folioRow}>
-                        {group.folios.slice(0, 2).map((folio, idx) => (
-                          <Pressable 
-                            key={folio} 
-                            onPress={() => handleFolioPress(folio, group.schemeName)}
-                            style={styles.folioChip}
-                          >
-                            <Text style={[styles.folioChipText, { color: theme.primary }]}>
-                              {folio}
-                            </Text>
+                    <View style={styles.schemeInfoFull}>
+                      <View style={styles.schemeTopRow}>
+                        <View style={styles.schemeNameRow}>
+                          <View style={[styles.categoryIndicator, { backgroundColor: getCategoryColor(group.fundCategory) }]} />
+                          <Pressable onPress={() => handleSchemePress(group.schemeId, group.schemeName)} style={styles.schemeNamePress}>
+                            <Text style={[styles.schemeName, { color: theme.primary }]} numberOfLines={2}>{group.schemeName}</Text>
                           </Pressable>
-                        ))}
-                        {group.folios.length > 2 && (
-                          <Text style={[styles.moreFolios, { color: theme.textSecondary }]}>
-                            +{group.folios.length - 2} more
-                          </Text>
-                        )}
+                        </View>
+                        <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={theme.textSecondary} />
                       </View>
-                    </View>
-                    <View style={styles.schemeValues}>
-                      <Text style={[styles.schemeRedeemed, { color: theme.text }]}>{formatCurrency(group.totalSale)}</Text>
-                      <Text style={[styles.schemeGain, group.totalGain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-                        {group.totalGain >= 0 ? '+' : ''}{formatCurrency(group.totalGain)}
-                      </Text>
-                      <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={theme.textSecondary} />
+                      
+                      <View style={styles.schemeMetaRow}>
+                        <View style={styles.folioRow}>
+                          <Text style={[styles.folioLabel, { color: theme.textSecondary }]}>Folio:</Text>
+                          {group.folios.slice(0, 2).map((folio, idx) => (
+                            <Pressable 
+                              key={folio} 
+                              onPress={() => handleFolioPress(folio, group.schemeName)}
+                              style={styles.folioChip}
+                            >
+                              <Text style={[styles.folioChipText, { color: theme.primary }]}>
+                                {folio}
+                              </Text>
+                            </Pressable>
+                          ))}
+                          {group.folios.length > 2 && (
+                            <Text style={[styles.moreFolios, { color: theme.textSecondary }]}>
+                              +{group.folios.length - 2} more
+                            </Text>
+                          )}
+                        </View>
+                      </View>
+
+                      <View style={styles.schemeValuesRow}>
+                        <View style={styles.schemeValueItem}>
+                          <Text style={[styles.schemeValueLabel, { color: theme.textSecondary }]}>Redeemed</Text>
+                          <Text style={[styles.schemeRedeemed, { color: theme.text }]}>{formatCurrency(group.totalSale)}</Text>
+                        </View>
+                        <View style={styles.schemeValueItem}>
+                          <Text style={[styles.schemeValueLabel, { color: theme.textSecondary }]}>Gain/Loss</Text>
+                          <Text style={[styles.schemeGain, group.totalGain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+                            {group.totalGain >= 0 ? '+' : ''}{formatCurrency(group.totalGain)}
+                          </Text>
+                        </View>
+                        <View style={styles.schemeValueItem}>
+                          <Text style={[styles.schemeValueLabel, { color: theme.textSecondary }]}>Cost</Text>
+                          <Text style={[styles.schemeCost, { color: theme.text }]}>{formatCurrency(group.totalCost)}</Text>
+                        </View>
+                      </View>
                     </View>
                   </Pressable>
 
@@ -759,9 +775,44 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: Spacing.sm,
   },
+  schemeInfoFull: {
+    flex: 1,
+  },
+  schemeTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  schemeMetaRow: {
+    marginTop: 6,
+  },
+  schemeNamePress: {
+    flex: 1,
+  },
+  schemeValuesRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(0,0,0,0.05)',
+  },
+  schemeValueItem: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  schemeValueLabel: {
+    fontSize: 10,
+    marginBottom: 2,
+  },
+  schemeCost: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
   schemeNameRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
+    flex: 1,
   },
   categoryIndicator: {
     width: 4,
