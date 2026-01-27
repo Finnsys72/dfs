@@ -2535,6 +2535,216 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   }
 
+  // FY Ledger API - Bank Passbook format with running balance
+  app.get("/api/fy-ledger", async (req, res) => {
+    const { usr, pwd, invid, group_id, fy } = req.query;
+
+    if (!usr || !pwd) {
+      return res.status(400).json({ success: false, message: "User credentials required" });
+    }
+
+    try {
+      // Build gettxns API URL
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(String(usr))}&pwd=${encodeURIComponent(String(pwd))}&svc=gettxns&tojson=1&sort=A`;
+      
+      if (invid && invid !== "0" && invid !== "") {
+        apiUrl += `&invid=${encodeURIComponent(String(invid))}`;
+      } else if (group_id && group_id !== "" && group_id !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(String(group_id))}`;
+      }
+
+      console.log(`FY Ledger using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, 'pwd=***')}`);
+      
+      const txnResponse = await fetch(apiUrl);
+      const txnData = await txnResponse.json();
+
+      if (txnData.code !== 1 || !txnData.results) {
+        return res.json({ success: false, message: 'Failed to fetch transactions' });
+      }
+
+      const transactions = txnData.results;
+      console.log(`FY Ledger: Processing ${transactions.length} transactions`);
+
+      const parseNum = (val: string | number | undefined): number => {
+        if (val === undefined || val === null) return 0;
+        if (typeof val === 'number') return val;
+        const cleaned = String(val).replace(/,/g, '').replace(/%/g, '').trim();
+        return parseFloat(cleaned) || 0;
+      };
+
+      const months: { [k: string]: number } = { 'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5, 'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11 };
+      
+      const parseDate = (dateStr: string): Date => {
+        if (!dateStr) return new Date(0);
+        const parts = dateStr.split('-');
+        if (parts.length === 3) {
+          if (months[parts[1]] !== undefined) {
+            return new Date(parseInt(parts[2]), months[parts[1]], parseInt(parts[0]));
+          }
+          if (parts[0].length === 4) {
+            return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+          }
+        }
+        return new Date(dateStr);
+      };
+
+      // Determine FY date range
+      let fyStart: Date | null = null;
+      let fyEnd: Date | null = null;
+
+      if (fy && fy !== 'all') {
+        // FY format: "2024-25" means Apr 1, 2024 to Mar 31, 2025
+        const fyStr = String(fy);
+        const fyParts = fyStr.split('-');
+        if (fyParts.length === 2) {
+          const startYear = parseInt(fyParts[0]);
+          fyStart = new Date(startYear, 3, 1); // April 1
+          fyEnd = new Date(startYear + 1, 2, 31); // March 31 next year
+        }
+      }
+
+      // Process transactions into passbook format
+      interface LedgerEntry {
+        date: string;
+        dateObj: Date;
+        schemeName: string;
+        folio: string;
+        debit: number;
+        credit: number;
+        balance: number;
+        remarks: string;
+        units: number;
+        nav: number;
+      }
+
+      const ledgerEntries: LedgerEntry[] = [];
+      let runningBalance = 0;
+      let totalCredit = 0;
+      let totalDebit = 0;
+
+      // Sort transactions by date ascending
+      const sortedTxns = [...transactions].sort((a: any, b: any) => {
+        const dateA = parseDate(a.txndate || a.date || '');
+        const dateB = parseDate(b.txndate || b.date || '');
+        return dateA.getTime() - dateB.getTime();
+      });
+
+      sortedTxns.forEach((txn: any) => {
+        const txnDateStr = txn.txndate || txn.date || '';
+        const txnDate = parseDate(txnDateStr);
+        
+        // Filter by FY if specified
+        if (fyStart && fyEnd) {
+          if (txnDate < fyStart || txnDate > fyEnd) return;
+        }
+
+        const schemeName = txn.schemename || txn.scheme || txn.sname || '';
+        const folio = txn.folio || '';
+        const nature = (txn.txnnature || txn.nature || '').toUpperCase();
+        const amount = Math.abs(parseNum(txn.amount));
+        const units = parseNum(txn.units);
+        const nav = parseNum(txn.rate || txn.nav);
+
+        // Determine if debit or credit
+        const isPurchase = nature.includes('PURCHASE') || nature.includes('SIP') || 
+          nature.includes('SWITCH IN') || nature.includes('NEW') || 
+          nature.includes('DIV_REINVEST') || nature.includes('ADDITIONAL');
+        
+        const isRedemption = nature.includes('REDEMPTION') || nature.includes('SWITCH OUT') || 
+          nature.includes('REDEEM') || nature.includes('WITHDRAWAL');
+
+        let debit = 0;
+        let credit = 0;
+        let remarks = nature;
+
+        // Simplify remarks
+        if (nature.includes('SIP')) remarks = 'SIP';
+        else if (nature.includes('SWITCH IN')) remarks = 'Switch In';
+        else if (nature.includes('SWITCH OUT')) remarks = 'Switch Out';
+        else if (nature.includes('REDEMPTION') || nature.includes('REDEEM')) remarks = 'Redemption';
+        else if (nature.includes('DIV_REINVEST')) remarks = 'Div Reinvest';
+        else if (nature.includes('PURCHASE') || nature.includes('ADDITIONAL') || nature.includes('NEW')) remarks = 'Lumpsum';
+        else if (nature.includes('STP')) remarks = 'STP';
+        else if (nature.includes('WITHDRAWAL')) remarks = 'Withdrawal';
+
+        if (isPurchase && amount > 0) {
+          credit = amount;
+          runningBalance += amount;
+          totalCredit += amount;
+        } else if (isRedemption && amount > 0) {
+          debit = amount;
+          runningBalance -= amount;
+          totalDebit += amount;
+        }
+
+        if (amount > 0) {
+          ledgerEntries.push({
+            date: txnDateStr,
+            dateObj: txnDate,
+            schemeName,
+            folio,
+            debit,
+            credit,
+            balance: runningBalance,
+            remarks,
+            units: Math.abs(units),
+            nav
+          });
+        }
+      });
+
+      // Group by month for summary
+      const monthlySummary: { month: string; credit: number; debit: number }[] = [];
+      const monthlyMap = new Map<string, { credit: number; debit: number }>();
+
+      ledgerEntries.forEach(entry => {
+        const monthKey = `${entry.dateObj.getFullYear()}-${String(entry.dateObj.getMonth() + 1).padStart(2, '0')}`;
+        if (!monthlyMap.has(monthKey)) {
+          monthlyMap.set(monthKey, { credit: 0, debit: 0 });
+        }
+        const m = monthlyMap.get(monthKey)!;
+        m.credit += entry.credit;
+        m.debit += entry.debit;
+      });
+
+      const sortedMonths = Array.from(monthlyMap.keys()).sort();
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      sortedMonths.forEach(key => {
+        const [year, month] = key.split('-');
+        const entry = monthlyMap.get(key)!;
+        monthlySummary.push({
+          month: `${monthNames[parseInt(month) - 1]}'${year.slice(2)}`,
+          credit: entry.credit,
+          debit: entry.debit
+        });
+      });
+
+      res.json({
+        success: true,
+        fy: fy || 'all',
+        entries: ledgerEntries.map(e => ({
+          date: e.date,
+          schemeName: e.schemeName,
+          folio: e.folio,
+          debit: e.debit,
+          credit: e.credit,
+          balance: e.balance,
+          remarks: e.remarks,
+          units: e.units,
+          nav: e.nav
+        })),
+        totalCredit,
+        totalDebit,
+        netBalance: runningBalance,
+        transactionCount: ledgerEntries.length,
+        monthlySummary
+      });
+    } catch (error) {
+      console.error("FY Ledger error:", error);
+      res.status(500).json({ success: false, message: "Failed to generate FY Ledger" });
+    }
+  });
+
   // Get Redemptions Report - scans SOA for all folios to find redemption transactions
   app.get("/api/redemptions", async (req, res) => {
     try {
