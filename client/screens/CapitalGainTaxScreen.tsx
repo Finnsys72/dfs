@@ -167,8 +167,12 @@ export default function CapitalGainTaxScreen() {
         params.append('group_id', String(groupId));
       }
       
-      const response = await fetch(`${getApiUrl()}/api/capital-gains?${params}`);
-      if (!response.ok) throw new Error('Failed to fetch');
+      const apiUrl = `${getApiUrl()}api/capital-gains?${params}`;
+      console.log('CapitalGainTax: API URL', apiUrl);
+      
+      const response = await fetch(apiUrl);
+      console.log('CapitalGainTax: Response status', response.status);
+      if (!response.ok) throw new Error(`Failed to fetch: ${response.status}`);
       const result = await response.json();
       
       if (result.success) {
