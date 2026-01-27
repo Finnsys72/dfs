@@ -377,7 +377,7 @@ export default function UnitAgingReportScreen() {
             <Text style={styles.summaryLabel}>{"Held >= 3 Months"}</Text>
             <View style={styles.costValueRow}>
               <View style={styles.costValueItem}>
-                <Text style={styles.summarySub}>₹{formatAmount(data.value3M - data.profit3M)}</Text>
+                <Text style={styles.summarySub}>₹{formatAmount(data.cost3M)}</Text>
                 <Text style={styles.summaryDescriptor}>Cost</Text>
               </View>
               <View style={styles.costValueItem}>
@@ -394,7 +394,7 @@ export default function UnitAgingReportScreen() {
             <Text style={styles.summaryLabel}>{"Held >= 6 Months"}</Text>
             <View style={styles.costValueRow}>
               <View style={styles.costValueItem}>
-                <Text style={styles.summarySub}>₹{formatAmount(data.value6M - data.profit6M)}</Text>
+                <Text style={styles.summarySub}>₹{formatAmount(data.cost6M)}</Text>
                 <Text style={styles.summaryDescriptor}>Cost</Text>
               </View>
               <View style={styles.costValueItem}>
@@ -411,7 +411,7 @@ export default function UnitAgingReportScreen() {
             <Text style={styles.summaryLabel}>{"Held >= 1 Year"}</Text>
             <View style={styles.costValueRow}>
               <View style={styles.costValueItem}>
-                <Text style={styles.summarySub}>₹{formatAmount(data.value1Y - data.profit1Y)}</Text>
+                <Text style={styles.summarySub}>₹{formatAmount(data.cost1Y)}</Text>
                 <Text style={styles.summaryDescriptor}>Cost</Text>
               </View>
               <View style={styles.costValueItem}>
@@ -428,7 +428,7 @@ export default function UnitAgingReportScreen() {
             <Text style={styles.summaryLabel}>{"Held >= 3 Years"}</Text>
             <View style={styles.costValueRow}>
               <View style={styles.costValueItem}>
-                <Text style={styles.summarySub}>₹{formatAmount(data.value3Y - data.profit3Y)}</Text>
+                <Text style={styles.summarySub}>₹{formatAmount(data.cost3Y)}</Text>
                 <Text style={styles.summaryDescriptor}>Cost</Text>
               </View>
               <View style={styles.costValueItem}>
