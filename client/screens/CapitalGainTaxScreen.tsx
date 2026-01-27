@@ -77,6 +77,15 @@ interface SchemeGroup {
   totalGain: number;
   entries: CapitalGainEntry[];
   fundCategory: 'equity' | 'hybrid' | 'debt';
+  taxCategory: 'ltcg125' | 'stcg20' | 'slab';
+}
+
+interface TaxCategoryGroup {
+  title: string;
+  subtitle: string;
+  color: string;
+  schemes: SchemeGroup[];
+  totalGain: number;
 }
 
 const formatCurrency = (num: number): string => {
@@ -192,13 +201,21 @@ export default function CapitalGainTaxScreen() {
     fetchData();
   }, [fetchData]);
 
+  const getTaxCategory = (entry: CapitalGainEntry): 'ltcg125' | 'stcg20' | 'slab' => {
+    if (entry.fundCategory === 'equity' && entry.gainType === 'LTCG') return 'ltcg125';
+    if (entry.fundCategory === 'hybrid' && entry.gainType === 'LTCG') return 'ltcg125';
+    if (entry.fundCategory === 'equity' && entry.gainType === 'STCG') return 'stcg20';
+    return 'slab';
+  };
+
   const schemeGroups = useMemo(() => {
     if (!data?.entries) return [];
     
     const groups: Record<string, SchemeGroup> = {};
     
     data.entries.forEach(entry => {
-      const key = `${entry.schemeId || entry.schemeName}-${entry.isin}`;
+      const taxCat = getTaxCategory(entry);
+      const key = `${entry.schemeId || entry.schemeName}-${entry.isin}-${taxCat}`;
       if (!groups[key]) {
         groups[key] = {
           schemeName: entry.schemeName,
@@ -211,6 +228,7 @@ export default function CapitalGainTaxScreen() {
           totalGain: 0,
           entries: [],
           fundCategory: entry.fundCategory,
+          taxCategory: taxCat,
         };
       }
       groups[key].totalUnits += entry.units;
@@ -225,6 +243,36 @@ export default function CapitalGainTaxScreen() {
     
     return Object.values(groups).sort((a, b) => b.totalSale - a.totalSale);
   }, [data?.entries]);
+
+  const taxCategoryGroups = useMemo((): TaxCategoryGroup[] => {
+    const ltcg125Schemes = schemeGroups.filter(g => g.taxCategory === 'ltcg125');
+    const stcg20Schemes = schemeGroups.filter(g => g.taxCategory === 'stcg20');
+    const slabSchemes = schemeGroups.filter(g => g.taxCategory === 'slab');
+
+    return [
+      {
+        title: 'Gains Taxable @ 12.5% LTCG',
+        subtitle: 'Equity + Hybrid Long Term',
+        color: theme.success,
+        schemes: ltcg125Schemes,
+        totalGain: ltcg125Schemes.reduce((sum, s) => sum + s.totalGain, 0),
+      },
+      {
+        title: 'Gains Taxable @ 20% STCG',
+        subtitle: 'Equity Short Term',
+        color: theme.primary,
+        schemes: stcg20Schemes,
+        totalGain: stcg20Schemes.reduce((sum, s) => sum + s.totalGain, 0),
+      },
+      {
+        title: 'Gains to Add to Your Slab',
+        subtitle: 'Hybrid STCG + Debt Gains',
+        color: GOLDEN_COLOR,
+        schemes: slabSchemes,
+        totalGain: slabSchemes.reduce((sum, s) => sum + s.totalGain, 0),
+      },
+    ].filter(group => group.schemes.length > 0);
+  }, [schemeGroups, theme.success, theme.primary]);
 
   const paginatedSchemes = useMemo(() => {
     const start = (currentPage - 1) * ITEMS_PER_PAGE;
@@ -423,138 +471,133 @@ export default function CapitalGainTaxScreen() {
           </View>
         ) : (
           <>
-            {paginatedSchemes.map((group, index) => {
-              const key = `${group.schemeId || group.schemeName}-${group.isin}`;
-              const isExpanded = expandedScheme === key;
-              
-              return (
-                <View key={key} style={[styles.schemeCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-                  <Pressable style={styles.schemeHeader} onPress={() => toggleSchemeExpand(key)}>
-                    <View style={styles.schemeInfoFull}>
-                      <View style={styles.schemeTopRow}>
-                        <View style={styles.schemeNameRow}>
-                          <View style={[styles.categoryIndicator, { backgroundColor: getCategoryColor(group.fundCategory) }]} />
-                          <Pressable onPress={() => handleSchemePress(group.schemeId, group.schemeName)} style={styles.schemeNamePress}>
-                            <Text style={[styles.schemeName, { color: theme.primary }]} numberOfLines={2}>{group.schemeName}</Text>
-                          </Pressable>
-                        </View>
-                        <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={theme.textSecondary} />
-                      </View>
-                      
-                      <View style={styles.schemeMetaRow}>
-                        <Text style={[styles.isinText, { color: theme.textSecondary }]}>ISIN: {group.isin || 'N/A'}</Text>
-                        <Text style={[styles.metaSeparator, { color: theme.textSecondary }]}>|</Text>
-                        <Text style={[styles.folioLabel, { color: theme.textSecondary }]}>Folio:</Text>
-                        {group.folios.slice(0, 2).map((folio, idx) => (
-                          <Pressable 
-                            key={folio} 
-                            onPress={() => handleFolioPress(folio, group.schemeName)}
-                            style={styles.folioChip}
-                          >
-                            <Text style={[styles.folioChipText, { color: theme.primary }]}>
-                              {folio}
-                            </Text>
-                          </Pressable>
-                        ))}
-                        {group.folios.length > 2 && (
-                          <Text style={[styles.moreFolios, { color: theme.textSecondary }]}>
-                            +{group.folios.length - 2} more
-                          </Text>
-                        )}
-                      </View>
-
-                      <View style={styles.schemeValuesRow}>
-                        <View style={styles.schemeValueItem}>
-                          <Text style={[styles.schemeValueLabel, { color: theme.textSecondary }]}>Redeemed</Text>
-                          <Text style={[styles.schemeRedeemed, { color: theme.text }]}>{formatCurrency(group.totalSale)}</Text>
-                        </View>
-                        <View style={styles.schemeValueItem}>
-                          <Text style={[styles.schemeValueLabel, { color: theme.textSecondary }]}>Gain/Loss</Text>
-                          <Text style={[styles.schemeGain, group.totalGain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-                            {group.totalGain >= 0 ? '+' : ''}{formatCurrency(group.totalGain)}
-                          </Text>
-                        </View>
-                        <View style={styles.schemeValueItem}>
-                          <Text style={[styles.schemeValueLabel, { color: theme.textSecondary }]}>Cost</Text>
-                          <Text style={[styles.schemeCost, { color: theme.text }]}>{formatCurrency(group.totalCost)}</Text>
-                        </View>
-                      </View>
+            {taxCategoryGroups.map((taxGroup) => (
+              <View key={taxGroup.title} style={styles.taxCategorySection}>
+                <View style={[styles.taxCategoryHeader, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                  <View style={styles.taxCategoryHeaderLeft}>
+                    <View style={[styles.taxCategoryDot, { backgroundColor: taxGroup.color }]} />
+                    <View>
+                      <Text style={[styles.taxCategoryTitle, { color: theme.text }]}>{taxGroup.title}</Text>
+                      <Text style={[styles.taxCategorySubtitle, { color: theme.textSecondary }]}>{taxGroup.subtitle} | {taxGroup.schemes.length} scheme{taxGroup.schemes.length !== 1 ? 's' : ''}</Text>
                     </View>
-                  </Pressable>
+                  </View>
+                  <Text style={[styles.taxCategoryTotal, taxGroup.totalGain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+                    {taxGroup.totalGain >= 0 ? '+' : ''}{formatCurrency(taxGroup.totalGain)}
+                  </Text>
+                </View>
 
-                  {isExpanded && (
-                    <View style={[styles.schemeDetails, { borderTopColor: theme.border }]}>
-                      <View style={styles.schemeSummaryRow}>
-                        <View style={styles.summaryItem}>
-                          <Text style={[styles.summaryLabel, { color: theme.textSecondary }]}>Units Redeemed</Text>
-                          <Text style={[styles.summaryValue, { color: theme.text }]}>{group.totalUnits.toFixed(3)}</Text>
-                        </View>
-                        <View style={styles.summaryItem}>
-                          <Text style={[styles.summaryLabel, { color: theme.textSecondary }]}>Cost Value</Text>
-                          <Text style={[styles.summaryValue, { color: theme.text }]}>{formatFullCurrency(group.totalCost)}</Text>
-                        </View>
-                        <View style={styles.summaryItem}>
-                          <Text style={[styles.summaryLabel, { color: theme.textSecondary }]}>Sale Value</Text>
-                          <Text style={[styles.summaryValue, { color: theme.text }]}>{formatFullCurrency(group.totalSale)}</Text>
-                        </View>
-                      </View>
+                {taxGroup.schemes.map((group) => {
+                  const key = `${group.schemeId || group.schemeName}-${group.isin}-${group.taxCategory}`;
+                  const isExpanded = expandedScheme === key;
+                  
+                  return (
+                    <View key={key} style={[styles.schemeCard, styles.schemeCardNested, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                      <Pressable style={styles.schemeHeader} onPress={() => toggleSchemeExpand(key)}>
+                        <View style={styles.schemeInfoFull}>
+                          <View style={styles.schemeTopRow}>
+                            <View style={styles.schemeNameRow}>
+                              <View style={[styles.categoryIndicator, { backgroundColor: taxGroup.color }]} />
+                              <Pressable onPress={() => handleSchemePress(group.schemeId, group.schemeName)} style={styles.schemeNamePress}>
+                                <Text style={[styles.schemeName, { color: theme.primary }]} numberOfLines={2}>{group.schemeName}</Text>
+                              </Pressable>
+                            </View>
+                            <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={theme.textSecondary} />
+                          </View>
+                          
+                          <View style={styles.schemeMetaRow}>
+                            <Text style={[styles.isinText, { color: theme.textSecondary }]}>ISIN: {group.isin || 'N/A'}</Text>
+                            <Text style={[styles.metaSeparator, { color: theme.textSecondary }]}>|</Text>
+                            <Text style={[styles.folioLabel, { color: theme.textSecondary }]}>Folio:</Text>
+                            {group.folios.slice(0, 2).map((folio) => (
+                              <Pressable 
+                                key={folio} 
+                                onPress={() => handleFolioPress(folio, group.schemeName)}
+                                style={styles.folioChip}
+                              >
+                                <Text style={[styles.folioChipText, { color: theme.primary }]}>
+                                  {folio}
+                                </Text>
+                              </Pressable>
+                            ))}
+                            {group.folios.length > 2 && (
+                              <Text style={[styles.moreFolios, { color: theme.textSecondary }]}>
+                                +{group.folios.length - 2} more
+                              </Text>
+                            )}
+                          </View>
 
-                      <Text style={[styles.transactionsLabel, { color: theme.textSecondary }]}>
-                        {group.entries.length} Transaction{group.entries.length !== 1 ? 's' : ''}
-                      </Text>
+                          <View style={styles.schemeValuesRow}>
+                            <View style={styles.schemeValueItem}>
+                              <Text style={[styles.schemeValueLabel, { color: theme.textSecondary }]}>Redeemed</Text>
+                              <Text style={[styles.schemeRedeemed, { color: theme.text }]}>{formatCurrency(group.totalSale)}</Text>
+                            </View>
+                            <View style={styles.schemeValueItem}>
+                              <Text style={[styles.schemeValueLabel, { color: theme.textSecondary }]}>Gain/Loss</Text>
+                              <Text style={[styles.schemeGain, group.totalGain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+                                {group.totalGain >= 0 ? '+' : ''}{formatCurrency(group.totalGain)}
+                              </Text>
+                            </View>
+                            <View style={styles.schemeValueItem}>
+                              <Text style={[styles.schemeValueLabel, { color: theme.textSecondary }]}>Cost</Text>
+                              <Text style={[styles.schemeCost, { color: theme.text }]}>{formatCurrency(group.totalCost)}</Text>
+                            </View>
+                          </View>
+                        </View>
+                      </Pressable>
 
-                      {group.entries.map((entry, idx) => (
-                        <View key={`${entry.folio}-${entry.saleDate}-${idx}`} style={[styles.transactionRow, { borderBottomColor: theme.border }]}>
-                          <View style={styles.transactionLeft}>
-                            <View style={styles.transactionDates}>
-                              <Text style={[styles.dateText, { color: theme.text }]}>{entry.saleDate}</Text>
-                              <View style={[styles.gainTypeBadge, { backgroundColor: getGainTypeColor(entry.gainType) + '20' }]}>
-                                <Text style={[styles.gainTypeText, { color: getGainTypeColor(entry.gainType) }]}>{entry.gainType}</Text>
+                      {isExpanded && (
+                        <View style={[styles.schemeDetails, { borderTopColor: theme.border }]}>
+                          <View style={styles.schemeSummaryRow}>
+                            <View style={styles.summaryItem}>
+                              <Text style={[styles.summaryLabel, { color: theme.textSecondary }]}>Units Redeemed</Text>
+                              <Text style={[styles.summaryValue, { color: theme.text }]}>{group.totalUnits.toFixed(3)}</Text>
+                            </View>
+                            <View style={styles.summaryItem}>
+                              <Text style={[styles.summaryLabel, { color: theme.textSecondary }]}>Cost Value</Text>
+                              <Text style={[styles.summaryValue, { color: theme.text }]}>{formatFullCurrency(group.totalCost)}</Text>
+                            </View>
+                            <View style={styles.summaryItem}>
+                              <Text style={[styles.summaryLabel, { color: theme.textSecondary }]}>Sale Value</Text>
+                              <Text style={[styles.summaryValue, { color: theme.text }]}>{formatFullCurrency(group.totalSale)}</Text>
+                            </View>
+                          </View>
+
+                          <Text style={[styles.transactionsLabel, { color: theme.textSecondary }]}>
+                            {group.entries.length} Transaction{group.entries.length !== 1 ? 's' : ''}
+                          </Text>
+
+                          {group.entries.map((entry, idx) => (
+                            <View key={`${entry.folio}-${entry.saleDate}-${idx}`} style={[styles.transactionRow, { borderBottomColor: theme.border }]}>
+                              <View style={styles.transactionLeft}>
+                                <View style={styles.transactionDates}>
+                                  <Text style={[styles.dateText, { color: theme.text }]}>{entry.saleDate}</Text>
+                                  <View style={[styles.gainTypeBadge, { backgroundColor: getGainTypeColor(entry.gainType) + '20' }]}>
+                                    <Text style={[styles.gainTypeText, { color: getGainTypeColor(entry.gainType) }]}>{entry.gainType}</Text>
+                                  </View>
+                                </View>
+                                <Pressable onPress={() => handleFolioPress(entry.folio, entry.schemeName)}>
+                                  <Text style={[styles.folioLink, { color: theme.primary }]}>Folio: {entry.folio}</Text>
+                                </Pressable>
+                                <Text style={[styles.holdingText, { color: theme.textSecondary }]}>
+                                  {entry.holdingPeriod} | {entry.units.toFixed(3)} units
+                                </Text>
+                              </View>
+                              <View style={styles.transactionRight}>
+                                <Text style={[styles.transactionValue, { color: theme.text }]}>{formatFullCurrency(entry.saleValue)}</Text>
+                                <Text style={[styles.transactionGain, entry.gain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+                                  {entry.gain >= 0 ? '+' : ''}{formatFullCurrency(entry.gain)}
+                                </Text>
+                                <Text style={[styles.taxRateNote, { color: theme.textSecondary }]}>{entry.taxRate}</Text>
                               </View>
                             </View>
-                            <Pressable onPress={() => handleFolioPress(entry.folio, entry.schemeName)}>
-                              <Text style={[styles.folioLink, { color: theme.primary }]}>Folio: {entry.folio}</Text>
-                            </Pressable>
-                            <Text style={[styles.holdingText, { color: theme.textSecondary }]}>
-                              {entry.holdingPeriod} | {entry.units.toFixed(3)} units
-                            </Text>
-                          </View>
-                          <View style={styles.transactionRight}>
-                            <Text style={[styles.transactionValue, { color: theme.text }]}>{formatFullCurrency(entry.saleValue)}</Text>
-                            <Text style={[styles.transactionGain, entry.gain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-                              {entry.gain >= 0 ? '+' : ''}{formatFullCurrency(entry.gain)}
-                            </Text>
-                            <Text style={[styles.taxRateNote, { color: theme.textSecondary }]}>{entry.taxRate}</Text>
-                          </View>
+                          ))}
                         </View>
-                      ))}
+                      )}
                     </View>
-                  )}
-                </View>
-              );
-            })}
-
-            {totalPages > 1 && (
-              <View style={styles.pagination}>
-                <Pressable
-                  style={[styles.pageButton, { backgroundColor: theme.cardBackground, borderColor: theme.border }, currentPage === 1 && styles.pageButtonDisabled]}
-                  onPress={() => setCurrentPage(p => Math.max(1, p - 1))}
-                  disabled={currentPage === 1}
-                >
-                  <Feather name="chevron-left" size={20} color={currentPage === 1 ? theme.textSecondary : theme.primary} />
-                </Pressable>
-                <Text style={[styles.pageInfo, { color: theme.text }]}>
-                  Page {currentPage} of {totalPages}
-                </Text>
-                <Pressable
-                  style={[styles.pageButton, { backgroundColor: theme.cardBackground, borderColor: theme.border }, currentPage === totalPages && styles.pageButtonDisabled]}
-                  onPress={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                  disabled={currentPage === totalPages}
-                >
-                  <Feather name="chevron-right" size={20} color={currentPage === totalPages ? theme.textSecondary : theme.primary} />
-                </Pressable>
+                  );
+                })}
               </View>
-            )}
+            ))}
           </>
         )}
       </ScrollView>
@@ -760,11 +803,50 @@ const styles = StyleSheet.create({
     marginTop: Spacing.md,
     textAlign: 'center',
   },
+  taxCategorySection: {
+    marginBottom: Spacing.lg,
+  },
+  taxCategoryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    marginBottom: Spacing.sm,
+  },
+  taxCategoryHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  taxCategoryDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    marginRight: Spacing.sm,
+  },
+  taxCategoryTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  taxCategorySubtitle: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  taxCategoryTotal: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
   schemeCard: {
     borderRadius: BorderRadius.lg,
     marginBottom: Spacing.md,
     borderWidth: 1,
     overflow: 'hidden',
+  },
+  schemeCardNested: {
+    marginLeft: Spacing.sm,
+    borderLeftWidth: 2,
   },
   schemeHeader: {
     flexDirection: 'row',
