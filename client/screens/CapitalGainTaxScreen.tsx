@@ -70,6 +70,7 @@ interface SchemeGroup {
   schemeName: string;
   schemeId: string;
   isin: string;
+  folios: string[];
   totalUnits: number;
   totalCost: number;
   totalSale: number;
@@ -203,6 +204,7 @@ export default function CapitalGainTaxScreen() {
           schemeName: entry.schemeName,
           schemeId: entry.schemeId,
           isin: entry.isin,
+          folios: [],
           totalUnits: 0,
           totalCost: 0,
           totalSale: 0,
@@ -216,6 +218,9 @@ export default function CapitalGainTaxScreen() {
       groups[key].totalSale += entry.saleValue;
       groups[key].totalGain += entry.gain;
       groups[key].entries.push(entry);
+      if (entry.folio && !groups[key].folios.includes(entry.folio)) {
+        groups[key].folios.push(entry.folio);
+      }
     });
     
     return Object.values(groups).sort((a, b) => b.totalSale - a.totalSale);
@@ -349,87 +354,61 @@ export default function CapitalGainTaxScreen() {
         <View style={[styles.taxBreakdownCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
           <Text style={[styles.taxBreakdownTitle, { color: theme.text }]}>Tax Breakdown</Text>
           
-          {(summary?.equitySTCG.count || 0) > 0 && (
-            <View style={[styles.taxRow, { borderBottomColor: theme.border }]}>
-              <View style={styles.taxRowLeft}>
-                <View style={[styles.categoryDot, { backgroundColor: theme.primary }]} />
-                <Text style={[styles.taxRowLabel, { color: theme.text }]}>Equity STCG</Text>
-                <View style={[styles.taxRateBadge, { backgroundColor: theme.primary + '15' }]}>
-                  <Text style={[styles.taxRateText, { color: theme.primary }]}>20%</Text>
+          {(() => {
+            const ltcg125 = (summary?.equityLTCG.gain || 0) + (summary?.hybridLTCG.gain || 0);
+            const stcg20 = summary?.equitySTCG.gain || 0;
+            const slabGains = (summary?.hybridSTCG.gain || 0) + (summary?.debtGains.gain || 0);
+            
+            return (
+              <>
+                <View style={[styles.taxRow, { borderBottomColor: theme.border }]}>
+                  <View style={styles.taxRowLeft}>
+                    <View style={[styles.categoryDot, { backgroundColor: theme.success }]} />
+                    <View style={styles.taxLabelColumn}>
+                      <Text style={[styles.taxRowLabel, { color: theme.text }]}>Gains Taxable @ 12.5% LTCG</Text>
+                      <Text style={[styles.taxSubLabel, { color: theme.textSecondary }]}>Equity + Hybrid LTCG</Text>
+                    </View>
+                  </View>
+                  <View style={styles.taxRowRight}>
+                    <Text style={[styles.taxRowValue, ltcg125 >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+                      {formatCurrency(ltcg125)}
+                    </Text>
+                    {ltcg125 > 0 && (
+                      <Text style={[styles.exemptionNote, { color: theme.textSecondary }]}>
+                        ₹1.25L exempt
+                      </Text>
+                    )}
+                  </View>
                 </View>
-              </View>
-              <Text style={[styles.taxRowValue, (summary?.equitySTCG.gain || 0) >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-                {formatCurrency(summary?.equitySTCG.gain || 0)}
-              </Text>
-            </View>
-          )}
 
-          {(summary?.equityLTCG.count || 0) > 0 && (
-            <View style={[styles.taxRow, { borderBottomColor: theme.border }]}>
-              <View style={styles.taxRowLeft}>
-                <View style={[styles.categoryDot, { backgroundColor: theme.primary }]} />
-                <Text style={[styles.taxRowLabel, { color: theme.text }]}>Equity LTCG</Text>
-                <View style={[styles.taxRateBadge, { backgroundColor: theme.primary + '15' }]}>
-                  <Text style={[styles.taxRateText, { color: theme.primary }]}>12.5%</Text>
-                </View>
-              </View>
-              <View style={styles.taxRowRight}>
-                <Text style={[styles.taxRowValue, (summary?.equityLTCG.gain || 0) >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-                  {formatCurrency(summary?.equityLTCG.gain || 0)}
-                </Text>
-                {(summary?.equityLTCG.gain || 0) > 0 && (
-                  <Text style={[styles.exemptionNote, { color: theme.textSecondary }]}>
-                    ₹1.25L exempt
+                <View style={[styles.taxRow, { borderBottomColor: theme.border }]}>
+                  <View style={styles.taxRowLeft}>
+                    <View style={[styles.categoryDot, { backgroundColor: theme.primary }]} />
+                    <View style={styles.taxLabelColumn}>
+                      <Text style={[styles.taxRowLabel, { color: theme.text }]}>Gains Taxable @ 20% STCG</Text>
+                      <Text style={[styles.taxSubLabel, { color: theme.textSecondary }]}>Equity Short Term</Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.taxRowValue, stcg20 >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+                    {formatCurrency(stcg20)}
                   </Text>
-                )}
-              </View>
-            </View>
-          )}
-
-          {(summary?.hybridSTCG.count || 0) > 0 && (
-            <View style={[styles.taxRow, { borderBottomColor: theme.border }]}>
-              <View style={styles.taxRowLeft}>
-                <View style={[styles.categoryDot, { backgroundColor: GOLDEN_COLOR }]} />
-                <Text style={[styles.taxRowLabel, { color: theme.text }]}>Hybrid STCG</Text>
-                <View style={[styles.taxRateBadge, { backgroundColor: GOLDEN_COLOR + '15' }]}>
-                  <Text style={[styles.taxRateText, { color: GOLDEN_COLOR }]}>Slab</Text>
                 </View>
-              </View>
-              <Text style={[styles.taxRowValue, (summary?.hybridSTCG.gain || 0) >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-                {formatCurrency(summary?.hybridSTCG.gain || 0)}
-              </Text>
-            </View>
-          )}
 
-          {(summary?.hybridLTCG.count || 0) > 0 && (
-            <View style={[styles.taxRow, { borderBottomColor: theme.border }]}>
-              <View style={styles.taxRowLeft}>
-                <View style={[styles.categoryDot, { backgroundColor: GOLDEN_COLOR }]} />
-                <Text style={[styles.taxRowLabel, { color: theme.text }]}>Hybrid LTCG</Text>
-                <View style={[styles.taxRateBadge, { backgroundColor: GOLDEN_COLOR + '15' }]}>
-                  <Text style={[styles.taxRateText, { color: GOLDEN_COLOR }]}>12.5%</Text>
+                <View style={[styles.taxRow, { borderBottomColor: 'transparent' }]}>
+                  <View style={styles.taxRowLeft}>
+                    <View style={[styles.categoryDot, { backgroundColor: GOLDEN_COLOR }]} />
+                    <View style={styles.taxLabelColumn}>
+                      <Text style={[styles.taxRowLabel, { color: theme.text }]}>Gains to Add to Your Slab</Text>
+                      <Text style={[styles.taxSubLabel, { color: theme.textSecondary }]}>Hybrid STCG + Debt Gains</Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.taxRowValue, slabGains >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+                    {formatCurrency(slabGains)}
+                  </Text>
                 </View>
-              </View>
-              <Text style={[styles.taxRowValue, (summary?.hybridLTCG.gain || 0) >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-                {formatCurrency(summary?.hybridLTCG.gain || 0)}
-              </Text>
-            </View>
-          )}
-
-          {(summary?.debtGains.count || 0) > 0 && (
-            <View style={[styles.taxRow, { borderBottomColor: 'transparent' }]}>
-              <View style={styles.taxRowLeft}>
-                <View style={[styles.categoryDot, { backgroundColor: theme.textSecondary }]} />
-                <Text style={[styles.taxRowLabel, { color: theme.text }]}>Debt Gains</Text>
-                <View style={[styles.taxRateBadge, { backgroundColor: theme.backgroundSecondary }]}>
-                  <Text style={[styles.taxRateText, { color: theme.textSecondary }]}>Slab</Text>
-                </View>
-              </View>
-              <Text style={[styles.taxRowValue, (summary?.debtGains.gain || 0) >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-                {formatCurrency(summary?.debtGains.gain || 0)}
-              </Text>
-            </View>
-          )}
+              </>
+            );
+          })()}
         </View>
 
         <View style={styles.schemesHeader}>
@@ -459,6 +438,24 @@ export default function CapitalGainTaxScreen() {
                         </Pressable>
                       </View>
                       <Text style={[styles.isinText, { color: theme.textSecondary }]}>ISIN: {group.isin || 'N/A'}</Text>
+                      <View style={styles.folioRow}>
+                        {group.folios.slice(0, 2).map((folio, idx) => (
+                          <Pressable 
+                            key={folio} 
+                            onPress={() => handleFolioPress(folio, group.schemeName)}
+                            style={styles.folioChip}
+                          >
+                            <Text style={[styles.folioChipText, { color: theme.primary }]}>
+                              {folio}
+                            </Text>
+                          </Pressable>
+                        ))}
+                        {group.folios.length > 2 && (
+                          <Text style={[styles.moreFolios, { color: theme.textSecondary }]}>
+                            +{group.folios.length - 2} more
+                          </Text>
+                        )}
+                      </View>
                     </View>
                     <View style={styles.schemeValues}>
                       <Text style={[styles.schemeRedeemed, { color: theme.text }]}>{formatCurrency(group.totalSale)}</Text>
@@ -695,6 +692,13 @@ const styles = StyleSheet.create({
   taxRowLabel: {
     fontSize: 13,
   },
+  taxLabelColumn: {
+    flex: 1,
+  },
+  taxSubLabel: {
+    fontSize: 11,
+    marginTop: 2,
+  },
   taxRateBadge: {
     marginLeft: Spacing.sm,
     paddingHorizontal: Spacing.xs,
@@ -775,6 +779,27 @@ const styles = StyleSheet.create({
     fontSize: 10,
     marginTop: 4,
     marginLeft: 12,
+  },
+  folioRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: 4,
+    marginLeft: 12,
+    gap: 6,
+  },
+  folioChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: 'rgba(10, 77, 104, 0.08)',
+  },
+  folioChipText: {
+    fontSize: 10,
+    fontWeight: '500',
+  },
+  moreFolios: {
+    fontSize: 10,
+    alignSelf: 'center',
   },
   schemeValues: {
     alignItems: 'flex-end',
