@@ -781,12 +781,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   heroStatLabel: {
-    fontSize: 11,
+    fontSize: 13,
     color: "rgba(255,255,255,0.7)",
     marginBottom: 2,
   },
   heroStatValue: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: "600",
     color: "#fff",
   },
@@ -913,7 +913,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   breakdownAllocation: {
-    fontSize: 11,
+    fontSize: 13,
     marginTop: 2,
   },
   breakdownRight: {
@@ -925,7 +925,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   breakdownCurrentValue: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: "600",
     marginBottom: 2,
   },
@@ -938,7 +938,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   xirrBadgeText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: "600",
   },
   breakdownStats: {
@@ -956,11 +956,11 @@ const styles = StyleSheet.create({
     marginVertical: 2,
   },
   breakdownStatLabel: {
-    fontSize: 10,
+    fontSize: 12,
     marginBottom: 2,
   },
   breakdownStatValue: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: "500",
   },
   holdingsContainer: {
@@ -971,7 +971,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xs,
   },
   holdingsHeaderText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: "600",
     textTransform: "uppercase",
     letterSpacing: 0.5,
@@ -987,12 +987,12 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   holdingSchemeName: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: "500",
-    lineHeight: 18,
+    lineHeight: 20,
   },
   holdingFolio: {
-    fontSize: 10,
+    fontSize: 12,
     marginTop: 2,
   },
   holdingMetrics: {
@@ -1006,10 +1006,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   holdingMetricLabel: {
-    fontSize: 10,
+    fontSize: 12,
     marginBottom: 1,
   },
   holdingMetricValue: {
-    fontSize: 12,
+    fontSize: 14,
   },
 });
