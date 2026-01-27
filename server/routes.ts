@@ -2573,6 +2573,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       const months: { [k: string]: number } = { 'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5, 'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11 };
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      
+      const formatDateShort = (date: Date): string => {
+        const day = String(date.getDate()).padStart(2, '0');
+        const month = monthNames[date.getMonth()];
+        const year = String(date.getFullYear()).slice(-2);
+        return `${day}-${month}-${year}`;
+      };
       
       const parseDate = (dateStr: string): Date => {
         if (!dateStr) return new Date(0);
@@ -2663,7 +2671,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         else if (nature.includes('SWITCH OUT')) remarks = 'Switch Out';
         else if (nature.includes('REDEMPTION') || nature.includes('REDEEM')) remarks = 'Redemption';
         else if (nature.includes('DIV_REINVEST')) remarks = 'Div Reinvest';
-        else if (nature.includes('PURCHASE') || nature.includes('ADDITIONAL') || nature.includes('NEW')) remarks = 'Lumpsum';
+        else if (nature.includes('PURCHASE') || nature.includes('ADDITIONAL') || nature.includes('NEW')) remarks = 'N';
         else if (nature.includes('STP')) remarks = 'STP';
         else if (nature.includes('WITHDRAWAL')) remarks = 'Withdrawal';
 
@@ -2679,7 +2687,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         if (amount > 0) {
           ledgerEntries.push({
-            date: txnDateStr,
+            date: formatDateShort(txnDate),
             dateObj: txnDate,
             schemeName,
             folio,
@@ -2708,7 +2716,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       const sortedMonths = Array.from(monthlyMap.keys()).sort();
-      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       sortedMonths.forEach(key => {
         const [year, month] = key.split('-');
         const entry = monthlyMap.get(key)!;
