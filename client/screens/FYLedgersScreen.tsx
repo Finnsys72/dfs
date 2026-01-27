@@ -1,25 +1,502 @@
-import React from "react";
-import { View, Text, StyleSheet } from "react-native";
+import React, { useState, useLayoutEffect, useCallback, useMemo } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Pressable,
+  ActivityIndicator,
+  Platform,
+} from "react-native";
+import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Colors, Spacing } from "@/constants/theme";
+import { useNavigation } from "@react-navigation/native";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
+import { Colors, Spacing, BorderRadius } from "@/constants/theme";
+import { useTheme } from "@/hooks/useTheme";
+import { useAuth } from "@/contexts/AuthContext";
+import { useFamily } from "@/contexts/FamilyContext";
+import { getApiUrl } from "@/lib/query-client";
+
+interface LedgerEntry {
+  date: string;
+  schemeName: string;
+  folio: string;
+  debit: number;
+  credit: number;
+  balance: number;
+  remarks: string;
+  units: number;
+  nav: number;
+}
+
+interface LedgerResponse {
+  success: boolean;
+  fy: string;
+  entries: LedgerEntry[];
+  totalCredit: number;
+  totalDebit: number;
+  netBalance: number;
+  transactionCount: number;
+  monthlySummary: { month: string; credit: number; debit: number }[];
+}
+
+const formatCurrency = (num: number): string => {
+  if (num === 0) return "0";
+  const isNegative = num < 0;
+  const absNum = Math.abs(num);
+  let formatted: string;
+  if (absNum >= 10000000) {
+    formatted = (absNum / 10000000).toFixed(2) + " Cr";
+  } else if (absNum >= 100000) {
+    formatted = (absNum / 100000).toFixed(2) + " L";
+  } else if (absNum >= 1000) {
+    formatted = (absNum / 1000).toFixed(2) + " K";
+  } else {
+    formatted = absNum.toFixed(0);
+  }
+  return (isNegative ? "-" : "") + formatted;
+};
+
+const formatFullCurrency = (num: number): string => {
+  if (num === 0) return "0.00";
+  const isNegative = num < 0;
+  const absNum = Math.abs(num);
+  return (isNegative ? "-" : "") + absNum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+
+const formatDate = (dateStr: string): string => {
+  if (!dateStr) return "";
+  const parts = dateStr.split('-');
+  if (parts.length === 3) {
+    return `${parts[0]}-${parts[1]}-${parts[2].slice(2)}`;
+  }
+  return dateStr;
+};
+
+const getCurrentFY = (): string => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  if (month >= 3) {
+    return `${year}-${String(year + 1).slice(2)}`;
+  }
+  return `${year - 1}-${String(year).slice(2)}`;
+};
+
+const generateFYOptions = (): { label: string; value: string }[] => {
+  const options: { label: string; value: string }[] = [
+    { label: "All Years", value: "all" }
+  ];
+  
+  const now = new Date();
+  let startYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  
+  for (let i = 0; i <= 25; i++) {
+    const year = startYear - i;
+    const fyValue = `${year}-${String(year + 1).slice(2)}`;
+    const fyLabel = `FY ${year}-${String(year + 1).slice(2)}`;
+    options.push({ label: fyLabel, value: fyValue });
+  }
+  
+  return options;
+};
 
 export default function FYLedgersScreen() {
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
+  const { theme } = useTheme();
+  const { user } = useAuth();
+  const { selectedMemberId, groupId } = useFamily();
+
+  const [selectedFY, setSelectedFY] = useState<string>(getCurrentFY());
+  const [data, setData] = useState<LedgerResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showFYPicker, setShowFYPicker] = useState(false);
+
+  const fyOptions = useMemo(() => generateFYOptions(), []);
+
+  const fetchLedger = useCallback(async () => {
+    if (!user?.usr || !user?.pwd) return;
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const params: Record<string, string> = {
+        usr: user.usr,
+        pwd: user.pwd,
+        fy: selectedFY,
+      };
+
+      if (selectedMemberId === 0 || selectedMemberId === "0") {
+        if (groupId) params.group_id = String(groupId);
+      } else if (selectedMemberId !== null && selectedMemberId !== undefined) {
+        params.invid = String(selectedMemberId);
+      }
+
+      const queryString = new URLSearchParams(params).toString();
+      const response = await fetch(`${getApiUrl()}/api/fy-ledger?${queryString}`);
+      const result = await response.json();
+
+      if (result.success) {
+        setData(result);
+      } else {
+        setError(result.message || "Failed to load ledger");
+      }
+    } catch (err) {
+      setError("Failed to connect to server");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [user, selectedFY, selectedMemberId, groupId]);
+
+  useLayoutEffect(() => {
+    fetchLedger();
+  }, [fetchLedger]);
+
+  const generatePDF = useCallback(async () => {
+    if (!data || data.entries.length === 0) return;
+
+    const fyLabel = selectedFY === 'all' ? 'All Years' : `FY ${selectedFY}`;
+    
+    let tableRows = data.entries.map((entry, index) => `
+      <tr style="background-color: ${index % 2 === 0 ? '#fff' : '#f8f9fa'};">
+        <td style="font-size: 9px; padding: 6px 4px; white-space: nowrap;">${formatDate(entry.date)}</td>
+        <td style="font-size: 9px; padding: 6px 4px; max-width: 150px;">${entry.schemeName.substring(0, 35)}${entry.schemeName.length > 35 ? '...' : ''}</td>
+        <td style="text-align: right; font-size: 9px; padding: 6px 4px; color: #E53935;">${entry.debit > 0 ? '₹' + formatFullCurrency(entry.debit) : '-'}</td>
+        <td style="text-align: right; font-size: 9px; padding: 6px 4px; color: #00C896;">${entry.credit > 0 ? '₹' + formatFullCurrency(entry.credit) : '-'}</td>
+        <td style="text-align: right; font-size: 9px; padding: 6px 4px; font-weight: 500;">₹${formatFullCurrency(entry.balance)}</td>
+        <td style="font-size: 9px; padding: 6px 4px; text-align: center;">${entry.remarks}</td>
+      </tr>
+    `).join('');
+
+    const html = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <title>FY Ledger - ${fyLabel}</title>
+        <style>
+          body { font-family: Arial, sans-serif; padding: 20px; color: #333; }
+          .header { display: flex; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #0A4D68; padding-bottom: 15px; }
+          .logo { width: 60px; height: 60px; margin-right: 15px; }
+          .company-info { flex: 1; }
+          .company-name { font-size: 18px; font-weight: bold; color: #0A4D68; }
+          .company-tagline { font-size: 10px; color: #666; }
+          .report-title { text-align: center; font-size: 16px; font-weight: bold; color: #0A4D68; margin: 20px 0 10px; }
+          .report-subtitle { text-align: center; font-size: 12px; color: #666; margin-bottom: 20px; }
+          .summary-box { background: linear-gradient(135deg, #0A4D68, #0D6E8F); color: white; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+          .summary-row { display: flex; justify-content: space-between; margin-bottom: 8px; }
+          .summary-label { font-size: 11px; opacity: 0.9; }
+          .summary-value { font-size: 14px; font-weight: bold; }
+          table { width: 100%; border-collapse: collapse; font-size: 10px; }
+          th { background: #0A4D68; color: white; padding: 8px 4px; text-align: left; font-size: 10px; }
+          td { padding: 6px 4px; border-bottom: 1px solid #eee; }
+          .totals-row { background: #f0f0f0; font-weight: bold; }
+          .footer { margin-top: 30px; padding-top: 15px; border-top: 1px solid #ddd; font-size: 9px; color: #666; text-align: center; }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div class="company-info">
+            <div class="company-name">Durga Financial Services</div>
+            <div class="company-tagline">AMFI Registered Mutual Fund Distributor</div>
+            <div style="font-size: 9px; color: #666; margin-top: 4px;">Contact: +91 98765 43210 | Email: info@durgafinancial.com</div>
+          </div>
+        </div>
+
+        <div class="report-title">Investment Ledger - ${fyLabel}</div>
+        <div class="report-subtitle">Generated on ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
+
+        <div class="summary-box">
+          <div class="summary-row">
+            <div>
+              <div class="summary-label">Total Investments (Credit)</div>
+              <div class="summary-value">₹${formatFullCurrency(data.totalCredit)}</div>
+            </div>
+            <div style="text-align: right;">
+              <div class="summary-label">Total Withdrawals (Debit)</div>
+              <div class="summary-value">₹${formatFullCurrency(data.totalDebit)}</div>
+            </div>
+          </div>
+          <div class="summary-row" style="margin-bottom: 0;">
+            <div>
+              <div class="summary-label">Net Investment</div>
+              <div class="summary-value">₹${formatFullCurrency(data.netBalance)}</div>
+            </div>
+            <div style="text-align: right;">
+              <div class="summary-label">Total Transactions</div>
+              <div class="summary-value">${data.transactionCount}</div>
+            </div>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 70px;">Date</th>
+              <th>Scheme Name</th>
+              <th style="text-align: right; width: 80px;">Debit</th>
+              <th style="text-align: right; width: 80px;">Credit</th>
+              <th style="text-align: right; width: 90px;">Balance</th>
+              <th style="text-align: center; width: 70px;">Remarks</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${tableRows}
+            <tr class="totals-row">
+              <td colspan="2" style="font-size: 10px;">TOTAL</td>
+              <td style="text-align: right; font-size: 10px; color: #E53935;">₹${formatFullCurrency(data.totalDebit)}</td>
+              <td style="text-align: right; font-size: 10px; color: #00C896;">₹${formatFullCurrency(data.totalCredit)}</td>
+              <td style="text-align: right; font-size: 10px;">₹${formatFullCurrency(data.netBalance)}</td>
+              <td></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="footer">
+          <p>SEBI Registration No: ARN-XXXXXX | This is a system generated report.</p>
+          <p>Mutual Fund investments are subject to market risks. Please read all scheme related documents carefully before investing.</p>
+        </div>
+      </body>
+      </html>
+    `;
+
+    try {
+      const { uri } = await Print.printToFileAsync({ html, base64: false });
+      await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `FY Ledger - ${fyLabel}` });
+    } catch (err) {
+      console.error("PDF generation error:", err);
+    }
+  }, [data, selectedFY]);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <Pressable onPress={generatePDF} style={{ padding: 8, marginRight: -4 }}>
+          <Feather name="download" size={22} color="#0A4D68" />
+        </Pressable>
+      ),
+    });
+  }, [navigation, generatePDF]);
+
+  const selectedFYLabel = fyOptions.find(o => o.value === selectedFY)?.label || selectedFY;
 
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          paddingTop: headerHeight + Spacing.xl,
+    <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={{
+          paddingTop: headerHeight + Spacing.md,
           paddingBottom: insets.bottom + Spacing.xl,
-        },
-      ]}
-    >
-      <Text style={styles.placeholder}>FY Ledgers</Text>
-      <Text style={styles.subtext}>Coming soon</Text>
+          paddingHorizontal: Spacing.md,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* FY Selector */}
+        <View style={[styles.selectorCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+          <Text style={[styles.selectorLabel, { color: theme.textSecondary }]}>Select Financial Year</Text>
+          <View style={styles.fyOptionsRow}>
+            <Pressable
+              style={[
+                styles.fyOption,
+                selectedFY === 'all' && styles.fyOptionSelected,
+                { borderColor: selectedFY === 'all' ? '#0A4D68' : theme.border }
+              ]}
+              onPress={() => setSelectedFY('all')}
+            >
+              <View style={[styles.radioOuter, selectedFY === 'all' && styles.radioOuterSelected]}>
+                {selectedFY === 'all' && <View style={styles.radioInner} />}
+              </View>
+              <Text style={[styles.fyOptionText, { color: selectedFY === 'all' ? '#0A4D68' : theme.text }]}>All Years</Text>
+            </Pressable>
+
+            <Pressable
+              style={[
+                styles.fyOption,
+                styles.fyDropdownOption,
+                selectedFY !== 'all' && styles.fyOptionSelected,
+                { borderColor: selectedFY !== 'all' ? '#0A4D68' : theme.border }
+              ]}
+              onPress={() => setShowFYPicker(!showFYPicker)}
+            >
+              <View style={[styles.radioOuter, selectedFY !== 'all' && styles.radioOuterSelected]}>
+                {selectedFY !== 'all' && <View style={styles.radioInner} />}
+              </View>
+              <Text style={[styles.fyOptionText, { color: selectedFY !== 'all' ? '#0A4D68' : theme.text }]}>
+                {selectedFY !== 'all' ? `FY ${selectedFY}` : 'Select FY'}
+              </Text>
+              <Feather name={showFYPicker ? "chevron-up" : "chevron-down"} size={18} color={theme.textSecondary} />
+            </Pressable>
+          </View>
+
+          {showFYPicker && (
+            <View style={[styles.fyPickerContainer, { borderColor: theme.border }]}>
+              <ScrollView style={styles.fyPickerScroll} nestedScrollEnabled>
+                {fyOptions.filter(o => o.value !== 'all').map((option) => (
+                  <Pressable
+                    key={option.value}
+                    style={[
+                      styles.fyPickerItem,
+                      selectedFY === option.value && { backgroundColor: '#E8F4F8' }
+                    ]}
+                    onPress={() => {
+                      setSelectedFY(option.value);
+                      setShowFYPicker(false);
+                    }}
+                  >
+                    <Text style={[
+                      styles.fyPickerItemText,
+                      { color: selectedFY === option.value ? '#0A4D68' : theme.text }
+                    ]}>
+                      {option.label}
+                    </Text>
+                    {selectedFY === option.value && (
+                      <Feather name="check" size={18} color="#0A4D68" />
+                    )}
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          )}
+        </View>
+
+        {/* Loading State */}
+        {isLoading && (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#0A4D68" />
+            <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading ledger...</Text>
+          </View>
+        )}
+
+        {/* Error State */}
+        {error && !isLoading && (
+          <View style={[styles.errorCard, { backgroundColor: '#FEE2E2', borderColor: '#FECACA' }]}>
+            <Feather name="alert-circle" size={24} color="#E53935" />
+            <Text style={styles.errorText}>{error}</Text>
+            <Pressable style={styles.retryButton} onPress={fetchLedger}>
+              <Text style={styles.retryButtonText}>Retry</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {/* Summary Card */}
+        {data && !isLoading && (
+          <>
+            <LinearGradient
+              colors={['#0A4D68', '#0D6E8F']}
+              style={styles.summaryCard}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <View style={styles.summaryHeader}>
+                <Feather name="book-open" size={24} color="rgba(255,255,255,0.9)" />
+                <Text style={styles.summaryTitle}>{selectedFYLabel}</Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <View style={styles.summaryItem}>
+                  <Text style={styles.summaryLabel}>Total Credit</Text>
+                  <Text style={[styles.summaryValue, { color: '#90EE90' }]}>₹{formatCurrency(data.totalCredit)}</Text>
+                </View>
+                <View style={styles.summaryDivider} />
+                <View style={styles.summaryItem}>
+                  <Text style={styles.summaryLabel}>Total Debit</Text>
+                  <Text style={[styles.summaryValue, { color: '#FFB6C1' }]}>₹{formatCurrency(data.totalDebit)}</Text>
+                </View>
+                <View style={styles.summaryDivider} />
+                <View style={styles.summaryItem}>
+                  <Text style={styles.summaryLabel}>Net Balance</Text>
+                  <Text style={styles.summaryValue}>₹{formatCurrency(data.netBalance)}</Text>
+                </View>
+              </View>
+              <View style={styles.txnCountBadge}>
+                <Text style={styles.txnCountText}>{data.transactionCount} Transactions</Text>
+              </View>
+            </LinearGradient>
+
+            {/* Passbook Table */}
+            <View style={[styles.tableCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+              <Text style={[styles.tableTitle, { color: theme.text }]}>Transaction Details</Text>
+              
+              {/* Table Header */}
+              <View style={styles.tableHeader}>
+                <Text style={[styles.tableHeaderCell, styles.dateCol]}>Date</Text>
+                <Text style={[styles.tableHeaderCell, styles.schemeCol]}>Scheme</Text>
+                <Text style={[styles.tableHeaderCell, styles.amountCol]}>Debit</Text>
+                <Text style={[styles.tableHeaderCell, styles.amountCol]}>Credit</Text>
+                <Text style={[styles.tableHeaderCell, styles.balanceCol]}>Balance</Text>
+                <Text style={[styles.tableHeaderCell, styles.remarksCol]}>Type</Text>
+              </View>
+
+              {/* Table Body */}
+              {data.entries.length === 0 ? (
+                <View style={styles.emptyTable}>
+                  <Feather name="inbox" size={32} color={theme.textSecondary} />
+                  <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No transactions found</Text>
+                </View>
+              ) : (
+                data.entries.map((entry, index) => (
+                  <View
+                    key={`${entry.date}-${entry.schemeName}-${index}`}
+                    style={[
+                      styles.tableRow,
+                      { backgroundColor: index % 2 === 0 ? theme.cardBackground : theme.backgroundRoot }
+                    ]}
+                  >
+                    <Text style={[styles.tableCell, styles.dateCol, { color: theme.textSecondary }]} numberOfLines={1}>
+                      {formatDate(entry.date)}
+                    </Text>
+                    <View style={styles.schemeCol}>
+                      <Text style={[styles.tableCell, { color: theme.text }]} numberOfLines={2}>
+                        {entry.schemeName}
+                      </Text>
+                      <Text style={[styles.folioText, { color: theme.textSecondary }]}>
+                        {entry.folio}
+                      </Text>
+                    </View>
+                    <Text style={[styles.tableCell, styles.amountCol, { color: entry.debit > 0 ? '#E53935' : theme.textSecondary }]}>
+                      {entry.debit > 0 ? formatCurrency(entry.debit) : '-'}
+                    </Text>
+                    <Text style={[styles.tableCell, styles.amountCol, { color: entry.credit > 0 ? '#00C896' : theme.textSecondary }]}>
+                      {entry.credit > 0 ? formatCurrency(entry.credit) : '-'}
+                    </Text>
+                    <Text style={[styles.tableCell, styles.balanceCol, { color: theme.text, fontWeight: '500' }]}>
+                      {formatCurrency(entry.balance)}
+                    </Text>
+                    <Text style={[styles.tableCell, styles.remarksCol, { color: theme.textSecondary }]} numberOfLines={1}>
+                      {entry.remarks}
+                    </Text>
+                  </View>
+                ))
+              )}
+
+              {/* Totals Row */}
+              {data.entries.length > 0 && (
+                <View style={[styles.tableRow, styles.totalsRow]}>
+                  <Text style={[styles.tableCell, styles.dateCol, styles.totalLabel]}>TOTAL</Text>
+                  <Text style={[styles.tableCell, styles.schemeCol]} />
+                  <Text style={[styles.tableCell, styles.amountCol, styles.totalValue, { color: '#E53935' }]}>
+                    {formatCurrency(data.totalDebit)}
+                  </Text>
+                  <Text style={[styles.tableCell, styles.amountCol, styles.totalValue, { color: '#00C896' }]}>
+                    {formatCurrency(data.totalCredit)}
+                  </Text>
+                  <Text style={[styles.tableCell, styles.balanceCol, styles.totalValue]}>
+                    {formatCurrency(data.netBalance)}
+                  </Text>
+                  <Text style={[styles.tableCell, styles.remarksCol]} />
+                </View>
+              )}
+            </View>
+          </>
+        )}
+      </ScrollView>
     </View>
   );
 }
@@ -27,19 +504,245 @@ export default function FYLedgersScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: Spacing.lg,
   },
-  placeholder: {
-    fontSize: 20,
-    fontWeight: "600",
-    color: Colors.text,
+  scrollView: {
+    flex: 1,
+  },
+  selectorCard: {
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  selectorLabel: {
+    fontSize: 14,
+    fontWeight: '500',
     marginBottom: Spacing.sm,
   },
-  subtext: {
+  fyOptionsRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  fyOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1.5,
+    gap: Spacing.sm,
+  },
+  fyDropdownOption: {
+    flex: 1,
+    justifyContent: 'space-between',
+  },
+  fyOptionSelected: {
+    backgroundColor: '#E8F4F8',
+  },
+  fyOptionText: {
     fontSize: 14,
-    color: Colors.textLight,
+    fontWeight: '500',
+  },
+  radioOuter: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#ccc',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  radioOuterSelected: {
+    borderColor: '#0A4D68',
+  },
+  radioInner: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#0A4D68',
+  },
+  fyPickerContainer: {
+    marginTop: Spacing.sm,
+    borderWidth: 1,
+    borderRadius: BorderRadius.md,
+    maxHeight: 200,
+  },
+  fyPickerScroll: {
+    maxHeight: 200,
+  },
+  fyPickerItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#eee',
+  },
+  fyPickerItemText: {
+    fontSize: 14,
+  },
+  loadingContainer: {
+    paddingVertical: Spacing.xl * 2,
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: Spacing.md,
+    fontSize: 14,
+  },
+  errorCard: {
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    padding: Spacing.lg,
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  errorText: {
+    fontSize: 14,
+    color: '#E53935',
+    textAlign: 'center',
+  },
+  retryButton: {
+    backgroundColor: '#0A4D68',
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.md,
+    marginTop: Spacing.sm,
+  },
+  retryButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  summaryCard: {
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  summaryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  summaryTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    borderRadius: BorderRadius.md,
+    padding: Spacing.sm,
+  },
+  summaryItem: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  summaryDivider: {
+    width: 1,
+    backgroundColor: 'rgba(255,255,255,0.3)',
+  },
+  summaryLabel: {
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.8)',
+    marginBottom: 4,
+  },
+  summaryValue: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  txnCountBadge: {
+    alignSelf: 'center',
+    backgroundColor: 'rgba(0,0,0,0.15)',
+    paddingVertical: 6,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    marginTop: Spacing.sm,
+  },
+  txnCountText: {
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.9)',
+    fontWeight: '500',
+  },
+  tableCard: {
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  tableTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    padding: Spacing.md,
+    paddingBottom: Spacing.sm,
+  },
+  tableHeader: {
+    flexDirection: 'row',
+    backgroundColor: '#0A4D68',
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
+  },
+  tableHeaderCell: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#fff',
+    textAlign: 'center',
+  },
+  tableRow: {
+    flexDirection: 'row',
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#eee',
+    alignItems: 'center',
+  },
+  tableCell: {
+    fontSize: 12,
+  },
+  dateCol: {
+    width: 60,
+    textAlign: 'left',
+    paddingLeft: 4,
+  },
+  schemeCol: {
+    flex: 1,
+    paddingHorizontal: 4,
+  },
+  amountCol: {
+    width: 55,
+    textAlign: 'right',
+  },
+  balanceCol: {
+    width: 60,
+    textAlign: 'right',
+  },
+  remarksCol: {
+    width: 55,
+    textAlign: 'center',
+  },
+  folioText: {
+    fontSize: 10,
+    marginTop: 2,
+  },
+  emptyTable: {
+    paddingVertical: Spacing.xl,
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  emptyText: {
+    fontSize: 14,
+  },
+  totalsRow: {
+    backgroundColor: '#f5f5f5',
+    borderBottomWidth: 0,
+  },
+  totalLabel: {
+    fontWeight: '700',
+    color: '#333',
+  },
+  totalValue: {
+    fontWeight: '700',
   },
 });
