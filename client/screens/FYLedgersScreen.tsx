@@ -141,7 +141,8 @@ export default function FYLedgersScreen() {
       }
 
       const queryString = new URLSearchParams(params).toString();
-      const response = await fetch(`${getApiUrl()}/api/fy-ledger?${queryString}`);
+      const baseUrl = getApiUrl().replace(/\/$/, '');
+      const response = await fetch(`${baseUrl}/api/fy-ledger?${queryString}`);
       const result = await response.json();
 
       if (result.success) {
