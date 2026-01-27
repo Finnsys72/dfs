@@ -579,32 +579,34 @@ export default function PointToPointReturnsScreen() {
         {/* Transactions During Period */}
         <View style={styles.transactionsSection}>
           <Text style={styles.sectionTitle}>Transactions During Period</Text>
-          <View style={styles.transactionsRow}>
-            <View style={styles.transactionCard}>
+          <View style={styles.transactionsRowThree}>
+            <View style={styles.transactionCardThree}>
               <View style={styles.transactionIconRow}>
-                <Feather name="trending-up" size={16} color="#00C896" />
-                <Text style={styles.transactionLabel}>New Additions</Text>
+                <Feather name="trending-up" size={14} color="#00C896" />
+                <Text style={styles.transactionLabelSmall}>Additions</Text>
               </View>
-              <Text style={[styles.transactionValue, { color: '#00C896' }]}>
+              <Text style={[styles.transactionValueSmall, { color: '#00C896' }]}>
                 +₹{formatCurrency(data?.additions || 0)}
               </Text>
             </View>
-            <View style={styles.transactionCard}>
+            <View style={styles.transactionCardThree}>
               <View style={styles.transactionIconRow}>
-                <Feather name="trending-down" size={16} color="#E53935" />
-                <Text style={styles.transactionLabel}>Redemptions</Text>
+                <Feather name="trending-down" size={14} color="#E53935" />
+                <Text style={styles.transactionLabelSmall}>Redemptions</Text>
               </View>
-              <Text style={[styles.transactionValue, { color: '#E53935' }]}>
+              <Text style={[styles.transactionValueSmall, { color: '#E53935' }]}>
                 -₹{formatCurrency(data?.redemptions || 0)}
               </Text>
             </View>
-          </View>
-          {/* Net In/Out Row - left aligned, label and value on same row */}
-          <View style={styles.netInOutRow}>
-            <Text style={styles.netInOutLabel}>Net In/Out: </Text>
-            <Text style={[styles.netInOutValue, { color: ((data?.additions || 0) - (data?.redemptions || 0)) >= 0 ? '#00C896' : '#E53935' }]}>
-              {((data?.additions || 0) - (data?.redemptions || 0)) >= 0 ? '+' : ''}₹{formatCurrency(Math.abs((data?.additions || 0) - (data?.redemptions || 0)))}
-            </Text>
+            <View style={styles.transactionCardThree}>
+              <View style={styles.transactionIconRow}>
+                <Feather name="git-pull-request" size={14} color={((data?.additions || 0) - (data?.redemptions || 0)) >= 0 ? '#00C896' : '#E53935'} />
+                <Text style={styles.transactionLabelSmall}>Net In/Out</Text>
+              </View>
+              <Text style={[styles.transactionValueSmall, { color: ((data?.additions || 0) - (data?.redemptions || 0)) >= 0 ? '#00C896' : '#E53935' }]}>
+                {((data?.additions || 0) - (data?.redemptions || 0)) >= 0 ? '+' : ''}₹{formatCurrency(Math.abs((data?.additions || 0) - (data?.redemptions || 0)))}
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -907,8 +909,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing.sm,
   },
+  transactionsRowThree: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: Spacing.xs,
+  },
   transactionCard: {
     flex: 1,
+  },
+  transactionCardThree: {
+    flex: 1,
+    alignItems: 'center',
   },
   transactionIconRow: {
     flexDirection: 'row',
@@ -920,8 +931,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#666',
   },
+  transactionLabelSmall: {
+    fontSize: 11,
+    color: '#666',
+  },
   transactionValue: {
     fontSize: 18,
+    fontWeight: '700',
+  },
+  transactionValueSmall: {
+    fontSize: 16,
     fontWeight: '700',
   },
   netInOutRow: {
