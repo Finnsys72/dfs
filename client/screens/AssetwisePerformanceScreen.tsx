@@ -477,7 +477,7 @@ export default function AssetwisePerformanceScreen() {
               <View style={styles.heroStatItem}>
                 <Text style={styles.heroStatLabel}>Total Gain</Text>
                 <Text style={[styles.heroStatValue, { color: totalGain >= 0 ? '#A7F3D0' : '#FCA5A5' }]}>
-                  {totalGain >= 0 ? '+' : ''}{formatIndianNumber(totalGain)} ({totalGainPercent >= 0 ? '+' : ''}{totalGainPercent.toFixed(2)}%)
+                  {totalGain >= 0 ? '+' : ''}{formatIndianNumber(totalGain)} (Abs : {totalGainPercent >= 0 ? '+' : ''}{totalGainPercent.toFixed(2)}%)
                 </Text>
               </View>
             </View>
