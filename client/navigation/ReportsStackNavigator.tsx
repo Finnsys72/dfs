@@ -11,6 +11,8 @@ import WhatIRedeemedScreen from "@/screens/WhatIRedeemedScreen";
 import UnitAgingReportScreen from "@/screens/UnitAgingReportScreen";
 import FYLedgersScreen from "@/screens/FYLedgersScreen";
 import CapitalGainTaxReportsScreen from "@/screens/CapitalGainTaxReportsScreen";
+import SchemeDetailsScreen from "@/screens/SchemeDetailsScreen";
+import SOADetailsScreen from "@/screens/SOADetailsScreen";
 
 export type ReportsStackParamList = {
   ReportsMenu: undefined;
@@ -20,6 +22,8 @@ export type ReportsStackParamList = {
   UnitAgingReport: undefined;
   FYLedgers: undefined;
   CapitalGainTaxReports: undefined;
+  SchemeDetails: { schmId: string; schemeName?: string };
+  SOADetails: { folio: string; schemeName?: string; costValue?: string; currentValue?: string };
 };
 
 const Stack = createNativeStackNavigator<ReportsStackParamList>();
@@ -94,6 +98,22 @@ export default function ReportsStackNavigator() {
         component={CapitalGainTaxReportsScreen}
         options={{
           headerTitle: "Capital Gain Tax Reports",
+          headerBackVisible: true,
+        }}
+      />
+      <Stack.Screen
+        name="SchemeDetails"
+        component={SchemeDetailsScreen}
+        options={{
+          headerTitle: "Scheme Details",
+          headerBackVisible: true,
+        }}
+      />
+      <Stack.Screen
+        name="SOADetails"
+        component={SOADetailsScreen}
+        options={{
+          headerTitle: "Statement of Account",
           headerBackVisible: true,
         }}
       />

@@ -210,6 +210,7 @@ export default function AssetwisePerformanceScreen() {
       assetBreakdown[assetType].holdings.push({
         schemeName: holding.schemename,
         folio: holding.folio,
+        schmid: holding.schmid || holding.schemeid || '',
         invested,
         withdrawn,
         net,
@@ -643,15 +644,34 @@ export default function AssetwisePerformanceScreen() {
                           ]}
                         >
                           <View style={styles.holdingSchemeHeader}>
-                            <Text style={[styles.holdingSchemeName, { color: theme.text }]} numberOfLines={2}>
-                              {holding.schemeName}
-                            </Text>
-                            <View style={styles.folioFlagsRow}>
-                              <Text style={[styles.holdingFolio, { color: theme.textTertiary }]}>
-                                Folio: {holding.folio}
+                            <Pressable 
+                              onPress={() => {
+                                if (holding.schmid) {
+                                  navigation.navigate('SchemeDetails' as never, { schmId: holding.schmid, schemeName: holding.schemeName } as never);
+                                }
+                              }}
+                            >
+                              <Text style={[styles.holdingSchemeName, { color: holding.schmid ? theme.primary : theme.text }]} numberOfLines={2}>
+                                {holding.schemeName}
                               </Text>
+                            </Pressable>
+                            <View style={styles.folioFlagsRow}>
+                              <Pressable
+                                onPress={() => {
+                                  navigation.navigate('SOADetails' as never, { 
+                                    folio: holding.folio, 
+                                    schemeName: holding.schemeName,
+                                    costValue: String(holding.invested),
+                                    currentValue: String(holding.currentValue)
+                                  } as never);
+                                }}
+                              >
+                                <Text style={[styles.holdingFolio, { color: theme.primary, textDecorationLine: 'underline' }]}>
+                                  Folio: {holding.folio}
+                                </Text>
+                              </Pressable>
                               {(holding.sip || holding.stp || holding.swp) ? (
-                                <Text style={[styles.flagsText, { color: theme.primary }]}>
+                                <Text style={[styles.flagsText, { color: theme.success }]}>
                                   ({[holding.sip && 'SIP', holding.stp && 'STP', holding.swp && 'SWP'].filter(Boolean).join(', ')})
                                 </Text>
                               ) : null}
