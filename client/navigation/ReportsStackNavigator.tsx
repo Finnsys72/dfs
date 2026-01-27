@@ -10,7 +10,7 @@ import PointToPointReturnsScreen from "@/screens/PointToPointReturnsScreen";
 import WhatIRedeemedScreen from "@/screens/WhatIRedeemedScreen";
 import UnitAgingReportScreen from "@/screens/UnitAgingReportScreen";
 import FYLedgersScreen from "@/screens/FYLedgersScreen";
-import CapitalGainTaxReportsScreen from "@/screens/CapitalGainTaxReportsScreen";
+import CapitalGainTaxScreen from "@/screens/CapitalGainTaxScreen";
 import SchemeDetailsScreen from "@/screens/SchemeDetailsScreen";
 import SOADetailsScreen from "@/screens/SOADetailsScreen";
 
@@ -95,7 +95,7 @@ export default function ReportsStackNavigator() {
       />
       <Stack.Screen
         name="CapitalGainTaxReports"
-        component={CapitalGainTaxReportsScreen}
+        component={CapitalGainTaxScreen}
         options={{
           headerTitle: "Capital Gain Tax Reports",
           headerBackVisible: true,

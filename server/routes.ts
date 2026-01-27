@@ -2806,6 +2806,333 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Capital Gain Tax Report - analyzes redemptions for tax classification
+  app.get("/api/capital-gains", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id, fy } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "User credentials required" });
+      }
+
+      // Check cache first
+      const cacheKey = getCacheKey('capital-gains', { usr, invid, group_id, fy });
+      if (!req.query.nocache) {
+        const cachedData = await getFromCache(cacheKey);
+        if (cachedData) {
+          console.log("Capital Gains API: Returning cached data");
+          res.set('X-Cache', 'HIT');
+          return res.json(cachedData);
+        }
+      }
+
+      // Fetch all transactions using gettxns
+      const txnParams = new URLSearchParams({
+        svc: 'gettxns',
+        usr: String(usr),
+        pwd: String(pwd),
+        sort: 'A'
+      });
+
+      if (invid) txnParams.append('invid', String(invid));
+      if (group_id) txnParams.append('group_id', String(group_id));
+
+      const txnResponse = await fetch(`${FINNSYS_BASE_URL}/master.service.asp?${txnParams}`);
+      const txnData = await txnResponse.json();
+
+      if (txnData.code !== 1 || !txnData.results) {
+        return res.json({ success: false, message: 'Failed to fetch transactions' });
+      }
+
+      const transactions = txnData.results;
+      console.log(`Capital Gains: Processing ${transactions.length} transactions`);
+
+      const parseNum = (val: string | number | undefined): number => {
+        if (val === undefined || val === null) return 0;
+        if (typeof val === 'number') return val;
+        const cleaned = String(val).replace(/,/g, '').replace(/%/g, '').trim();
+        return parseFloat(cleaned) || 0;
+      };
+
+      const months: { [k: string]: number } = { 'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5, 'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11 };
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+      const formatDateShort = (date: Date): string => {
+        const day = String(date.getDate()).padStart(2, '0');
+        const month = monthNames[date.getMonth()];
+        const year = String(date.getFullYear()).slice(-2);
+        return `${day}-${month}-${year}`;
+      };
+
+      const parseDate = (dateStr: string): Date => {
+        if (!dateStr) return new Date(0);
+        const parts = dateStr.split('-');
+        if (parts.length === 3) {
+          if (months[parts[1]] !== undefined) {
+            return new Date(parseInt(parts[2]), months[parts[1]], parseInt(parts[0]));
+          }
+          if (parts[0].length === 4) {
+            return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+          }
+        }
+        return new Date(dateStr);
+      };
+
+      // Determine FY date range for filtering redemptions
+      let fyStart: Date | null = null;
+      let fyEnd: Date | null = null;
+
+      if (fy && fy !== 'all') {
+        const fyStr = String(fy);
+        const fyParts = fyStr.split('-');
+        if (fyParts.length === 2) {
+          const startYear = parseInt(fyParts[0]);
+          fyStart = new Date(startYear, 3, 1); // April 1
+          fyEnd = new Date(startYear + 1, 2, 31); // March 31 next year
+        }
+      }
+
+      // Hybrid sub-asset IDs treated as Equity (≥65% equity)
+      const equityHybridSubAssets = ['58', '20', '18', '21', '14', '69', '76', '77'];
+      // Hybrid sub-asset IDs treated as true Hybrid (35-65% equity)
+      const hybridSubAssets = ['36', '57'];
+
+      // Function to determine fund tax category
+      const getFundTaxCategory = (assetType: string, subAssetId: string): 'equity' | 'hybrid' | 'debt' => {
+        const assetTypeLower = (assetType || '').toLowerCase();
+        
+        // Pure equity funds
+        if (assetTypeLower === 'equity' || assetTypeLower === '1') {
+          return 'equity';
+        }
+        
+        // Hybrid funds - check sub-asset
+        if (assetTypeLower === 'hybrid' || assetTypeLower === '3') {
+          if (equityHybridSubAssets.includes(subAssetId)) {
+            return 'equity'; // Treated as equity for tax
+          }
+          if (hybridSubAssets.includes(subAssetId)) {
+            return 'hybrid'; // True hybrid 35-65%
+          }
+          return 'equity'; // Default hybrid to equity treatment
+        }
+        
+        // Debt, Liquid, and others - treated as debt
+        return 'debt';
+      };
+
+      // Function to determine if STCG or LTCG based on category and holding period
+      const getGainType = (category: 'equity' | 'hybrid' | 'debt', holdingDays: number): 'STCG' | 'LTCG' => {
+        if (category === 'equity') {
+          return holdingDays > 365 ? 'LTCG' : 'STCG';
+        } else if (category === 'hybrid') {
+          return holdingDays > 730 ? 'LTCG' : 'STCG'; // 24 months = ~730 days
+        } else {
+          // Debt - all gains are STCG (no LTCG benefit post Apr 2023)
+          return 'STCG';
+        }
+      };
+
+      // Get tax rate based on category and gain type
+      const getTaxRate = (category: 'equity' | 'hybrid' | 'debt', gainType: 'STCG' | 'LTCG'): string => {
+        if (category === 'equity') {
+          return gainType === 'STCG' ? '20%' : '12.5%';
+        } else if (category === 'hybrid') {
+          return gainType === 'STCG' ? 'Slab Rate' : '12.5%';
+        } else {
+          return 'Slab Rate';
+        }
+      };
+
+      interface CapitalGainEntry {
+        saleDate: string;
+        saleDateObj: Date;
+        purchaseDate: string;
+        schemeName: string;
+        schemeId: string;
+        isin: string;
+        folio: string;
+        units: number;
+        purchaseNav: number;
+        saleNav: number;
+        costValue: number;
+        saleValue: number;
+        gain: number;
+        holdingDays: number;
+        holdingPeriod: string;
+        fundCategory: 'equity' | 'hybrid' | 'debt';
+        gainType: 'STCG' | 'LTCG';
+        taxRate: string;
+      }
+
+      const capitalGains: CapitalGainEntry[] = [];
+
+      // Process only redemption/switch-out transactions
+      transactions.forEach((txn: any) => {
+        const nature = (txn.txnnature || txn.nature || '').toUpperCase();
+        
+        // Only process redemptions and switch-outs
+        const isRedemption = nature.includes('REDEMPTION') || nature.includes('SWITCH OUT') || 
+          nature.includes('REDEEM') || nature.includes('WITHDRAWAL') || nature.includes('SWP');
+        
+        if (!isRedemption) return;
+
+        const txnDateStr = txn.txndate || txn.date || '';
+        const txnDate = parseDate(txnDateStr);
+
+        // Filter by FY if specified
+        if (fyStart && fyEnd) {
+          if (txnDate < fyStart || txnDate > fyEnd) return;
+        }
+
+        const schemeName = txn.schemename || txn.scheme || txn.sname || '';
+        const schemeId = txn.schemeid || '';
+        const isin = txn.isin || txn.ISIN || '';
+        const folio = txn.folio || '';
+        const units = Math.abs(parseNum(txn.units));
+        const saleNav = parseNum(txn.nav);
+        const saleValue = Math.abs(parseNum(txn.amount));
+        
+        // Get purchase details
+        const purchaseDateStr = txn.purchasedate || txn.pdate || txn.txndate || '';
+        const purchaseDate = parseDate(purchaseDateStr);
+        const purchaseNav = parseNum(txn.purchasenav || txn.pnav || txn.nav);
+        const costValue = parseNum(txn.costvalue || txn.cost) || (units * purchaseNav);
+        
+        // Calculate holding period
+        const holdingDays = Math.floor((txnDate.getTime() - purchaseDate.getTime()) / (1000 * 60 * 60 * 24));
+        const holdingYears = Math.floor(holdingDays / 365);
+        const holdingMonths = Math.floor((holdingDays % 365) / 30);
+        const holdingPeriod = holdingYears > 0 ? `${holdingYears}Y ${holdingMonths}M` : `${holdingMonths}M`;
+        
+        // Get asset type info
+        const assetType = txn.assettype || txn.asset_type || '';
+        const subAssetId = txn.subassetid || txn.sub_asset_id || '';
+        
+        // Determine tax category
+        const fundCategory = getFundTaxCategory(assetType, subAssetId);
+        const gainType = getGainType(fundCategory, holdingDays);
+        const taxRate = getTaxRate(fundCategory, gainType);
+        
+        // Calculate gain/loss
+        const gain = saleValue - costValue;
+
+        capitalGains.push({
+          saleDate: formatDateShort(txnDate),
+          saleDateObj: txnDate,
+          purchaseDate: formatDateShort(purchaseDate),
+          schemeName,
+          schemeId,
+          isin,
+          folio,
+          units,
+          purchaseNav,
+          saleNav,
+          costValue,
+          saleValue,
+          gain,
+          holdingDays,
+          holdingPeriod,
+          fundCategory,
+          gainType,
+          taxRate
+        });
+      });
+
+      // Sort by sale date descending
+      capitalGains.sort((a, b) => b.saleDateObj.getTime() - a.saleDateObj.getTime());
+
+      // Calculate summaries
+      const equitySTCG = capitalGains.filter(e => e.fundCategory === 'equity' && e.gainType === 'STCG');
+      const equityLTCG = capitalGains.filter(e => e.fundCategory === 'equity' && e.gainType === 'LTCG');
+      const hybridSTCG = capitalGains.filter(e => e.fundCategory === 'hybrid' && e.gainType === 'STCG');
+      const hybridLTCG = capitalGains.filter(e => e.fundCategory === 'hybrid' && e.gainType === 'LTCG');
+      const debtGains = capitalGains.filter(e => e.fundCategory === 'debt');
+
+      const sumGains = (entries: CapitalGainEntry[]) => entries.reduce((sum, e) => sum + e.gain, 0);
+      const sumSaleValue = (entries: CapitalGainEntry[]) => entries.reduce((sum, e) => sum + e.saleValue, 0);
+      const sumCostValue = (entries: CapitalGainEntry[]) => entries.reduce((sum, e) => sum + e.costValue, 0);
+
+      const summary = {
+        equitySTCG: {
+          count: equitySTCG.length,
+          saleValue: sumSaleValue(equitySTCG),
+          costValue: sumCostValue(equitySTCG),
+          gain: sumGains(equitySTCG),
+          taxRate: '20%'
+        },
+        equityLTCG: {
+          count: equityLTCG.length,
+          saleValue: sumSaleValue(equityLTCG),
+          costValue: sumCostValue(equityLTCG),
+          gain: sumGains(equityLTCG),
+          exemption: 125000, // ₹1.25 lakh exemption
+          taxableGain: Math.max(0, sumGains(equityLTCG) - 125000),
+          taxRate: '12.5%'
+        },
+        hybridSTCG: {
+          count: hybridSTCG.length,
+          saleValue: sumSaleValue(hybridSTCG),
+          costValue: sumCostValue(hybridSTCG),
+          gain: sumGains(hybridSTCG),
+          taxRate: 'Slab Rate'
+        },
+        hybridLTCG: {
+          count: hybridLTCG.length,
+          saleValue: sumSaleValue(hybridLTCG),
+          costValue: sumCostValue(hybridLTCG),
+          gain: sumGains(hybridLTCG),
+          taxRate: '12.5%'
+        },
+        debtGains: {
+          count: debtGains.length,
+          saleValue: sumSaleValue(debtGains),
+          costValue: sumCostValue(debtGains),
+          gain: sumGains(debtGains),
+          taxRate: 'Slab Rate'
+        },
+        totalGain: sumGains(capitalGains),
+        totalSaleValue: sumSaleValue(capitalGains),
+        totalCostValue: sumCostValue(capitalGains)
+      };
+
+      const response = {
+        success: true,
+        fy: fy || 'all',
+        entries: capitalGains.map(e => ({
+          saleDate: e.saleDate,
+          purchaseDate: e.purchaseDate,
+          schemeName: e.schemeName,
+          schemeId: e.schemeId,
+          isin: e.isin,
+          folio: e.folio,
+          units: e.units,
+          purchaseNav: e.purchaseNav,
+          saleNav: e.saleNav,
+          costValue: e.costValue,
+          saleValue: e.saleValue,
+          gain: e.gain,
+          holdingDays: e.holdingDays,
+          holdingPeriod: e.holdingPeriod,
+          fundCategory: e.fundCategory,
+          gainType: e.gainType,
+          taxRate: e.taxRate
+        })),
+        summary,
+        transactionCount: capitalGains.length
+      };
+
+      // Cache for 6 hours
+      await setInCache(cacheKey, response, CACHE_TTL.PORTFOLIO);
+      res.set('X-Cache', 'MISS');
+      res.json(response);
+
+    } catch (error) {
+      console.error("Capital Gains error:", error);
+      res.status(500).json({ success: false, message: "Failed to generate Capital Gains report" });
+    }
+  });
+
   // Get Redemptions Report - scans SOA for all folios to find redemption transactions
   app.get("/api/redemptions", async (req, res) => {
     try {
