@@ -469,12 +469,32 @@ export default function FYLedgersScreen() {
                       {formatDate(entry.date)}
                     </Text>
                     <View style={styles.schemeCol}>
-                      <Text style={[styles.tableCell, { color: theme.text }]} numberOfLines={2}>
-                        {entry.schemeName}
-                      </Text>
-                      <Text style={[styles.folioText, { color: theme.textSecondary }]}>
-                        {entry.folio}
-                      </Text>
+                      <Pressable
+                        onPress={() => {
+                          navigation.navigate('SchemeDetails' as never, { 
+                            schmId: '', 
+                            schemeName: entry.schemeName 
+                          } as never);
+                        }}
+                      >
+                        <Text style={[styles.tableCell, { color: theme.primary }]} numberOfLines={2}>
+                          {entry.schemeName}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => {
+                          navigation.navigate('SOADetails' as never, { 
+                            folio: entry.folio, 
+                            schemeName: entry.schemeName,
+                            costValue: '0',
+                            currentValue: '0'
+                          } as never);
+                        }}
+                      >
+                        <Text style={[styles.folioText, { color: theme.primary }]}>
+                          {entry.folio}
+                        </Text>
+                      </Pressable>
                     </View>
                     <Text style={[styles.tableCell, styles.amountCol, { color: entry.debit > 0 ? '#E53935' : theme.textSecondary }]}>
                       {entry.debit > 0 ? formatCurrency(entry.debit) : '-'}
