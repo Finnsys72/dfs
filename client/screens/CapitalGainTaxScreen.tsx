@@ -334,13 +334,7 @@ export default function CapitalGainTaxScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xl }]}
-        refreshControl={
-          <RefreshControl refreshing={isLoading} onRefresh={fetchData} colors={[theme.primary]} />
-        }
-      >
+      <View style={[styles.fixedHeader, { backgroundColor: theme.backgroundRoot }]}>
         <Pressable 
           style={[styles.fySelector, { backgroundColor: theme.cardBackground, borderColor: theme.border }]} 
           onPress={() => setShowFYPicker(!showFYPicker)}
@@ -463,7 +457,15 @@ export default function CapitalGainTaxScreen() {
           <Text style={[styles.schemesTitle, { color: theme.text }]}>Scheme-wise Breakdown</Text>
           <Text style={[styles.schemesCount, { color: theme.textSecondary }]}>{schemeGroups.length} scheme{schemeGroups.length !== 1 ? 's' : ''}</Text>
         </View>
+      </View>
 
+      <ScrollView
+        style={styles.schemeScrollView}
+        contentContainerStyle={[styles.schemeScrollContent, { paddingBottom: insets.bottom + Spacing.xl }]}
+        refreshControl={
+          <RefreshControl refreshing={isLoading} onRefresh={fetchData} colors={[theme.primary]} />
+        }
+      >
         {schemeGroups.length === 0 ? (
           <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <Feather name="file-text" size={40} color={theme.textSecondary} />
@@ -618,6 +620,16 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.md,
+  },
+  fixedHeader: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.md,
+  },
+  schemeScrollView: {
+    flex: 1,
+  },
+  schemeScrollContent: {
+    paddingHorizontal: Spacing.md,
   },
   loadingText: {
     marginTop: Spacing.md,
