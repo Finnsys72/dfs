@@ -369,7 +369,7 @@ export default function UnitAgingReportScreen() {
         </LinearGradient>
         
         <View style={styles.summaryGrid}>
-          <View style={styles.summaryItem}>
+          <View style={[styles.summaryItem, styles.summaryItemFull]}>
             <Text style={styles.summaryLabel}>Total Schemes</Text>
             <Text style={styles.summaryValue}>{data.totalSchemes}</Text>
           </View>
