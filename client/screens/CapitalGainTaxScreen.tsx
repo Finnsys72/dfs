@@ -442,25 +442,25 @@ export default function CapitalGainTaxScreen() {
                       </View>
                       
                       <View style={styles.schemeMetaRow}>
-                        <View style={styles.folioRow}>
-                          <Text style={[styles.folioLabel, { color: theme.textSecondary }]}>Folio:</Text>
-                          {group.folios.slice(0, 2).map((folio, idx) => (
-                            <Pressable 
-                              key={folio} 
-                              onPress={() => handleFolioPress(folio, group.schemeName)}
-                              style={styles.folioChip}
-                            >
-                              <Text style={[styles.folioChipText, { color: theme.primary }]}>
-                                {folio}
-                              </Text>
-                            </Pressable>
-                          ))}
-                          {group.folios.length > 2 && (
-                            <Text style={[styles.moreFolios, { color: theme.textSecondary }]}>
-                              +{group.folios.length - 2} more
+                        <Text style={[styles.isinText, { color: theme.textSecondary }]}>ISIN: {group.isin || 'N/A'}</Text>
+                        <Text style={[styles.metaSeparator, { color: theme.textSecondary }]}>|</Text>
+                        <Text style={[styles.folioLabel, { color: theme.textSecondary }]}>Folio:</Text>
+                        {group.folios.slice(0, 2).map((folio, idx) => (
+                          <Pressable 
+                            key={folio} 
+                            onPress={() => handleFolioPress(folio, group.schemeName)}
+                            style={styles.folioChip}
+                          >
+                            <Text style={[styles.folioChipText, { color: theme.primary }]}>
+                              {folio}
                             </Text>
-                          )}
-                        </View>
+                          </Pressable>
+                        ))}
+                        {group.folios.length > 2 && (
+                          <Text style={[styles.moreFolios, { color: theme.textSecondary }]}>
+                            +{group.folios.length - 2} more
+                          </Text>
+                        )}
                       </View>
 
                       <View style={styles.schemeValuesRow}>
@@ -784,7 +784,16 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   schemeMetaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
     marginTop: 6,
+    marginLeft: 12,
+    gap: 6,
+  },
+  metaSeparator: {
+    fontSize: 10,
+    marginHorizontal: 4,
   },
   schemeNamePress: {
     flex: 1,
@@ -828,14 +837,10 @@ const styles = StyleSheet.create({
   },
   isinText: {
     fontSize: 10,
-    marginTop: 4,
-    marginLeft: 12,
   },
   folioRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginTop: 4,
-    marginLeft: 12,
     gap: 6,
   },
   folioChip: {
@@ -847,6 +852,10 @@ const styles = StyleSheet.create({
   folioChipText: {
     fontSize: 10,
     fontWeight: '500',
+  },
+  folioLabel: {
+    fontSize: 10,
+    marginRight: 4,
   },
   moreFolios: {
     fontSize: 10,

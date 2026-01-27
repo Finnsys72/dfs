@@ -2847,6 +2847,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const transactions = txnData.results;
       console.log(`Capital Gains: Processing ${transactions.length} transactions for FY ${fy}`);
 
+      // Fetch ISINs from scheme_master for all unique scheme IDs
+      const schemeIds = [...new Set(transactions.map((t: any) => t.schemeid).filter(Boolean))] as string[];
+      const isinMap: Record<string, string> = {};
+      if (schemeIds.length > 0) {
+        try {
+          const { db } = await import("./db");
+          const { sql, inArray } = await import("drizzle-orm");
+          const { schemeMaster } = await import("../shared/schema");
+          const isinResult = await db.select({
+            schm_id: schemeMaster.schmId,
+            isin: schemeMaster.isin
+          }).from(schemeMaster).where(
+            inArray(schemeMaster.schmId, schemeIds.map(id => parseInt(id)))
+          );
+          isinResult.forEach((row: any) => {
+            isinMap[String(row.schm_id)] = row.isin || '';
+          });
+          console.log(`Fetched ISINs for ${isinResult.length} schemes`);
+        } catch (e) {
+          console.log('Could not fetch ISINs from scheme_master:', e);
+        }
+      }
+
       const parseNum = (val: string | number | undefined): number => {
         if (val === undefined || val === null) return 0;
         if (typeof val === 'number') return val;
@@ -3012,10 +3035,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (units <= 0) return;
 
           if (!folioData.has(folio)) {
+            const schemeId = txn.schemeid || '';
             folioData.set(folio, {
               schemeName: txn.schemename || txn.scheme || txn.sname || '',
-              schemeId: txn.schemeid || '',
-              isin: txn.isin || txn.ISIN || '',
+              schemeId,
+              isin: isinMap[schemeId] || txn.isin || txn.ISIN || '',
               assetType: txn.assettype || txn.assettypeid || txn.asset_type || '',
               subAssetId: txn.subassetid || txn.schemetypeid || txn.sub_asset_id || '',
               purchaseLots: []
