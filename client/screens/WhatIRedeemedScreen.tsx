@@ -37,6 +37,7 @@ interface RedeemedScheme {
   opportunityReturnType: string;
   opportunityReturnValue: number;
   assetType: string;
+  schemeId: string;
 }
 
 interface RedemptionsResponse {
@@ -472,11 +473,33 @@ export default function WhatIRedeemedScreen() {
                         style={styles.schemeHeader}
                       >
                         <View style={styles.schemeInfo}>
-                          <Text style={[styles.schemeName, { color: theme.text }]} numberOfLines={2}>
-                            {scheme.schemeName}
-                          </Text>
+                          <Pressable 
+                            onPress={() => {
+                              if (scheme.schemeId) {
+                                navigation.navigate('SchemeDetails' as never, { schmId: scheme.schemeId, schemeName: scheme.schemeName } as never);
+                              }
+                            }}
+                          >
+                            <Text style={[styles.schemeName, { color: scheme.schemeId ? theme.primary : theme.text }]} numberOfLines={2}>
+                              {scheme.schemeName}
+                            </Text>
+                          </Pressable>
+                          <Pressable
+                            onPress={() => {
+                              navigation.navigate('SOADetails' as never, { 
+                                folio: scheme.folio, 
+                                schemeName: scheme.schemeName,
+                                costValue: String(scheme.costValue),
+                                currentValue: String(scheme.redeemedValue)
+                              } as never);
+                            }}
+                          >
+                            <Text style={[styles.folioText, { color: theme.primary }]}>
+                              Folio: {scheme.folio}
+                            </Text>
+                          </Pressable>
                           <Text style={[styles.folioText, { color: theme.textSecondary }]}>
-                            Folio: {scheme.folio} | {scheme.units.toFixed(3)} units
+                            {scheme.units.toFixed(3)} units
                           </Text>
                         </View>
                         <View style={styles.schemeAmountContainer}>

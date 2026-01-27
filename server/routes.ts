@@ -1487,7 +1487,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       interface PurchaseLot { date: Date; units: number; rate: number; amount: number; }
       const redemptionMap = new Map<string, {
-        schemeName: string; folio: string; assetType: string;
+        schemeName: string; folio: string; assetType: string; schemeId: string;
         totalRedeemedUnits: number; totalRedeemedAmount: number; totalCostValue: number;
         currentNav: number; currentNavDate: string;
         firstRedemptionDate: Date | null; lastRedemptionDate: Date | null;
@@ -1521,6 +1521,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             soaData.results.forEach((schemeData: any) => {
               const schemeName = schemeData.sname || 'Unknown';
               const assetType = schemeData.assettype || schemeData.asset_type || '';
+              const schemeId = schemeData.sid || '';
               const currentNav = parseNum(schemeData.latestnav);
               const currentNavDate = schemeData.latestnavdate || '';
               const key = `${schemeName}__${folio}`;
@@ -1541,7 +1542,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
                 if (!redemptionMap.has(key)) {
                   redemptionMap.set(key, {
-                    schemeName, folio, assetType, totalRedeemedUnits: 0, totalRedeemedAmount: 0, totalCostValue: 0,
+                    schemeName, folio, assetType, schemeId, totalRedeemedUnits: 0, totalRedeemedAmount: 0, totalCostValue: 0,
                     currentNav: currentNav || rate, currentNavDate, firstRedemptionDate: null, lastRedemptionDate: null,
                     transactions: [], cashFlows: [], purchaseLots: [],
                   });
@@ -1649,6 +1650,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           redeemedValue, profitLoss, absoluteReturn, xirr: xirrValue, latestNav: entry.currentNav,
           latestNavDate: entry.currentNavDate, currentValueIfHeld, opportunityLoss, days,
           opportunityReturnType: oppRetType, opportunityReturnValue: oppRetVal, assetType: entry.assetType,
+          schemeId: entry.schemeId,
           transactionCount: entry.transactions.length,
           firstRedemptionDate: entry.firstRedemptionDate?.toISOString().split('T')[0] || '',
           lastRedemptionDate: entry.lastRedemptionDate?.toISOString().split('T')[0] || '',
