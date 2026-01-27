@@ -118,14 +118,29 @@ export default function FYLedgersScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showFYPicker, setShowFYPicker] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 25;
 
   const fyOptions = useMemo(() => generateFYOptions(), []);
+
+  const paginatedEntries = useMemo(() => {
+    if (!data?.entries) return [];
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    const end = start + ITEMS_PER_PAGE;
+    return data.entries.slice(start, end);
+  }, [data?.entries, currentPage]);
+
+  const totalPages = useMemo(() => {
+    if (!data?.entries) return 1;
+    return Math.ceil(data.entries.length / ITEMS_PER_PAGE);
+  }, [data?.entries]);
 
   const fetchLedger = useCallback(async () => {
     if (!user?.usr || !user?.pwd) return;
 
     setIsLoading(true);
     setError(null);
+    setCurrentPage(1);
 
     try {
       const params: Record<string, string> = {
@@ -442,7 +457,7 @@ export default function FYLedgersScreen() {
                   <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No transactions found</Text>
                 </View>
               ) : (
-                data.entries.map((entry, index) => (
+                paginatedEntries.map((entry, index) => (
                   <View
                     key={`${entry.date}-${entry.schemeName}-${index}`}
                     style={[
@@ -475,6 +490,50 @@ export default function FYLedgersScreen() {
                     </Text>
                   </View>
                 ))
+              )}
+
+              {/* Pagination Controls */}
+              {data.entries.length > ITEMS_PER_PAGE && (
+                <View style={styles.paginationContainer}>
+                  <Text style={[styles.paginationInfo, { color: theme.textSecondary }]}>
+                    Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1}-{Math.min(currentPage * ITEMS_PER_PAGE, data.entries.length)} of {data.entries.length}
+                  </Text>
+                  <View style={styles.paginationButtons}>
+                    <Pressable
+                      style={[styles.pageButton, currentPage === 1 && styles.pageButtonDisabled]}
+                      onPress={() => setCurrentPage(1)}
+                      disabled={currentPage === 1}
+                    >
+                      <Feather name="chevrons-left" size={18} color={currentPage === 1 ? '#ccc' : '#0A4D68'} />
+                    </Pressable>
+                    <Pressable
+                      style={[styles.pageButton, currentPage === 1 && styles.pageButtonDisabled]}
+                      onPress={() => setCurrentPage(p => Math.max(1, p - 1))}
+                      disabled={currentPage === 1}
+                    >
+                      <Feather name="chevron-left" size={18} color={currentPage === 1 ? '#ccc' : '#0A4D68'} />
+                    </Pressable>
+                    <View style={styles.pageIndicator}>
+                      <Text style={[styles.pageText, { color: theme.text }]}>
+                        {currentPage} / {totalPages}
+                      </Text>
+                    </View>
+                    <Pressable
+                      style={[styles.pageButton, currentPage === totalPages && styles.pageButtonDisabled]}
+                      onPress={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                      disabled={currentPage === totalPages}
+                    >
+                      <Feather name="chevron-right" size={18} color={currentPage === totalPages ? '#ccc' : '#0A4D68'} />
+                    </Pressable>
+                    <Pressable
+                      style={[styles.pageButton, currentPage === totalPages && styles.pageButtonDisabled]}
+                      onPress={() => setCurrentPage(totalPages)}
+                      disabled={currentPage === totalPages}
+                    >
+                      <Feather name="chevrons-right" size={18} color={currentPage === totalPages ? '#ccc' : '#0A4D68'} />
+                    </Pressable>
+                  </View>
+                </View>
               )}
 
               {/* Totals Row */}
@@ -745,5 +804,41 @@ const styles = StyleSheet.create({
   },
   totalValue: {
     fontWeight: '700',
+  },
+  paginationContainer: {
+    padding: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: '#eee',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  paginationInfo: {
+    fontSize: 12,
+  },
+  paginationButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  pageButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#0A4D68',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+  },
+  pageButtonDisabled: {
+    borderColor: '#ccc',
+    backgroundColor: '#f5f5f5',
+  },
+  pageIndicator: {
+    paddingHorizontal: Spacing.md,
+  },
+  pageText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
