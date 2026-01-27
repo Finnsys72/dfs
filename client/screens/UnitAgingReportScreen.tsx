@@ -608,14 +608,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
   },
   columnDivider: {
-    width: 1,
-    backgroundColor: "#E5E5E5",
+    width: 2,
+    backgroundColor: "#CCCCCC",
     alignSelf: "stretch",
     marginVertical: Spacing.xs,
   },
   rowDivider: {
-    height: 1,
-    backgroundColor: "#E5E5E5",
+    height: 2,
+    backgroundColor: "#CCCCCC",
     marginHorizontal: Spacing.sm,
     marginVertical: Spacing.sm,
   },
