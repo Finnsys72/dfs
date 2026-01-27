@@ -3010,10 +3010,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
       }
 
-      console.log(`Wealth Chart using gettxns API`);
+      const startTime = Date.now();
+      console.log(`Wealth Chart API: Calling gettxns at ${new Date().toISOString()}`);
+      console.log(`Wealth Chart API URL: ${apiUrl.replace(/pwd=[^&]+/, 'pwd=***')}`);
       
       const response = await fetch(apiUrl);
       const data = await response.json();
+      const apiTime = Date.now() - startTime;
+      console.log(`Wealth Chart API: gettxns responded in ${apiTime}ms`);
 
       if (data.code !== 1 || !data.results) {
         updateProgress({ status: 'error', message: 'Failed to fetch transactions' });
