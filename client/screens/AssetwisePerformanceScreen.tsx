@@ -219,6 +219,9 @@ export default function AssetwisePerformanceScreen() {
         gain,
         gainPercent,
         xirr,
+        sip: holding.sip === true || holding.sip === "true" || holding.sip === "1" || holding.sip === 1,
+        stp: holding.stp === true || holding.stp === "true" || holding.stp === "1" || holding.stp === 1,
+        swp: holding.swp === true || holding.swp === "true" || holding.swp === "1" || holding.swp === 1,
       });
 
       totalInvested += invested;
@@ -643,9 +646,16 @@ export default function AssetwisePerformanceScreen() {
                             <Text style={[styles.holdingSchemeName, { color: theme.text }]} numberOfLines={2}>
                               {holding.schemeName}
                             </Text>
-                            <Text style={[styles.holdingFolio, { color: theme.textTertiary }]}>
-                              Folio: {holding.folio}
-                            </Text>
+                            <View style={styles.folioFlagsRow}>
+                              <Text style={[styles.holdingFolio, { color: theme.textTertiary }]}>
+                                Folio: {holding.folio}
+                              </Text>
+                              {(holding.sip || holding.stp || holding.swp) ? (
+                                <Text style={[styles.flagsText, { color: theme.primary }]}>
+                                  ({[holding.sip && 'SIP', holding.stp && 'STP', holding.swp && 'SWP'].filter(Boolean).join(', ')})
+                                </Text>
+                              ) : null}
+                            </View>
                           </View>
                           <View style={styles.holdingMetrics}>
                             <View style={styles.holdingMetricRow}>
@@ -994,6 +1004,16 @@ const styles = StyleSheet.create({
   holdingFolio: {
     fontSize: 12,
     marginTop: 2,
+  },
+  folioFlagsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  flagsText: {
+    fontSize: 12,
+    fontWeight: "600",
   },
   holdingMetrics: {
     gap: Spacing.sm,
