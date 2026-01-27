@@ -595,7 +595,7 @@ export default function AssetwisePerformanceScreen() {
                               { color: isPositive ? theme.success : theme.danger },
                             ]}
                           >
-                            {xirr}
+                            {xirr.replace('~', '')} XIRR
                           </Text>
                         </View>
                       </View>
