@@ -424,7 +424,7 @@ export default function UnitAgingReportScreen() {
             </Text>
             <Text style={styles.summaryDescriptor}>Gain</Text>
           </View>
-          <View style={[styles.summaryItem, styles.summaryItemFull]}>
+          <View style={styles.summaryItem}>
             <Text style={styles.summaryLabel}>{"Held >= 3 Years"}</Text>
             <View style={styles.costValueRow}>
               <View style={styles.costValueItem}>
