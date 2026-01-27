@@ -427,7 +427,7 @@ export default function FYLedgersScreen() {
                 </View>
                 <View style={styles.summaryDivider} />
                 <View style={styles.summaryItem}>
-                  <Text style={styles.summaryLabel}>Net Balance</Text>
+                  <Text style={styles.summaryLabel}>Net Invested</Text>
                   <Text style={styles.summaryValue}>₹{formatCurrency(data.netBalance)}</Text>
                 </View>
               </View>
