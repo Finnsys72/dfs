@@ -15,8 +15,36 @@ interface CacheEntry {
 }
 
 const apiCache = new Map<string, CacheEntry>();
-const CACHE_TTL_MS = 5 * 60 * 1000;
-const CACHE_TTL_SECONDS = 300;
+
+// Cache TTL configurations based on data update frequency
+// NAV/Prices update only once per day, so we can cache aggressively
+const CACHE_TTL = {
+  // Portfolio data - 6 hours (NAV updates once daily after market close)
+  PORTFOLIO: 6 * 60 * 60,           // 6 hours in seconds
+  PORTFOLIO_MS: 6 * 60 * 60 * 1000, // 6 hours in ms
+  
+  // Transaction data - 24 hours (only changes with new transactions)
+  TRANSACTIONS: 24 * 60 * 60,       // 24 hours in seconds
+  TRANSACTIONS_MS: 24 * 60 * 60 * 1000,
+  
+  // Family data - 24 hours (rarely changes)
+  FAMILY: 24 * 60 * 60,
+  FAMILY_MS: 24 * 60 * 60 * 1000,
+  
+  // Scheme master - 7 days (very stable data)
+  SCHEME_MASTER: 7 * 24 * 60 * 60,
+  
+  // Cart/Orders - 5 minutes (user actions)
+  CART: 5 * 60,
+  
+  // Notifications - 5 minutes
+  NOTIFICATIONS: 5 * 60,
+  
+  // Default fallback
+  DEFAULT: 5 * 60,
+  DEFAULT_MS: 5 * 60 * 1000,
+};
+
 const APP_PREFIX = "durga-mobile";
 
 function getCacheKey(prefix: string, params: Record<string, any>): string {
@@ -43,14 +71,14 @@ async function getFromCache(key: string): Promise<any | null> {
   return entry.data;
 }
 
-async function setCache(key: string, data: any): Promise<void> {
-  await setInRedis(key, data, CACHE_TTL_SECONDS);
+async function setCache(key: string, data: any, ttlSeconds: number = CACHE_TTL.DEFAULT): Promise<void> {
+  await setInRedis(key, data, ttlSeconds);
   
   const now = Date.now();
   apiCache.set(key, {
     data,
     timestamp: now,
-    expiresAt: now + CACHE_TTL_MS,
+    expiresAt: now + (ttlSeconds * 1000),
   });
 }
 
@@ -171,7 +199,7 @@ async function getAllFolioSoaData(
       soaData: [],
       timestamp: Date.now()
     };
-    await setCache(cacheKey, result);
+    await setCache(cacheKey, result, CACHE_TTL.TRANSACTIONS);
     return result;
   }
   
@@ -200,7 +228,7 @@ async function getAllFolioSoaData(
   };
   
   console.log(`All-folio-soa: Cached ${folios.length} folios with SOA data for ${usr}`);
-  await setCache(cacheKey, result);
+  await setCache(cacheKey, result, CACHE_TTL.TRANSACTIONS);
   
   return result;
 }
@@ -562,7 +590,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           stpData: data.stpdata || [],
         };
         
-        await setCache(cacheKey, result);
+        await setCache(cacheKey, result, CACHE_TTL.PORTFOLIO);
         res.set('X-Cache', 'MISS');
         res.json(result);
       } else {
@@ -825,8 +853,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           xirr: data.xirr || null,
         };
         
-        // Cache the response
-        await setCache(cacheKey, responseData);
+        // Cache the response (6 hours - NAV updates once daily)
+        await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
         res.set('X-Cache', 'MISS');
         res.json(responseData);
       } else {
@@ -1017,8 +1045,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           sinceInceptionCagr,
         };
         
-        // Cache the response
-        await setCache(cacheKey, responseData);
+        // Cache the response (24 hours - transaction data)
+        await setCache(cacheKey, responseData, CACHE_TTL.TRANSACTIONS);
         res.set('X-Cache', 'MISS');
         res.json(responseData);
       } else {
@@ -1096,8 +1124,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         assets: data.assets || {},
       };
       
-      // Cache the response
-      await setCache(cacheKey, responseData);
+      // Cache the response (6 hours - portfolio metrics)
+      await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
       res.set('X-Cache', 'MISS');
       res.json(responseData);
     } catch (error) {
@@ -1255,8 +1283,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         assetPerformance,
       };
       
-      // Cache the response
-      await setCache(cacheKey, responseData);
+      // Cache the response (6 hours - portfolio metrics)
+      await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
       res.set('X-Cache', 'MISS');
       res.json(responseData);
     } catch (error) {
@@ -2514,7 +2542,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           schemeCount: 0,
           redemptions: [],
         };
-        await setCache(cacheKey, emptyResult);
+        await setCache(cacheKey, emptyResult, CACHE_TTL.TRANSACTIONS);
         return res.json(emptyResult);
       }
 
@@ -2783,8 +2811,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         redemptions,
       };
 
-      // Cache the response
-      await setCache(cacheKey, responseData); // Uses default 5 min cache TTL
+      // Cache the response (24 hours - transaction data)
+      await setCache(cacheKey, responseData, CACHE_TTL.TRANSACTIONS);
       res.set('X-Cache', 'MISS');
       res.json(responseData);
     } catch (error) {
@@ -4121,7 +4149,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           },
         };
         
-        await setCache(cacheKey, result);
+        // Cache investor details for 24 hours
+        await setCache(cacheKey, result, CACHE_TTL.FAMILY);
         res.setHeader("X-Cache", "MISS");
         res.json(result);
       } else {
