@@ -1736,6 +1736,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
     };
 
     try {
+      updateProgress({ message: 'Fetching current portfolio values...' });
+
+      // First fetch pandl to get current NAVs
+      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=pandl&tojson=1`;
+      if (invid && invid !== "0" && invid !== "") {
+        pandlUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id && group_id !== "" && group_id !== "0") {
+        pandlUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      }
+
+      const pandlResponse = await fetch(pandlUrl);
+      const pandlData = await pandlResponse.json();
+      
+      // Build map of scheme+folio -> currentNav from portfolio data
+      const currentNavMap = new Map<string, number>();
+      if (pandlData.code === 1 && pandlData.results) {
+        pandlData.results.forEach((holding: any) => {
+          const schemeName = holding.schemename || holding.scheme || '';
+          const folio = holding.folio || '';
+          const units = parseFloat(String(holding.units || 0).replace(/,/g, '')) || 0;
+          const currentValue = parseFloat(String(holding.currentvalue || holding.current || 0).replace(/,/g, '')) || 0;
+          if (units > 0) {
+            const nav = currentValue / units;
+            currentNavMap.set(`${schemeName}_${folio}`, nav);
+          }
+        });
+      }
+      console.log(`Aging Report: Loaded current NAVs for ${currentNavMap.size} holdings`);
+
       updateProgress({ message: 'Fetching all transactions...' });
 
       // Use faster gettxns API instead of folio-by-folio SOA
@@ -1828,7 +1857,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const dateStr = txn.txndate || txn.date || '';
         const txnDate = parseDate(dateStr);
 
-        if (nav > 0) schemeData.currentNav = nav;
+        // Use current NAV from pandl (yesterday's closing NAV), fallback to transaction NAV
+        const currentNav = currentNavMap.get(schemeKey);
+        if (currentNav && currentNav > 0) {
+          schemeData.currentNav = currentNav;
+        } else if (nav > 0 && schemeData.currentNav === 0) {
+          schemeData.currentNav = nav; // Fallback only if no pandl data
+        }
 
         const isPurchase = txnNature.includes('purchase') || txnNature.includes('sip') || 
                           txnNature.includes('switch in') || txnNature.includes('div reinvest') ||
