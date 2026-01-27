@@ -377,6 +377,8 @@ export default function UnitAgingReportScreen() {
             <Text style={styles.summaryLabel}>{"Held >= 3 Months"}</Text>
             <Text style={styles.summaryValue}>{formatUnits(data.units3M)}</Text>
             <Text style={styles.summaryDescriptor}>Units</Text>
+            <Text style={styles.summarySub}>₹{formatAmount(data.value3M - data.profit3M)}</Text>
+            <Text style={styles.summaryDescriptor}>Cost</Text>
             <Text style={styles.summarySub}>₹{formatAmount(data.value3M)}</Text>
             <Text style={styles.summaryDescriptor}>Value</Text>
             <Text style={[styles.summaryProfit, { color: data.profit3M >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
@@ -388,6 +390,8 @@ export default function UnitAgingReportScreen() {
             <Text style={styles.summaryLabel}>{"Held >= 6 Months"}</Text>
             <Text style={styles.summaryValue}>{formatUnits(data.units6M)}</Text>
             <Text style={styles.summaryDescriptor}>Units</Text>
+            <Text style={styles.summarySub}>₹{formatAmount(data.value6M - data.profit6M)}</Text>
+            <Text style={styles.summaryDescriptor}>Cost</Text>
             <Text style={styles.summarySub}>₹{formatAmount(data.value6M)}</Text>
             <Text style={styles.summaryDescriptor}>Value</Text>
             <Text style={[styles.summaryProfit, { color: data.profit6M >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
@@ -399,6 +403,8 @@ export default function UnitAgingReportScreen() {
             <Text style={styles.summaryLabel}>{"Held >= 1 Year"}</Text>
             <Text style={styles.summaryValue}>{formatUnits(data.units1Y)}</Text>
             <Text style={styles.summaryDescriptor}>Units</Text>
+            <Text style={styles.summarySub}>₹{formatAmount(data.value1Y - data.profit1Y)}</Text>
+            <Text style={styles.summaryDescriptor}>Cost</Text>
             <Text style={styles.summarySub}>₹{formatAmount(data.value1Y)}</Text>
             <Text style={styles.summaryDescriptor}>Value</Text>
             <Text style={[styles.summaryProfit, { color: data.profit1Y >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
@@ -410,6 +416,8 @@ export default function UnitAgingReportScreen() {
             <Text style={styles.summaryLabel}>{"Held >= 3 Years"}</Text>
             <Text style={styles.summaryValue}>{formatUnits(data.units3Y)}</Text>
             <Text style={styles.summaryDescriptor}>Units</Text>
+            <Text style={styles.summarySub}>₹{formatAmount(data.value3Y - data.profit3Y)}</Text>
+            <Text style={styles.summaryDescriptor}>Cost</Text>
             <Text style={styles.summarySub}>₹{formatAmount(data.value3Y)}</Text>
             <Text style={styles.summaryDescriptor}>Value</Text>
             <Text style={[styles.summaryProfit, { color: data.profit3Y >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
