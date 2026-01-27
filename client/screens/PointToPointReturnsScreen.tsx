@@ -866,7 +866,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fff',
     borderRadius: BorderRadius.lg,
-    padding: Spacing.md,
+    padding: 15,
     borderWidth: 1,
     borderColor: '#E0E0E0',
   },
