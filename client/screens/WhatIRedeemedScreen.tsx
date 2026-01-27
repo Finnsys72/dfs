@@ -330,9 +330,13 @@ export default function WhatIRedeemedScreen() {
       groups[assetType].totalPL += scheme.profitLoss;
     });
     
-    // Sort by total value descending
+    // Sort by total value descending, but keep "Other" at the end
     return Object.entries(groups)
-      .sort((a, b) => b[1].totalValue - a[1].totalValue)
+      .sort((a, b) => {
+        if (a[0] === 'Other') return 1;
+        if (b[0] === 'Other') return -1;
+        return b[1].totalValue - a[1].totalValue;
+      })
       .map(([assetType, groupData]) => ({
         assetType,
         schemes: groupData.schemes,
