@@ -365,7 +365,7 @@ export default function UnitAgingReportScreen() {
     >
       <View style={styles.summaryCard}>
         <LinearGradient colors={["#0A4D68", "#0A5D78"]} style={styles.summaryGradient}>
-          <Text style={styles.summaryDate}>STCG Analysis on {data.asOfDate}</Text>
+          <Text style={styles.summaryDate}>Capital Gain Analysis on {data.asOfDate}</Text>
         </LinearGradient>
         
         <View style={styles.summaryGrid}>
@@ -374,36 +374,48 @@ export default function UnitAgingReportScreen() {
             <Text style={styles.summaryValue}>{data.totalSchemes}</Text>
           </View>
           <View style={styles.summaryItem}>
-            <Text style={styles.summaryLabel}>{"Units >= 3 Months"}</Text>
+            <Text style={styles.summaryLabel}>{"Held >= 3 Months"}</Text>
             <Text style={styles.summaryValue}>{formatUnits(data.units3M)}</Text>
-            <Text style={styles.summarySub}>(₹{formatAmount(data.value3M)})</Text>
+            <Text style={styles.summaryDescriptor}>Units</Text>
+            <Text style={styles.summarySub}>₹{formatAmount(data.value3M)}</Text>
+            <Text style={styles.summaryDescriptor}>Value</Text>
             <Text style={[styles.summaryProfit, { color: data.profit3M >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
               {formatProfit(data.profit3M)}
             </Text>
+            <Text style={styles.summaryDescriptor}>Gain</Text>
           </View>
           <View style={styles.summaryItem}>
-            <Text style={styles.summaryLabel}>{"Units >= 6 Months"}</Text>
+            <Text style={styles.summaryLabel}>{"Held >= 6 Months"}</Text>
             <Text style={styles.summaryValue}>{formatUnits(data.units6M)}</Text>
-            <Text style={styles.summarySub}>(₹{formatAmount(data.value6M)})</Text>
+            <Text style={styles.summaryDescriptor}>Units</Text>
+            <Text style={styles.summarySub}>₹{formatAmount(data.value6M)}</Text>
+            <Text style={styles.summaryDescriptor}>Value</Text>
             <Text style={[styles.summaryProfit, { color: data.profit6M >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
               {formatProfit(data.profit6M)}
             </Text>
+            <Text style={styles.summaryDescriptor}>Gain</Text>
           </View>
           <View style={styles.summaryItem}>
-            <Text style={styles.summaryLabel}>{"Units >= 1 Year"}</Text>
+            <Text style={styles.summaryLabel}>{"Held >= 1 Year"}</Text>
             <Text style={styles.summaryValue}>{formatUnits(data.units1Y)}</Text>
-            <Text style={styles.summarySub}>(₹{formatAmount(data.value1Y)})</Text>
+            <Text style={styles.summaryDescriptor}>Units</Text>
+            <Text style={styles.summarySub}>₹{formatAmount(data.value1Y)}</Text>
+            <Text style={styles.summaryDescriptor}>Value</Text>
             <Text style={[styles.summaryProfit, { color: data.profit1Y >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
               {formatProfit(data.profit1Y)}
             </Text>
+            <Text style={styles.summaryDescriptor}>Gain</Text>
           </View>
           <View style={[styles.summaryItem, styles.summaryItemFull]}>
-            <Text style={styles.summaryLabel}>{"Units >= 3 Years"}</Text>
+            <Text style={styles.summaryLabel}>{"Held >= 3 Years"}</Text>
             <Text style={styles.summaryValue}>{formatUnits(data.units3Y)}</Text>
-            <Text style={styles.summarySub}>(₹{formatAmount(data.value3Y)})</Text>
+            <Text style={styles.summaryDescriptor}>Units</Text>
+            <Text style={styles.summarySub}>₹{formatAmount(data.value3Y)}</Text>
+            <Text style={styles.summaryDescriptor}>Value</Text>
             <Text style={[styles.summaryProfit, { color: data.profit3Y >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
               {formatProfit(data.profit3Y)}
             </Text>
+            <Text style={styles.summaryDescriptor}>Gain</Text>
           </View>
         </View>
       </View>
@@ -576,6 +588,12 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "600",
     marginTop: 2,
+  },
+  summaryDescriptor: {
+    fontSize: 9,
+    color: "#999",
+    marginTop: -1,
+    marginBottom: 4,
   },
   chartContainer: {
     margin: Spacing.md,
