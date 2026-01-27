@@ -563,7 +563,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   summaryValue: {
-    fontSize: 20,
+    fontSize: 16,
     fontWeight: "bold",
     color: "#1a1a1a",
   },
