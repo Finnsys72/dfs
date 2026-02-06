@@ -1,10 +1,10 @@
-import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, RefreshControl } from "react-native";
+import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, RefreshControl, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
 import { useCallback, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Svg, { Circle } from "react-native-svg";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -270,6 +270,114 @@ function generatePdfHtml(data: XRayData): string {
     </html>`;
 }
 
+const RISK_QUESTIONS = [
+  {
+    key: "qualification",
+    question: "Qualification",
+    options: [
+      { label: "Undergraduate", value: 3 },
+      { label: "Graduate", value: 6 },
+      { label: "Post Graduate", value: 9 },
+      { label: "Professional", value: 7 },
+      { label: "Others", value: 5 },
+    ],
+  },
+  {
+    key: "occupation",
+    question: "Occupation",
+    options: [
+      { label: "Housewife / Unemployed", value: 4 },
+      { label: "Pvt. Ltd. Co. employee / Retired", value: 6 },
+      { label: "Public Ltd. Co. employee / Govt. employee", value: 7 },
+      { label: "Business / Self-employed / Professional", value: 8 },
+      { label: "Student", value: 9 },
+    ],
+  },
+  {
+    key: "emp_level",
+    question: "Employment Level",
+    options: [
+      { label: "None / Others (no fixed income source)", value: 4 },
+      { label: "Junior Level (executives, trainees etc)", value: 6 },
+      { label: "Middle Level (Managers, Asst. Managers etc)", value: 8 },
+      { label: "Senior Level (Directors, CEO, Proprietor, Partner, Doctors, CAs, etc)", value: 10 },
+    ],
+  },
+  {
+    key: "earning_members",
+    question: "Total Earning Members in Family",
+    options: [
+      { label: "1", value: 5 },
+      { label: "More than 1", value: 9 },
+    ],
+  },
+  {
+    key: "dependent_members",
+    question: "Total Dependent Members in Family",
+    options: [
+      { label: "0", value: 10 },
+      { label: "1-2", value: 5 },
+      { label: "3-4", value: 3 },
+      { label: "More than 4", value: 2 },
+    ],
+  },
+  {
+    key: "have_home",
+    question: "Do you have your own home?",
+    options: [
+      { label: "Yes", value: 7 },
+      { label: "No", value: 4 },
+    ],
+  },
+  {
+    key: "saving_perc",
+    question: "How much do you save out of your annual earnings?",
+    options: [
+      { label: "Less than 10%", value: 2 },
+      { label: "10% to 25%", value: 4 },
+      { label: "25% to 50%", value: 6 },
+      { label: "More than 50%", value: 7 },
+    ],
+  },
+  {
+    key: "savings_acc",
+    question: "How much savings/assets have you accumulated so far?",
+    options: [
+      { label: "No assets", value: 2 },
+      { label: "Moderate asset level", value: 4 },
+      { label: "Satisfactory asset level", value: 6 },
+      { label: "High asset level", value: 9 },
+    ],
+  },
+  {
+    key: "investment_exp",
+    question: "What do you expect your assets to deliver?",
+    options: [
+      { label: "Regular income flow", value: 3 },
+      { label: "Appreciation / Growth", value: 9 },
+    ],
+  },
+  {
+    key: "investment_dec",
+    question: "How do you make your investment decisions?",
+    options: [
+      { label: "Based on primary information only", value: 2 },
+      { label: "Only after thoroughly checking the primary info thru other sources", value: 8 },
+    ],
+  },
+  {
+    key: "define_risk",
+    question: "How do you define 'RISK' in a financial context?",
+    options: [
+      { label: "Opportunity to make more money", value: 8 },
+      { label: "Uncertainty", value: 5 },
+      { label: "Danger - Stay away", value: 2 },
+    ],
+  },
+] as const;
+
+type RiskAnswers = Record<string, number>;
+
 export default function PortfolioXRayScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -278,6 +386,43 @@ export default function PortfolioXRayScreen() {
   const { user } = useAuth();
   const { selectedMemberId, groupId, members } = useFamily();
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [riskModalVisible, setRiskModalVisible] = useState(false);
+  const [riskAnswers, setRiskAnswers] = useState<RiskAnswers>({});
+  const [riskSubmitting, setRiskSubmitting] = useState(false);
+  const [riskError, setRiskError] = useState("");
+  const queryClient = useQueryClient();
+
+  const allQuestionsAnswered = RISK_QUESTIONS.every((q) => riskAnswers[q.key] !== undefined);
+
+  const handleRiskSubmit = useCallback(async () => {
+    if (!user || !allQuestionsAnswered) return;
+    setRiskSubmitting(true);
+    setRiskError("");
+    try {
+      const baseUrl = getApiUrl();
+      const res = await fetch(new URL("/api/risk-profiling", baseUrl).toString(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          usr: user.usr,
+          pwd: user.pwd,
+          ...riskAnswers,
+        }),
+      });
+      const result = await res.json();
+      if (result.success) {
+        queryClient.invalidateQueries({ queryKey: ["/api/risk-rating"] });
+        setRiskModalVisible(false);
+        setRiskAnswers({});
+      } else {
+        setRiskError(result.message || "Submission failed. Please try again.");
+      }
+    } catch (e: any) {
+      setRiskError(e?.message || "Connection error. Please try again.");
+    } finally {
+      setRiskSubmitting(false);
+    }
+  }, [user, riskAnswers, allQuestionsAnswered, queryClient]);
 
   const queryUrl = useMemo(() => {
     if (!user) return null;
@@ -382,6 +527,7 @@ export default function PortfolioXRayScreen() {
   }
 
   return (
+    <>
     <ScrollView
       style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
       contentContainerStyle={[
@@ -413,12 +559,12 @@ export default function PortfolioXRayScreen() {
               <ThemedText style={{ fontSize: 14, fontWeight: "700", color: "#0A4D68" }}>
                 {riskData.riskProfile}
               </ThemedText>
-              <Pressable style={styles.editRiskIcon} onPress={() => {}}>
+              <Pressable style={styles.editRiskIcon} onPress={() => { setRiskAnswers({}); setRiskError(""); setRiskModalVisible(true); }}>
                 <Feather name="edit-2" size={14} color="#0A4D68" />
               </Pressable>
             </>
           ) : riskData?.code === 0 ? (
-            <Pressable style={styles.createRiskButton} onPress={() => {}}>
+            <Pressable style={styles.createRiskButton} onPress={() => { setRiskAnswers({}); setRiskError(""); setRiskModalVisible(true); }}>
               <Feather name="alert-circle" size={14} color="#E5A525" />
               <ThemedText style={{ fontSize: 13, fontWeight: "600", color: "#E5A525", marginLeft: 6 }}>
                 No Risk Profile - Create it now
@@ -464,6 +610,89 @@ export default function PortfolioXRayScreen() {
         </ThemedText>
       </Pressable>
     </ScrollView>
+
+    <Modal
+      visible={riskModalVisible}
+      transparent
+      animationType="slide"
+      onRequestClose={() => setRiskModalVisible(false)}
+    >
+      <View style={rpStyles.overlay}>
+        <View style={[rpStyles.container, { backgroundColor: theme.background }]}>
+          <View style={rpStyles.header}>
+            <ThemedText style={rpStyles.headerTitle}>Risk Profiling Questionnaire</ThemedText>
+            <Pressable onPress={() => setRiskModalVisible(false)} style={rpStyles.closeButton}>
+              <Feather name="x" size={22} color={theme.text} />
+            </Pressable>
+          </View>
+
+          <ScrollView style={rpStyles.scrollArea} contentContainerStyle={rpStyles.scrollContent} showsVerticalScrollIndicator={false}>
+            {RISK_QUESTIONS.map((q, qIndex) => (
+              <View key={q.key} style={rpStyles.questionBlock}>
+                <ThemedText style={[rpStyles.questionNumber, { color: theme.textSecondary }]}>
+                  {qIndex + 1} of {RISK_QUESTIONS.length}
+                </ThemedText>
+                <ThemedText style={[rpStyles.questionText, { color: theme.text }]}>
+                  {q.question}
+                </ThemedText>
+                <View style={rpStyles.optionsContainer}>
+                  {q.options.map((opt) => {
+                    const isSelected = riskAnswers[q.key] === opt.value;
+                    return (
+                      <Pressable
+                        key={opt.value}
+                        style={[
+                          rpStyles.optionButton,
+                          { borderColor: isSelected ? "#0A4D68" : theme.border },
+                          isSelected ? { backgroundColor: "#0A4D6810" } : null,
+                        ]}
+                        onPress={() => setRiskAnswers((prev) => ({ ...prev, [q.key]: opt.value }))}
+                      >
+                        <View style={[rpStyles.radio, { borderColor: isSelected ? "#0A4D68" : theme.textSecondary }]}>
+                          {isSelected ? <View style={rpStyles.radioFill} /> : null}
+                        </View>
+                        <ThemedText style={[rpStyles.optionLabel, { color: isSelected ? "#0A4D68" : theme.text }]}>
+                          {opt.label}
+                        </ThemedText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ))}
+
+            {riskError ? (
+              <View style={rpStyles.errorBox}>
+                <Feather name="alert-triangle" size={16} color="#E53E3E" />
+                <ThemedText style={rpStyles.errorText}>{riskError}</ThemedText>
+              </View>
+            ) : null}
+
+            <Pressable
+              style={[rpStyles.submitButton, { opacity: allQuestionsAnswered && !riskSubmitting ? 1 : 0.5 }]}
+              onPress={handleRiskSubmit}
+              disabled={!allQuestionsAnswered || riskSubmitting}
+            >
+              {riskSubmitting ? (
+                <ActivityIndicator size="small" color="#FFF" />
+              ) : (
+                <Feather name="check-circle" size={18} color="#FFF" />
+              )}
+              <ThemedText style={rpStyles.submitButtonText}>
+                {riskSubmitting ? "Submitting..." : "Submit Risk Profile"}
+              </ThemedText>
+            </Pressable>
+
+            {!allQuestionsAnswered ? (
+              <ThemedText style={[rpStyles.hintText, { color: theme.textSecondary }]}>
+                Please answer all {RISK_QUESTIONS.length} questions to submit
+              </ThemedText>
+            ) : null}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+    </>
   );
 }
 
@@ -650,5 +879,126 @@ const styles = StyleSheet.create({
     color: "#FFF",
     fontWeight: "700",
     fontSize: 16,
+  },
+});
+
+const rpStyles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "flex-end",
+  },
+  container: {
+    maxHeight: "92%",
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingTop: Spacing.lg,
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: "#E0E0E0",
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#0A4D68",
+  },
+  closeButton: {
+    padding: 4,
+  },
+  scrollArea: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.lg,
+    paddingBottom: 40,
+  },
+  questionBlock: {
+    marginBottom: Spacing.xl,
+  },
+  questionNumber: {
+    fontSize: 11,
+    fontWeight: "600",
+    textTransform: "uppercase",
+    letterSpacing: 1,
+    marginBottom: 4,
+  },
+  questionText: {
+    fontSize: 15,
+    fontWeight: "600",
+    marginBottom: Spacing.md,
+  },
+  optionsContainer: {
+    gap: Spacing.sm,
+  },
+  optionButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 12,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1.5,
+    gap: Spacing.md,
+  },
+  radio: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  radioFill: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: "#0A4D68",
+  },
+  optionLabel: {
+    fontSize: 14,
+    fontWeight: "500",
+    flex: 1,
+  },
+  errorBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: "#FEE2E2",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    marginBottom: Spacing.lg,
+  },
+  errorText: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: "#E53E3E",
+    flex: 1,
+  },
+  submitButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#0A4D68",
+    paddingVertical: 16,
+    borderRadius: BorderRadius.sm,
+    gap: Spacing.sm,
+  },
+  submitButtonText: {
+    color: "#FFF",
+    fontWeight: "700",
+    fontSize: 16,
+  },
+  hintText: {
+    fontSize: 12,
+    textAlign: "center",
+    marginTop: Spacing.md,
   },
 });
