@@ -693,27 +693,32 @@ export default function CreateGoalScreen({ navigation }: any) {
               </>
             )}
 
-            <Pressable
-              style={[
-                styles.submitButton,
-                { backgroundColor: createGoalMutation.isPending ? "#7AACBD" : "#0A4D68" },
-              ]}
-              onPress={handleSubmit}
-              disabled={createGoalMutation.isPending}
-              testID="button-submit-goal"
-            >
-              {createGoalMutation.isPending ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Feather name="check-circle" size={18} color="#FFFFFF" />
-              )}
-              <ThemedText style={styles.submitButtonText}>
-                {createGoalMutation.isPending ? "Creating Goal..." : "Create Goal"}
-              </ThemedText>
-            </Pressable>
           </>
         ) : null}
       </KeyboardAwareScrollViewCompat>
+
+      {goalType ? (
+        <View style={[styles.submitButtonContainer, { paddingBottom: insets.bottom + Spacing.md, backgroundColor: theme.background, borderTopColor: theme.border }]}>
+          <Pressable
+            style={[
+              styles.submitButton,
+              { backgroundColor: createGoalMutation.isPending ? "#7AACBD" : "#0A4D68" },
+            ]}
+            onPress={handleSubmit}
+            disabled={createGoalMutation.isPending}
+            testID="button-submit-goal"
+          >
+            {createGoalMutation.isPending ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Feather name="check-circle" size={18} color="#FFFFFF" />
+            )}
+            <ThemedText style={styles.submitButtonText}>
+              {createGoalMutation.isPending ? "Creating Goal..." : "Create Goal"}
+            </ThemedText>
+          </Pressable>
+        </View>
+      ) : null}
     </ThemedView>
   );
 }
@@ -801,6 +806,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     fontSize: 15,
   },
+  submitButtonContainer: {
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.md,
+    borderTopWidth: 1,
+  },
   submitButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -808,7 +818,6 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingVertical: Spacing.md,
     borderRadius: BorderRadius.sm,
-    marginTop: Spacing.lg,
   },
   submitButtonText: {
     color: "#FFFFFF",
