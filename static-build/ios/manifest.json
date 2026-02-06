@@ -1,19 +1,19 @@
 {
-  "id": "9dcd011d-c2f0-4225-8d9c-ef3d314a7f6c",
-  "createdAt": "2026-01-27T22:10:31.006Z",
+  "id": "2820ff79-249e-44f4-963d-918a528d7af7",
+  "createdAt": "2026-02-06T21:33:57.439Z",
   "runtimeVersion": "exposdk:54.0.0",
   "launchAsset": {
-    "key": "bundle-1769551831006-41937",
+    "key": "bundle-1770413637439-33148",
     "contentType": "application/javascript",
-    "url": "https://df7100e2-37ce-440f-aeb2-0ad183b53500-00-1ic88o1l70oit.riker.replit.dev/1769551831006-41937/_expo/static/js/ios/bundle.js"
+    "url": "https://df7100e2-37ce-440f-aeb2-0ad183b53500-00-1ic88o1l70oit.riker.replit.dev/1770413637439-33148/_expo/static/js/ios/bundle.js"
   },
   "assets": [],
   "metadata": {},
   "extra": {
     "eas": {},
     "expoClient": {
-      "name": "my-app",
-      "slug": "my-app",
+      "name": "DFS - Mutual Fund App",
+      "slug": "dfs-mutual-fund-app",
       "version": "1.0.0",
       "orientation": "portrait",
       "icon": "./assets/images/icon.png",
@@ -98,6 +98,6 @@
       },
       "mainModuleName": "client/index"
     },
-    "scopeKey": "@anonymous/my-app-8aaa6167-ffa6-4783-b091-9f2e5687dea3"
+    "scopeKey": "@anonymous/dfs-mutual-fund-app-0ad44fb6-384e-4514-817d-a312d7b77da7"
   }
 }

@@ -4441,7 +4441,7 @@ async function registerRoutes(app2) {
       const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
       const { schemeMaster: schemeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
       const { and, eq, like, or, not, desc, asc, sql: sql3 } = await import("drizzle-orm");
-      const { amcId, assetTypeId, subAssetTypeId, fundStyle, limit = "50", offset = "0" } = req.query;
+      const { amcId, assetTypeId, subAssetTypeId, fundStyle } = req.query;
       const conditions = [];
       if (amcId && amcId !== "all") {
         conditions.push(eq(schemeMaster2.amcId, amcId));
@@ -4502,7 +4502,7 @@ async function registerRoutes(app2) {
       if (conditions.length > 0) {
         query = query.where(and(...conditions));
       }
-      const schemes = await query.limit(parseInt(limit)).offset(parseInt(offset));
+      const schemes = await query;
       res.json({ success: true, data: schemes });
     } catch (error) {
       console.error("Error fetching screener schemes:", error);
@@ -4990,6 +4990,956 @@ async function registerRoutes(app2) {
     } catch (error) {
       console.error("Error adding SIP to cart:", error);
       res.status(500).json({ success: false, message: "Failed to add SIP to cart" });
+    }
+  });
+  app2.get("/api/portfolio-xray", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id, invdob } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      const cacheKey = getCacheKey("portfolio-xray", { usr, invid, group_id });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        res.set("X-Cache", "HIT");
+        return res.json(cachedData);
+      }
+      const parseNum = (val) => {
+        if (val === void 0 || val === null) return 0;
+        if (typeof val === "number") return val;
+        const cleaned = val.replace(/,/g, "").replace(/%/g, "").trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=`;
+      if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      }
+      console.log("X-Ray API URL:", apiUrl);
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      console.log("X-Ray API response code:", data.code, "keys:", Object.keys(data));
+      const portfolioData = data.data || data.results;
+      if (!portfolioData || Array.isArray(portfolioData) && portfolioData.length === 0) {
+        return res.json({ success: false, message: "No portfolio data found" });
+      }
+      let investorName = "";
+      let totalValue = 0;
+      let totalDays = 0;
+      let holdingsCount = 0;
+      let hybridValue = 0;
+      let hasSmallCap = false;
+      let hasCreditRisk = false;
+      let hasSectoral = false;
+      const schemeValues = [];
+      const schemeSet = /* @__PURE__ */ new Set();
+      const calculateDaysFromStdt = (stdt) => {
+        if (!stdt) return 0;
+        try {
+          const today = /* @__PURE__ */ new Date();
+          let startDate = null;
+          if (stdt.includes("-")) {
+            const parts = stdt.split("-");
+            if (parts.length === 3) {
+              const months = {
+                "jan": 0,
+                "feb": 1,
+                "mar": 2,
+                "apr": 3,
+                "may": 4,
+                "jun": 5,
+                "jul": 6,
+                "aug": 7,
+                "sep": 8,
+                "oct": 9,
+                "nov": 10,
+                "dec": 11
+              };
+              const day = parseInt(parts[0]);
+              const month = months[parts[1].toLowerCase()];
+              const year = parseInt(parts[2]);
+              if (!isNaN(day) && month !== void 0 && !isNaN(year)) {
+                startDate = new Date(year, month, day);
+              }
+            }
+          }
+          if (!startDate || isNaN(startDate.getTime())) {
+            startDate = new Date(stdt);
+          }
+          if (startDate && !isNaN(startDate.getTime())) {
+            const diffTime = today.getTime() - startDate.getTime();
+            return Math.max(0, Math.floor(diffTime / (1e3 * 60 * 60 * 24)));
+          }
+        } catch (e) {
+        }
+        return 0;
+      };
+      const processHolding = (item) => {
+        const cvalVal = parseNum(item.cval || item.currval);
+        const daysVal = item.days ? parseNum(item.days) : calculateDaysFromStdt(item.stdt);
+        if (!investorName && (item.invname || item.inv_name)) {
+          investorName = item.invname || item.inv_name;
+        }
+        totalValue += cvalVal;
+        if (cvalVal > 0) {
+          totalDays += daysVal * cvalVal;
+          holdingsCount++;
+        }
+        const schemeName = item.schemename || "";
+        const schemeId = item.schemeid || schemeName;
+        schemeSet.add(schemeId);
+        const existingScheme = schemeValues.find((s) => s.name === schemeName);
+        if (existingScheme) {
+          existingScheme.value += cvalVal;
+        } else {
+          schemeValues.push({ name: schemeName, value: cvalVal });
+        }
+        const assettype = (item.assettype || "").toLowerCase();
+        if (assettype.includes("hybrid")) {
+          hybridValue += cvalVal;
+        }
+        const schemetype = (item.schemetype || "").toLowerCase();
+        if (schemetype.includes("small cap")) hasSmallCap = true;
+        if (schemetype.includes("credit risk")) hasCreditRisk = true;
+        if (schemetype.includes("sectoral") || schemetype.includes("thematic")) hasSectoral = true;
+      };
+      portfolioData.forEach((item) => {
+        if (item.subdata && Array.isArray(item.subdata)) {
+          item.subdata.forEach(processHolding);
+        } else {
+          processHolding(item);
+        }
+      });
+      const wtAvgDays = totalValue > 0 ? Math.round(totalDays / totalValue) : 0;
+      const totalSchemes = schemeSet.size;
+      const hybridPercent = totalValue > 0 ? hybridValue / totalValue * 100 : 0;
+      let maxSchemePercent = 0;
+      let maxSchemeName = "";
+      schemeValues.forEach((s) => {
+        const pct = totalValue > 0 ? s.value / totalValue * 100 : 0;
+        if (pct > maxSchemePercent) {
+          maxSchemePercent = pct;
+          maxSchemeName = s.name;
+        }
+      });
+      let investorAge = 0;
+      const dobStr = invdob;
+      if (dobStr) {
+        try {
+          let dob = null;
+          if (dobStr.includes("-")) {
+            const parts = dobStr.split("-");
+            if (parts.length === 3) {
+              const months = {
+                "jan": 0,
+                "feb": 1,
+                "mar": 2,
+                "apr": 3,
+                "may": 4,
+                "jun": 5,
+                "jul": 6,
+                "aug": 7,
+                "sep": 8,
+                "oct": 9,
+                "nov": 10,
+                "dec": 11
+              };
+              const day = parseInt(parts[0]);
+              const monthKey = parts[1].toLowerCase();
+              const year = parseInt(parts[2]);
+              if (!isNaN(day) && months[monthKey] !== void 0 && !isNaN(year)) {
+                dob = new Date(year, months[monthKey], day);
+              }
+            }
+          }
+          if (!dob || isNaN(dob.getTime())) {
+            dob = new Date(dobStr);
+          }
+          if (dob && !isNaN(dob.getTime())) {
+            const today = /* @__PURE__ */ new Date();
+            investorAge = today.getFullYear() - dob.getFullYear();
+            const monthDiff = today.getMonth() - dob.getMonth();
+            if (monthDiff < 0 || monthDiff === 0 && today.getDate() < dob.getDate()) {
+              investorAge--;
+            }
+          }
+        } catch (e) {
+        }
+      }
+      const criteria = [];
+      const hybridApplicable = investorAge > 60;
+      let hybridScore = 10;
+      let hybridStatus = "pass";
+      let hybridDetails = "";
+      if (!hybridApplicable) {
+        hybridDetails = `Age ${investorAge} <= 60, rule not applicable`;
+      } else {
+        if (hybridPercent >= 30) {
+          hybridScore = 10;
+          hybridStatus = "pass";
+          hybridDetails = `Hybrid allocation: ${hybridPercent.toFixed(1)}% (>= 30%)`;
+        } else {
+          hybridScore = 0;
+          hybridStatus = "fail";
+          hybridDetails = `Hybrid allocation: ${hybridPercent.toFixed(1)}% (< 30% required)`;
+        }
+      }
+      criteria.push({
+        id: "hybrid_allocation",
+        name: "Hybrid Allocation",
+        description: "Investors above 60 should have minimum 30% in Hybrid funds",
+        score: hybridScore,
+        maxScore: 10,
+        status: hybridStatus,
+        details: hybridDetails,
+        applicable: hybridApplicable
+      });
+      const riskyApplicable = investorAge > 70;
+      let riskyScore = 10;
+      let riskyStatus = "pass";
+      let riskyDetails = "";
+      if (!riskyApplicable) {
+        riskyDetails = `Age ${investorAge} <= 70, rule not applicable`;
+      } else {
+        let violations = 0;
+        const violationList = [];
+        if (hasSmallCap) {
+          violations++;
+          violationList.push("Small Cap");
+        }
+        if (hasCreditRisk) {
+          violations++;
+          violationList.push("Credit Risk");
+        }
+        if (hasSectoral) {
+          violations++;
+          violationList.push("Sectoral/Thematic");
+        }
+        if (violations === 0) {
+          riskyScore = 10;
+          riskyStatus = "pass";
+          riskyDetails = "No risky fund categories found";
+        } else if (violations === 1) {
+          riskyScore = 6;
+          riskyStatus = "partial";
+          riskyDetails = `Found: ${violationList.join(", ")}`;
+        } else if (violations === 2) {
+          riskyScore = 3;
+          riskyStatus = "partial";
+          riskyDetails = `Found: ${violationList.join(", ")}`;
+        } else {
+          riskyScore = 0;
+          riskyStatus = "fail";
+          riskyDetails = `Found: ${violationList.join(", ")}`;
+        }
+      }
+      criteria.push({
+        id: "risky_exposure",
+        name: "Risky Fund Exposure",
+        description: "Investors above 70 should avoid Small Cap, Credit Risk, and Sectoral/Thematic funds",
+        score: riskyScore,
+        maxScore: 10,
+        status: riskyStatus,
+        details: riskyDetails,
+        applicable: riskyApplicable
+      });
+      const schemeCountApplicable = investorAge > 60;
+      let schemeCountScore = 10;
+      let schemeCountStatus = "pass";
+      let schemeCountDetails = "";
+      if (!schemeCountApplicable) {
+        schemeCountDetails = `Age ${investorAge} <= 60, rule not applicable`;
+      } else {
+        if (totalSchemes <= 15) {
+          schemeCountScore = 10;
+          schemeCountStatus = "pass";
+          schemeCountDetails = `${totalSchemes} schemes (<= 15)`;
+        } else if (totalSchemes <= 20) {
+          schemeCountScore = 6;
+          schemeCountStatus = "partial";
+          schemeCountDetails = `${totalSchemes} schemes (16-20 range)`;
+        } else if (totalSchemes <= 25) {
+          schemeCountScore = 3;
+          schemeCountStatus = "partial";
+          schemeCountDetails = `${totalSchemes} schemes (21-25 range)`;
+        } else {
+          schemeCountScore = 0;
+          schemeCountStatus = "fail";
+          schemeCountDetails = `${totalSchemes} schemes (> 25)`;
+        }
+      }
+      criteria.push({
+        id: "scheme_count",
+        name: "Scheme Count",
+        description: "Investors above 60 should ideally have 15 or fewer schemes",
+        score: schemeCountScore,
+        maxScore: 10,
+        status: schemeCountStatus,
+        details: schemeCountDetails,
+        applicable: schemeCountApplicable
+      });
+      let concentrationScore = 10;
+      let concentrationStatus = "pass";
+      let concentrationDetails = "";
+      if (maxSchemePercent > 50) {
+        concentrationScore = 0;
+        concentrationStatus = "fail";
+        concentrationDetails = `${maxSchemeName}: ${maxSchemePercent.toFixed(1)}% (> 50%)`;
+      } else if (maxSchemePercent > 25) {
+        concentrationScore = 6;
+        concentrationStatus = "partial";
+        concentrationDetails = `${maxSchemeName}: ${maxSchemePercent.toFixed(1)}% (25-50%)`;
+      } else {
+        concentrationDetails = `Max: ${maxSchemeName}: ${maxSchemePercent.toFixed(1)}% (< 25%)`;
+      }
+      criteria.push({
+        id: "concentration_risk",
+        name: "Concentration Risk",
+        description: "No single scheme should have more than 25% of portfolio value",
+        score: concentrationScore,
+        maxScore: 10,
+        status: concentrationStatus,
+        details: concentrationDetails,
+        applicable: true
+      });
+      let perfScore = 10;
+      let perfStatus = "pass";
+      let perfDetails = "";
+      let xirrValue = 0;
+      const perfApplicable = wtAvgDays > 365;
+      if (!perfApplicable) {
+        perfDetails = `Avg holding ${wtAvgDays} days (<= 365), too early to judge`;
+      } else {
+        try {
+          let xirrUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}`;
+          if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
+            xirrUrl += `&invid=${encodeURIComponent(invid)}`;
+          } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
+            xirrUrl += `&group_id=${encodeURIComponent(group_id)}`;
+          }
+          const xirrResponse = await fetch(xirrUrl, {
+            headers: { "Connection": "close", "Accept": "application/json" }
+          });
+          const xirrData = await xirrResponse.json();
+          if (xirrData.code === 1 && xirrData.xirr) {
+            xirrValue = parseNum(xirrData.xirr);
+          }
+        } catch (e) {
+          console.error("XIRR fetch error in portfolio-xray:", e);
+        }
+        if (xirrValue < 0) {
+          perfScore = 0;
+          perfStatus = "fail";
+          perfDetails = `XIRR: ${xirrValue.toFixed(2)}% (negative)`;
+        } else if (xirrValue < 7) {
+          perfScore = 6;
+          perfStatus = "partial";
+          perfDetails = `XIRR: ${xirrValue.toFixed(2)}% (0-7%)`;
+        } else if (xirrValue < 10) {
+          perfScore = 8;
+          perfStatus = "partial";
+          perfDetails = `XIRR: ${xirrValue.toFixed(2)}% (7-10%)`;
+        } else {
+          perfScore = 10;
+          perfStatus = "pass";
+          perfDetails = `XIRR: ${xirrValue.toFixed(2)}% (>= 10%)`;
+        }
+      }
+      criteria.push({
+        id: "performance",
+        name: "Performance",
+        description: "Portfolio XIRR should ideally be 10% or higher for holdings over 1 year",
+        score: perfScore,
+        maxScore: 10,
+        status: perfStatus,
+        details: perfDetails,
+        applicable: perfApplicable
+      });
+      const totalScore = criteria.reduce((sum, c) => sum + c.score, 0);
+      const responseData = {
+        success: true,
+        data: {
+          totalScore,
+          maxScore: 50,
+          investorAge,
+          investorName,
+          criteria,
+          portfolioStats: {
+            totalValue,
+            totalSchemes,
+            wtAvgDays,
+            xirr: xirrValue,
+            hybridPercent: Math.round(hybridPercent * 10) / 10,
+            maxSchemePercent: Math.round(maxSchemePercent * 10) / 10,
+            maxSchemeName,
+            hasSmallCap,
+            hasCreditRisk,
+            hasSectoral
+          }
+        }
+      };
+      await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
+      res.set("X-Cache", "MISS");
+      res.json(responseData);
+    } catch (error) {
+      console.error("Portfolio X-Ray error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to calculate portfolio score"
+      });
+    }
+  });
+  app2.get("/api/risk-rating", async (req, res) => {
+    try {
+      const { usr, pwd } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      const cacheKey = getCacheKey("riskrating", { usr });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        res.set("X-Cache", "HIT");
+        return res.json(cachedData);
+      }
+      const ratingParams = new URLSearchParams();
+      ratingParams.append("svc", "riskrating");
+      ratingParams.append("log", usr);
+      ratingParams.append("pwd", pwd);
+      ratingParams.append("tojson", "1");
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp`;
+      console.log("Risk Rating API: POST with form body");
+      const response = await fetch(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: ratingParams.toString()
+      });
+      const data = await response.json();
+      console.log("Risk Rating response:", JSON.stringify(data));
+      const result = {
+        success: true,
+        code: data.code,
+        riskProfile: data.code === 1 ? data.riskprofile || data.risk_profile || data.riskrating || data.risk || "" : "",
+        rawData: data
+      };
+      await setCache(cacheKey, result, CACHE_TTL.FAMILY);
+      res.json(result);
+    } catch (error) {
+      console.error("Risk rating error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Failed to fetch risk rating"
+      });
+    }
+  });
+  app2.post("/api/risk-profiling", async (req, res) => {
+    try {
+      const { usr, pwd, investor_id, qualification, occupation, emp_level, earning_members, dependent_members, have_home, saving_perc, savings_acc, investment_exp, investment_dec, define_risk } = req.body;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      const formParams = new URLSearchParams();
+      formParams.append("svc", "riskprofiling.detail");
+      formParams.append("log", usr);
+      formParams.append("pwd", pwd);
+      formParams.append("tojson", "1");
+      if (investor_id) formParams.append("investor_id", String(investor_id));
+      formParams.append("proceed.x", "1");
+      formParams.append("qualification", String(qualification || 0));
+      formParams.append("occupation", String(occupation || 0));
+      formParams.append("emp_level", String(emp_level || 0));
+      formParams.append("earning_members", String(earning_members || 0));
+      formParams.append("dependent_members", String(dependent_members || 0));
+      formParams.append("have_home", String(have_home || 0));
+      formParams.append("saving_perc", String(saving_perc || 0));
+      formParams.append("savings_acc", String(savings_acc || 0));
+      formParams.append("investment_exp", String(investment_exp || 0));
+      formParams.append("investment_dec", String(investment_dec || 0));
+      formParams.append("define_risk", String(define_risk || 0));
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp`;
+      console.log("Risk Profiling POST body params:", formParams.toString().replace(pwd, "***"));
+      const response = await fetch(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: formParams.toString()
+      });
+      const data = await response.json();
+      console.log("Risk Profiling response:", JSON.stringify(data));
+      const cacheKey = getCacheKey("riskrating", { usr });
+      apiCache.delete(cacheKey);
+      const ratingParams = new URLSearchParams();
+      ratingParams.append("svc", "riskrating");
+      ratingParams.append("log", usr);
+      ratingParams.append("pwd", pwd);
+      ratingParams.append("tojson", "1");
+      const ratingResponse = await fetch(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: ratingParams.toString()
+      });
+      const ratingData = await ratingResponse.json();
+      console.log("Risk Rating POST response:", JSON.stringify(ratingData));
+      const ratingResult = {
+        success: true,
+        code: ratingData.code,
+        riskProfile: ratingData.code === 1 ? ratingData.riskprofile || ratingData.risk_profile || ratingData.riskrating || ratingData.risk || "" : "",
+        rawData: ratingData
+      };
+      await setCache(getCacheKey("riskrating", { usr }), ratingResult, CACHE_TTL.FAMILY);
+      res.json({
+        success: true,
+        profilingResponse: data,
+        updatedRating: ratingResult
+      });
+    } catch (error) {
+      console.error("Risk profiling error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Failed to submit risk profiling"
+      });
+    }
+  });
+  app2.get("/api/goals", async (req, res) => {
+    try {
+      const { usr, pwd, invid } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      const cacheKey = getCacheKey("goals", { usr, invid });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        res.set("X-Cache", "HIT");
+        return res.json(cachedData);
+      }
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=getgoal&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
+      if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid)}`;
+      }
+      console.log("Goals API URL:", apiUrl.replace(pwd, "***"));
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      console.log("Goals API response:", JSON.stringify(data).substring(0, 500));
+      const result = {
+        success: true,
+        code: data.code,
+        goals: data.code === 1 ? data.results || data.goals || data.goal || data.data || [] : [],
+        rawData: data
+      };
+      await setCache(cacheKey, result, CACHE_TTL.FAMILY);
+      res.json(result);
+    } catch (error) {
+      console.error("Goals API error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Failed to fetch goals"
+      });
+    }
+  });
+  app2.post("/api/goals/create", async (req, res) => {
+    try {
+      const {
+        usr,
+        pwd,
+        invid,
+        gtp,
+        gid,
+        goal_name,
+        goal_item,
+        c_name,
+        c_age,
+        c_year,
+        c_cost,
+        c_inf,
+        c_ret,
+        c_saving,
+        h_curr_age,
+        c_ret_age,
+        c_life_exp,
+        c_monthly_spending,
+        c_ret_post
+      } = req.body;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      if (!gtp) {
+        return res.status(400).json({
+          success: false,
+          message: "Goal type is required"
+        });
+      }
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=setgoal&gtp=${encodeURIComponent(String(gtp))}`;
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(String(invid))}`;
+      }
+      if (gid) {
+        apiUrl += `&gid=${encodeURIComponent(String(gid))}`;
+      }
+      const gtpNum = parseInt(String(gtp));
+      if (gtpNum === 4) {
+        if (goal_name) apiUrl += `&GOAL_NAME_1=${encodeURIComponent(String(goal_name))}`;
+        if (goal_item) apiUrl += `&GOAL_ITEM_1=${encodeURIComponent(String(goal_item))}`;
+      }
+      if (gtpNum === 1 || gtpNum === 2) {
+        apiUrl += `&C_NAME_1=${encodeURIComponent(c_name || "")}`;
+        apiUrl += `&C_AGE_1=${encodeURIComponent(String(c_age || 0))}`;
+      }
+      if (gtpNum === 1 || gtpNum === 2 || gtpNum === 4) {
+        apiUrl += `&C_YEAR_1=${encodeURIComponent(String(c_year || 0))}`;
+        apiUrl += `&C_COST_1=${encodeURIComponent(String(c_cost || 0))}`;
+      }
+      if (gtpNum === 3) {
+        apiUrl += `&H_CURR_AGE_1=${encodeURIComponent(String(h_curr_age || 0))}`;
+        apiUrl += `&C_RET_AGE_1=${encodeURIComponent(String(c_ret_age || 60))}`;
+        apiUrl += `&C_LIFE_EXP_1=${encodeURIComponent(String(c_life_exp || 80))}`;
+        apiUrl += `&C_MONTHLY_SPENDING_1=${encodeURIComponent(String(c_monthly_spending || 0))}`;
+        apiUrl += `&C_RET_POST_1=${encodeURIComponent(String(c_ret_post || 8))}`;
+      }
+      apiUrl += `&C_INF_1=${encodeURIComponent(String(c_inf || 7))}`;
+      apiUrl += `&C_RET_1=${encodeURIComponent(String(c_ret || 12))}`;
+      apiUrl += `&C_SAVING_1=${encodeURIComponent(String(c_saving || 0))}`;
+      apiUrl += `&PROCEED.x=Proceed&tojson=1`;
+      console.log("Set Goal API URL:", apiUrl.replace(pwd, "***"));
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      console.log("Set Goal response:", JSON.stringify(data).substring(0, 1e3));
+      if (data.code === 0 && data.errmsg) {
+        return res.json({
+          success: false,
+          code: 0,
+          errors: Array.isArray(data.errmsg) ? data.errmsg : [data.errmsg]
+        });
+      }
+      if (data.code === -1) {
+        return res.json({
+          success: false,
+          code: -1,
+          message: "Authentication failed"
+        });
+      }
+      const cacheKey = getCacheKey("goals", { usr, invid });
+      apiCache.delete(cacheKey);
+      const cacheKeyAll = getCacheKey("goals", { usr });
+      apiCache.delete(cacheKeyAll);
+      res.json({
+        success: true,
+        code: data.code,
+        results: data.results || [],
+        totalGoals: data.gtot || 0,
+        rawData: data
+      });
+    } catch (error) {
+      console.error("Set Goal error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Failed to create goal"
+      });
+    }
+  });
+  app2.post("/api/mpin/set", async (req, res) => {
+    try {
+      const { usr, pwd, mpin } = req.body;
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "User credentials required" });
+      }
+      if (!mpin || String(mpin).length !== 4 || !/^\d{4}$/.test(String(mpin))) {
+        return res.status(400).json({ success: false, message: "MPIN must be a 4-digit number" });
+      }
+      const mpinKey = `${APP_PREFIX}:mpin:${usr}`;
+      await setCache(mpinKey, { mpin: String(mpin), usr, setAt: (/* @__PURE__ */ new Date()).toISOString() }, 365 * 24 * 60 * 60);
+      res.json({ success: true, message: "MPIN set successfully" });
+    } catch (error) {
+      console.error("MPIN set error:", error);
+      res.status(500).json({ success: false, message: "Failed to set MPIN" });
+    }
+  });
+  app2.post("/api/mpin/verify", async (req, res) => {
+    try {
+      const { usr, mpin } = req.body;
+      if (!usr) {
+        return res.status(400).json({ success: false, message: "Username required" });
+      }
+      if (!mpin || String(mpin).length !== 4) {
+        return res.status(400).json({ success: false, message: "MPIN must be a 4-digit number" });
+      }
+      const mpinKey = `${APP_PREFIX}:mpin:${usr}`;
+      const storedData = await getFromCache(mpinKey);
+      if (!storedData || !storedData.mpin) {
+        return res.json({ success: false, message: "MPIN not set. Please login with your credentials." });
+      }
+      if (String(storedData.mpin) === String(mpin)) {
+        res.json({ success: true, message: "MPIN verified successfully" });
+      } else {
+        res.json({ success: false, message: "Incorrect MPIN. Please try again." });
+      }
+    } catch (error) {
+      console.error("MPIN verify error:", error);
+      res.status(500).json({ success: false, message: "Failed to verify MPIN" });
+    }
+  });
+  app2.post("/api/mpin/check", async (req, res) => {
+    try {
+      const { usr } = req.body;
+      if (!usr) {
+        return res.status(400).json({ success: false, message: "Username required" });
+      }
+      const mpinKey = `${APP_PREFIX}:mpin:${usr}`;
+      const storedData = await getFromCache(mpinKey);
+      res.json({ success: true, hasMpin: !!(storedData && storedData.mpin) });
+    } catch (error) {
+      console.error("MPIN check error:", error);
+      res.status(500).json({ success: false, message: "Failed to check MPIN status" });
+    }
+  });
+  app2.post("/api/mpin/reset", async (req, res) => {
+    try {
+      const { usr, pwd, newMpin } = req.body;
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "User credentials required" });
+      }
+      if (!newMpin || String(newMpin).length !== 4 || !/^\d{4}$/.test(String(newMpin))) {
+        return res.status(400).json({ success: false, message: "New MPIN must be a 4-digit number" });
+      }
+      const verifyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
+      const verifyRes = await fetch(verifyUrl);
+      const verifyData = await verifyRes.json();
+      if (verifyData.code === -1) {
+        return res.json({ success: false, message: "Invalid credentials. Cannot reset MPIN." });
+      }
+      const mpinKey = `${APP_PREFIX}:mpin:${usr}`;
+      await setCache(mpinKey, { mpin: String(newMpin), usr, setAt: (/* @__PURE__ */ new Date()).toISOString() }, 365 * 24 * 60 * 60);
+      res.json({ success: true, message: "MPIN reset successfully" });
+    } catch (error) {
+      console.error("MPIN reset error:", error);
+      res.status(500).json({ success: false, message: "Failed to reset MPIN" });
+    }
+  });
+  app2.get("/api/goals/:gid", async (req, res) => {
+    try {
+      const { usr, pwd, invid } = req.query;
+      const { gid } = req.params;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      if (!gid) {
+        return res.status(400).json({
+          success: false,
+          message: "Goal ID is required"
+        });
+      }
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=getgoal&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&gid=${encodeURIComponent(gid)}&tojson=1`;
+      if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid)}`;
+      }
+      console.log("Get Goal by GID API URL:", apiUrl.replace(pwd, "***"));
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      console.log("Get Goal by GID response:", JSON.stringify(data).substring(0, 1e3));
+      if (data.code === 1 && data.results && data.results.length > 0) {
+        res.json({
+          success: true,
+          code: 1,
+          goal: data.results[0]
+        });
+      } else if (data.code === 0) {
+        res.json({
+          success: false,
+          code: 0,
+          message: data.results?.[0] || "Goal not found"
+        });
+      } else {
+        res.json({
+          success: false,
+          code: data.code,
+          message: "Failed to fetch goal details"
+        });
+      }
+    } catch (error) {
+      console.error("Get Goal by GID error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Failed to fetch goal details"
+      });
+    }
+  });
+  app2.post("/api/admin/seed-master-data", async (req, res) => {
+    try {
+      const { amcMaster: amcMaster2, assetTypeMaster: assetTypeMaster2, subAssetTypeMaster: subAssetTypeMaster2, transactionTypeMaster: transactionTypeMaster2, schemeMaster: schemeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
+      const { eq } = await import("drizzle-orm");
+      const existingAmc = await db.select().from(amcMaster2).limit(1);
+      if (existingAmc.length > 0) {
+        return res.json({ success: true, message: "Master data already populated", skipped: true });
+      }
+      const amcData = [
+        { amcName: "360 One Mutual Fund", finnsysAmcId: "54", mfapiAmcId: "360" },
+        { amcName: "Abakkus Mutual Fund", finnsysAmcId: "80", mfapiAmcId: "Abakkus" },
+        { amcName: "Aditya Birla Sunlife Mutual Fund", finnsysAmcId: "2", mfapiAmcId: "Aditya" },
+        { amcName: "Angel One Mutual Fund", finnsysAmcId: "69", mfapiAmcId: "Angel" },
+        { amcName: "AXIS Mutual Fund", finnsysAmcId: "44", mfapiAmcId: "AXIS" },
+        { amcName: "Bajaj Finserv Mutual Fund", finnsysAmcId: "64", mfapiAmcId: "Bajaj" },
+        { amcName: "Bandhan Mutual Fund", finnsysAmcId: "15", mfapiAmcId: "Bandhan" },
+        { amcName: "Bank of India Mutual Fund", finnsysAmcId: "41", mfapiAmcId: "Bank" },
+        { amcName: "Baroda BNP Paribas Mutual Fund", finnsysAmcId: "1", mfapiAmcId: "Baroda" },
+        { amcName: "Canara Robeco Mutual Fund", finnsysAmcId: "3", mfapiAmcId: "Canara" },
+        { amcName: "Capitalmind Mutual Fund", finnsysAmcId: "72", mfapiAmcId: "Capitalmind" },
+        { amcName: "Diviniti SIF", finnsysAmcId: "79", mfapiAmcId: "Diviniti" },
+        { amcName: "DSP Mutual Fund", finnsysAmcId: "5", mfapiAmcId: "DSP" },
+        { amcName: "Edelweiss - Altiva SIF", finnsysAmcId: "75", mfapiAmcId: "Edelweiss" },
+        { amcName: "Edelweiss Mutual Fund", finnsysAmcId: "40", mfapiAmcId: "Edelweiss" },
+        { amcName: "Franklin Templeton Mutual Fund", finnsysAmcId: "19", mfapiAmcId: "Franklin" },
+        { amcName: "Groww Mutual Fund", finnsysAmcId: "55", mfapiAmcId: "Groww" },
+        { amcName: "HDFC Mutual Fund", finnsysAmcId: "7", mfapiAmcId: "HDFC" },
+        { amcName: "Helios Mutual Fund", finnsysAmcId: "65", mfapiAmcId: "Helios" },
+        { amcName: "HSBC Mutual Fund", finnsysAmcId: "8", mfapiAmcId: "HSBC" },
+        { amcName: "ICICI Prudential Mutual Fund", finnsysAmcId: "12", mfapiAmcId: "ICICI" },
+        { amcName: "Invesco Mutual Fund", finnsysAmcId: "33", mfapiAmcId: "Invesco" },
+        { amcName: "ITI Mutual Fund", finnsysAmcId: "60", mfapiAmcId: "ITI" },
+        { amcName: "Jio BlackRock Mutual Fund", finnsysAmcId: "73", mfapiAmcId: "Jio" },
+        { amcName: "JM Financial Mutual Fund", finnsysAmcId: "24", mfapiAmcId: "JM" },
+        { amcName: "Kotak Mahindra Mutual Fund", finnsysAmcId: "10", mfapiAmcId: "Kotak" },
+        { amcName: "LIC Mutual Fund", finnsysAmcId: "28", mfapiAmcId: "LIC" },
+        { amcName: "Mahindra Manulife Mutual Fund", finnsysAmcId: "58", mfapiAmcId: "Mahindra" },
+        { amcName: "Mirae Mutual Fund", finnsysAmcId: "34", mfapiAmcId: "Mirae" },
+        { amcName: "Motilal Oswal Mutual Fund", finnsysAmcId: "49", mfapiAmcId: "Motilal" },
+        { amcName: "Navi Mutual Fund", finnsysAmcId: "45", mfapiAmcId: "Navi" },
+        { amcName: "Nippon India Mutual Fund", finnsysAmcId: "27", mfapiAmcId: "Nippon" },
+        { amcName: "NJ Mutual Fund", finnsysAmcId: "61", mfapiAmcId: "NJ" },
+        { amcName: "NPS India", finnsysAmcId: "68", mfapiAmcId: "NPS" },
+        { amcName: "Old Bridge Mutual Fund", finnsysAmcId: "67", mfapiAmcId: "Old" },
+        { amcName: "PGIM India Mutual Fund", finnsysAmcId: "50", mfapiAmcId: "PGIM" },
+        { amcName: "PPFAS MUTUAL FUND", finnsysAmcId: "56", mfapiAmcId: "PPFAS" },
+        { amcName: "Quant - QSIF", finnsysAmcId: "77", mfapiAmcId: "Quant" },
+        { amcName: "Quant Mutual Fund", finnsysAmcId: "38", mfapiAmcId: "Quant" },
+        { amcName: "Quantum Mutual Fund", finnsysAmcId: "43", mfapiAmcId: "Quantum" },
+        { amcName: "SAMCO Mutual Fund", finnsysAmcId: "63", mfapiAmcId: "SAMCO" },
+        { amcName: "SBI - Mangnum SIF", finnsysAmcId: "76", mfapiAmcId: "SBI" },
+        { amcName: "SBI Mutual Fund", finnsysAmcId: "14", mfapiAmcId: "SBI" },
+        { amcName: "SHRIRAM MUTUAL FUND", finnsysAmcId: "57", mfapiAmcId: "SHRIRAM" },
+        { amcName: "Sundaram Mutual Fund", finnsysAmcId: "16", mfapiAmcId: "Sundaram" },
+        { amcName: "TATA Mutual Fund", finnsysAmcId: "17", mfapiAmcId: "TATA" },
+        { amcName: "Taurus Mutual Fund", finnsysAmcId: "26", mfapiAmcId: "Taurus" },
+        { amcName: "The Wealth Company Mutual Fund", finnsysAmcId: "74", mfapiAmcId: "The" },
+        { amcName: "Titanium - SIF", finnsysAmcId: "78", mfapiAmcId: "Titanium" },
+        { amcName: "TRUST Mutual Fund", finnsysAmcId: "62", mfapiAmcId: "TRUST" },
+        { amcName: "Unifi Mutual Fund", finnsysAmcId: "70", mfapiAmcId: "Unifi" },
+        { amcName: "UNION KBC MUTUAL FUND", finnsysAmcId: "53", mfapiAmcId: "UNION" },
+        { amcName: "UTI Mutual Fund", finnsysAmcId: "18", mfapiAmcId: "UTI" },
+        { amcName: "White Oak Capital Mutual Fund", finnsysAmcId: "59", mfapiAmcId: "White" },
+        { amcName: "Zerodha Mutual Fund", finnsysAmcId: "66", mfapiAmcId: "Zerodha" }
+      ];
+      console.log("Seeding master data...");
+      const SCHEME_MASTER_API = "https://www.armfintech.com/mftools/json/master.scheme.php";
+      const [assetTypesResp, subAssetTypesResp, txnTypesResp, schemesResp] = await Promise.all([
+        fetch("https://www.armfintech.com/mftools/json/api.master.php?master_typ=2"),
+        fetch("https://www.armfintech.com/mftools/json/api.master.php?master_typ=3"),
+        fetch("https://www.armfintech.com/mftools/json/api.master.php?master_typ=5"),
+        fetch(SCHEME_MASTER_API)
+      ]);
+      const assetTypesData = await assetTypesResp.json();
+      const subAssetTypesData = await subAssetTypesResp.json();
+      const txnTypesData = await txnTypesResp.json();
+      const schemesData = await schemesResp.json();
+      await db.insert(amcMaster2).values(amcData);
+      console.log(`Inserted ${amcData.length} AMC records`);
+      if (Array.isArray(assetTypesData)) {
+        const assetRows = assetTypesData.map((a) => ({
+          assetTypeId: String(a.asset_typ || a.id),
+          assetTypeName: String(a.asset_typ_name || a.name || "")
+        }));
+        if (assetRows.length > 0) {
+          await db.insert(assetTypeMaster2).values(assetRows);
+          console.log(`Inserted ${assetRows.length} asset type records`);
+        }
+      }
+      if (Array.isArray(subAssetTypesData)) {
+        const subAssetRows = subAssetTypesData.map((s) => ({
+          subAssetId: String(s.schm_typ || s.id),
+          subAssetName: String(s.schm_typ_name || s.name || ""),
+          assetTypeId: String(s.asset_typ || s.asset_type_id || "")
+        }));
+        if (subAssetRows.length > 0) {
+          await db.insert(subAssetTypeMaster2).values(subAssetRows);
+          console.log(`Inserted ${subAssetRows.length} sub-asset type records`);
+        }
+      }
+      if (Array.isArray(txnTypesData)) {
+        const txnRows = txnTypesData.map((t) => ({
+          txnTypeId: String(t.txn_typ || t.id),
+          txnTypeName: String(t.txn_typ_name || t.name || "")
+        }));
+        if (txnRows.length > 0) {
+          await db.insert(transactionTypeMaster2).values(txnRows);
+          console.log(`Inserted ${txnRows.length} transaction type records`);
+        }
+      }
+      if (Array.isArray(schemesData)) {
+        const growthSchemes = schemesData.filter(
+          (s) => String(s.schm_typ || "").includes("Growth") || String(s.schm_typ_name || "").includes("Growth") || String(s.structure || "").includes("Growth")
+        );
+        const schemesToInsert = (growthSchemes.length > 0 ? growthSchemes : schemesData).map((s) => ({
+          amcCode: String(s.amc_code || ""),
+          schmId: String(s.schm_id || s.schmId || ""),
+          amcId: String(s.amc_id || ""),
+          amcName: String(s.amc_name || ""),
+          assetTypeId: String(s.asset_typ || s.asset_type_id || ""),
+          schemeTypeId: String(s.schm_typ || s.scheme_type_id || ""),
+          isin: String(s.isin || ""),
+          mappingCode: String(s.mapping_code || ""),
+          structureTypeId: String(s.structure_typ || s.structure_type_id || ""),
+          maturityDate: String(s.maturity_dt || s.maturity_date || ""),
+          nfoEndDate: String(s.nfo_end_dt || s.nfo_end_date || ""),
+          assetType: String(s.asset_typ_name || s.asset_type || ""),
+          schemeType: String(s.schm_typ_name || s.scheme_type || ""),
+          structure: String(s.structure || ""),
+          riskId: String(s.risk_id || ""),
+          riskName: String(s.risk_name || ""),
+          schemeName: String(s.scheme_name || ""),
+          nav: String(s.nav || ""),
+          navDate: String(s.nav_dt || s.nav_date || ""),
+          purchaseAllowed: String(s.purchase_allowed || ""),
+          sipAllowed: String(s.sip_allowed || ""),
+          redemptionAllowed: String(s.redemption_allowed || ""),
+          switchAllowed: String(s.switch_allowed || ""),
+          nseSchemeCode: String(s.nse_scheme_code || ""),
+          platformSchemeCode: String(s.platform_scheme_code || "")
+        }));
+        const batchSize = 500;
+        for (let i = 0; i < schemesToInsert.length; i += batchSize) {
+          const batch = schemesToInsert.slice(i, i + batchSize);
+          await db.insert(schemeMaster2).values(batch);
+          console.log(`Inserted scheme batch ${Math.floor(i / batchSize) + 1} (${batch.length} records)`);
+        }
+        console.log(`Total schemes inserted: ${schemesToInsert.length}`);
+      }
+      const counts = {
+        amc: amcData.length,
+        assetTypes: Array.isArray(assetTypesData) ? assetTypesData.length : 0,
+        subAssetTypes: Array.isArray(subAssetTypesData) ? subAssetTypesData.length : 0,
+        transactionTypes: Array.isArray(txnTypesData) ? txnTypesData.length : 0,
+        schemes: Array.isArray(schemesData) ? schemesData.length : 0
+      };
+      res.json({ success: true, message: "Master data seeded successfully", counts });
+    } catch (error) {
+      console.error("Seed error:", error);
+      res.status(500).json({ success: false, message: error.message });
     }
   });
   const httpServer = createServer(app2);

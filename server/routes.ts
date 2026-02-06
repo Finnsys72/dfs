@@ -6896,6 +6896,185 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/admin/seed-master-data", async (req, res) => {
+    try {
+      const { amcMaster, assetTypeMaster, subAssetTypeMaster, transactionTypeMaster, schemeMaster } = await import("@shared/schema");
+      const { eq } = await import("drizzle-orm");
+
+      const existingAmc = await db.select().from(amcMaster).limit(1);
+      if (existingAmc.length > 0) {
+        return res.json({ success: true, message: "Master data already populated", skipped: true });
+      }
+
+      const amcData = [
+        { amcName: "360 One Mutual Fund", finnsysAmcId: "54", mfapiAmcId: "360" },
+        { amcName: "Abakkus Mutual Fund", finnsysAmcId: "80", mfapiAmcId: "Abakkus" },
+        { amcName: "Aditya Birla Sunlife Mutual Fund", finnsysAmcId: "2", mfapiAmcId: "Aditya" },
+        { amcName: "Angel One Mutual Fund", finnsysAmcId: "69", mfapiAmcId: "Angel" },
+        { amcName: "AXIS Mutual Fund", finnsysAmcId: "44", mfapiAmcId: "AXIS" },
+        { amcName: "Bajaj Finserv Mutual Fund", finnsysAmcId: "64", mfapiAmcId: "Bajaj" },
+        { amcName: "Bandhan Mutual Fund", finnsysAmcId: "15", mfapiAmcId: "Bandhan" },
+        { amcName: "Bank of India Mutual Fund", finnsysAmcId: "41", mfapiAmcId: "Bank" },
+        { amcName: "Baroda BNP Paribas Mutual Fund", finnsysAmcId: "1", mfapiAmcId: "Baroda" },
+        { amcName: "Canara Robeco Mutual Fund", finnsysAmcId: "3", mfapiAmcId: "Canara" },
+        { amcName: "Capitalmind Mutual Fund", finnsysAmcId: "72", mfapiAmcId: "Capitalmind" },
+        { amcName: "Diviniti SIF", finnsysAmcId: "79", mfapiAmcId: "Diviniti" },
+        { amcName: "DSP Mutual Fund", finnsysAmcId: "5", mfapiAmcId: "DSP" },
+        { amcName: "Edelweiss - Altiva SIF", finnsysAmcId: "75", mfapiAmcId: "Edelweiss" },
+        { amcName: "Edelweiss Mutual Fund", finnsysAmcId: "40", mfapiAmcId: "Edelweiss" },
+        { amcName: "Franklin Templeton Mutual Fund", finnsysAmcId: "19", mfapiAmcId: "Franklin" },
+        { amcName: "Groww Mutual Fund", finnsysAmcId: "55", mfapiAmcId: "Groww" },
+        { amcName: "HDFC Mutual Fund", finnsysAmcId: "7", mfapiAmcId: "HDFC" },
+        { amcName: "Helios Mutual Fund", finnsysAmcId: "65", mfapiAmcId: "Helios" },
+        { amcName: "HSBC Mutual Fund", finnsysAmcId: "8", mfapiAmcId: "HSBC" },
+        { amcName: "ICICI Prudential Mutual Fund", finnsysAmcId: "12", mfapiAmcId: "ICICI" },
+        { amcName: "Invesco Mutual Fund", finnsysAmcId: "33", mfapiAmcId: "Invesco" },
+        { amcName: "ITI Mutual Fund", finnsysAmcId: "60", mfapiAmcId: "ITI" },
+        { amcName: "Jio BlackRock Mutual Fund", finnsysAmcId: "73", mfapiAmcId: "Jio" },
+        { amcName: "JM Financial Mutual Fund", finnsysAmcId: "24", mfapiAmcId: "JM" },
+        { amcName: "Kotak Mahindra Mutual Fund", finnsysAmcId: "10", mfapiAmcId: "Kotak" },
+        { amcName: "LIC Mutual Fund", finnsysAmcId: "28", mfapiAmcId: "LIC" },
+        { amcName: "Mahindra Manulife Mutual Fund", finnsysAmcId: "58", mfapiAmcId: "Mahindra" },
+        { amcName: "Mirae Mutual Fund", finnsysAmcId: "34", mfapiAmcId: "Mirae" },
+        { amcName: "Motilal Oswal Mutual Fund", finnsysAmcId: "49", mfapiAmcId: "Motilal" },
+        { amcName: "Navi Mutual Fund", finnsysAmcId: "45", mfapiAmcId: "Navi" },
+        { amcName: "Nippon India Mutual Fund", finnsysAmcId: "27", mfapiAmcId: "Nippon" },
+        { amcName: "NJ Mutual Fund", finnsysAmcId: "61", mfapiAmcId: "NJ" },
+        { amcName: "NPS India", finnsysAmcId: "68", mfapiAmcId: "NPS" },
+        { amcName: "Old Bridge Mutual Fund", finnsysAmcId: "67", mfapiAmcId: "Old" },
+        { amcName: "PGIM India Mutual Fund", finnsysAmcId: "50", mfapiAmcId: "PGIM" },
+        { amcName: "PPFAS MUTUAL FUND", finnsysAmcId: "56", mfapiAmcId: "PPFAS" },
+        { amcName: "Quant - QSIF", finnsysAmcId: "77", mfapiAmcId: "Quant" },
+        { amcName: "Quant Mutual Fund", finnsysAmcId: "38", mfapiAmcId: "Quant" },
+        { amcName: "Quantum Mutual Fund", finnsysAmcId: "43", mfapiAmcId: "Quantum" },
+        { amcName: "SAMCO Mutual Fund", finnsysAmcId: "63", mfapiAmcId: "SAMCO" },
+        { amcName: "SBI - Mangnum SIF", finnsysAmcId: "76", mfapiAmcId: "SBI" },
+        { amcName: "SBI Mutual Fund", finnsysAmcId: "14", mfapiAmcId: "SBI" },
+        { amcName: "SHRIRAM MUTUAL FUND", finnsysAmcId: "57", mfapiAmcId: "SHRIRAM" },
+        { amcName: "Sundaram Mutual Fund", finnsysAmcId: "16", mfapiAmcId: "Sundaram" },
+        { amcName: "TATA Mutual Fund", finnsysAmcId: "17", mfapiAmcId: "TATA" },
+        { amcName: "Taurus Mutual Fund", finnsysAmcId: "26", mfapiAmcId: "Taurus" },
+        { amcName: "The Wealth Company Mutual Fund", finnsysAmcId: "74", mfapiAmcId: "The" },
+        { amcName: "Titanium - SIF", finnsysAmcId: "78", mfapiAmcId: "Titanium" },
+        { amcName: "TRUST Mutual Fund", finnsysAmcId: "62", mfapiAmcId: "TRUST" },
+        { amcName: "Unifi Mutual Fund", finnsysAmcId: "70", mfapiAmcId: "Unifi" },
+        { amcName: "UNION KBC MUTUAL FUND", finnsysAmcId: "53", mfapiAmcId: "UNION" },
+        { amcName: "UTI Mutual Fund", finnsysAmcId: "18", mfapiAmcId: "UTI" },
+        { amcName: "White Oak Capital Mutual Fund", finnsysAmcId: "59", mfapiAmcId: "White" },
+        { amcName: "Zerodha Mutual Fund", finnsysAmcId: "66", mfapiAmcId: "Zerodha" },
+      ];
+
+      console.log("Seeding master data...");
+
+      const SCHEME_MASTER_API = "https://www.armfintech.com/mftools/json/master.scheme.php";
+
+      const [assetTypesResp, subAssetTypesResp, txnTypesResp, schemesResp] = await Promise.all([
+        fetch("https://www.armfintech.com/mftools/json/api.master.php?master_typ=2"),
+        fetch("https://www.armfintech.com/mftools/json/api.master.php?master_typ=3"),
+        fetch("https://www.armfintech.com/mftools/json/api.master.php?master_typ=5"),
+        fetch(SCHEME_MASTER_API),
+      ]);
+
+      const assetTypesData = await assetTypesResp.json();
+      const subAssetTypesData = await subAssetTypesResp.json();
+      const txnTypesData = await txnTypesResp.json();
+      const schemesData = await schemesResp.json();
+
+      await db.insert(amcMaster).values(amcData);
+      console.log(`Inserted ${amcData.length} AMC records`);
+
+      if (Array.isArray(assetTypesData)) {
+        const assetRows = assetTypesData.map((a: any) => ({
+          assetTypeId: String(a.asset_typ || a.id),
+          assetTypeName: String(a.asset_typ_name || a.name || ""),
+        }));
+        if (assetRows.length > 0) {
+          await db.insert(assetTypeMaster).values(assetRows);
+          console.log(`Inserted ${assetRows.length} asset type records`);
+        }
+      }
+
+      if (Array.isArray(subAssetTypesData)) {
+        const subAssetRows = subAssetTypesData.map((s: any) => ({
+          subAssetId: String(s.schm_typ || s.id),
+          subAssetName: String(s.schm_typ_name || s.name || ""),
+          assetTypeId: String(s.asset_typ || s.asset_type_id || ""),
+        }));
+        if (subAssetRows.length > 0) {
+          await db.insert(subAssetTypeMaster).values(subAssetRows);
+          console.log(`Inserted ${subAssetRows.length} sub-asset type records`);
+        }
+      }
+
+      if (Array.isArray(txnTypesData)) {
+        const txnRows = txnTypesData.map((t: any) => ({
+          txnTypeId: String(t.txn_typ || t.id),
+          txnTypeName: String(t.txn_typ_name || t.name || ""),
+        }));
+        if (txnRows.length > 0) {
+          await db.insert(transactionTypeMaster).values(txnRows);
+          console.log(`Inserted ${txnRows.length} transaction type records`);
+        }
+      }
+
+      if (Array.isArray(schemesData)) {
+        const growthSchemes = schemesData.filter((s: any) => 
+          String(s.schm_typ || "").includes("Growth") || 
+          String(s.schm_typ_name || "").includes("Growth") ||
+          String(s.structure || "").includes("Growth")
+        );
+        const schemesToInsert = (growthSchemes.length > 0 ? growthSchemes : schemesData).map((s: any) => ({
+          amcCode: String(s.amc_code || ""),
+          schmId: String(s.schm_id || s.schmId || ""),
+          amcId: String(s.amc_id || ""),
+          amcName: String(s.amc_name || ""),
+          assetTypeId: String(s.asset_typ || s.asset_type_id || ""),
+          schemeTypeId: String(s.schm_typ || s.scheme_type_id || ""),
+          isin: String(s.isin || ""),
+          mappingCode: String(s.mapping_code || ""),
+          structureTypeId: String(s.structure_typ || s.structure_type_id || ""),
+          maturityDate: String(s.maturity_dt || s.maturity_date || ""),
+          nfoEndDate: String(s.nfo_end_dt || s.nfo_end_date || ""),
+          assetType: String(s.asset_typ_name || s.asset_type || ""),
+          schemeType: String(s.schm_typ_name || s.scheme_type || ""),
+          structure: String(s.structure || ""),
+          riskId: String(s.risk_id || ""),
+          riskName: String(s.risk_name || ""),
+          schemeName: String(s.scheme_name || ""),
+          nav: String(s.nav || ""),
+          navDate: String(s.nav_dt || s.nav_date || ""),
+          purchaseAllowed: String(s.purchase_allowed || ""),
+          sipAllowed: String(s.sip_allowed || ""),
+          redemptionAllowed: String(s.redemption_allowed || ""),
+          switchAllowed: String(s.switch_allowed || ""),
+          nseSchemeCode: String(s.nse_scheme_code || ""),
+          platformSchemeCode: String(s.platform_scheme_code || ""),
+        }));
+
+        const batchSize = 500;
+        for (let i = 0; i < schemesToInsert.length; i += batchSize) {
+          const batch = schemesToInsert.slice(i, i + batchSize);
+          await db.insert(schemeMaster).values(batch);
+          console.log(`Inserted scheme batch ${Math.floor(i / batchSize) + 1} (${batch.length} records)`);
+        }
+        console.log(`Total schemes inserted: ${schemesToInsert.length}`);
+      }
+
+      const counts = {
+        amc: amcData.length,
+        assetTypes: Array.isArray(assetTypesData) ? assetTypesData.length : 0,
+        subAssetTypes: Array.isArray(subAssetTypesData) ? subAssetTypesData.length : 0,
+        transactionTypes: Array.isArray(txnTypesData) ? txnTypesData.length : 0,
+        schemes: Array.isArray(schemesData) ? schemesData.length : 0,
+      };
+
+      res.json({ success: true, message: "Master data seeded successfully", counts });
+    } catch (error: any) {
+      console.error("Seed error:", error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
