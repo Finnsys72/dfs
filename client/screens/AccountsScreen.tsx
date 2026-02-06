@@ -1,4 +1,4 @@
-import { View, ScrollView, StyleSheet, Pressable, ActivityIndicator, TextInput } from "react-native";
+import { View, ScrollView, StyleSheet, Pressable, ActivityIndicator, TextInput, Linking, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -133,6 +133,7 @@ export default function AccountsScreen() {
     joiningDate: "",
   });
   const [errorMessage, setErrorMessage] = useState("");
+  const [showDisclaimer, setShowDisclaimer] = useState(false);
 
   // Fetch investor details from getinvestordetails API
   const { data: detailsData, isLoading, refetch } = useQuery({
@@ -478,14 +479,59 @@ export default function AccountsScreen() {
       <MenuSection title="Support">
         <MenuItem icon="message-circle" title="Contact Us" subtitle="Chat with support" />
         <MenuItem icon="file-text" title="Terms & Privacy" />
-        <MenuItem icon="alert-circle" title="Disclaimer" subtitle="Important notices" />
+        <MenuItem icon="alert-circle" title="Disclaimer" subtitle="Important notices" onPress={() => setShowDisclaimer(true)} />
         <MenuItem icon="book-open" title="Disclosures" subtitle="Regulatory information" />
         <MenuItem icon="user-check" title="Grievance Officer" subtitle="Team DFS | Ph: 01294318844 | Email: durgafinplan@gmail.com" />
       </MenuSection>
 
       <View style={[styles.menuCard, { backgroundColor: theme.cardBackground, marginTop: Spacing.xl }]}>
-        <MenuItem icon="log-out" title="Sign Out" danger onPress={handleLogout} />
+        <View style={styles.signOutRow}>
+          <View style={{ flex: 1 }}>
+            <MenuItem icon="log-out" title="Sign Out" danger onPress={handleLogout} />
+          </View>
+          <Pressable
+            style={({ pressed }) => [styles.deleteAccountBtn, { opacity: pressed ? 0.7 : 1 }]}
+            onPress={() => {
+              const userName = user?.invname || "User";
+              const subject = encodeURIComponent("Pl delete my Accounts with DFS immediately");
+              const body = encodeURIComponent(`Dear Sir,\n\nWe want to delete the complete account with DFS with immediate effect.\n\nThanks and Regards,\n${userName}`);
+              Linking.openURL(`mailto:durgafinplan@gmail.com?subject=${subject}&body=${body}`);
+            }}
+          >
+            <Feather name="trash-2" size={14} color="#DC3545" />
+            <ThemedText style={styles.deleteAccountText}>Delete Account</ThemedText>
+          </Pressable>
+        </View>
       </View>
+      <Modal
+        visible={showDisclaimer}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowDisclaimer(false)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setShowDisclaimer(false)}>
+          <View style={[styles.disclaimerModal, { backgroundColor: theme.cardBackground }]}>
+            <View style={styles.disclaimerHeader}>
+              <Feather name="alert-circle" size={22} color="#E5A525" />
+              <ThemedText style={[styles.disclaimerTitle, { color: theme.text }]}>Disclaimer</ThemedText>
+              <Pressable onPress={() => setShowDisclaimer(false)} hitSlop={8}>
+                <Feather name="x" size={22} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+            <ScrollView style={styles.disclaimerScroll} showsVerticalScrollIndicator={false}>
+              <ThemedText style={[styles.disclaimerText, { color: theme.textSecondary }]}>
+                Mutual Fund investments are subject to market risks, read all scheme related documents carefully. The NAVs of the schemes may go up or down depending upon the factors and forces affecting the securities market including the fluctuations in the interest rates. The past performance of the mutual funds is not necessarily indicative of future performance of the schemes. The Mutual Fund is not guaranteeing or assuring any dividend under any of the schemes and the same is subject to the availability and adequacy of distributable surplus. Investors are requested to review the prospectus carefully and obtain expert professional advice with regard to specific legal, tax and financial implications of the investment/participation in the scheme.
+              </ThemedText>
+            </ScrollView>
+            <Pressable
+              style={({ pressed }) => [styles.disclaimerCloseBtn, { backgroundColor: theme.primary, opacity: pressed ? 0.8 : 1 }]}
+              onPress={() => setShowDisclaimer(false)}
+            >
+              <ThemedText style={styles.disclaimerCloseBtnText}>I Understand</ThemedText>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
     </ScrollView>
   );
 }
@@ -654,5 +700,65 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     ...Typography.small,
+  },
+  signOutRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  deleteAccountBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    marginRight: Spacing.md,
+  },
+  deleteAccountText: {
+    fontSize: 12,
+    color: "#DC3545",
+    fontWeight: "500",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.lg,
+  },
+  disclaimerModal: {
+    width: "100%",
+    maxHeight: "70%",
+    borderRadius: BorderRadius.sm,
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  disclaimerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  disclaimerTitle: {
+    ...Typography.h4,
+    fontWeight: "700",
+    flex: 1,
+  },
+  disclaimerScroll: {
+    maxHeight: 300,
+  },
+  disclaimerText: {
+    ...Typography.body,
+    lineHeight: 22,
+    textAlign: "justify",
+  },
+  disclaimerCloseBtn: {
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.xs,
+    marginTop: Spacing.sm,
+  },
+  disclaimerCloseBtnText: {
+    color: "#fff",
+    fontWeight: "600",
+    fontSize: 15,
   },
 });
