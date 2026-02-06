@@ -6438,6 +6438,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/risk-rating", async (req, res) => {
+    try {
+      const { usr, pwd } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      const cacheKey = getCacheKey('riskrating', { usr });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        res.set('X-Cache', 'HIT');
+        return res.json(cachedData);
+      }
+
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=riskrating&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
+      console.log("Risk Rating API URL:", apiUrl.replace(encodeURIComponent(pwd as string), "***"));
+
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+
+      const result = {
+        success: true,
+        code: data.code,
+        riskProfile: data.code === 1 ? (data.riskprofile || data.risk_profile || data.riskrating || data.risk || "") : "",
+        rawData: data,
+      };
+
+      await setInCache(cacheKey, result, CACHE_TTL.FAMILY_MS);
+      res.json(result);
+    } catch (error) {
+      console.error("Risk rating error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Failed to fetch risk rating",
+      });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
