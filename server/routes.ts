@@ -6034,6 +6034,408 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/portfolio-xray", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id, invdob } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      const cacheKey = getCacheKey('portfolio-xray', { usr, invid, group_id });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        res.set('X-Cache', 'HIT');
+        return res.json(cachedData);
+      }
+
+      const parseNum = (val: string | number | undefined): number => {
+        if (val === undefined || val === null) return 0;
+        if (typeof val === 'number') return val;
+        const cleaned = val.replace(/,/g, '').replace(/%/g, '').trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=`;
+      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      }
+
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      const portfolioData = data.data || data.results;
+
+      if (data.code !== 1 || !portfolioData) {
+        return res.json({ success: false, message: "No portfolio data found" });
+      }
+
+      let investorName = "";
+      let totalValue = 0;
+      let totalDays = 0;
+      let holdingsCount = 0;
+      let hybridValue = 0;
+      let hasSmallCap = false;
+      let hasCreditRisk = false;
+      let hasSectoral = false;
+      const schemeValues: { name: string; value: number }[] = [];
+      const schemeSet = new Set<string>();
+
+      const calculateDaysFromStdt = (stdt: string | undefined): number => {
+        if (!stdt) return 0;
+        try {
+          const today = new Date();
+          let startDate: Date | null = null;
+          if (stdt.includes('-')) {
+            const parts = stdt.split('-');
+            if (parts.length === 3) {
+              const months: { [key: string]: number } = {
+                'jan': 0, 'feb': 1, 'mar': 2, 'apr': 3, 'may': 4, 'jun': 5,
+                'jul': 6, 'aug': 7, 'sep': 8, 'oct': 9, 'nov': 10, 'dec': 11
+              };
+              const day = parseInt(parts[0]);
+              const month = months[parts[1].toLowerCase()];
+              const year = parseInt(parts[2]);
+              if (!isNaN(day) && month !== undefined && !isNaN(year)) {
+                startDate = new Date(year, month, day);
+              }
+            }
+          }
+          if (!startDate || isNaN(startDate.getTime())) {
+            startDate = new Date(stdt);
+          }
+          if (startDate && !isNaN(startDate.getTime())) {
+            const diffTime = today.getTime() - startDate.getTime();
+            return Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
+          }
+        } catch (e) {}
+        return 0;
+      };
+
+      const processHolding = (item: any) => {
+        const cvalVal = parseNum(item.cval || item.currval);
+        const daysVal = item.days ? parseNum(item.days) : calculateDaysFromStdt(item.stdt);
+        if (!investorName && (item.invname || item.inv_name)) {
+          investorName = item.invname || item.inv_name;
+        }
+        totalValue += cvalVal;
+        if (cvalVal > 0) {
+          totalDays += daysVal * cvalVal;
+          holdingsCount++;
+        }
+
+        const schemeName = item.schemename || "";
+        const schemeId = item.schemeid || schemeName;
+        schemeSet.add(schemeId);
+
+        const existingScheme = schemeValues.find(s => s.name === schemeName);
+        if (existingScheme) {
+          existingScheme.value += cvalVal;
+        } else {
+          schemeValues.push({ name: schemeName, value: cvalVal });
+        }
+
+        const assettype = (item.assettype || "").toLowerCase();
+        if (assettype.includes("hybrid")) {
+          hybridValue += cvalVal;
+        }
+
+        const schemetype = (item.schemetype || "").toLowerCase();
+        if (schemetype.includes("small cap")) hasSmallCap = true;
+        if (schemetype.includes("credit risk")) hasCreditRisk = true;
+        if (schemetype.includes("sectoral") || schemetype.includes("thematic")) hasSectoral = true;
+      };
+
+      portfolioData.forEach((item: any) => {
+        if (item.subdata && Array.isArray(item.subdata)) {
+          item.subdata.forEach(processHolding);
+        } else {
+          processHolding(item);
+        }
+      });
+
+      const wtAvgDays = totalValue > 0 ? Math.round(totalDays / totalValue) : 0;
+      const totalSchemes = schemeSet.size;
+      const hybridPercent = totalValue > 0 ? (hybridValue / totalValue) * 100 : 0;
+
+      let maxSchemePercent = 0;
+      let maxSchemeName = "";
+      schemeValues.forEach(s => {
+        const pct = totalValue > 0 ? (s.value / totalValue) * 100 : 0;
+        if (pct > maxSchemePercent) {
+          maxSchemePercent = pct;
+          maxSchemeName = s.name;
+        }
+      });
+
+      let investorAge = 0;
+      const dobStr = invdob as string;
+      if (dobStr) {
+        try {
+          let dob: Date | null = null;
+          if (dobStr.includes('-')) {
+            const parts = dobStr.split('-');
+            if (parts.length === 3) {
+              const months: { [key: string]: number } = {
+                'jan': 0, 'feb': 1, 'mar': 2, 'apr': 3, 'may': 4, 'jun': 5,
+                'jul': 6, 'aug': 7, 'sep': 8, 'oct': 9, 'nov': 10, 'dec': 11
+              };
+              const day = parseInt(parts[0]);
+              const monthKey = parts[1].toLowerCase();
+              const year = parseInt(parts[2]);
+              if (!isNaN(day) && months[monthKey] !== undefined && !isNaN(year)) {
+                dob = new Date(year, months[monthKey], day);
+              }
+            }
+          }
+          if (!dob || isNaN(dob.getTime())) {
+            dob = new Date(dobStr);
+          }
+          if (dob && !isNaN(dob.getTime())) {
+            const today = new Date();
+            investorAge = today.getFullYear() - dob.getFullYear();
+            const monthDiff = today.getMonth() - dob.getMonth();
+            if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+              investorAge--;
+            }
+          }
+        } catch (e) {}
+      }
+
+      const criteria: any[] = [];
+
+      // Criterion 1: Hybrid Allocation
+      const hybridApplicable = investorAge > 60;
+      let hybridScore = 10;
+      let hybridStatus = "pass";
+      let hybridDetails = "";
+      if (!hybridApplicable) {
+        hybridDetails = `Age ${investorAge} <= 60, rule not applicable`;
+      } else {
+        if (hybridPercent >= 30) {
+          hybridScore = 10;
+          hybridStatus = "pass";
+          hybridDetails = `Hybrid allocation: ${hybridPercent.toFixed(1)}% (>= 30%)`;
+        } else {
+          hybridScore = 0;
+          hybridStatus = "fail";
+          hybridDetails = `Hybrid allocation: ${hybridPercent.toFixed(1)}% (< 30% required)`;
+        }
+      }
+      criteria.push({
+        id: "hybrid_allocation",
+        name: "Hybrid Allocation",
+        description: "Investors above 60 should have minimum 30% in Hybrid funds",
+        score: hybridScore,
+        maxScore: 10,
+        status: hybridStatus,
+        details: hybridDetails,
+        applicable: hybridApplicable,
+      });
+
+      // Criterion 2: Risky Fund Exposure
+      const riskyApplicable = investorAge > 70;
+      let riskyScore = 10;
+      let riskyStatus = "pass";
+      let riskyDetails = "";
+      if (!riskyApplicable) {
+        riskyDetails = `Age ${investorAge} <= 70, rule not applicable`;
+      } else {
+        let violations = 0;
+        const violationList: string[] = [];
+        if (hasSmallCap) { violations++; violationList.push("Small Cap"); }
+        if (hasCreditRisk) { violations++; violationList.push("Credit Risk"); }
+        if (hasSectoral) { violations++; violationList.push("Sectoral/Thematic"); }
+        if (violations === 0) {
+          riskyScore = 10;
+          riskyStatus = "pass";
+          riskyDetails = "No risky fund categories found";
+        } else if (violations === 1) {
+          riskyScore = 6;
+          riskyStatus = "partial";
+          riskyDetails = `Found: ${violationList.join(", ")}`;
+        } else if (violations === 2) {
+          riskyScore = 3;
+          riskyStatus = "partial";
+          riskyDetails = `Found: ${violationList.join(", ")}`;
+        } else {
+          riskyScore = 0;
+          riskyStatus = "fail";
+          riskyDetails = `Found: ${violationList.join(", ")}`;
+        }
+      }
+      criteria.push({
+        id: "risky_exposure",
+        name: "Risky Fund Exposure",
+        description: "Investors above 70 should avoid Small Cap, Credit Risk, and Sectoral/Thematic funds",
+        score: riskyScore,
+        maxScore: 10,
+        status: riskyStatus,
+        details: riskyDetails,
+        applicable: riskyApplicable,
+      });
+
+      // Criterion 3: Scheme Count
+      const schemeCountApplicable = investorAge > 60;
+      let schemeCountScore = 10;
+      let schemeCountStatus = "pass";
+      let schemeCountDetails = "";
+      if (!schemeCountApplicable) {
+        schemeCountDetails = `Age ${investorAge} <= 60, rule not applicable`;
+      } else {
+        if (totalSchemes <= 15) {
+          schemeCountScore = 10;
+          schemeCountStatus = "pass";
+          schemeCountDetails = `${totalSchemes} schemes (<= 15)`;
+        } else if (totalSchemes <= 20) {
+          schemeCountScore = 6;
+          schemeCountStatus = "partial";
+          schemeCountDetails = `${totalSchemes} schemes (16-20 range)`;
+        } else if (totalSchemes <= 25) {
+          schemeCountScore = 3;
+          schemeCountStatus = "partial";
+          schemeCountDetails = `${totalSchemes} schemes (21-25 range)`;
+        } else {
+          schemeCountScore = 0;
+          schemeCountStatus = "fail";
+          schemeCountDetails = `${totalSchemes} schemes (> 25)`;
+        }
+      }
+      criteria.push({
+        id: "scheme_count",
+        name: "Scheme Count",
+        description: "Investors above 60 should ideally have 15 or fewer schemes",
+        score: schemeCountScore,
+        maxScore: 10,
+        status: schemeCountStatus,
+        details: schemeCountDetails,
+        applicable: schemeCountApplicable,
+      });
+
+      // Criterion 4: Concentration Risk
+      let concentrationScore = 10;
+      let concentrationStatus = "pass";
+      let concentrationDetails = "";
+      if (maxSchemePercent > 50) {
+        concentrationScore = 0;
+        concentrationStatus = "fail";
+        concentrationDetails = `${maxSchemeName}: ${maxSchemePercent.toFixed(1)}% (> 50%)`;
+      } else if (maxSchemePercent > 25) {
+        concentrationScore = 6;
+        concentrationStatus = "partial";
+        concentrationDetails = `${maxSchemeName}: ${maxSchemePercent.toFixed(1)}% (25-50%)`;
+      } else {
+        concentrationDetails = `Max: ${maxSchemeName}: ${maxSchemePercent.toFixed(1)}% (< 25%)`;
+      }
+      criteria.push({
+        id: "concentration_risk",
+        name: "Concentration Risk",
+        description: "No single scheme should have more than 25% of portfolio value",
+        score: concentrationScore,
+        maxScore: 10,
+        status: concentrationStatus,
+        details: concentrationDetails,
+        applicable: true,
+      });
+
+      // Criterion 5: Performance (XIRR)
+      let perfScore = 10;
+      let perfStatus = "pass";
+      let perfDetails = "";
+      let xirrValue = 0;
+      const perfApplicable = wtAvgDays > 365;
+      if (!perfApplicable) {
+        perfDetails = `Avg holding ${wtAvgDays} days (<= 365), too early to judge`;
+      } else {
+        try {
+          let xirrUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}`;
+          if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+            xirrUrl += `&invid=${encodeURIComponent(invid as string)}`;
+          } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+            xirrUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+          }
+          const xirrResponse = await fetch(xirrUrl, {
+            headers: { 'Connection': 'close', 'Accept': 'application/json' }
+          });
+          const xirrData = await xirrResponse.json();
+          if (xirrData.code === 1 && xirrData.xirr) {
+            xirrValue = parseNum(xirrData.xirr);
+          }
+        } catch (e) {
+          console.error("XIRR fetch error in portfolio-xray:", e);
+        }
+
+        if (xirrValue < 0) {
+          perfScore = 0;
+          perfStatus = "fail";
+          perfDetails = `XIRR: ${xirrValue.toFixed(2)}% (negative)`;
+        } else if (xirrValue < 7) {
+          perfScore = 6;
+          perfStatus = "partial";
+          perfDetails = `XIRR: ${xirrValue.toFixed(2)}% (0-7%)`;
+        } else if (xirrValue < 10) {
+          perfScore = 8;
+          perfStatus = "partial";
+          perfDetails = `XIRR: ${xirrValue.toFixed(2)}% (7-10%)`;
+        } else {
+          perfScore = 10;
+          perfStatus = "pass";
+          perfDetails = `XIRR: ${xirrValue.toFixed(2)}% (>= 10%)`;
+        }
+      }
+      criteria.push({
+        id: "performance",
+        name: "Performance",
+        description: "Portfolio XIRR should ideally be 10% or higher for holdings over 1 year",
+        score: perfScore,
+        maxScore: 10,
+        status: perfStatus,
+        details: perfDetails,
+        applicable: perfApplicable,
+      });
+
+      const totalScore = criteria.reduce((sum: number, c: any) => sum + c.score, 0);
+
+      const responseData = {
+        success: true,
+        data: {
+          totalScore,
+          maxScore: 50,
+          investorAge,
+          investorName,
+          criteria,
+          portfolioStats: {
+            totalValue,
+            totalSchemes,
+            wtAvgDays,
+            xirr: xirrValue,
+            hybridPercent: Math.round(hybridPercent * 10) / 10,
+            maxSchemePercent: Math.round(maxSchemePercent * 10) / 10,
+            maxSchemeName,
+            hasSmallCap,
+            hasCreditRisk,
+            hasSectoral,
+          },
+        },
+      };
+
+      await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
+      res.set('X-Cache', 'MISS');
+      res.json(responseData);
+    } catch (error) {
+      console.error("Portfolio X-Ray error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to calculate portfolio score",
+      });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
