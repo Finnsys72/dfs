@@ -16,6 +16,15 @@ This project is a professional financial advisory mobile application built using
 ### Authentication
 The application supports dual authentication methods: Mobile OTP login for new and existing users, and Username/Password login for existing users. A post-login flow ensures client details are complete, routing users to either the main dashboard or a "No AUM" dashboard based on portfolio status. Session management uses AsyncStorage for user convenience.
 
+### MPIN (4-digit PIN) Authentication
+After first login, users are prompted to set a 4-digit MPIN for quick app access. On subsequent app opens, the MPIN lock screen is shown instead of full login. The flow includes:
+- **MPINSetupScreen**: Set 4-digit PIN after first login (can skip)
+- **MPINLockScreen**: Enter PIN to unlock on app reopen (auto-submits on 4th digit)
+- **Forgot PIN**: Re-authenticate with password to reset MPIN
+- **Security**: 5 failed attempts triggers auto-logout; weak PINs (0000, 1234, etc.) blocked
+- **Storage**: MPIN stored in Redis with 365-day TTL via `/api/mpin/set`, `/api/mpin/verify`, `/api/mpin/check`, `/api/mpin/reset` endpoints
+- **State**: AuthContext manages `hasMpin`, `isMpinLocked`, `needsMpinSetup` states with AsyncStorage persistence
+
 ### Navigation
 The application uses a `RootStackNavigator` with conditional rendering for `AuthStack` (unauthenticated) and `MainTabs` (authenticated). `MainTabs` is a bottom tab navigator providing access to Dashboard, Targets, Screener, PortfolioXRay, Reports, and Accounts.
 
