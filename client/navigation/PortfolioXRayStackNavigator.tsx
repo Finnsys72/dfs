@@ -34,6 +34,14 @@ export default function PortfolioXRayStackNavigator() {
               <Feather name="chevron-left" size={24} color="#0A4D68" />
             </Pressable>
           ),
+          headerRight: () => (
+            <Pressable
+              onPress={() => navigation.getParent()?.navigate("DashboardTab", { screen: "YourRM" })}
+              style={({ pressed }) => [styles.rmButton, { opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Text style={styles.rmText}>RM</Text>
+            </Pressable>
+          ),
         })}
       />
     </Stack.Navigator>
@@ -54,5 +62,18 @@ const styles = StyleSheet.create({
   backButton: {
     padding: 4,
     marginRight: 4,
+  },
+  rmButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#0A4D68",
+  },
+  rmText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#FFFFFF",
   },
 });
