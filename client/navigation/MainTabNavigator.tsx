@@ -28,23 +28,22 @@ export default function MainTabNavigator() {
     <Tab.Navigator
       initialRouteName="DashboardTab"
       screenOptions={{
-        tabBarActiveTintColor: theme.tabIconSelected,
-        tabBarInactiveTintColor: theme.tabIconDefault,
+        tabBarActiveTintColor: "#00C896",
+        tabBarInactiveTintColor: "rgba(255, 255, 255, 0.6)",
         tabBarStyle: {
           position: "absolute",
-          backgroundColor: theme.backgroundSecondary,
-          borderTopWidth: 1,
-          borderTopColor: theme.border,
-          elevation: 8,
+          backgroundColor: "#0A4D68",
+          borderTopWidth: 0,
+          elevation: 12,
           shadowColor: "#000",
-          shadowOffset: { width: 0, height: -2 },
-          shadowOpacity: 0.05,
-          shadowRadius: 4,
+          shadowOffset: { width: 0, height: -4 },
+          shadowOpacity: 0.15,
+          shadowRadius: 8,
         },
-                headerShown: false,
+        headerShown: false,
         tabBarLabelStyle: {
           fontSize: 10,
-          fontWeight: "500",
+          fontWeight: "600",
         },
       }}
     >
