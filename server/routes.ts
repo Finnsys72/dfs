@@ -6575,6 +6575,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/goals", async (req, res) => {
+    try {
+      const { usr, pwd, invid } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      const cacheKey = getCacheKey('goals', { usr, invid });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        res.set('X-Cache', 'HIT');
+        return res.json(cachedData);
+      }
+
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=getgoal&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
+
+      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      }
+
+      console.log("Goals API URL:", apiUrl.replace(pwd as string, "***"));
+
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      console.log("Goals API response:", JSON.stringify(data).substring(0, 500));
+
+      const result = {
+        success: true,
+        code: data.code,
+        goals: data.code === 1 ? (data.goals || data.goal || data.data || []) : [],
+        rawData: data,
+      };
+
+      await setCache(cacheKey, result, CACHE_TTL.FAMILY);
+      res.json(result);
+    } catch (error) {
+      console.error("Goals API error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Failed to fetch goals",
+      });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
