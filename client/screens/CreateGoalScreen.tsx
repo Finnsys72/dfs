@@ -414,7 +414,7 @@ export default function CreateGoalScreen({ navigation }: any) {
       <KeyboardAwareScrollViewCompat
         contentContainerStyle={[
           styles.content,
-          { paddingTop: Spacing.xl, paddingBottom: insets.bottom + Spacing["3xl"] },
+          { paddingTop: Spacing.xl, paddingBottom: 100 },
         ]}
         showsVerticalScrollIndicator={false}
       >
