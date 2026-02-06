@@ -537,7 +537,7 @@ export default function FolioDetailsScreen() {
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const { user } = useAuth();
-  const { selectedMemberId, groupId } = useFamily();
+  const { selectedMemberId, groupId, selectedMemberName } = useFamily();
   const navigation = useNavigation<any>();
 
   const { data, isLoading, isError } = useQuery<{ holdings: Holding[] }>({
@@ -571,10 +571,11 @@ export default function FolioDetailsScreen() {
   const holdings = data?.holdings || [];
 
   useLayoutEffect(() => {
+    const nameLabel = selectedMemberName && selectedMemberName !== "All Members" ? ` : ${selectedMemberName}` : "";
     navigation.setOptions({
-      headerTitle: `Folio Details (${holdings.length})`,
+      headerTitle: `Folio Details (${holdings.length})${nameLabel}`,
     });
-  }, [navigation, holdings.length]);
+  }, [navigation, holdings.length, selectedMemberName]);
 
   const userCredentials = user?.usr && user?.pwd ? { login: user.usr, pwd: user.pwd } : null;
   const effectiveMemberId = selectedMemberId !== null && selectedMemberId !== 0 ? String(selectedMemberId) : user?.invid ? String(user.invid) : null;
