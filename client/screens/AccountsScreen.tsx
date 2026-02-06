@@ -473,7 +473,7 @@ export default function AccountsScreen() {
         <MenuItem icon="message-circle" title="Contact Us" subtitle="Chat with support" />
         <MenuItem icon="file-text" title="Terms & Privacy" onPress={() => Linking.openURL("https://portfolio.honeymoneydhani.com/finnsys/app/privacy.php")} />
         <MenuItem icon="alert-circle" title="Disclaimer" subtitle="Important notices" onPress={() => setShowDisclaimer(true)} />
-        <MenuItem icon="book-open" title="Disclosures" subtitle="Regulatory information" />
+        <MenuItem icon="book-open" title="Disclosures" subtitle="Regulatory information" onPress={() => Linking.openURL("https://www.honeymoneydhani.com/disclosure")} />
         <MenuItem icon="user-check" title="Grievance Officer" subtitle="Team DFS | Ph: 01294318844 | Email: durgafinplan@gmail.com" />
       </MenuSection>
 
