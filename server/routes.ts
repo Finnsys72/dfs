@@ -6469,7 +6469,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         rawData: data,
       };
 
-      await setInCache(cacheKey, result, CACHE_TTL.FAMILY_MS);
+      await setCache(cacheKey, result, CACHE_TTL.FAMILY);
       res.json(result);
     } catch (error) {
       console.error("Risk rating error:", error);
