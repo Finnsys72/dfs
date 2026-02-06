@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import {
   View,
   ScrollView,
@@ -6,12 +6,19 @@ import {
   ActivityIndicator,
   Pressable,
   Dimensions,
+  LayoutAnimation,
+  Platform,
+  UIManager,
 } from "react-native";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import Svg, { Rect, Text as SvgText, Line } from "react-native-svg";
+
+if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
@@ -50,6 +57,7 @@ type GoalData = {
   current_value?: string | number;
   currentvalue?: string | number;
   savings?: string | number;
+  future_value_savings?: string | number;
   sip_required?: string | number;
   sipreq?: string | number;
   monthly_sip?: string | number;
@@ -63,6 +71,7 @@ type GoalData = {
   child_name?: string;
   child_age?: string | number;
   goal_type?: string | number;
+  [key: string]: any;
 };
 
 function parseGoalName(goal: GoalData): string {
@@ -276,6 +285,38 @@ function BarChart({ goals }: { goals: GoalData[] }) {
   );
 }
 
+function formatLakhsCr(val: string | number | undefined): string {
+  if (!val) return "-";
+  const num = typeof val === "string" ? parseFloat(String(val).replace(/,/g, "")) : val;
+  if (isNaN(num) || num === 0) return "-";
+  if (num >= 100) {
+    return `\u20B9${(num / 100).toFixed(2)} Cr`;
+  }
+  return `\u20B9${num.toFixed(2)} L`;
+}
+
+function getGoalTypeLabel(gtp: string | number | undefined): string {
+  const t = parseInt(String(gtp || 0));
+  switch (t) {
+    case 1: return "Child's Education";
+    case 2: return "Child's Marriage";
+    case 3: return "Retirement";
+    case 4: return "Wealth Building";
+    default: return "";
+  }
+}
+
+function DetailRow({ label, value, valueColor }: { label: string; value: string; valueColor?: string }) {
+  const { theme } = useTheme();
+  if (!value || value === "-" || value === "\u20B90" || value === "\u20B90.00 L") return null;
+  return (
+    <View style={styles.goalDetailRow}>
+      <ThemedText style={[styles.goalDetailLabel, { color: theme.textSecondary }]}>{label}</ThemedText>
+      <ThemedText style={[styles.goalDetailValue, { color: valueColor || theme.text }]}>{value}</ThemedText>
+    </View>
+  );
+}
+
 function GoalCard({
   goal,
   index,
@@ -284,6 +325,7 @@ function GoalCard({
   index: number;
 }) {
   const { theme } = useTheme();
+  const [expanded, setExpanded] = useState(false);
   const name = parseGoalName(goal);
   const amount = parseGoalAmount(goal);
   const year = parseGoalYear(goal);
@@ -295,6 +337,13 @@ function GoalCard({
   const yearsRemaining = year > 0 ? year - currentYear : 0;
   const progress = amount > 0 && currentValue > 0 ? Math.min((currentValue / amount) * 100, 100) : 0;
 
+  const toggleExpand = useCallback(() => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpanded((prev) => !prev);
+  }, []);
+
+  const goalTypeLabel = getGoalTypeLabel(goal.goal_type);
+
   return (
     <View
       style={[
@@ -302,16 +351,21 @@ function GoalCard({
         { backgroundColor: theme.cardBackground, borderColor: theme.border },
       ]}
     >
-      <View style={styles.goalCardHeader}>
+      <Pressable onPress={toggleExpand} style={styles.goalCardHeader} testID={`button-goal-toggle-${index}`}>
         <View style={[styles.goalColorDot, { backgroundColor: color }]} />
         <View style={styles.goalCardHeaderText}>
           <ThemedText style={[styles.goalName, { color: theme.text }]}>
             {name}
           </ThemedText>
+          {goalTypeLabel ? (
+            <ThemedText style={[styles.goalTypeTag, { color: color }]}>
+              {goalTypeLabel}
+            </ThemedText>
+          ) : null}
           {year > 0 ? (
             <ThemedText style={[styles.goalYear, { color: theme.textSecondary }]}>
-              Target Year: {year}
-              {yearsRemaining > 0 ? ` (${yearsRemaining} yrs away)` : ""}
+              Target: {year}
+              {yearsRemaining > 0 ? ` (${yearsRemaining} yrs)` : ""}
             </ThemedText>
           ) : null}
         </View>
@@ -322,54 +376,109 @@ function GoalCard({
           <ThemedText style={[styles.goalAmount, { color: theme.text }]}>
             {formatAmountFull(amount)}
           </ThemedText>
+          <Feather
+            name={expanded ? "chevron-up" : "chevron-down"}
+            size={16}
+            color={theme.textSecondary}
+            style={{ marginTop: 4 }}
+          />
         </View>
-      </View>
+      </Pressable>
 
-      {currentValue > 0 || sipRequired > 0 ? (
+      {expanded ? (
         <View style={styles.goalCardDetails}>
-          {currentValue > 0 ? (
-            <View style={styles.goalDetailRow}>
-              <ThemedText style={[styles.goalDetailLabel, { color: theme.textSecondary }]}>
-                Current Value
+          <View style={[styles.investHighlightRow, { borderColor: theme.border }]}>
+            <View style={styles.investHighlightBox}>
+              <ThemedText style={[styles.investHighlightLabel, { color: theme.textSecondary }]}>
+                Save & Invest Monthly
               </ThemedText>
-              <ThemedText style={[styles.goalDetailValue, { color: "#00C896" }]}>
-                {formatAmountFull(currentValue)}
+              <ThemedText style={[styles.investHighlightAmount, { color: "#E5A525" }]}>
+                {formatLakhsCr(goal.monthly_invest)}
               </ThemedText>
             </View>
+            <View style={[styles.investHighlightDivider, { backgroundColor: theme.border }]} />
+            <View style={styles.investHighlightBox}>
+              <ThemedText style={[styles.investHighlightLabel, { color: theme.textSecondary }]}>
+                Save or Invest Annually
+              </ThemedText>
+              <ThemedText style={[styles.investHighlightAmount, { color: "#00C896" }]}>
+                {formatLakhsCr(goal.annual_invest)}
+              </ThemedText>
+            </View>
+            <View style={[styles.investHighlightDivider, { backgroundColor: theme.border }]} />
+            <View style={styles.investHighlightBox}>
+              <ThemedText style={[styles.investHighlightLabel, { color: theme.textSecondary }]}>
+                Invest at a Go (Lumpsum)
+              </ThemedText>
+              <ThemedText style={[styles.investHighlightAmount, { color: "#0A4D68" }]}>
+                {formatLakhsCr(goal.lumpsum_invest)}
+              </ThemedText>
+            </View>
+          </View>
+
+          <View style={[styles.detailSection, { borderTopColor: theme.border }]}>
+            <ThemedText style={[styles.detailSectionTitle, { color: "#0A4D68" }]}>
+              Goal Summary
+            </ThemedText>
+            <DetailRow label="Start Date" value={goal.start_date || "-"} />
+            <DetailRow label="Target Date" value={goal.target_date || "-"} />
+            <DetailRow label="Current Cost" value={formatLakhsCr(goal.goal_cost)} />
+            <DetailRow label="Years to Goal" value={goal.goal_years ? `${goal.goal_years} years` : "-"} />
+            {goal.child_name ? <DetailRow label="Child's Name" value={String(goal.child_name)} /> : null}
+            {goal.child_age ? <DetailRow label="Child's Age" value={`${goal.child_age} years`} /> : null}
+            <DetailRow label="Inflation Rate" value={goal.inflation_rate ? `${goal.inflation_rate}%` : "-"} />
+            <DetailRow label="Expected Return (ROI)" value={goal.roi ? `${goal.roi}%` : "-"} />
+          </View>
+
+          <View style={[styles.detailSection, { borderTopColor: theme.border }]}>
+            <ThemedText style={[styles.detailSectionTitle, { color: "#E5A525" }]}>
+              Investment Details
+            </ThemedText>
+            <DetailRow label="Future Value of Goal" value={formatLakhsCr(goal.future_value_cost)} valueColor="#EF4444" />
+            {goal.savings && parseFloat(String(goal.savings)) > 0 ? (
+              <DetailRow label="Current Savings" value={formatLakhsCr(goal.savings)} valueColor="#00C896" />
+            ) : null}
+            {goal.future_value_savings && parseFloat(String(goal.future_value_savings)) > 0 ? (
+              <DetailRow label="Future Value of Savings" value={formatLakhsCr(goal.future_value_savings)} valueColor="#00C896" />
+            ) : null}
+            <DetailRow label="Net Amount Needed" value={formatLakhsCr(goal.net_future_value)} valueColor="#0A4D68" />
+          </View>
+
+          {progress > 0 ? (
+            <View style={styles.progressContainer}>
+              <View style={styles.progressLabelRow}>
+                <ThemedText style={[styles.progressLabel, { color: theme.textSecondary }]}>
+                  Progress
+                </ThemedText>
+                <ThemedText style={[styles.progressPercent, { color: color }]}>
+                  {progress.toFixed(1)}%
+                </ThemedText>
+              </View>
+              <View style={[styles.progressBar, { backgroundColor: theme.backgroundSecondary }]}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    { width: `${progress}%`, backgroundColor: color },
+                  ]}
+                />
+              </View>
+            </View>
           ) : null}
+        </View>
+      ) : (
+        <View style={[styles.collapsedSummary, { borderTopColor: theme.border }]}>
           {sipRequired > 0 ? (
             <View style={styles.goalDetailRow}>
               <ThemedText style={[styles.goalDetailLabel, { color: theme.textSecondary }]}>
-                Monthly SIP Required
+                Monthly SIP
               </ThemedText>
               <ThemedText style={[styles.goalDetailValue, { color: "#E5A525" }]}>
-                {formatAmountFull(sipRequired)}
+                {formatLakhsCr(goal.monthly_invest)}
               </ThemedText>
             </View>
           ) : null}
         </View>
-      ) : null}
-
-      {progress > 0 ? (
-        <View style={styles.progressContainer}>
-          <View style={styles.progressLabelRow}>
-            <ThemedText style={[styles.progressLabel, { color: theme.textSecondary }]}>
-              Progress
-            </ThemedText>
-            <ThemedText style={[styles.progressPercent, { color: color }]}>
-              {progress.toFixed(1)}%
-            </ThemedText>
-          </View>
-          <View style={[styles.progressBar, { backgroundColor: theme.backgroundSecondary }]}>
-            <View
-              style={[
-                styles.progressFill,
-                { width: `${progress}%`, backgroundColor: color },
-              ]}
-            />
-          </View>
-        </View>
-      ) : null}
+      )}
     </View>
   );
 }
@@ -702,6 +811,11 @@ const styles = StyleSheet.create({
   goalName: {
     ...Typography.h4,
   },
+  goalTypeTag: {
+    fontSize: 11,
+    fontWeight: "600",
+    marginTop: 2,
+  },
   goalYear: {
     ...Typography.small,
     marginTop: 2,
@@ -734,6 +848,47 @@ const styles = StyleSheet.create({
   goalDetailValue: {
     ...Typography.caption,
     fontWeight: "600",
+  },
+  collapsedSummary: {
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+  },
+  investHighlightRow: {
+    flexDirection: "row",
+    borderWidth: 1,
+    borderRadius: BorderRadius.sm,
+    marginBottom: Spacing.md,
+    overflow: "hidden",
+  },
+  investHighlightBox: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xs,
+  },
+  investHighlightDivider: {
+    width: 1,
+  },
+  investHighlightLabel: {
+    fontSize: 10,
+    textAlign: "center",
+    marginBottom: 4,
+  },
+  investHighlightAmount: {
+    fontSize: 13,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  detailSection: {
+    paddingTop: Spacing.sm,
+    marginBottom: Spacing.sm,
+    borderTopWidth: 1,
+  },
+  detailSectionTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    marginBottom: Spacing.sm,
   },
   progressContainer: {
     marginTop: Spacing.md,
