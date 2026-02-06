@@ -11,17 +11,13 @@ export default function YourRMScreen() {
   const { theme } = useTheme();
 
   const rmDetails = {
-    name: "Rajesh Kumar",
-    age: 35,
-    birthday: "15 Aug 1990",
-    gender: "Male",
-    maritalStatus: "Married",
-    phone: "+91 9876543210",
-    email: "rajesh.kumar@durgafinancial.com",
-    linkedin: "https://linkedin.com/in/rajeshkumar",
-    instagram: "https://instagram.com/rajeshkumar",
-    facebook: "https://facebook.com/rajeshkumar",
-    bio: "With over 12 years of experience in financial advisory, I specialize in mutual funds and wealth management. I am fluent in English, Hindi, and Marathi. Outside work, I enjoy reading financial literature, playing cricket, and spending quality time with family. My passion lies in helping clients achieve their financial goals through personalized investment strategies.",
+    name: "Team DFS",
+    company: "Durga Financial Services Pvt. Ltd",
+    address: "G 15 Ground Floor, Vardhman Mall\nSector 19, Faridabad, Haryana 121002",
+    phone: "01294318844",
+    email: "durgafinplan@gmail.com",
+    website: "https://www.honeymoneydhani.com",
+    bio: "Durga Financial Services is an AMFI Registered Mutual Fund Distributor committed to helping clients achieve their financial goals. We provide personalized investment advisory, portfolio management, and wealth planning services with a focus on transparency and long-term growth.",
   };
 
   const handleWhatsApp = () => {
@@ -31,10 +27,6 @@ export default function YourRMScreen() {
 
   const handleBookCounselling = () => {
     Linking.openURL(`mailto:${rmDetails.email}?subject=Book a Free Online Counselling&body=Hi ${rmDetails.name},%0A%0AI would like to book a free online counselling session.%0A%0APlease let me know your available slots.%0A%0AThank you.`);
-  };
-
-  const openSocialLink = (url: string) => {
-    Linking.openURL(url);
   };
 
   return (
@@ -57,7 +49,7 @@ export default function YourRMScreen() {
         <View style={styles.profileHeader}>
           <View style={[styles.avatarContainer, { backgroundColor: theme.primary + '20' }]}>
             <View style={[styles.avatarInner, { backgroundColor: theme.primary }]}>
-              <ThemedText style={styles.avatarText}>RK</ThemedText>
+              <ThemedText style={styles.avatarText}>DFS</ThemedText>
             </View>
           </View>
           
@@ -66,10 +58,7 @@ export default function YourRMScreen() {
               {rmDetails.name}
             </ThemedText>
             <ThemedText style={[styles.rmDetails, { color: theme.textSecondary }]}>
-              Age {rmDetails.age} ({rmDetails.birthday})
-            </ThemedText>
-            <ThemedText style={[styles.rmDetails, { color: theme.textSecondary }]}>
-              {rmDetails.gender} | {rmDetails.maritalStatus}
+              {rmDetails.company}
             </ThemedText>
           </View>
         </View>
@@ -89,35 +78,32 @@ export default function YourRMScreen() {
           </ThemedText>
         </View>
 
-        <View style={styles.contactRow}>
+        <Pressable style={styles.contactRow} onPress={() => Linking.openURL(`mailto:${rmDetails.email}`)}>
           <View style={[styles.iconContainer, { backgroundColor: theme.primary + '15' }]}>
             <Feather name="mail" size={18} color={theme.primary} />
           </View>
           <ThemedText style={[styles.contactValue, { color: theme.text }]} numberOfLines={1}>
             {rmDetails.email}
           </ThemedText>
+        </Pressable>
+
+        <View style={styles.contactRow}>
+          <View style={[styles.iconContainer, { backgroundColor: theme.primary + '15' }]}>
+            <Feather name="map-pin" size={18} color={theme.primary} />
+          </View>
+          <ThemedText style={[styles.contactValue, { color: theme.text }]}>
+            {rmDetails.address}
+          </ThemedText>
         </View>
 
-        <View style={styles.socialRow}>
-          <Pressable
-            style={({ pressed }) => [styles.socialButton, { backgroundColor: '#0077B5', opacity: pressed ? 0.7 : 1 }]}
-            onPress={() => openSocialLink(rmDetails.linkedin)}
-          >
-            <Feather name="linkedin" size={20} color="#fff" />
-          </Pressable>
-          <Pressable
-            style={({ pressed }) => [styles.socialButton, { backgroundColor: '#E4405F', opacity: pressed ? 0.7 : 1 }]}
-            onPress={() => openSocialLink(rmDetails.instagram)}
-          >
-            <Feather name="instagram" size={20} color="#fff" />
-          </Pressable>
-          <Pressable
-            style={({ pressed }) => [styles.socialButton, { backgroundColor: '#1877F2', opacity: pressed ? 0.7 : 1 }]}
-            onPress={() => openSocialLink(rmDetails.facebook)}
-          >
-            <Feather name="facebook" size={20} color="#fff" />
-          </Pressable>
-        </View>
+        <Pressable style={styles.contactRow} onPress={() => Linking.openURL(rmDetails.website)}>
+          <View style={[styles.iconContainer, { backgroundColor: theme.primary + '15' }]}>
+            <Feather name="globe" size={18} color={theme.primary} />
+          </View>
+          <ThemedText style={[styles.contactValue, { color: '#0A4D68' }]}>
+            {rmDetails.website}
+          </ThemedText>
+        </Pressable>
       </View>
 
       <View style={[styles.bioCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
@@ -224,18 +210,6 @@ const styles = StyleSheet.create({
     ...Typography.body,
     fontWeight: "500",
     flex: 1,
-  },
-  socialRow: {
-    flexDirection: "row",
-    gap: Spacing.md,
-    marginTop: Spacing.sm,
-  },
-  socialButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: "center",
-    alignItems: "center",
   },
   bioCard: {
     padding: Spacing.lg,
