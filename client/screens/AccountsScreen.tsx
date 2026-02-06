@@ -473,11 +473,9 @@ export default function AccountsScreen() {
           subtitle="Update your login password" 
           onPress={() => navigation.navigate("ChangePassword")}
         />
-        <MenuItem icon="shield" title="Biometric Login" subtitle="Face ID / Fingerprint" />
       </MenuSection>
 
       <MenuSection title="Support">
-        <MenuItem icon="help-circle" title="Help Center" subtitle="FAQs and guides" />
         <MenuItem icon="message-circle" title="Contact Us" subtitle="Chat with support" />
         <MenuItem icon="file-text" title="Terms & Privacy" />
         <MenuItem icon="alert-circle" title="Disclaimer" subtitle="Important notices" />
