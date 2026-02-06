@@ -613,12 +613,10 @@ export default function PortfolioXRayScreen() {
 
     <Modal
       visible={riskModalVisible}
-      transparent
       animationType="slide"
       onRequestClose={() => setRiskModalVisible(false)}
     >
-      <View style={rpStyles.overlay}>
-        <View style={[rpStyles.container, { backgroundColor: theme.background }]}>
+      <View style={[rpStyles.fullContainer, { backgroundColor: theme.backgroundRoot, paddingTop: insets.top + 10 }]}>
           <View style={rpStyles.header}>
             <ThemedText style={rpStyles.headerTitle}>Risk Profiling Questionnaire</ThemedText>
             <Pressable onPress={() => setRiskModalVisible(false)} style={rpStyles.closeButton}>
@@ -689,7 +687,6 @@ export default function PortfolioXRayScreen() {
               </ThemedText>
             ) : null}
           </ScrollView>
-        </View>
       </View>
     </Modal>
     </>
@@ -883,16 +880,8 @@ const styles = StyleSheet.create({
 });
 
 const rpStyles = StyleSheet.create({
-  overlay: {
+  fullContainer: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "flex-end",
-  },
-  container: {
-    maxHeight: "92%",
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingTop: Spacing.lg,
   },
   header: {
     flexDirection: "row",
