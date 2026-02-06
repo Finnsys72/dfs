@@ -170,12 +170,20 @@ export default function CreateGoalScreen({ navigation }: any) {
     },
   });
 
+  const isChildGoal = goalType === 1 || goalType === 2;
+
   const handleSubmit = () => {
     const validationErrors: string[] = [];
     if (!goalType) validationErrors.push("Please select a goal type");
-    if (!name.trim()) validationErrors.push("Please enter a name");
-    if (!age.trim() || parseInt(age) <= 0) validationErrors.push("Please enter a valid age");
-    if (!years.trim() || parseInt(years) <= 0) validationErrors.push("Please enter years to goal");
+
+    if (isChildGoal) {
+      if (!name.trim()) validationErrors.push("Child's Name is required");
+      if (!age.trim() || parseInt(age) <= 0) validationErrors.push("Child's Current Age is required");
+      if (!years.trim() || parseInt(years) <= 0) validationErrors.push("Years Left to Goal is required");
+    } else {
+      if (!years.trim() || parseInt(years) <= 0) validationErrors.push("Please enter years to goal");
+    }
+
     if (!cost.trim() || parseFloat(cost) <= 0) validationErrors.push("Please enter estimated cost (in Lakhs)");
     if (goalType === 4 && !goalItem) validationErrors.push("Please select a goal item");
 
@@ -422,7 +430,7 @@ export default function CreateGoalScreen({ navigation }: any) {
 
             <View style={[styles.inputGroup, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
               <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
-                {nameLabel}
+                {nameLabel}{isChildGoal ? <ThemedText style={{ color: "#EF4444" }}> *</ThemedText> : null}
               </ThemedText>
               <TextInput
                 style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
@@ -437,7 +445,7 @@ export default function CreateGoalScreen({ navigation }: any) {
             <View style={styles.inputRow}>
               <View style={[styles.inputGroup, styles.inputHalf, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
                 <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
-                  {ageLabel}
+                  {ageLabel}{isChildGoal ? <ThemedText style={{ color: "#EF4444" }}> *</ThemedText> : null}
                 </ThemedText>
                 <TextInput
                   style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
@@ -451,7 +459,7 @@ export default function CreateGoalScreen({ navigation }: any) {
               </View>
               <View style={[styles.inputGroup, styles.inputHalf, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
                 <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
-                  Years to Goal
+                  Years to Goal{isChildGoal ? <ThemedText style={{ color: "#EF4444" }}> *</ThemedText> : null}
                 </ThemedText>
                 <TextInput
                   style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
