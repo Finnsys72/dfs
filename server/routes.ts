@@ -5332,7 +5332,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { schemeMaster } = await import("../shared/schema");
       const { and, eq, like, or, not, desc, asc, sql } = await import("drizzle-orm");
       
-      const { amcId, assetTypeId, subAssetTypeId, fundStyle, limit = "50", offset = "0" } = req.query;
+      const { amcId, assetTypeId, subAssetTypeId, fundStyle } = req.query;
       
       // Build conditions array
       const conditions: any[] = [];
@@ -5409,9 +5409,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         query = query.where(and(...conditions)) as any;
       }
       
-      const schemes = await query
-        .limit(parseInt(limit as string))
-        .offset(parseInt(offset as string));
+      const schemes = await query;
       
       res.json({ success: true, data: schemes });
     } catch (error) {

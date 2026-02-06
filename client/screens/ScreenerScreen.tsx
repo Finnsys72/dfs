@@ -748,7 +748,6 @@ export default function ScreenerScreen() {
       url.searchParams.set("assetTypeId", selectedAssetType);
       url.searchParams.set("subAssetTypeId", selectedSubAssetType);
       url.searchParams.set("fundStyle", selectedFundStyle);
-      url.searchParams.set("limit", "100");
       const response = await fetch(url.toString());
       if (!response.ok) return { success: false, data: [] };
       return response.json();
