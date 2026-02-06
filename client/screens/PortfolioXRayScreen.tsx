@@ -56,11 +56,17 @@ type XRayResponse = {
 };
 
 function getScoreColor(score: number): string {
-  if (score <= 15) return "#E53E3E";
-  if (score <= 25) return "#E5A525";
-  if (score <= 35) return "#ECC94B";
-  if (score <= 45) return "#48BB78";
+  if (score < 20) return "#E53E3E";
+  if (score < 30) return "#E5A525";
+  if (score < 40) return "#48BB78";
   return "#00C896";
+}
+
+function getScoreLabel(score: number): { label: string; subtitle: string } {
+  if (score < 20) return { label: "Poor", subtitle: "Needs Immediate Attention" };
+  if (score < 30) return { label: "Average", subtitle: "Talk to your RM" };
+  if (score < 40) return { label: "Good", subtitle: "On the right track" };
+  return { label: "Excellent", subtitle: "Well managed portfolio" };
 }
 
 function getStatusColor(status: string): string {
@@ -181,6 +187,7 @@ function StatCard({ label, value, icon, theme }: { label: string; value: string;
 
 function generatePdfHtml(data: XRayData): string {
   const scoreColor = getScoreColor(data.totalScore);
+  const { label: scoreLabel, subtitle: scoreSubtitle } = getScoreLabel(data.totalScore);
   const today = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" });
 
   const criteriaRows = data.criteria
@@ -236,6 +243,8 @@ function generatePdfHtml(data: XRayData): string {
       </div>
       <div class="score-section">
         <div class="score-circle">${data.totalScore}/${data.maxScore}</div>
+        <div style="font-size: 20px; font-weight: 700; color: ${scoreColor}; margin-top: 8px;">${scoreLabel}</div>
+        <div style="font-size: 13px; color: #718096;">${scoreSubtitle}</div>
       </div>
       <div class="investor-info">
         <strong>${data.investorName}</strong>${data.investorAge > 0 ? ` | Age: ${data.investorAge} years` : ""}
@@ -363,11 +372,14 @@ export default function PortfolioXRayScreen() {
     >
       <View style={[styles.heroCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
         <ScoreRing score={xrayData.totalScore} maxScore={xrayData.maxScore} />
-        <ThemedText style={[styles.heroLabel, { color: theme.textSecondary }]}>
-          Portfolio Score
+        <ThemedText style={{ fontSize: 22, fontWeight: "700", color: getScoreColor(xrayData.totalScore), marginTop: Spacing.sm }}>
+          {getScoreLabel(xrayData.totalScore).label}
+        </ThemedText>
+        <ThemedText style={{ fontSize: 13, fontWeight: "500", color: theme.textSecondary, marginTop: 2 }}>
+          {getScoreLabel(xrayData.totalScore).subtitle}
         </ThemedText>
         {xrayData.investorName ? (
-          <ThemedText style={[styles.investorName, { color: theme.text }]}>
+          <ThemedText style={[styles.investorName, { color: theme.text, marginTop: Spacing.md }]}>
             {xrayData.investorName}
           </ThemedText>
         ) : null}
