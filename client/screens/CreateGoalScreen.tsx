@@ -89,7 +89,7 @@ export default function CreateGoalScreen({ navigation }: any) {
   const queryClient = useQueryClient();
 
   const [goalType, setGoalType] = useState<number | null>(null);
-  const [goalItem, setGoalItem] = useState<number | null>(null);
+  const [goalItem, setGoalItem] = useState<number | null>(5);
   const [name, setName] = useState("");
   const [age, setAge] = useState("");
   const [years, setYears] = useState("");
@@ -392,7 +392,7 @@ export default function CreateGoalScreen({ navigation }: any) {
                 ]}
                 onPress={() => {
                   setGoalType(gt.id);
-                  setGoalItem(null);
+                  setGoalItem(gt.id === 4 ? 5 : null);
                   setErrors([]);
                 }}
                 testID={`button-goal-type-${gt.id}`}
