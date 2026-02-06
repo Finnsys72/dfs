@@ -6518,7 +6518,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       formParams.append("define_risk", String(define_risk || 0));
 
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${formParams.toString()}`;
-      console.log("Risk Profiling API: POST to URL with query params");
+      const debugUrl = apiUrl.replace(encodeURIComponent(pwd), "***");
+      console.log("Risk Profiling FULL URL:", debugUrl);
 
       const response = await fetch(apiUrl, { method: "POST" });
       const data = await response.json();
