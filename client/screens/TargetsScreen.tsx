@@ -6,9 +6,9 @@ import {
   ActivityIndicator,
   Pressable,
   Dimensions,
-  Linking,
 } from "react-native";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import Svg, { Rect, Text as SvgText, Line } from "react-native-svg";
@@ -28,25 +28,41 @@ const CHART_PADDING_TOP = 20;
 const CHART_PADDING_BOTTOM = 50;
 
 type GoalData = {
+  gid?: string;
   goalname?: string;
   goal_name?: string;
   name?: string;
   goalamt?: string | number;
   goal_amount?: string | number;
+  goal_cost?: string | number;
   amount?: string | number;
   target_amount?: string | number;
   goalyear?: string | number;
   goal_year?: string | number;
+  goal_years?: string | number;
   year?: string | number;
   target_year?: string | number;
+  target_date?: string;
+  start_date?: string;
   goalid?: string | number;
   goal_id?: string | number;
   id?: string | number;
   current_value?: string | number;
   currentvalue?: string | number;
+  savings?: string | number;
   sip_required?: string | number;
   sipreq?: string | number;
   monthly_sip?: string | number;
+  monthly_invest?: string | number;
+  annual_invest?: string | number;
+  lumpsum_invest?: string | number;
+  future_value_cost?: string | number;
+  net_future_value?: string | number;
+  inflation_rate?: string | number;
+  roi?: string | number;
+  child_name?: string;
+  child_age?: string | number;
+  goal_type?: string | number;
 };
 
 function parseGoalName(goal: GoalData): string {
@@ -54,30 +70,47 @@ function parseGoalName(goal: GoalData): string {
 }
 
 function parseGoalAmount(goal: GoalData): number {
-  const val = goal.goalamt || goal.goal_amount || goal.amount || goal.target_amount || 0;
+  const val = goal.future_value_cost || goal.net_future_value || goal.goalamt || goal.goal_amount || goal.goal_cost || goal.amount || goal.target_amount || 0;
+  const num = typeof val === "string" ? parseFloat(val.replace(/,/g, "")) : val;
+  if (isNaN(num)) return 0;
+  return num * 100000;
+}
+
+function parseGoalCostInLakhs(goal: GoalData): number {
+  const val = goal.goal_cost || goal.goalamt || goal.goal_amount || goal.amount || 0;
   const num = typeof val === "string" ? parseFloat(val.replace(/,/g, "")) : val;
   return isNaN(num) ? 0 : num;
 }
 
 function parseGoalYear(goal: GoalData): number {
-  const val = goal.goalyear || goal.goal_year || goal.year || goal.target_year || 0;
-  return typeof val === "string" ? parseInt(val, 10) : val;
+  if (goal.target_date) {
+    const match = String(goal.target_date).match(/(\d{4})/);
+    if (match) return parseInt(match[1], 10);
+  }
+  const val = goal.goalyear || goal.goal_year || goal.goal_years || goal.year || goal.target_year || 0;
+  const num = typeof val === "string" ? parseInt(val, 10) : val;
+  if (num > 0 && num < 100) {
+    return new Date().getFullYear() + num;
+  }
+  return num;
 }
 
 function parseGoalId(goal: GoalData): string {
-  return String(goal.goalid || goal.goal_id || goal.id || "");
+  return String(goal.gid || goal.goalid || goal.goal_id || goal.id || "");
 }
 
 function parseCurrentValue(goal: GoalData): number {
-  const val = goal.current_value || goal.currentvalue || 0;
+  const val = goal.current_value || goal.currentvalue || goal.savings || 0;
   const num = typeof val === "string" ? parseFloat(val.replace(/,/g, "")) : val;
-  return isNaN(num) ? 0 : num;
+  if (isNaN(num)) return 0;
+  return num * 100000;
 }
 
 function parseSipRequired(goal: GoalData): number {
-  const val = goal.sip_required || goal.sipreq || goal.monthly_sip || 0;
+  const val = goal.monthly_invest || goal.sip_required || goal.sipreq || goal.monthly_sip || 0;
   const num = typeof val === "string" ? parseFloat(val.replace(/,/g, "")) : val;
-  return isNaN(num) ? 0 : num;
+  if (isNaN(num)) return 0;
+  return num * 100000;
 }
 
 function formatAmount(value: number): string {
@@ -382,21 +415,15 @@ function extractGoalsArray(data: any): GoalData[] {
   if (data.rawData) {
     const raw = data.rawData;
 
+    if (raw.results && Array.isArray(raw.results)) return raw.results;
     if (raw.goals && Array.isArray(raw.goals)) return raw.goals;
     if (raw.goal && Array.isArray(raw.goal)) return raw.goal;
     if (raw.data && Array.isArray(raw.data)) return raw.data;
 
     const arrayKey = Object.keys(raw).find(
-      (k) => k !== "code" && Array.isArray(raw[k]) && raw[k].length > 0
+      (k) => k !== "code" && k !== "gtot" && Array.isArray(raw[k]) && raw[k].length > 0
     );
     if (arrayKey) return raw[arrayKey];
-
-    if (raw.code === 1 && typeof raw === "object") {
-      const possibleGoals = Object.values(raw).filter(
-        (v) => Array.isArray(v)
-      ) as GoalData[][];
-      if (possibleGoals.length > 0) return possibleGoals[0];
-    }
   }
 
   return [];
@@ -455,9 +482,10 @@ export default function TargetsScreen() {
     return name || user?.invname || "Client";
   }, [selectedMemberName, user?.invname]);
 
+  const navigation = useNavigation<any>();
+
   const handleCreateGoal = () => {
-    const url = "https://www.honeymoneydhani.com";
-    Linking.openURL(url).catch(() => {});
+    navigation.navigate("CreateGoal");
   };
 
   const totalTargetValue = useMemo(() => {

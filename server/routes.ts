@@ -6608,7 +6608,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const result = {
         success: true,
         code: data.code,
-        goals: data.code === 1 ? (data.goals || data.goal || data.data || []) : [],
+        goals: data.code === 1 ? (data.results || data.goals || data.goal || data.data || []) : [],
         rawData: data,
       };
 
@@ -6619,6 +6619,88 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({
         success: false,
         message: "Failed to fetch goals",
+      });
+    }
+  });
+
+  app.post("/api/goals/create", async (req, res) => {
+    try {
+      const { usr, pwd, invid, gtp, git, c_name, c_age, c_year, c_cost, c_inf, c_ret, c_saving } = req.body;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      if (!gtp) {
+        return res.status(400).json({
+          success: false,
+          message: "Goal type is required",
+        });
+      }
+
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=setgoal&gtp=${encodeURIComponent(String(gtp))}`;
+
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(String(invid))}`;
+      }
+
+      if (gtp === 4 || gtp === "4") {
+        if (git) apiUrl += `&git=${encodeURIComponent(String(git))}`;
+      }
+
+      apiUrl += `&C_NAME_1=${encodeURIComponent(c_name || "")}`;
+      apiUrl += `&C_AGE_1=${encodeURIComponent(String(c_age || 0))}`;
+      apiUrl += `&C_YEAR_1=${encodeURIComponent(String(c_year || 0))}`;
+      apiUrl += `&C_COST_1=${encodeURIComponent(String(c_cost || 0))}`;
+      apiUrl += `&C_INF_1=${encodeURIComponent(String(c_inf || 7))}`;
+      apiUrl += `&C_RET_1=${encodeURIComponent(String(c_ret || 12))}`;
+      apiUrl += `&C_SAVING_1=${encodeURIComponent(String(c_saving || 0))}`;
+      apiUrl += `&PROCEED.x=1&tojson=1`;
+
+      console.log("Set Goal API URL:", apiUrl.replace(pwd, "***"));
+
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      console.log("Set Goal response:", JSON.stringify(data).substring(0, 1000));
+
+      if (data.code === 0 && data.errmsg) {
+        return res.json({
+          success: false,
+          code: 0,
+          errors: Array.isArray(data.errmsg) ? data.errmsg : [data.errmsg],
+        });
+      }
+
+      if (data.code === -1) {
+        return res.json({
+          success: false,
+          code: -1,
+          message: "Authentication failed",
+        });
+      }
+
+      // Invalidate goals cache so next fetch gets updated data
+      const cacheKey = getCacheKey('goals', { usr, invid });
+      apiCache.delete(cacheKey);
+      // Also invalidate without invid
+      const cacheKeyAll = getCacheKey('goals', { usr });
+      apiCache.delete(cacheKeyAll);
+
+      res.json({
+        success: true,
+        code: data.code,
+        results: data.results || [],
+        totalGoals: data.gtot || 0,
+        rawData: data,
+      });
+    } catch (error) {
+      console.error("Set Goal error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Failed to create goal",
       });
     }
   });

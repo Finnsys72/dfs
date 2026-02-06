@@ -4,9 +4,11 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import TargetsScreen from "@/screens/TargetsScreen";
+import CreateGoalScreen from "@/screens/CreateGoalScreen";
 
 export type TargetsStackParamList = {
   Targets: undefined;
+  CreateGoal: undefined;
 };
 
 const Stack = createNativeStackNavigator<TargetsStackParamList>();
@@ -24,6 +26,18 @@ export default function TargetsStackNavigator() {
             <View style={styles.headerTitleRow}>
               <Feather name="target" size={20} color="#0A4D68" />
               <Text style={styles.headerTitleText}>Financial Targets</Text>
+            </View>
+          ),
+        }}
+      />
+      <Stack.Screen
+        name="CreateGoal"
+        component={CreateGoalScreen}
+        options={{
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="plus-circle" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Create Goal</Text>
             </View>
           ),
         }}
