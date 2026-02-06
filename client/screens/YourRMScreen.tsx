@@ -21,8 +21,7 @@ export default function YourRMScreen() {
   };
 
   const handleWhatsApp = () => {
-    const phoneNumber = rmDetails.phone.replace(/[^0-9]/g, '');
-    Linking.openURL(`https://wa.me/${phoneNumber}?text=Hi, I would like to chat about my portfolio.`);
+    Linking.openURL(`https://wa.me/919540000561?text=Hi, I would like to chat about my portfolio.`);
   };
 
   return (
