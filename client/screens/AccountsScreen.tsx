@@ -461,7 +461,6 @@ export default function AccountsScreen() {
       </MenuSection>
 
       <MenuSection title="Security">
-        <MenuItem icon="lock" title="Change PIN" subtitle="Update your security PIN" />
         <MenuItem 
           icon="key" 
           title="Change Password" 
