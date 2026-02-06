@@ -460,12 +460,6 @@ export default function AccountsScreen() {
         />
       </MenuSection>
 
-      <MenuSection title="Preferences">
-        <MenuItem icon="bell" title="Notifications" subtitle="Manage alerts and updates" />
-        <MenuItem icon="moon" title="Appearance" subtitle="Dark mode, theme settings" />
-        <MenuItem icon="globe" title="Language" subtitle="English" />
-      </MenuSection>
-
       <MenuSection title="Security">
         <MenuItem icon="lock" title="Change PIN" subtitle="Update your security PIN" />
         <MenuItem 
