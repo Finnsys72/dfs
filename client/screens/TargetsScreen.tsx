@@ -1,6 +1,7 @@
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import {
   View,
+  Text,
   ScrollView,
   StyleSheet,
   ActivityIndicator,
@@ -593,6 +594,19 @@ export default function TargetsScreen() {
 
   const navigation = useNavigation<any>();
 
+  useEffect(() => {
+    navigation.setOptions({
+      headerTitle: () => (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Feather name="target" size={20} color="#0A4D68" />
+          <Text style={{ fontSize: 17, fontWeight: "600", color: "#000" }}>
+            Targets for {displayName}
+          </Text>
+        </View>
+      ),
+    });
+  }, [navigation, displayName]);
+
   const handleCreateGoal = () => {
     navigation.navigate("CreateGoal");
   };
@@ -648,10 +662,6 @@ export default function TargetsScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <ThemedText style={[styles.pageHeading, { color: "#0A4D68" }]}>
-          Financial Targets for {displayName}
-        </ThemedText>
-
         {goals.length > 0 ? (
           <>
             <View style={styles.summaryRow}>
