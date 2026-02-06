@@ -6732,6 +6732,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/goals/:gid", async (req, res) => {
+    try {
+      const { usr, pwd, invid } = req.query;
+      const { gid } = req.params;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      if (!gid) {
+        return res.status(400).json({
+          success: false,
+          message: "Goal ID is required",
+        });
+      }
+
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=getgoal&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&gid=${encodeURIComponent(gid)}&tojson=1`;
+
+      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      }
+
+      console.log("Get Goal by GID API URL:", apiUrl.replace(pwd as string, "***"));
+
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      console.log("Get Goal by GID response:", JSON.stringify(data).substring(0, 1000));
+
+      if (data.code === 1 && data.results && data.results.length > 0) {
+        res.json({
+          success: true,
+          code: 1,
+          goal: data.results[0],
+        });
+      } else if (data.code === 0) {
+        res.json({
+          success: false,
+          code: 0,
+          message: data.results?.[0] || "Goal not found",
+        });
+      } else {
+        res.json({
+          success: false,
+          code: data.code,
+          message: "Failed to fetch goal details",
+        });
+      }
+    } catch (error) {
+      console.error("Get Goal by GID error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Failed to fetch goal details",
+      });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
