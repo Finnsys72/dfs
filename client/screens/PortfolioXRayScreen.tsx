@@ -298,6 +298,15 @@ export default function PortfolioXRayScreen() {
     return url.toString();
   }, [user, selectedMemberId, groupId, members]);
 
+  const riskRatingUrl = useMemo(() => {
+    if (!user) return null;
+    const baseUrl = getApiUrl();
+    const url = new URL("/api/risk-rating", baseUrl);
+    url.searchParams.set("usr", user.usr);
+    url.searchParams.set("pwd", user.pwd);
+    return url.toString();
+  }, [user]);
+
   const { data, isLoading, isError, error, refetch } = useQuery<XRayResponse>({
     queryKey: ["/api/portfolio-xray", user?.usr, selectedMemberId, groupId],
     queryFn: async () => {
@@ -308,6 +317,18 @@ export default function PortfolioXRayScreen() {
     },
     enabled: !!queryUrl,
     staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: riskData } = useQuery<{ success: boolean; code: number; riskProfile: string }>({
+    queryKey: ["/api/risk-rating", user?.usr],
+    queryFn: async () => {
+      if (!riskRatingUrl) throw new Error("No user");
+      const res = await fetch(riskRatingUrl);
+      if (!res.ok) throw new Error("Failed to fetch risk rating");
+      return res.json();
+    },
+    enabled: !!riskRatingUrl,
+    staleTime: 30 * 60 * 1000,
   });
 
   const handleDownloadPdf = useCallback(async () => {
@@ -380,14 +401,32 @@ export default function PortfolioXRayScreen() {
         </ThemedText>
         {xrayData.investorName ? (
           <ThemedText style={[styles.investorName, { color: theme.text, marginTop: Spacing.md }]}>
-            {xrayData.investorName}
+            {xrayData.investorName}{xrayData.investorAge > 0 ? ` (${xrayData.investorAge})` : ""}
           </ThemedText>
         ) : null}
-        {xrayData.investorAge > 0 ? (
-          <ThemedText style={[styles.investorAge, { color: theme.textSecondary }]}>
-            Age: {xrayData.investorAge} years
-          </ThemedText>
-        ) : null}
+        <View style={styles.riskProfileRow}>
+          {riskData?.code === 1 && riskData.riskProfile ? (
+            <>
+              <ThemedText style={{ fontSize: 14, fontWeight: "500", color: theme.textSecondary }}>
+                Risk Profile:{" "}
+              </ThemedText>
+              <ThemedText style={{ fontSize: 14, fontWeight: "700", color: "#0A4D68" }}>
+                {riskData.riskProfile}
+              </ThemedText>
+              <Pressable style={styles.editRiskIcon} onPress={() => {}}>
+                <Feather name="edit-2" size={14} color="#0A4D68" />
+              </Pressable>
+            </>
+          ) : riskData?.code === 0 ? (
+            <Pressable style={styles.createRiskButton} onPress={() => {}}>
+              <Feather name="alert-circle" size={14} color="#E5A525" />
+              <ThemedText style={{ fontSize: 13, fontWeight: "600", color: "#E5A525", marginLeft: 6 }}>
+                No Risk Profile - Create it now
+              </ThemedText>
+              <Feather name="chevron-right" size={14} color="#E5A525" style={{ marginLeft: 4 }} />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       <ThemedText style={[styles.sectionTitle, { color: theme.text }]}>
@@ -498,6 +537,26 @@ const styles = StyleSheet.create({
   investorAge: {
     ...Typography.caption,
     marginTop: 2,
+  },
+  riskProfileRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: Spacing.sm,
+    flexWrap: "wrap",
+  },
+  editRiskIcon: {
+    marginLeft: 8,
+    padding: 4,
+  },
+  createRiskButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: "#FFF8E7",
+    borderWidth: 1,
+    borderColor: "#E5A52540",
   },
   sectionTitle: {
     ...Typography.h4,
