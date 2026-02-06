@@ -6462,14 +6462,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       ratingParams.append("pwd", pwd as string);
       ratingParams.append("tojson", "1");
 
-      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp`;
-      console.log("Risk Rating API: POST to", apiUrl);
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${ratingParams.toString()}`;
+      console.log("Risk Rating API: POST to", apiUrl.replace(encodeURIComponent(pwd as string), "***"));
 
-      const response = await fetch(apiUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: ratingParams.toString(),
-      });
+      const response = await fetch(apiUrl, { method: "POST" });
       const data = await response.json();
       console.log("Risk Rating response:", JSON.stringify(data));
 
@@ -6520,14 +6516,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       formParams.append("investment_dec", String(investment_dec || 0));
       formParams.append("define_risk", String(define_risk || 0));
 
-      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp`;
-      console.log("Risk Profiling API: POST to", apiUrl, "with params (pwd hidden)");
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${formParams.toString()}`;
+      console.log("Risk Profiling API: POST to URL with query params");
 
-      const response = await fetch(apiUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: formParams.toString(),
-      });
+      const response = await fetch(apiUrl, { method: "POST" });
       const data = await response.json();
       console.log("Risk Profiling response:", JSON.stringify(data));
 
@@ -6542,11 +6534,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       ratingParams.append("pwd", pwd);
       ratingParams.append("tojson", "1");
 
-      const ratingResponse = await fetch(apiUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: ratingParams.toString(),
-      });
+      const ratingUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${ratingParams.toString()}`;
+      const ratingResponse = await fetch(ratingUrl, { method: "POST" });
       const ratingData = await ratingResponse.json();
       console.log("Risk Rating POST response:", JSON.stringify(ratingData));
 
