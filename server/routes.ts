@@ -6480,6 +6480,76 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/risk-profiling", async (req, res) => {
+    try {
+      const { usr, pwd, qualification, occupation, emp_level, earning_members, dependent_members, have_home, saving_perc, savings_acc, investment_exp, investment_dec, define_risk } = req.body;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      const params = new URLSearchParams({
+        svc: "riskprofiling.detail",
+        log: usr,
+        pwd: pwd,
+        tojson: "1",
+        "proceed.x": "1",
+        qualification: String(qualification || 0),
+        occupation: String(occupation || 0),
+        emp_level: String(emp_level || 0),
+        earning_members: String(earning_members || 0),
+        dependent_members: String(dependent_members || 0),
+        have_home: String(have_home || 0),
+        saving_perc: String(saving_perc || 0),
+        savings_acc: String(savings_acc || 0),
+        investment_exp: String(investment_exp || 0),
+        investment_dec: String(investment_dec || 0),
+        define_risk: String(define_risk || 0),
+      });
+
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
+      console.log("Risk Profiling API URL:", apiUrl.replace(encodeURIComponent(pwd), "***"));
+
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      console.log("Risk Profiling response:", JSON.stringify(data));
+
+      // Invalidate risk rating cache so next fetch gets updated data
+      const cacheKey = getCacheKey('riskrating', { usr });
+      apiCache.delete(cacheKey);
+
+      // Now fetch updated risk rating
+      const ratingUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=riskrating&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
+      const ratingResponse = await fetch(ratingUrl);
+      const ratingData = await ratingResponse.json();
+
+      const ratingResult = {
+        success: true,
+        code: ratingData.code,
+        riskProfile: ratingData.code === 1 ? (ratingData.riskprofile || ratingData.risk_profile || ratingData.riskrating || ratingData.risk || "") : "",
+        rawData: ratingData,
+      };
+
+      // Cache the new rating
+      await setCache(getCacheKey('riskrating', { usr }), ratingResult, CACHE_TTL.FAMILY);
+
+      res.json({
+        success: true,
+        profilingResponse: data,
+        updatedRating: ratingResult,
+      });
+    } catch (error) {
+      console.error("Risk profiling error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Failed to submit risk profiling",
+      });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
