@@ -25,10 +25,6 @@ export default function YourRMScreen() {
     Linking.openURL(`https://wa.me/${phoneNumber}?text=Hi, I would like to chat about my portfolio.`);
   };
 
-  const handleBookCounselling = () => {
-    Linking.openURL(`mailto:${rmDetails.email}?subject=Book a Free Online Counselling&body=Hi ${rmDetails.name},%0A%0AI would like to book a free online counselling session.%0A%0APlease let me know your available slots.%0A%0AThank you.`);
-  };
-
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
@@ -116,14 +112,6 @@ export default function YourRMScreen() {
       </View>
 
       <View style={styles.actionsContainer}>
-        <Pressable 
-          style={({ pressed }) => [styles.primaryButton, { backgroundColor: theme.primary, opacity: pressed ? 0.8 : 1 }]}
-          onPress={handleBookCounselling}
-        >
-          <Feather name="calendar" size={20} color="#fff" />
-          <ThemedText style={styles.primaryButtonText}>Book a Free Online Counselling</ThemedText>
-        </Pressable>
-        
         <Pressable 
           style={({ pressed }) => [styles.whatsappButton, { opacity: pressed ? 0.8 : 1 }]}
           onPress={handleWhatsApp}
@@ -225,20 +213,6 @@ const styles = StyleSheet.create({
   actionsContainer: {
     gap: Spacing.md,
     marginTop: Spacing.sm,
-  },
-  primaryButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.sm,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: BorderRadius.sm,
-  },
-  primaryButtonText: {
-    color: "#fff",
-    fontWeight: "600",
-    fontSize: 15,
   },
   whatsappButton: {
     flexDirection: "row",
