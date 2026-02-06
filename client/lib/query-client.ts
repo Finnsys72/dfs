@@ -116,3 +116,18 @@ export async function invalidatePortfolioCache(usr: string): Promise<void> {
   queryClient.invalidateQueries({ queryKey: ["/api/ledger"] });
   queryClient.invalidateQueries({ queryKey: ["/api/wealth-chart"] });
 }
+
+export async function invalidateAllCacheOnUnlock(usr: string): Promise<void> {
+  const baseUrl = getApiUrl();
+  try {
+    await fetch(new URL("/api/cache/invalidate", baseUrl), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ usr }),
+    });
+  } catch (e) {
+    console.error("Failed to invalidate server cache on unlock:", e);
+  }
+
+  queryClient.clear();
+}

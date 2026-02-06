@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { ThemedText } from "@/components/ThemedText";
-import { getApiUrl } from "@/lib/query-client";
+import { getApiUrl, invalidateAllCacheOnUnlock } from "@/lib/query-client";
 import { useAuth } from "@/contexts/AuthContext";
 
 export default function MPINLockScreen() {
@@ -81,6 +81,9 @@ export default function MPINLockScreen() {
 
       const data = await response.json();
       if (data.success) {
+        if (user?.usr) {
+          invalidateAllCacheOnUnlock(user.usr);
+        }
         unlockMpin();
       } else {
         const newAttempts = attempts + 1;
