@@ -21,10 +21,10 @@ import { apiRequest } from "@/lib/query-client";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 
 const GOAL_TYPES = [
-  { id: 1, label: "Child's Education", icon: "book" as const },
-  { id: 2, label: "Child's Marriage", icon: "heart" as const },
-  { id: 3, label: "Retirement", icon: "sunset" as const },
-  { id: 4, label: "Wealth Building", icon: "trending-up" as const },
+  { id: 1, label: "Child's Education", icon: "book" as const, color: "#3B82F6", bgLight: "#EFF6FF" },
+  { id: 2, label: "Child's Marriage", icon: "heart" as const, color: "#EC4899", bgLight: "#FDF2F8" },
+  { id: 3, label: "Retirement", icon: "sunset" as const, color: "#F59E0B", bgLight: "#FFFBEB" },
+  { id: 4, label: "Wealth Building", icon: "trending-up" as const, color: "#10B981", bgLight: "#ECFDF5" },
 ];
 
 const GOAL_ITEMS = [
@@ -378,38 +378,43 @@ export default function CreateGoalScreen({ navigation }: any) {
           Select Goal Type
         </ThemedText>
         <View style={styles.goalTypeGrid}>
-          {GOAL_TYPES.map((gt) => (
-            <Pressable
-              key={gt.id}
-              style={[
-                styles.goalTypeCard,
-                {
-                  backgroundColor: goalType === gt.id ? "#0A4D68" : theme.cardBackground,
-                  borderColor: goalType === gt.id ? "#0A4D68" : theme.border,
-                },
-              ]}
-              onPress={() => {
-                setGoalType(gt.id);
-                setGoalItem(null);
-                setErrors([]);
-              }}
-              testID={`button-goal-type-${gt.id}`}
-            >
-              <Feather
-                name={gt.icon}
-                size={22}
-                color={goalType === gt.id ? "#FFFFFF" : "#0A4D68"}
-              />
-              <ThemedText
+          {GOAL_TYPES.map((gt) => {
+            const isSelected = goalType === gt.id;
+            return (
+              <Pressable
+                key={gt.id}
                 style={[
-                  styles.goalTypeLabel,
-                  { color: goalType === gt.id ? "#FFFFFF" : theme.text },
+                  styles.goalTypeCard,
+                  {
+                    backgroundColor: isSelected ? gt.color : theme.cardBackground,
+                    borderColor: isSelected ? gt.color : theme.border,
+                  },
                 ]}
+                onPress={() => {
+                  setGoalType(gt.id);
+                  setGoalItem(null);
+                  setErrors([]);
+                }}
+                testID={`button-goal-type-${gt.id}`}
               >
-                {gt.label}
-              </ThemedText>
-            </Pressable>
-          ))}
+                <View style={[styles.goalTypeIconWrap, { backgroundColor: isSelected ? "rgba(255,255,255,0.25)" : gt.bgLight }]}>
+                  <Feather
+                    name={gt.icon}
+                    size={26}
+                    color={isSelected ? "#FFFFFF" : gt.color}
+                  />
+                </View>
+                <ThemedText
+                  style={[
+                    styles.goalTypeLabel,
+                    { color: isSelected ? "#FFFFFF" : theme.text },
+                  ]}
+                >
+                  {gt.label}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
         </View>
 
         {goalType === 4 ? (
@@ -733,21 +738,29 @@ const styles = StyleSheet.create({
   goalTypeGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: Spacing.sm,
+    gap: Spacing.md,
   },
   goalTypeCard: {
     width: "48%",
     flexGrow: 1,
     flexBasis: "45%",
-    padding: Spacing.lg,
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1,
+    paddingVertical: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1.5,
     alignItems: "center",
-    gap: Spacing.sm,
+    gap: Spacing.md,
+  },
+  goalTypeIconWrap: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: "center",
+    justifyContent: "center",
   },
   goalTypeLabel: {
-    ...Typography.small,
-    fontWeight: "600",
+    fontSize: 13,
+    fontWeight: "700",
     textAlign: "center",
   },
   goalItemRow: {
