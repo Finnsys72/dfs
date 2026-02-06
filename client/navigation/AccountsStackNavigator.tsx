@@ -1,6 +1,8 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { HeaderButton } from "@react-navigation/elements";
+import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import AccountsScreen from "@/screens/AccountsScreen";
@@ -23,14 +25,19 @@ export default function AccountsStackNavigator() {
       <Stack.Screen
         name="Accounts"
         component={AccountsScreen}
-        options={{
+        options={({ navigation: nav }) => ({
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="user" size={20} color="#0A4D68" />
               <Text style={styles.headerTitleText}>Account</Text>
             </View>
           ),
-        }}
+          headerLeft: () => (
+            <HeaderButton onPress={() => nav.getParent()?.navigate("DashboardTab")}>
+              <Feather name="x" size={22} color="#0A4D68" />
+            </HeaderButton>
+          ),
+        })}
       />
       <Stack.Screen
         name="FamilyMembers"
