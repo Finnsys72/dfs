@@ -97,6 +97,10 @@ export default function CreateGoalScreen({ navigation }: any) {
   const [inflation, setInflation] = useState("7");
   const [expectedReturn, setExpectedReturn] = useState("12");
   const [currentSaving, setCurrentSaving] = useState("0");
+  const [retirementAge, setRetirementAge] = useState("");
+  const [lifeExpectancy, setLifeExpectancy] = useState("");
+  const [monthlySpending, setMonthlySpending] = useState("");
+  const [postRetirementROI, setPostRetirementROI] = useState("8");
   const [errors, setErrors] = useState<string[]>([]);
   const [result, setResult] = useState<GoalResult | null>(null);
 
@@ -128,10 +132,6 @@ export default function CreateGoalScreen({ navigation }: any) {
         usr: user?.usr,
         pwd: user?.pwd,
         gtp: goalType,
-        c_name: name,
-        c_age: parseInt(age) || 0,
-        c_year: parseInt(years) || 0,
-        c_cost: parseFloat(cost) || 0,
         c_inf: parseFloat(inflation) || 7,
         c_ret: parseFloat(expectedReturn) || 12,
         c_saving: parseFloat(currentSaving) || 0,
@@ -141,8 +141,22 @@ export default function CreateGoalScreen({ navigation }: any) {
         body.invid = String(selectedMemberId);
       }
 
-      if (goalType === 4 && goalItem) {
-        body.git = goalItem;
+      if (goalType === 1 || goalType === 2) {
+        body.c_name = name;
+        body.c_age = parseInt(age) || 0;
+        body.c_year = parseInt(years) || 0;
+        body.c_cost = parseFloat(cost) || 0;
+      } else if (goalType === 3) {
+        body.h_curr_age = parseInt(age) || 0;
+        body.c_ret_age = parseInt(retirementAge) || 60;
+        body.c_life_exp = parseInt(lifeExpectancy) || 80;
+        body.c_monthly_spending = parseFloat(monthlySpending) || 0;
+        body.c_ret_post = parseFloat(postRetirementROI) || 8;
+      } else if (goalType === 4) {
+        body.goal_name = name;
+        body.goal_item = goalItem;
+        body.c_year = parseInt(years) || 0;
+        body.c_cost = parseFloat(cost) || 0;
       }
 
       const response = await apiRequest("POST", "/api/goals/create", body);
@@ -172,6 +186,7 @@ export default function CreateGoalScreen({ navigation }: any) {
 
   const isChildGoal = goalType === 1 || goalType === 2;
   const isWealthGoal = goalType === 4;
+  const isRetirementGoal = goalType === 3;
 
   const handleSubmit = () => {
     const validationErrors: string[] = [];
@@ -181,17 +196,18 @@ export default function CreateGoalScreen({ navigation }: any) {
       if (!name.trim()) validationErrors.push("Child's Name is required");
       if (!age.trim() || parseInt(age) <= 0) validationErrors.push("Child's Current Age is required");
       if (!years.trim() || parseInt(years) <= 0) validationErrors.push("Years Left to Goal is required");
+      if (!cost.trim() || parseFloat(cost) <= 0) validationErrors.push("Estimated Cost (in Lakhs) is required");
+    } else if (isRetirementGoal) {
+      if (!age.trim() || parseInt(age) <= 0) validationErrors.push("Current Age is required");
+      if (!retirementAge.trim() || parseInt(retirementAge) <= 0) validationErrors.push("Retirement Age is required");
+      if (!lifeExpectancy.trim() || parseInt(lifeExpectancy) <= 0) validationErrors.push("Life Expectancy is required");
+      if (!monthlySpending.trim() || parseFloat(monthlySpending) <= 0) validationErrors.push("Current Monthly Spending is required");
     } else if (isWealthGoal) {
       if (!name.trim()) validationErrors.push("Goal Name is required");
       if (!goalItem) validationErrors.push("Goal Item is required");
       if (!years.trim() || parseInt(years) <= 0) validationErrors.push("Years Left to Goal is required");
       if (!cost.trim() || parseFloat(cost) <= 0) validationErrors.push("Current Cost of Goal (in Lakhs) is required");
-    } else {
-      if (!years.trim() || parseInt(years) <= 0) validationErrors.push("Please enter years to goal");
     }
-
-    if (!isWealthGoal && (!cost.trim() || parseFloat(cost) <= 0)) validationErrors.push("Please enter estimated cost (in Lakhs)");
-    if (goalType === 4 && !goalItem && !validationErrors.some(e => e.includes("Goal Item"))) validationErrors.push("Please select a goal item");
 
     if (validationErrors.length > 0) {
       setErrors(validationErrors);
@@ -213,6 +229,10 @@ export default function CreateGoalScreen({ navigation }: any) {
     setInflation("7");
     setExpectedReturn("12");
     setCurrentSaving("0");
+    setRetirementAge("");
+    setLifeExpectancy("");
+    setMonthlySpending("");
+    setPostRetirementROI("8");
     setErrors([]);
   };
 
@@ -434,111 +454,239 @@ export default function CreateGoalScreen({ navigation }: any) {
               Goal Details
             </ThemedText>
 
-            <View style={[styles.inputGroup, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-              <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
-                {nameLabel}{(isChildGoal || isWealthGoal) ? <ThemedText style={{ color: "#EF4444" }}> *</ThemedText> : null}
-              </ThemedText>
-              <TextInput
-                style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
-                value={name}
-                onChangeText={setName}
-                placeholder={`Enter ${nameLabel.toLowerCase()}`}
-                placeholderTextColor={theme.textTertiary}
-                testID="input-goal-name"
-              />
-            </View>
+            {isRetirementGoal ? (
+              <>
+                <View style={[styles.inputGroup, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                  <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                    Current Age<ThemedText style={{ color: "#EF4444" }}> *</ThemedText>
+                  </ThemedText>
+                  <TextInput
+                    style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
+                    value={age}
+                    onChangeText={setAge}
+                    placeholder="e.g. 35"
+                    placeholderTextColor={theme.textTertiary}
+                    keyboardType="numeric"
+                    testID="input-goal-age"
+                  />
+                </View>
 
-            <View style={styles.inputRow}>
-              <View style={[styles.inputGroup, styles.inputHalf, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-                <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
-                  {ageLabel}{isChildGoal ? <ThemedText style={{ color: "#EF4444" }}> *</ThemedText> : null}
-                </ThemedText>
-                <TextInput
-                  style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
-                  value={age}
-                  onChangeText={setAge}
-                  placeholder="e.g. 10"
-                  placeholderTextColor={theme.textTertiary}
-                  keyboardType="numeric"
-                  testID="input-goal-age"
-                />
-              </View>
-              <View style={[styles.inputGroup, styles.inputHalf, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-                <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
-                  Years to Goal{(isChildGoal || isWealthGoal) ? <ThemedText style={{ color: "#EF4444" }}> *</ThemedText> : null}
-                </ThemedText>
-                <TextInput
-                  style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
-                  value={years}
-                  onChangeText={setYears}
-                  placeholder="e.g. 10"
-                  placeholderTextColor={theme.textTertiary}
-                  keyboardType="numeric"
-                  testID="input-goal-years"
-                />
-              </View>
-            </View>
+                <View style={styles.inputRow}>
+                  <View style={[styles.inputGroup, styles.inputHalf, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                    <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Retirement Age<ThemedText style={{ color: "#EF4444" }}> *</ThemedText>
+                    </ThemedText>
+                    <TextInput
+                      style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
+                      value={retirementAge}
+                      onChangeText={setRetirementAge}
+                      placeholder="e.g. 60"
+                      placeholderTextColor={theme.textTertiary}
+                      keyboardType="numeric"
+                      testID="input-goal-retirement-age"
+                    />
+                  </View>
+                  <View style={[styles.inputGroup, styles.inputHalf, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                    <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Life Expectancy<ThemedText style={{ color: "#EF4444" }}> *</ThemedText>
+                    </ThemedText>
+                    <TextInput
+                      style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
+                      value={lifeExpectancy}
+                      onChangeText={setLifeExpectancy}
+                      placeholder="e.g. 80"
+                      placeholderTextColor={theme.textTertiary}
+                      keyboardType="numeric"
+                      testID="input-goal-life-expectancy"
+                    />
+                  </View>
+                </View>
 
-            <View style={[styles.inputGroup, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-              <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
-                Estimated Cost Today (in Lakhs)<ThemedText style={{ color: "#EF4444" }}> *</ThemedText>
-              </ThemedText>
-              <TextInput
-                style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
-                value={cost}
-                onChangeText={setCost}
-                placeholder="e.g. 25"
-                placeholderTextColor={theme.textTertiary}
-                keyboardType="numeric"
-                testID="input-goal-cost"
-              />
-            </View>
+                <View style={[styles.inputGroup, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                  <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                    Current Monthly Spending<ThemedText style={{ color: "#EF4444" }}> *</ThemedText>
+                  </ThemedText>
+                  <TextInput
+                    style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
+                    value={monthlySpending}
+                    onChangeText={setMonthlySpending}
+                    placeholder="e.g. 50000"
+                    placeholderTextColor={theme.textTertiary}
+                    keyboardType="numeric"
+                    testID="input-goal-monthly-spending"
+                  />
+                </View>
 
-            <View style={styles.inputRow}>
-              <View style={[styles.inputGroup, styles.inputHalf, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-                <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
-                  Inflation Rate (%)
-                </ThemedText>
-                <TextInput
-                  style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
-                  value={inflation}
-                  onChangeText={setInflation}
-                  placeholder="7"
-                  placeholderTextColor={theme.textTertiary}
-                  keyboardType="numeric"
-                  testID="input-goal-inflation"
-                />
-              </View>
-              <View style={[styles.inputGroup, styles.inputHalf, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-                <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
-                  Expected Return (%)
-                </ThemedText>
-                <TextInput
-                  style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
-                  value={expectedReturn}
-                  onChangeText={setExpectedReturn}
-                  placeholder="12"
-                  placeholderTextColor={theme.textTertiary}
-                  keyboardType="numeric"
-                  testID="input-goal-return"
-                />
-              </View>
-            </View>
+                <View style={styles.inputRow}>
+                  <View style={[styles.inputGroup, styles.inputHalf, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                    <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Inflation Rate (%)
+                    </ThemedText>
+                    <TextInput
+                      style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
+                      value={inflation}
+                      onChangeText={setInflation}
+                      placeholder="7"
+                      placeholderTextColor={theme.textTertiary}
+                      keyboardType="numeric"
+                      testID="input-goal-inflation"
+                    />
+                  </View>
+                  <View style={[styles.inputGroup, styles.inputHalf, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                    <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Expected Return (%)
+                    </ThemedText>
+                    <TextInput
+                      style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
+                      value={expectedReturn}
+                      onChangeText={setExpectedReturn}
+                      placeholder="12"
+                      placeholderTextColor={theme.textTertiary}
+                      keyboardType="numeric"
+                      testID="input-goal-return"
+                    />
+                  </View>
+                </View>
 
-            <View style={[styles.inputGroup, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-              <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
-                Current Savings for this Goal (in Lakhs)
-              </ThemedText>
-              <TextInput
-                style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
-                value={currentSaving}
-                onChangeText={setCurrentSaving}
-                placeholder="0"
-                placeholderTextColor={theme.textTertiary}
-                keyboardType="numeric"
-                testID="input-goal-saving"
-              />
-            </View>
+                <View style={[styles.inputGroup, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                  <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                    ROI Post Retirement (%)<ThemedText style={{ color: "#EF4444" }}> *</ThemedText>
+                  </ThemedText>
+                  <TextInput
+                    style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
+                    value={postRetirementROI}
+                    onChangeText={setPostRetirementROI}
+                    placeholder="8"
+                    placeholderTextColor={theme.textTertiary}
+                    keyboardType="numeric"
+                    testID="input-goal-post-ret-roi"
+                  />
+                </View>
+
+                <View style={[styles.inputGroup, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                  <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                    Current Savings (in Lakhs)
+                  </ThemedText>
+                  <TextInput
+                    style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
+                    value={currentSaving}
+                    onChangeText={setCurrentSaving}
+                    placeholder="0"
+                    placeholderTextColor={theme.textTertiary}
+                    keyboardType="numeric"
+                    testID="input-goal-saving"
+                  />
+                </View>
+              </>
+            ) : (
+              <>
+                <View style={[styles.inputGroup, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                  <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                    {nameLabel}{(isChildGoal || isWealthGoal) ? <ThemedText style={{ color: "#EF4444" }}> *</ThemedText> : null}
+                  </ThemedText>
+                  <TextInput
+                    style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
+                    value={name}
+                    onChangeText={setName}
+                    placeholder={`Enter ${nameLabel.toLowerCase()}`}
+                    placeholderTextColor={theme.textTertiary}
+                    testID="input-goal-name"
+                  />
+                </View>
+
+                <View style={styles.inputRow}>
+                  <View style={[styles.inputGroup, styles.inputHalf, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                    <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      {ageLabel}{isChildGoal ? <ThemedText style={{ color: "#EF4444" }}> *</ThemedText> : null}
+                    </ThemedText>
+                    <TextInput
+                      style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
+                      value={age}
+                      onChangeText={setAge}
+                      placeholder="e.g. 10"
+                      placeholderTextColor={theme.textTertiary}
+                      keyboardType="numeric"
+                      testID="input-goal-age"
+                    />
+                  </View>
+                  <View style={[styles.inputGroup, styles.inputHalf, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                    <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Years to Goal{(isChildGoal || isWealthGoal) ? <ThemedText style={{ color: "#EF4444" }}> *</ThemedText> : null}
+                    </ThemedText>
+                    <TextInput
+                      style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
+                      value={years}
+                      onChangeText={setYears}
+                      placeholder="e.g. 10"
+                      placeholderTextColor={theme.textTertiary}
+                      keyboardType="numeric"
+                      testID="input-goal-years"
+                    />
+                  </View>
+                </View>
+
+                <View style={[styles.inputGroup, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                  <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                    Current Cost of Goal (in Lakhs)<ThemedText style={{ color: "#EF4444" }}> *</ThemedText>
+                  </ThemedText>
+                  <TextInput
+                    style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
+                    value={cost}
+                    onChangeText={setCost}
+                    placeholder="e.g. 25"
+                    placeholderTextColor={theme.textTertiary}
+                    keyboardType="numeric"
+                    testID="input-goal-cost"
+                  />
+                </View>
+
+                <View style={styles.inputRow}>
+                  <View style={[styles.inputGroup, styles.inputHalf, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                    <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Inflation Rate (%)
+                    </ThemedText>
+                    <TextInput
+                      style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
+                      value={inflation}
+                      onChangeText={setInflation}
+                      placeholder="7"
+                      placeholderTextColor={theme.textTertiary}
+                      keyboardType="numeric"
+                      testID="input-goal-inflation"
+                    />
+                  </View>
+                  <View style={[styles.inputGroup, styles.inputHalf, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                    <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Expected Return (%)
+                    </ThemedText>
+                    <TextInput
+                      style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
+                      value={expectedReturn}
+                      onChangeText={setExpectedReturn}
+                      placeholder="12"
+                      placeholderTextColor={theme.textTertiary}
+                      keyboardType="numeric"
+                      testID="input-goal-return"
+                    />
+                  </View>
+                </View>
+
+                <View style={[styles.inputGroup, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                  <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                    Current Savings (in Lakhs)
+                  </ThemedText>
+                  <TextInput
+                    style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
+                    value={currentSaving}
+                    onChangeText={setCurrentSaving}
+                    placeholder="0"
+                    placeholderTextColor={theme.textTertiary}
+                    keyboardType="numeric"
+                    testID="input-goal-saving"
+                  />
+                </View>
+              </>
+            )}
 
             <Pressable
               style={[

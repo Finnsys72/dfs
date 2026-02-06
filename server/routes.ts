@@ -6625,7 +6625,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/goals/create", async (req, res) => {
     try {
-      const { usr, pwd, invid, gtp, git, c_name, c_age, c_year, c_cost, c_inf, c_ret, c_saving } = req.body;
+      const {
+        usr, pwd, invid, gtp, gid,
+        goal_name, goal_item,
+        c_name, c_age, c_year, c_cost,
+        c_inf, c_ret, c_saving,
+        h_curr_age, c_ret_age, c_life_exp, c_monthly_spending, c_ret_post,
+      } = req.body;
 
       if (!usr || !pwd) {
         return res.status(400).json({
@@ -6647,18 +6653,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
         apiUrl += `&invid=${encodeURIComponent(String(invid))}`;
       }
 
-      if (gtp === 4 || gtp === "4") {
-        if (git) apiUrl += `&git=${encodeURIComponent(String(git))}`;
+      if (gid) {
+        apiUrl += `&gid=${encodeURIComponent(String(gid))}`;
       }
 
-      apiUrl += `&C_NAME_1=${encodeURIComponent(c_name || "")}`;
-      apiUrl += `&C_AGE_1=${encodeURIComponent(String(c_age || 0))}`;
-      apiUrl += `&C_YEAR_1=${encodeURIComponent(String(c_year || 0))}`;
-      apiUrl += `&C_COST_1=${encodeURIComponent(String(c_cost || 0))}`;
+      const gtpNum = parseInt(String(gtp));
+
+      if (gtpNum === 4) {
+        if (goal_name) apiUrl += `&GOAL_NAME_1=${encodeURIComponent(String(goal_name))}`;
+        if (goal_item) apiUrl += `&GOAL_ITEM_1=${encodeURIComponent(String(goal_item))}`;
+      }
+
+      if (gtpNum === 1 || gtpNum === 2) {
+        apiUrl += `&C_NAME_1=${encodeURIComponent(c_name || "")}`;
+        apiUrl += `&C_AGE_1=${encodeURIComponent(String(c_age || 0))}`;
+      }
+
+      if (gtpNum === 1 || gtpNum === 2 || gtpNum === 4) {
+        apiUrl += `&C_YEAR_1=${encodeURIComponent(String(c_year || 0))}`;
+        apiUrl += `&C_COST_1=${encodeURIComponent(String(c_cost || 0))}`;
+      }
+
+      if (gtpNum === 3) {
+        apiUrl += `&H_CURR_AGE_1=${encodeURIComponent(String(h_curr_age || 0))}`;
+        apiUrl += `&C_RET_AGE_1=${encodeURIComponent(String(c_ret_age || 60))}`;
+        apiUrl += `&C_LIFE_EXP_1=${encodeURIComponent(String(c_life_exp || 80))}`;
+        apiUrl += `&C_MONTHLY_SPENDING_1=${encodeURIComponent(String(c_monthly_spending || 0))}`;
+        apiUrl += `&C_RET_POST_1=${encodeURIComponent(String(c_ret_post || 8))}`;
+      }
+
       apiUrl += `&C_INF_1=${encodeURIComponent(String(c_inf || 7))}`;
       apiUrl += `&C_RET_1=${encodeURIComponent(String(c_ret || 12))}`;
       apiUrl += `&C_SAVING_1=${encodeURIComponent(String(c_saving || 0))}`;
-      apiUrl += `&PROCEED.x=1&tojson=1`;
+      apiUrl += `&PROCEED.x=Proceed&tojson=1`;
 
       console.log("Set Goal API URL:", apiUrl.replace(pwd, "***"));
 
