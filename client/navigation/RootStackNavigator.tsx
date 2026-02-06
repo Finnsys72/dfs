@@ -6,6 +6,8 @@ import ModalScreen from "@/screens/ModalScreen";
 import NSEAuthorizationScreen from "@/screens/NSEAuthorizationScreen";
 import ClientDetailsLandingScreen from "@/screens/ClientDetailsLandingScreen";
 import NoAUMDashboardScreen from "@/screens/NoAUMDashboardScreen";
+import MPINSetupScreen from "@/screens/MPINSetupScreen";
+import MPINLockScreen from "@/screens/MPINLockScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -28,6 +30,8 @@ export type RootStackParamList = {
   MainTabs: undefined;
   NoAUMDashboard: undefined;
   Modal: undefined;
+  MPINSetup: undefined;
+  MPINLock: undefined;
   NSEAuthorization: {
     authUrl: string;
     productType: "PUR" | "RED" | "SWH_REG" | "XSIP_REG";
@@ -39,21 +43,35 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function RootStackNavigator() {
   const screenOptions = useScreenOptions();
-  const { isAuthenticated, isLoading, hasPortfolio, needsProfileSetup, user } = useAuth();
+  const { isAuthenticated, isLoading, hasPortfolio, needsProfileSetup, user, isMpinLocked, needsMpinSetup } = useAuth();
 
   if (isLoading) {
     return null;
   }
 
-  return (
-    <Stack.Navigator screenOptions={screenOptions}>
-      {!isAuthenticated ? (
+  const getMainScreen = () => {
+    if (!isAuthenticated) {
+      return (
         <Stack.Screen
           name="Auth"
           component={AuthStackNavigator}
           options={{ headerShown: false }}
         />
-      ) : needsProfileSetup ? (
+      );
+    }
+
+    if (isMpinLocked) {
+      return (
+        <Stack.Screen
+          name="MPINLock"
+          component={MPINLockScreen}
+          options={{ headerShown: false }}
+        />
+      );
+    }
+
+    if (needsProfileSetup) {
+      return (
         <Stack.Screen
           name="ClientDetailsLanding"
           component={ClientDetailsLandingScreen}
@@ -73,19 +91,41 @@ export default function RootStackNavigator() {
             } : undefined
           }}
         />
-      ) : hasPortfolio ? (
+      );
+    }
+
+    if (needsMpinSetup) {
+      return (
+        <Stack.Screen
+          name="MPINSetup"
+          component={MPINSetupScreen}
+          options={{ headerShown: false }}
+        />
+      );
+    }
+
+    if (hasPortfolio) {
+      return (
         <Stack.Screen
           name="MainTabs"
           component={MainTabNavigator}
           options={{ headerShown: false }}
         />
-      ) : (
-        <Stack.Screen
-          name="NoAUMDashboard"
-          component={NoAUMDashboardScreen}
-          options={{ headerShown: false }}
-        />
-      )}
+      );
+    }
+
+    return (
+      <Stack.Screen
+        name="NoAUMDashboard"
+        component={NoAUMDashboardScreen}
+        options={{ headerShown: false }}
+      />
+    );
+  };
+
+  return (
+    <Stack.Navigator screenOptions={screenOptions}>
+      {getMainScreen()}
       <Stack.Screen
         name="Modal"
         component={ModalScreen}
