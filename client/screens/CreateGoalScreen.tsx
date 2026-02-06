@@ -17,7 +17,7 @@ import { useFamily } from "@/contexts/FamilyContext";
 import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
-import { apiRequest } from "@/lib/query-client";
+import { apiRequest, getApiUrl } from "@/lib/query-client";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 
 const GOAL_TYPES = [
@@ -160,11 +160,32 @@ export default function CreateGoalScreen({ navigation }: any) {
       }
 
       const response = await apiRequest("POST", "/api/goals/create", body);
-      return response.json();
+      const createData = await response.json();
+
+      if (createData.success && createData.results && createData.results.length > 0) {
+        const createdGoal = createData.results[0];
+        const gid = createdGoal.gid;
+
+        if (gid) {
+          const baseUrl = getApiUrl();
+          let fetchUrl = `${baseUrl}/api/goals/${gid}?usr=${encodeURIComponent(user?.usr || "")}&pwd=${encodeURIComponent(user?.pwd || "")}`;
+          if (selectedMemberId !== null && selectedMemberId !== undefined && String(selectedMemberId) !== "0" && String(selectedMemberId) !== "") {
+            fetchUrl += `&invid=${encodeURIComponent(String(selectedMemberId))}`;
+          }
+          const detailRes = await fetch(fetchUrl);
+          const detailData = await detailRes.json();
+          if (detailData.success && detailData.goal) {
+            return { success: true, goal: detailData.goal };
+          }
+        }
+        return { success: true, goal: createdGoal };
+      }
+
+      return createData;
     },
     onSuccess: (data) => {
-      if (data.success && data.results && data.results.length > 0) {
-        setResult(data.results[0]);
+      if (data.success && data.goal) {
+        setResult(data.goal);
         setErrors([]);
         queryClient.invalidateQueries({ queryKey: ["/api/goals"] });
       } else if (data.code === 0 && data.errors) {
@@ -263,6 +284,14 @@ export default function CreateGoalScreen({ navigation }: any) {
               Goal Summary
             </ThemedText>
 
+            {result.goal_type ? (
+              <View style={styles.resultRow}>
+                <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Goal Type</ThemedText>
+                <ThemedText style={[styles.resultValue, { color: theme.text }]}>
+                  {result.goal_type === "1" ? "Child's Education" : result.goal_type === "2" ? "Child's Marriage" : result.goal_type === "3" ? "Retirement" : result.goal_type === "4" ? "Wealth Building" : result.goal_type}
+                </ThemedText>
+              </View>
+            ) : null}
             <View style={styles.resultRow}>
               <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Start Date</ThemedText>
               <ThemedText style={[styles.resultValue, { color: theme.text }]}>{result.start_date || "-"}</ThemedText>
@@ -271,18 +300,50 @@ export default function CreateGoalScreen({ navigation }: any) {
               <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Target Date</ThemedText>
               <ThemedText style={[styles.resultValue, { color: theme.text }]}>{result.target_date || "-"}</ThemedText>
             </View>
-            <View style={styles.resultRow}>
-              <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Current Cost</ThemedText>
-              <ThemedText style={[styles.resultValue, { color: theme.text }]}>{formatCurrency(result.goal_cost)}</ThemedText>
-            </View>
+            {result.goal_years ? (
+              <View style={styles.resultRow}>
+                <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Goal Duration</ThemedText>
+                <ThemedText style={[styles.resultValue, { color: theme.text }]}>{result.goal_years} Years</ThemedText>
+              </View>
+            ) : null}
+            {result.goal_cost ? (
+              <View style={styles.resultRow}>
+                <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Current Cost</ThemedText>
+                <ThemedText style={[styles.resultValue, { color: theme.text }]}>{formatCurrency(result.goal_cost)}</ThemedText>
+              </View>
+            ) : null}
+            {result.monthly_spending ? (
+              <View style={styles.resultRow}>
+                <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Monthly Spending</ThemedText>
+                <ThemedText style={[styles.resultValue, { color: theme.text }]}>{formatCurrency(result.monthly_spending)}</ThemedText>
+              </View>
+            ) : null}
+            {result.ret_age ? (
+              <View style={styles.resultRow}>
+                <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Retirement Age</ThemedText>
+                <ThemedText style={[styles.resultValue, { color: theme.text }]}>{result.ret_age} Years</ThemedText>
+              </View>
+            ) : null}
+            {result.life_exp ? (
+              <View style={styles.resultRow}>
+                <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Life Expectancy</ThemedText>
+                <ThemedText style={[styles.resultValue, { color: theme.text }]}>{result.life_exp} Years</ThemedText>
+              </View>
+            ) : null}
             <View style={styles.resultRow}>
               <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Inflation Rate</ThemedText>
               <ThemedText style={[styles.resultValue, { color: theme.text }]}>{result.inflation_rate || inflation}%</ThemedText>
             </View>
             <View style={styles.resultRow}>
-              <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Expected Return</ThemedText>
+              <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Expected Return (ROI)</ThemedText>
               <ThemedText style={[styles.resultValue, { color: theme.text }]}>{result.roi || expectedReturn}%</ThemedText>
             </View>
+            {result.roi_post_retirement ? (
+              <View style={styles.resultRow}>
+                <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Post-Retirement ROI</ThemedText>
+                <ThemedText style={[styles.resultValue, { color: theme.text }]}>{String(result.roi_post_retirement).trim()}%</ThemedText>
+              </View>
+            ) : null}
           </View>
 
           <View style={[styles.resultCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
