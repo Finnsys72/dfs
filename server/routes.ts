@@ -6067,11 +6067,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
       }
 
+      console.log("X-Ray API URL:", apiUrl);
       const response = await fetch(apiUrl);
       const data = await response.json();
+      console.log("X-Ray API response code:", data.code, "keys:", Object.keys(data));
       const portfolioData = data.data || data.results;
 
-      if (data.code !== 1 || !portfolioData) {
+      if (!portfolioData || (Array.isArray(portfolioData) && portfolioData.length === 0)) {
         return res.json({ success: false, message: "No portfolio data found" });
       }
 
