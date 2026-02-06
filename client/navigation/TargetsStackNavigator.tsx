@@ -23,7 +23,7 @@ export default function TargetsStackNavigator() {
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="target" size={20} color="#0A4D68" />
-              <Text style={styles.headerTitleText}>Targets</Text>
+              <Text style={styles.headerTitleText}>Financial Targets</Text>
             </View>
           ),
         }}
