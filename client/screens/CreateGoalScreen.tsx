@@ -307,18 +307,18 @@ export default function CreateGoalScreen({ navigation }: any) {
 
             <View style={[styles.investmentHighlights, { borderTopColor: theme.border }]}>
               <View style={styles.investHighlightItem}>
-                <ThemedText style={[styles.investLabel, { color: theme.textSecondary }]}>Lumpsum</ThemedText>
-                <ThemedText style={[styles.investValue, { color: "#0A4D68" }]}>{formatCurrency(result.lumpsum_invest)}</ThemedText>
+                <ThemedText style={[styles.investLabel, { color: theme.textSecondary }]}>Save & Invest Monthly</ThemedText>
+                <ThemedText style={[styles.investValue, { color: "#E5A525" }]}>{formatCurrency(result.monthly_invest)}</ThemedText>
               </View>
               <View style={[styles.investDivider, { backgroundColor: theme.border }]} />
               <View style={styles.investHighlightItem}>
-                <ThemedText style={[styles.investLabel, { color: theme.textSecondary }]}>Annual SIP</ThemedText>
+                <ThemedText style={[styles.investLabel, { color: theme.textSecondary }]}>Save or Invest Annually</ThemedText>
                 <ThemedText style={[styles.investValue, { color: "#00C896" }]}>{formatCurrency(result.annual_invest)}</ThemedText>
               </View>
               <View style={[styles.investDivider, { backgroundColor: theme.border }]} />
               <View style={styles.investHighlightItem}>
-                <ThemedText style={[styles.investLabel, { color: theme.textSecondary }]}>Monthly SIP</ThemedText>
-                <ThemedText style={[styles.investValue, { color: "#E5A525" }]}>{formatMonthly(result.monthly_invest)}</ThemedText>
+                <ThemedText style={[styles.investLabel, { color: theme.textSecondary }]}>Invest at a Go (Lumpsum)</ThemedText>
+                <ThemedText style={[styles.investValue, { color: "#0A4D68" }]}>{formatCurrency(result.lumpsum_invest)}</ThemedText>
               </View>
             </View>
           </View>
