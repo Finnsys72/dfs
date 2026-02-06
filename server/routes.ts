@@ -6456,11 +6456,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(cachedData);
       }
 
-      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=riskrating&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
-      console.log("Risk Rating API URL:", apiUrl.replace(encodeURIComponent(pwd as string), "***"));
+      const ratingParams = new URLSearchParams();
+      ratingParams.append("svc", "riskrating");
+      ratingParams.append("log", usr as string);
+      ratingParams.append("pwd", pwd as string);
+      ratingParams.append("tojson", "1");
 
-      const response = await fetch(apiUrl);
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp`;
+      console.log("Risk Rating API: POST to", apiUrl);
+
+      const response = await fetch(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: ratingParams.toString(),
+      });
       const data = await response.json();
+      console.log("Risk Rating response:", JSON.stringify(data));
 
       const result = {
         success: true,
@@ -6520,23 +6531,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const data = await response.json();
       console.log("Risk Profiling response:", JSON.stringify(data));
 
-      // If POST didn't work, try GET as fallback
-      if (data.code === -2 || data.code === -1) {
-        console.log("POST returned code:", data.code, "- trying GET fallback");
-        const getUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${formParams.toString()}`;
-        const getResponse = await fetch(getUrl);
-        const getData = await getResponse.json();
-        console.log("Risk Profiling GET response:", JSON.stringify(getData));
-      }
-
       // Invalidate risk rating cache so next fetch gets updated data
       const cacheKey = getCacheKey('riskrating', { usr });
       apiCache.delete(cacheKey);
 
-      // Now fetch updated risk rating
-      const ratingUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=riskrating&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
-      const ratingResponse = await fetch(ratingUrl);
+      // Now fetch updated risk rating via POST
+      const ratingParams = new URLSearchParams();
+      ratingParams.append("svc", "riskrating");
+      ratingParams.append("log", usr);
+      ratingParams.append("pwd", pwd);
+      ratingParams.append("tojson", "1");
+
+      const ratingResponse = await fetch(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: ratingParams.toString(),
+      });
       const ratingData = await ratingResponse.json();
+      console.log("Risk Rating POST response:", JSON.stringify(ratingData));
 
       const ratingResult = {
         success: true,
