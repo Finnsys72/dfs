@@ -25,12 +25,18 @@ type AuthContextType = {
   hasPortfolio: boolean;
   needsProfileSetup: boolean;
   cachedPortfolioData: CachedPortfolioData | null;
+  hasMpin: boolean;
+  isMpinLocked: boolean;
+  needsMpinSetup: boolean;
   login: (userData: UserData, hasPortfolio?: boolean, skipProfileSetup?: boolean, portfolioData?: any[]) => Promise<void>;
   logout: () => Promise<void>;
   setHasPortfolio: (value: boolean) => Promise<void>;
   completeProfileSetup: () => void;
   setCachedPortfolioData: (data: any[]) => void;
   clearCachedPortfolioData: () => void;
+  setMpinStatus: (hasMpin: boolean) => void;
+  unlockMpin: () => void;
+  completeMpinSetup: () => void;
   isAuthenticated: boolean;
 };
 
@@ -38,6 +44,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const AUTH_STORAGE_KEY = "@durga_user_data";
 const PORTFOLIO_STATUS_KEY = "@durga_has_portfolio";
+const MPIN_STATUS_KEY = "@durga_has_mpin";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserData | null>(null);
@@ -45,6 +52,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [needsProfileSetup, setNeedsProfileSetup] = useState(false);
   const [cachedPortfolioData, setCachedPortfolioDataState] = useState<CachedPortfolioData | null>(null);
+  const [hasMpin, setHasMpin] = useState(false);
+  const [isMpinLocked, setIsMpinLocked] = useState(false);
+  const [needsMpinSetup, setNeedsMpinSetup] = useState(false);
 
   useEffect(() => {
     loadStoredUser();
@@ -54,9 +64,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const storedData = await AsyncStorage.getItem(AUTH_STORAGE_KEY);
       const portfolioStatus = await AsyncStorage.getItem(PORTFOLIO_STATUS_KEY);
+      const mpinStatus = await AsyncStorage.getItem(MPIN_STATUS_KEY);
       if (storedData) {
         setUser(JSON.parse(storedData));
         setHasPortfolioState(portfolioStatus !== "false");
+        const userHasMpin = mpinStatus === "true";
+        setHasMpin(userHasMpin);
+        if (userHasMpin) {
+          setIsMpinLocked(true);
+        }
       }
     } catch (error) {
       console.error("Failed to load stored user:", error);
@@ -72,12 +88,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(userData);
       setHasPortfolioState(portfolioStatus);
       setNeedsProfileSetup(!skipProfileSetup);
-      // Cache portfolio data from login to avoid double API call
+      setIsMpinLocked(false);
       if (portfolioData && portfolioData.length > 0) {
         setCachedPortfolioDataState({
           data: portfolioData,
           timestamp: Date.now(),
         });
+      }
+      const mpinStatus = await AsyncStorage.getItem(MPIN_STATUS_KEY);
+      if (mpinStatus !== "true") {
+        setNeedsMpinSetup(true);
       }
     } catch (error) {
       console.error("Failed to store user data:", error);
@@ -110,12 +130,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const setMpinStatus = async (status: boolean) => {
+    try {
+      await AsyncStorage.setItem(MPIN_STATUS_KEY, status.toString());
+      setHasMpin(status);
+    } catch (error) {
+      console.error("Failed to update MPIN status:", error);
+    }
+  };
+
+  const unlockMpin = () => {
+    setIsMpinLocked(false);
+  };
+
+  const completeMpinSetup = () => {
+    setNeedsMpinSetup(false);
+  };
+
   const logout = async () => {
     try {
       await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
       await AsyncStorage.removeItem(PORTFOLIO_STATUS_KEY);
+      await AsyncStorage.removeItem(MPIN_STATUS_KEY);
       setUser(null);
       setHasPortfolioState(true);
+      setHasMpin(false);
+      setIsMpinLocked(false);
+      setNeedsMpinSetup(false);
     } catch (error) {
       console.error("Failed to remove user data:", error);
       throw error;
@@ -130,12 +171,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         hasPortfolio,
         needsProfileSetup,
         cachedPortfolioData,
+        hasMpin,
+        isMpinLocked,
+        needsMpinSetup,
         login,
         logout,
         setHasPortfolio,
         completeProfileSetup,
         setCachedPortfolioData,
         clearCachedPortfolioData,
+        setMpinStatus,
+        unlockMpin,
+        completeMpinSetup,
         isAuthenticated: !!user,
       }}
     >
