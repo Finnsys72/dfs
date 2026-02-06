@@ -6489,7 +6489,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/risk-profiling", async (req, res) => {
     try {
-      const { usr, pwd, qualification, occupation, emp_level, earning_members, dependent_members, have_home, saving_perc, savings_acc, investment_exp, investment_dec, define_risk } = req.body;
+      const { usr, pwd, investor_id, qualification, occupation, emp_level, earning_members, dependent_members, have_home, saving_perc, savings_acc, investment_exp, investment_dec, define_risk } = req.body;
 
       if (!usr || !pwd) {
         return res.status(400).json({
@@ -6503,6 +6503,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       formParams.append("log", usr);
       formParams.append("pwd", pwd);
       formParams.append("tojson", "1");
+      if (investor_id) formParams.append("investor_id", String(investor_id));
       formParams.append("proceed.x", "1");
       formParams.append("qualification", String(qualification || 0));
       formParams.append("occupation", String(occupation || 0));

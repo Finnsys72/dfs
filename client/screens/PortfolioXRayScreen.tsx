@@ -406,6 +406,7 @@ export default function PortfolioXRayScreen() {
         body: JSON.stringify({
           usr: user.usr,
           pwd: user.pwd,
+          investor_id: user.invid,
           ...riskAnswers,
         }),
       });
