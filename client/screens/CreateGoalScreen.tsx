@@ -171,6 +171,7 @@ export default function CreateGoalScreen({ navigation }: any) {
   });
 
   const isChildGoal = goalType === 1 || goalType === 2;
+  const isWealthGoal = goalType === 4;
 
   const handleSubmit = () => {
     const validationErrors: string[] = [];
@@ -180,12 +181,17 @@ export default function CreateGoalScreen({ navigation }: any) {
       if (!name.trim()) validationErrors.push("Child's Name is required");
       if (!age.trim() || parseInt(age) <= 0) validationErrors.push("Child's Current Age is required");
       if (!years.trim() || parseInt(years) <= 0) validationErrors.push("Years Left to Goal is required");
+    } else if (isWealthGoal) {
+      if (!name.trim()) validationErrors.push("Goal Name is required");
+      if (!goalItem) validationErrors.push("Goal Item is required");
+      if (!years.trim() || parseInt(years) <= 0) validationErrors.push("Years Left to Goal is required");
+      if (!cost.trim() || parseFloat(cost) <= 0) validationErrors.push("Current Cost of Goal (in Lakhs) is required");
     } else {
       if (!years.trim() || parseInt(years) <= 0) validationErrors.push("Please enter years to goal");
     }
 
-    if (!cost.trim() || parseFloat(cost) <= 0) validationErrors.push("Please enter estimated cost (in Lakhs)");
-    if (goalType === 4 && !goalItem) validationErrors.push("Please select a goal item");
+    if (!isWealthGoal && (!cost.trim() || parseFloat(cost) <= 0)) validationErrors.push("Please enter estimated cost (in Lakhs)");
+    if (goalType === 4 && !goalItem && !validationErrors.some(e => e.includes("Goal Item"))) validationErrors.push("Please select a goal item");
 
     if (validationErrors.length > 0) {
       setErrors(validationErrors);
@@ -389,7 +395,7 @@ export default function CreateGoalScreen({ navigation }: any) {
         {goalType === 4 ? (
           <>
             <ThemedText style={[styles.sectionLabel, { color: theme.text }]}>
-              Select Goal Item
+              Select Goal Item<ThemedText style={{ color: "#EF4444" }}> *</ThemedText>
             </ThemedText>
             <View style={styles.goalItemRow}>
               {GOAL_ITEMS.map((gi) => (
@@ -430,7 +436,7 @@ export default function CreateGoalScreen({ navigation }: any) {
 
             <View style={[styles.inputGroup, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
               <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
-                {nameLabel}{isChildGoal ? <ThemedText style={{ color: "#EF4444" }}> *</ThemedText> : null}
+                {nameLabel}{(isChildGoal || isWealthGoal) ? <ThemedText style={{ color: "#EF4444" }}> *</ThemedText> : null}
               </ThemedText>
               <TextInput
                 style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
@@ -459,7 +465,7 @@ export default function CreateGoalScreen({ navigation }: any) {
               </View>
               <View style={[styles.inputGroup, styles.inputHalf, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
                 <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
-                  Years to Goal{isChildGoal ? <ThemedText style={{ color: "#EF4444" }}> *</ThemedText> : null}
+                  Years to Goal{(isChildGoal || isWealthGoal) ? <ThemedText style={{ color: "#EF4444" }}> *</ThemedText> : null}
                 </ThemedText>
                 <TextInput
                   style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
@@ -475,7 +481,7 @@ export default function CreateGoalScreen({ navigation }: any) {
 
             <View style={[styles.inputGroup, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
               <ThemedText style={[styles.inputLabel, { color: theme.textSecondary }]}>
-                Estimated Cost Today (in Lakhs)
+                Estimated Cost Today (in Lakhs)<ThemedText style={{ color: "#EF4444" }}> *</ThemedText>
               </ThemedText>
               <TextInput
                 style={[styles.input, { color: theme.text, backgroundColor: theme.inputBackground }]}
