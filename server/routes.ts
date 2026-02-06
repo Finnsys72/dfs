@@ -6966,89 +6966,132 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log("Seeding master data...");
 
-      const SCHEME_MASTER_API = "https://www.armfintech.com/mftools/json/master.scheme.php";
-
-      const [assetTypesResp, subAssetTypesResp, txnTypesResp, schemesResp] = await Promise.all([
-        fetch("https://www.armfintech.com/mftools/json/api.master.php?master_typ=2"),
-        fetch("https://www.armfintech.com/mftools/json/api.master.php?master_typ=3"),
-        fetch("https://www.armfintech.com/mftools/json/api.master.php?master_typ=5"),
-        fetch(SCHEME_MASTER_API),
-      ]);
-
-      const assetTypesData = await assetTypesResp.json();
-      const subAssetTypesData = await subAssetTypesResp.json();
-      const txnTypesData = await txnTypesResp.json();
-      const schemesData = await schemesResp.json();
-
       await db.insert(amcMaster).values(amcData);
       console.log(`Inserted ${amcData.length} AMC records`);
 
-      if (Array.isArray(assetTypesData)) {
-        const assetRows = assetTypesData.map((a: any) => ({
-          assetTypeId: String(a.asset_typ || a.id),
-          assetTypeName: String(a.asset_typ_name || a.name || ""),
+      const assetTypesResp = await fetch("https://www.armfintech.com/mftools/json/api.master.php?master_typ=2");
+      const assetTypesJson = await assetTypesResp.json();
+      const assetTypesArr = assetTypesJson?.result || assetTypesJson;
+      if (Array.isArray(assetTypesArr) && assetTypesArr.length > 0) {
+        const assetRows = assetTypesArr.map((a: any) => ({
+          assetTypeId: String(a.ASSET_TYPE_ID || a.asset_type_id || a.id),
+          assetTypeName: String(a.ASSET_TYPE_NAME || a.asset_type_name || a.name || ""),
         }));
-        if (assetRows.length > 0) {
-          await db.insert(assetTypeMaster).values(assetRows);
-          console.log(`Inserted ${assetRows.length} asset type records`);
-        }
+        await db.insert(assetTypeMaster).values(assetRows);
+        console.log(`Inserted ${assetRows.length} asset type records`);
       }
 
-      if (Array.isArray(subAssetTypesData)) {
-        const subAssetRows = subAssetTypesData.map((s: any) => ({
-          subAssetId: String(s.schm_typ || s.id),
-          subAssetName: String(s.schm_typ_name || s.name || ""),
-          assetTypeId: String(s.asset_typ || s.asset_type_id || ""),
+      const subAssetTypesResp = await fetch("https://www.armfintech.com/mftools/json/api.master.php?master_typ=3");
+      const subAssetTypesJson = await subAssetTypesResp.json();
+      const subAssetTypesArr = subAssetTypesJson?.result || subAssetTypesJson;
+      if (Array.isArray(subAssetTypesArr) && subAssetTypesArr.length > 0) {
+        const subAssetRows = subAssetTypesArr.map((s: any) => ({
+          subAssetId: String(s.SUB_ASSET_ID || s.sub_asset_id || s.id),
+          subAssetName: String(s.SUB_ASSET_NAME || s.sub_asset_name || s.name || ""),
+          assetTypeId: String(s.ASSET_TYPE_ID || s.asset_type_id || ""),
         }));
-        if (subAssetRows.length > 0) {
-          await db.insert(subAssetTypeMaster).values(subAssetRows);
-          console.log(`Inserted ${subAssetRows.length} sub-asset type records`);
-        }
+        await db.insert(subAssetTypeMaster).values(subAssetRows);
+        console.log(`Inserted ${subAssetRows.length} sub-asset type records`);
       }
 
-      if (Array.isArray(txnTypesData)) {
-        const txnRows = txnTypesData.map((t: any) => ({
-          txnTypeId: String(t.txn_typ || t.id),
-          txnTypeName: String(t.txn_typ_name || t.name || ""),
-        }));
-        if (txnRows.length > 0) {
-          await db.insert(transactionTypeMaster).values(txnRows);
-          console.log(`Inserted ${txnRows.length} transaction type records`);
-        }
+      const txnData = [
+        { txnTypeId: "1", txnTypeName: "Purchase" },
+        { txnTypeId: "2", txnTypeName: "Redemption" },
+        { txnTypeId: "3", txnTypeName: "Switch In" },
+        { txnTypeId: "4", txnTypeName: "SIP" },
+        { txnTypeId: "5", txnTypeName: "STP Out" },
+        { txnTypeId: "6", txnTypeName: "SWP" },
+        { txnTypeId: "7", txnTypeName: "Reinvested Redemption" },
+        { txnTypeId: "8", txnTypeName: "Bonus" },
+        { txnTypeId: "9", txnTypeName: "Dividend Payout" },
+        { txnTypeId: "10", txnTypeName: "Reinvested Dividend" },
+        { txnTypeId: "11", txnTypeName: "STP In" },
+        { txnTypeId: "12", txnTypeName: "Switch Out" },
+        { txnTypeId: "13", txnTypeName: "Capital Protection Plan" },
+        { txnTypeId: "15", txnTypeName: "Dividend Payout Reversal" },
+        { txnTypeId: "16", txnTypeName: "Consolidation In" },
+        { txnTypeId: "17", txnTypeName: "STRIP In" },
+        { txnTypeId: "18", txnTypeName: "Dividend Transfer Plan In" },
+        { txnTypeId: "19", txnTypeName: "Dividend Transfer Plan Out" },
+        { txnTypeId: "20", txnTypeName: "Certificate Issued" },
+        { txnTypeId: "21", txnTypeName: "Certificate Issued Rejection" },
+        { txnTypeId: "22", txnTypeName: "Consolidation Out" },
+        { txnTypeId: "23", txnTypeName: "Pledging" },
+        { txnTypeId: "24", txnTypeName: "Pledging Rejection" },
+        { txnTypeId: "25", txnTypeName: "Transmission Out" },
+        { txnTypeId: "26", txnTypeName: "Transmission In" },
+        { txnTypeId: "27", txnTypeName: "Dividend Sweep In" },
+        { txnTypeId: "28", txnTypeName: "Dividend Sweep Out" },
+        { txnTypeId: "29", txnTypeName: "Gift In" },
+        { txnTypeId: "30", txnTypeName: "Gift Out" },
+        { txnTypeId: "31", txnTypeName: "Unpledging" },
+        { txnTypeId: "32", txnTypeName: "Interest Paid" },
+        { txnTypeId: "33", txnTypeName: "Transfer In" },
+        { txnTypeId: "34", txnTypeName: "Transfer Out" },
+        { txnTypeId: "35", txnTypeName: "Refund" },
+        { txnTypeId: "36", txnTypeName: "DMAT In" },
+        { txnTypeId: "37", txnTypeName: "DMAT Out" },
+        { txnTypeId: "38", txnTypeName: "Registrar Migration" },
+        { txnTypeId: "39", txnTypeName: "Registrar Migration In" },
+        { txnTypeId: "40", txnTypeName: "Transmission In Rejection" },
+        { txnTypeId: "41", txnTypeName: "Transmission Out Rejection" },
+        { txnTypeId: "42", txnTypeName: "Rematerialisation" },
+        { txnTypeId: "43", txnTypeName: "Zero Unit Trx" },
+        { txnTypeId: "44", txnTypeName: "NA" },
+        { txnTypeId: "45", txnTypeName: "Merger In" },
+        { txnTypeId: "46", txnTypeName: "Merger Out" },
+        { txnTypeId: "47", txnTypeName: "Lien Out" },
+        { txnTypeId: "48", txnTypeName: "Lien In" },
+        { txnTypeId: "49", txnTypeName: "Claim" },
+        { txnTypeId: "50", txnTypeName: "Segregation In" },
+        { txnTypeId: "51", txnTypeName: "NFO Purchase" },
+      ];
+      await db.insert(transactionTypeMaster).values(txnData);
+      console.log(`Inserted ${txnData.length} transaction type records`);
+
+      const SCHEME_MASTER_API = "https://www.armfintech.com/mftools/json/master.scheme.php";
+      const schemesResp = await fetch(SCHEME_MASTER_API);
+      const schemesText = await schemesResp.text();
+      let schemesData: any[] = [];
+      try {
+        const parsed = JSON.parse(schemesText);
+        schemesData = parsed?.result || (Array.isArray(parsed) ? parsed : []);
+      } catch (e) {
+        console.log("Scheme master API returned non-JSON, length:", schemesText.length);
       }
 
-      if (Array.isArray(schemesData)) {
+      let schemesInserted = 0;
+      if (schemesData.length > 0) {
         const growthSchemes = schemesData.filter((s: any) => 
-          String(s.schm_typ || "").includes("Growth") || 
-          String(s.schm_typ_name || "").includes("Growth") ||
-          String(s.structure || "").includes("Growth")
+          String(s.STRUCTURE || s.structure || "").toLowerCase().includes("growth")
         );
-        const schemesToInsert = (growthSchemes.length > 0 ? growthSchemes : schemesData).map((s: any) => ({
-          amcCode: String(s.amc_code || ""),
-          schmId: String(s.schm_id || s.schmId || ""),
-          amcId: String(s.amc_id || ""),
-          amcName: String(s.amc_name || ""),
-          assetTypeId: String(s.asset_typ || s.asset_type_id || ""),
-          schemeTypeId: String(s.schm_typ || s.scheme_type_id || ""),
-          isin: String(s.isin || ""),
-          mappingCode: String(s.mapping_code || ""),
-          structureTypeId: String(s.structure_typ || s.structure_type_id || ""),
-          maturityDate: String(s.maturity_dt || s.maturity_date || ""),
-          nfoEndDate: String(s.nfo_end_dt || s.nfo_end_date || ""),
-          assetType: String(s.asset_typ_name || s.asset_type || ""),
-          schemeType: String(s.schm_typ_name || s.scheme_type || ""),
-          structure: String(s.structure || ""),
-          riskId: String(s.risk_id || ""),
-          riskName: String(s.risk_name || ""),
-          schemeName: String(s.scheme_name || ""),
-          nav: String(s.nav || ""),
-          navDate: String(s.nav_dt || s.nav_date || ""),
-          purchaseAllowed: String(s.purchase_allowed || ""),
-          sipAllowed: String(s.sip_allowed || ""),
-          redemptionAllowed: String(s.redemption_allowed || ""),
-          switchAllowed: String(s.switch_allowed || ""),
-          nseSchemeCode: String(s.nse_scheme_code || ""),
-          platformSchemeCode: String(s.platform_scheme_code || ""),
+        const toInsert = growthSchemes.length > 0 ? growthSchemes : schemesData;
+        const schemesToInsert = toInsert.map((s: any) => ({
+          amcCode: String(s.AMC_CODE || s.amc_code || ""),
+          schmId: String(s.SCHM_ID || s.schm_id || ""),
+          amcId: String(s.AMC_ID || s.amc_id || ""),
+          amcName: String(s.AMC_NAME || s.amc_name || ""),
+          assetTypeId: String(s.ASSET_TYPE_ID || s.asset_typ || ""),
+          schemeTypeId: String(s.SCHEME_TYPE_ID || s.schm_typ || ""),
+          isin: String(s.ISIN || s.isin || ""),
+          mappingCode: String(s.MAPPING_CODE || s.mapping_code || ""),
+          structureTypeId: String(s.STRUCTURE_TYPE_ID || s.structure_typ || ""),
+          maturityDate: String(s.MATURITY_DATE || s.maturity_dt || ""),
+          nfoEndDate: String(s.NFO_END_DATE || s.nfo_end_dt || ""),
+          assetType: String(s.ASSET_TYPE || s.asset_typ_name || ""),
+          schemeType: String(s.SCHEME_TYPE || s.schm_typ_name || ""),
+          structure: String(s.STRUCTURE || s.structure || ""),
+          riskId: String(s.RISK_ID || s.risk_id || ""),
+          riskName: String(s.RISK_NAME || s.risk_name || ""),
+          schemeName: String(s.SCHEME_NAME || s.scheme_name || ""),
+          nav: String(s.NAV || s.nav || ""),
+          navDate: String(s.NAV_DATE || s.nav_dt || ""),
+          purchaseAllowed: String(s.PURCHASE_ALLOWED || s.purchase_allowed || ""),
+          sipAllowed: String(s.SIP_ALLOWED || s.sip_allowed || ""),
+          redemptionAllowed: String(s.REDEMPTION_ALLOWED || s.redemption_allowed || ""),
+          switchAllowed: String(s.SWITCH_ALLOWED || s.switch_allowed || ""),
+          nseSchemeCode: String(s.NSE_SCHEME_CODE || s.nse_scheme_code || ""),
+          platformSchemeCode: String(s.PLATFORM_SCHEME_CODE || s.platform_scheme_code || ""),
         }));
 
         const batchSize = 500;
@@ -7057,15 +7100,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
           await db.insert(schemeMaster).values(batch);
           console.log(`Inserted scheme batch ${Math.floor(i / batchSize) + 1} (${batch.length} records)`);
         }
-        console.log(`Total schemes inserted: ${schemesToInsert.length}`);
+        schemesInserted = schemesToInsert.length;
+        console.log(`Total schemes inserted: ${schemesInserted}`);
+      } else {
+        console.log("No schemes data from API - scheme_master will need manual sync");
       }
 
       const counts = {
         amc: amcData.length,
-        assetTypes: Array.isArray(assetTypesData) ? assetTypesData.length : 0,
-        subAssetTypes: Array.isArray(subAssetTypesData) ? subAssetTypesData.length : 0,
-        transactionTypes: Array.isArray(txnTypesData) ? txnTypesData.length : 0,
-        schemes: Array.isArray(schemesData) ? schemesData.length : 0,
+        assetTypes: Array.isArray(assetTypesArr) ? assetTypesArr.length : 0,
+        subAssetTypes: Array.isArray(subAssetTypesArr) ? subAssetTypesArr.length : 0,
+        transactionTypes: txnData.length,
+        schemes: schemesInserted,
       };
 
       res.json({ success: true, message: "Master data seeded successfully", counts });
