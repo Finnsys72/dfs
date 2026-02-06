@@ -6491,31 +6491,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const params = new URLSearchParams({
-        svc: "riskprofiling.detail",
-        log: usr,
-        pwd: pwd,
-        tojson: "1",
-        "proceed.x": "1",
-        qualification: String(qualification || 0),
-        occupation: String(occupation || 0),
-        emp_level: String(emp_level || 0),
-        earning_members: String(earning_members || 0),
-        dependent_members: String(dependent_members || 0),
-        have_home: String(have_home || 0),
-        saving_perc: String(saving_perc || 0),
-        savings_acc: String(savings_acc || 0),
-        investment_exp: String(investment_exp || 0),
-        investment_dec: String(investment_dec || 0),
-        define_risk: String(define_risk || 0),
+      const formParams = new URLSearchParams();
+      formParams.append("svc", "riskprofiling.detail");
+      formParams.append("log", usr);
+      formParams.append("pwd", pwd);
+      formParams.append("tojson", "1");
+      formParams.append("proceed.x", "1");
+      formParams.append("qualification", String(qualification || 0));
+      formParams.append("occupation", String(occupation || 0));
+      formParams.append("emp_level", String(emp_level || 0));
+      formParams.append("earning_members", String(earning_members || 0));
+      formParams.append("dependent_members", String(dependent_members || 0));
+      formParams.append("have_home", String(have_home || 0));
+      formParams.append("saving_perc", String(saving_perc || 0));
+      formParams.append("savings_acc", String(savings_acc || 0));
+      formParams.append("investment_exp", String(investment_exp || 0));
+      formParams.append("investment_dec", String(investment_dec || 0));
+      formParams.append("define_risk", String(define_risk || 0));
+
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp`;
+      console.log("Risk Profiling API: POST to", apiUrl, "with params (pwd hidden)");
+
+      const response = await fetch(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: formParams.toString(),
       });
-
-      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
-      console.log("Risk Profiling API URL:", apiUrl.replace(encodeURIComponent(pwd), "***"));
-
-      const response = await fetch(apiUrl);
       const data = await response.json();
       console.log("Risk Profiling response:", JSON.stringify(data));
+
+      // If POST didn't work, try GET as fallback
+      if (data.code === -2 || data.code === -1) {
+        console.log("POST returned code:", data.code, "- trying GET fallback");
+        const getUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${formParams.toString()}`;
+        const getResponse = await fetch(getUrl);
+        const getData = await getResponse.json();
+        console.log("Risk Profiling GET response:", JSON.stringify(getData));
+      }
 
       // Invalidate risk rating cache so next fetch gets updated data
       const cacheKey = getCacheKey('riskrating', { usr });
