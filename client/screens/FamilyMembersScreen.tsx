@@ -155,10 +155,10 @@ export default function FamilyMembersScreen() {
           </ThemedText>
         </View>
       ) : error ? (
-        <View style={[styles.errorContainer, { backgroundColor: theme.danger + "15" }]}>
-          <Feather name="alert-circle" size={24} color={theme.danger} />
-          <ThemedText style={[styles.errorText, { color: theme.danger }]}>
-            Failed to load family members
+        <View style={[styles.emptyContainer, { backgroundColor: theme.cardBackground }]}>
+          <Feather name="users" size={48} color={theme.textTertiary} />
+          <ThemedText style={[styles.emptyText, { color: theme.textSecondary }]}>
+            No family members to show
           </ThemedText>
         </View>
       ) : members.length === 0 ? (
