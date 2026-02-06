@@ -134,6 +134,7 @@ export default function AccountsScreen() {
   });
   const [errorMessage, setErrorMessage] = useState("");
   const [showDisclaimer, setShowDisclaimer] = useState(false);
+  const [showContactUs, setShowContactUs] = useState(false);
 
   // Fetch investor details from getinvestordetails API
   const { data: detailsData, isLoading, refetch } = useQuery({
@@ -470,7 +471,7 @@ export default function AccountsScreen() {
       </MenuSection>
 
       <MenuSection title="Support">
-        <MenuItem icon="message-circle" title="Contact Us" subtitle="Chat with support" />
+        <MenuItem icon="message-circle" title="Contact Us" subtitle="Chat with support" onPress={() => setShowContactUs(true)} />
         <MenuItem icon="file-text" title="Terms & Privacy" onPress={() => Linking.openURL("https://portfolio.honeymoneydhani.com/finnsys/app/privacy.php")} />
         <MenuItem icon="alert-circle" title="Disclaimer" subtitle="Important notices" onPress={() => setShowDisclaimer(true)} />
         <MenuItem icon="book-open" title="Disclosures" subtitle="Regulatory information" onPress={() => Linking.openURL("https://www.honeymoneydhani.com/disclosure")} />
@@ -521,6 +522,56 @@ export default function AccountsScreen() {
               onPress={() => setShowDisclaimer(false)}
             >
               <ThemedText style={styles.disclaimerCloseBtnText}>I Understand</ThemedText>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
+      <Modal
+        visible={showContactUs}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowContactUs(false)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setShowContactUs(false)}>
+          <View style={[styles.disclaimerModal, { backgroundColor: theme.cardBackground }]}>
+            <View style={styles.disclaimerHeader}>
+              <Feather name="phone" size={22} color="#0A4D68" />
+              <ThemedText style={[styles.disclaimerTitle, { color: theme.text }]}>Contact Us</ThemedText>
+              <Pressable onPress={() => setShowContactUs(false)} hitSlop={8}>
+                <Feather name="x" size={22} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+            <View style={styles.contactModalBody}>
+              <View style={styles.contactModalRow}>
+                <ThemedText style={[styles.contactLabel, { color: theme.textSecondary }]}>Company</ThemedText>
+                <ThemedText style={[styles.contactDetail, { color: theme.text }]}>Durga Financial Services Pvt. Ltd</ThemedText>
+              </View>
+              <View style={styles.contactModalRow}>
+                <ThemedText style={[styles.contactLabel, { color: theme.textSecondary }]}>Address</ThemedText>
+                <ThemedText style={[styles.contactDetail, { color: theme.text }]}>G 15 Ground Floor, Vardhman Mall{"\n"}Sector 19, Faridabad, Haryana 121002</ThemedText>
+              </View>
+              <View style={styles.contactModalRow}>
+                <ThemedText style={[styles.contactLabel, { color: theme.textSecondary }]}>Contact</ThemedText>
+                <ThemedText style={[styles.contactDetail, { color: theme.text }]}>Team DFS</ThemedText>
+              </View>
+              <Pressable style={styles.contactModalRow} onPress={() => Linking.openURL("tel:01294318844")}>
+                <ThemedText style={[styles.contactLabel, { color: theme.textSecondary }]}>Phone</ThemedText>
+                <ThemedText style={[styles.contactDetail, { color: "#0A4D68" }]}>01294318844</ThemedText>
+              </Pressable>
+              <Pressable style={styles.contactModalRow} onPress={() => Linking.openURL("mailto:durgafinplan@gmail.com")}>
+                <ThemedText style={[styles.contactLabel, { color: theme.textSecondary }]}>Email</ThemedText>
+                <ThemedText style={[styles.contactDetail, { color: "#0A4D68" }]}>durgafinplan@gmail.com</ThemedText>
+              </Pressable>
+              <Pressable style={styles.contactModalRow} onPress={() => Linking.openURL("https://www.honeymoneydhani.com")}>
+                <ThemedText style={[styles.contactLabel, { color: theme.textSecondary }]}>Website</ThemedText>
+                <ThemedText style={[styles.contactDetail, { color: "#0A4D68" }]}>www.honeymoneydhani.com</ThemedText>
+              </Pressable>
+            </View>
+            <Pressable
+              style={({ pressed }) => [styles.disclaimerCloseBtn, { backgroundColor: theme.primary, opacity: pressed ? 0.8 : 1 }]}
+              onPress={() => setShowContactUs(false)}
+            >
+              <ThemedText style={styles.disclaimerCloseBtnText}>Close</ThemedText>
             </Pressable>
           </View>
         </Pressable>
@@ -753,5 +804,21 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontWeight: "600",
     fontSize: 15,
+  },
+  contactModalBody: {
+    gap: Spacing.md,
+  },
+  contactModalRow: {
+    flexDirection: "row",
+    gap: Spacing.md,
+  },
+  contactLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+    width: 75,
+  },
+  contactDetail: {
+    fontSize: 14,
+    flex: 1,
   },
 });
