@@ -6732,6 +6732,111 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== MPIN ENDPOINTS =====
+
+  app.post("/api/mpin/set", async (req, res) => {
+    try {
+      const { usr, pwd, mpin } = req.body;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "User credentials required" });
+      }
+
+      if (!mpin || String(mpin).length !== 4 || !/^\d{4}$/.test(String(mpin))) {
+        return res.status(400).json({ success: false, message: "MPIN must be a 4-digit number" });
+      }
+
+      const mpinKey = `${APP_PREFIX}:mpin:${usr}`;
+      await setCache(mpinKey, { mpin: String(mpin), usr, setAt: new Date().toISOString() }, 365 * 24 * 60 * 60);
+
+      res.json({ success: true, message: "MPIN set successfully" });
+    } catch (error) {
+      console.error("MPIN set error:", error);
+      res.status(500).json({ success: false, message: "Failed to set MPIN" });
+    }
+  });
+
+  app.post("/api/mpin/verify", async (req, res) => {
+    try {
+      const { usr, mpin } = req.body;
+
+      if (!usr) {
+        return res.status(400).json({ success: false, message: "Username required" });
+      }
+
+      if (!mpin || String(mpin).length !== 4) {
+        return res.status(400).json({ success: false, message: "MPIN must be a 4-digit number" });
+      }
+
+      const mpinKey = `${APP_PREFIX}:mpin:${usr}`;
+      const storedData = await getFromCache(mpinKey);
+
+      if (!storedData || !storedData.mpin) {
+        return res.json({ success: false, message: "MPIN not set. Please login with your credentials." });
+      }
+
+      if (String(storedData.mpin) === String(mpin)) {
+        res.json({ success: true, message: "MPIN verified successfully" });
+      } else {
+        res.json({ success: false, message: "Incorrect MPIN. Please try again." });
+      }
+    } catch (error) {
+      console.error("MPIN verify error:", error);
+      res.status(500).json({ success: false, message: "Failed to verify MPIN" });
+    }
+  });
+
+  app.post("/api/mpin/check", async (req, res) => {
+    try {
+      const { usr } = req.body;
+
+      if (!usr) {
+        return res.status(400).json({ success: false, message: "Username required" });
+      }
+
+      const mpinKey = `${APP_PREFIX}:mpin:${usr}`;
+      const storedData = await getFromCache(mpinKey);
+
+      res.json({ success: true, hasMpin: !!(storedData && storedData.mpin) });
+    } catch (error) {
+      console.error("MPIN check error:", error);
+      res.status(500).json({ success: false, message: "Failed to check MPIN status" });
+    }
+  });
+
+  app.post("/api/mpin/reset", async (req, res) => {
+    try {
+      const { usr, pwd, newMpin } = req.body;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "User credentials required" });
+      }
+
+      if (!newMpin || String(newMpin).length !== 4 || !/^\d{4}$/.test(String(newMpin))) {
+        return res.status(400).json({ success: false, message: "New MPIN must be a 4-digit number" });
+      }
+
+      // Verify credentials against Finnsys API before allowing reset
+      const verifyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
+      const verifyRes = await fetch(verifyUrl);
+      const verifyData = await verifyRes.json();
+
+      if (verifyData.code === -1) {
+        return res.json({ success: false, message: "Invalid credentials. Cannot reset MPIN." });
+      }
+
+      const mpinKey = `${APP_PREFIX}:mpin:${usr}`;
+      await setCache(mpinKey, { mpin: String(newMpin), usr, setAt: new Date().toISOString() }, 365 * 24 * 60 * 60);
+
+      res.json({ success: true, message: "MPIN reset successfully" });
+    } catch (error) {
+      console.error("MPIN reset error:", error);
+      res.status(500).json({ success: false, message: "Failed to reset MPIN" });
+    }
+  });
+
+  // ===== END MPIN ENDPOINTS =====
+
   app.get("/api/goals/:gid", async (req, res) => {
     try {
       const { usr, pwd, invid } = req.query;
