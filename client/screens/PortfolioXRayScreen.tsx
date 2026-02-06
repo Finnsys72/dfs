@@ -411,7 +411,7 @@ export default function PortfolioXRayScreen() {
       });
       const result = await res.json();
       if (result.success) {
-        queryClient.invalidateQueries({ queryKey: ["/api/risk-rating"] });
+        await queryClient.refetchQueries({ queryKey: ["/api/risk-rating", user.usr] });
         setRiskModalVisible(false);
         setRiskAnswers({});
       } else {
