@@ -5,8 +5,7 @@ import { QueryClient, QueryFunction } from "@tanstack/react-query";
  * @returns {string} The API base URL
  */
 export function getApiUrl(): string {
-  // For PRODUCTION (.replit.app): use window.location.origin
-  // Both frontend and backend are served from same origin in production
+  // 1. Check if we're on web and on a replit.app domain
   if (typeof window !== 'undefined' && window.location) {
     const currentHost = window.location.hostname;
     if (currentHost.endsWith('.replit.app')) {
@@ -14,14 +13,22 @@ export function getApiUrl(): string {
     }
   }
 
-  // For DEVELOPMENT: use EXPO_PUBLIC_DOMAIN (includes :5000 port)
+  // 2. Use the injected domain from process.env.EXPO_PUBLIC_DOMAIN
+  // This is set in Replit for the dev server, and should be set as an environment 
+  // variable/secret in EAS for production native builds.
   let host = process.env.EXPO_PUBLIC_DOMAIN;
 
   if (!host) {
-    throw new Error("EXPO_PUBLIC_DOMAIN is not set");
+    // If we're on web but not on replit.app (e.g. local preview), fallback to origin
+    if (typeof window !== 'undefined' && window.location) {
+      return window.location.origin + '/';
+    }
+    throw new Error("EXPO_PUBLIC_DOMAIN is not set. Please set this in your EAS build environment or project secrets.");
   }
 
-  let url = new URL(`https://${host}`);
+  // Ensure host doesn't already have a protocol
+  const protocol = host.includes('://') ? '' : 'https://';
+  let url = new URL(`${protocol}${host}`);
 
   return url.href;
 }
