@@ -1,11 +1,11 @@
 {
-  "id": "e7e6b75b-4fc1-497c-b79b-6e1dcfc112a4",
-  "createdAt": "2026-02-06T21:44:28.761Z",
+  "id": "282b3518-83b9-4085-966c-c6f9b011b81d",
+  "createdAt": "2026-02-14T03:19:18.503Z",
   "runtimeVersion": "exposdk:54.0.0",
   "launchAsset": {
-    "key": "bundle-1770414268761-34395",
+    "key": "bundle-1771039158503-666",
     "contentType": "application/javascript",
-    "url": "https://df7100e2-37ce-440f-aeb2-0ad183b53500-00-1ic88o1l70oit.riker.replit.dev/1770414268761-34395/_expo/static/js/android/bundle.js"
+    "url": "https://df7100e2-37ce-440f-aeb2-0ad183b53500-00-1ic88o1l70oit.riker.replit.dev/1771039158503-666/_expo/static/js/android/bundle.js"
   },
   "assets": [],
   "metadata": {},
@@ -98,6 +98,6 @@
       },
       "mainModuleName": "client/index"
     },
-    "scopeKey": "@anonymous/dfs-mutual-fund-app-0ad44fb6-384e-4514-817d-a312d7b77da7"
+    "scopeKey": "@anonymous/dfs-mutual-fund-app-b3a8c100-485c-4e0f-a9c0-3653548fefae"
   }
 }

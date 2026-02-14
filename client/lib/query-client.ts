@@ -4,29 +4,22 @@ import { QueryClient, QueryFunction } from "@tanstack/react-query";
  * Gets the base URL for the Express API server (e.g., "http://localhost:3000")
  * @returns {string} The API base URL
  */
+const PRODUCTION_API_URL = "https://dfs.ideliverserver.com/";
+
 export function getApiUrl(): string {
-  // 1. Check if we're on web and on a replit.app domain
   if (typeof window !== 'undefined' && window.location) {
     const currentHost = window.location.hostname;
-    if (currentHost.endsWith('.replit.app')) {
+    if (currentHost.endsWith('.replit.app') || currentHost === 'dfs.ideliverserver.com') {
       return window.location.origin + '/';
     }
   }
 
-  // 2. Use the injected domain from process.env.EXPO_PUBLIC_DOMAIN
-  // This is set in Replit for the dev server, and should be set as an environment 
-  // variable/secret in EAS for production native builds.
   let host = process.env.EXPO_PUBLIC_DOMAIN;
 
   if (!host) {
-    // If we're on web but not on replit.app (e.g. local preview), fallback to origin
-    if (typeof window !== 'undefined' && window.location) {
-      return window.location.origin + '/';
-    }
-    throw new Error("EXPO_PUBLIC_DOMAIN is not set. Please set this in your EAS build environment or project secrets.");
+    return PRODUCTION_API_URL;
   }
 
-  // Ensure host doesn't already have a protocol
   const protocol = host.includes('://') ? '' : 'https://';
   let url = new URL(`${protocol}${host}`);
 
