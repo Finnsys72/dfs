@@ -119,7 +119,7 @@ export default function MPINLockScreen() {
     <View style={[styles.container, { paddingTop: insets.top + Spacing["2xl"], paddingBottom: insets.bottom + Spacing.xl }]}>
       <View style={styles.mainContent}>
         <Image
-          source={require("../../attached_assets/company_logo.png")}
+          source={require("../../assets/images/company-logo.png")}
           style={styles.logo}
           resizeMode="contain"
         />

@@ -35,7 +35,7 @@ export default function SplashScreen({ navigation }: Props) {
     >
       <View style={styles.content}>
         <Image
-          source={require("../../attached_assets/company_logo.png")}
+          source={require("../../assets/images/company-logo.png")}
           style={styles.logo}
           resizeMode="contain"
         />
