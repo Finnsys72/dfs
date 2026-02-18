@@ -8,7 +8,6 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { Feather } from "@expo/vector-icons";
@@ -209,7 +208,6 @@ function FilterTab({
 
 export default function OrderStatusScreen() {
   const insets = useSafeAreaInsets();
-  const tabBarHeight = useBottomTabBarHeight();
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const [activeFilter, setActiveFilter] = useState<"all" | OrderStatus>("all");
@@ -276,7 +274,7 @@ export default function OrderStatusScreen() {
         keyExtractor={keyExtractor}
         contentContainerStyle={[
           styles.listContent,
-          { paddingBottom: tabBarHeight + Spacing.xl },
+          { paddingBottom: Spacing.xl },
           filteredOrders.length === 0 && styles.emptyContainer,
         ]}
         ListEmptyComponent={<EmptyState />}

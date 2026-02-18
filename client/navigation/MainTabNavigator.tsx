@@ -31,7 +31,6 @@ export default function MainTabNavigator() {
         tabBarActiveTintColor: "#00C896",
         tabBarInactiveTintColor: "rgba(255, 255, 255, 0.6)",
         tabBarStyle: {
-          position: "absolute",
           backgroundColor: "#0A4D68",
           borderTopWidth: 0,
           elevation: 12,

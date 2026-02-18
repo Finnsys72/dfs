@@ -8,7 +8,6 @@ import {
 } from "react-native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -85,7 +84,6 @@ export default function CreateGoalScreen({ navigation }: any) {
   const { theme } = useTheme();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
-  const tabBarHeight = useBottomTabBarHeight();
   const { user } = useAuth();
   const { selectedMemberId } = useFamily();
   const queryClient = useQueryClient();
@@ -416,7 +414,7 @@ export default function CreateGoalScreen({ navigation }: any) {
       <KeyboardAwareScrollViewCompat
         contentContainerStyle={[
           styles.content,
-          { paddingTop: Spacing.xl, paddingBottom: tabBarHeight + 80 },
+          { paddingTop: Spacing.xl, paddingBottom: 80 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -761,7 +759,7 @@ export default function CreateGoalScreen({ navigation }: any) {
       </KeyboardAwareScrollViewCompat>
 
       {goalType ? (
-        <View style={[styles.submitButtonContainer, { bottom: tabBarHeight, backgroundColor: theme.background, borderTopColor: theme.border }]}>
+        <View style={[styles.submitButtonContainer, { bottom: 0, backgroundColor: theme.backgroundRoot, borderTopColor: theme.border }]}>
           <Pressable
             style={[
               styles.submitButton,

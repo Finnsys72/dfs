@@ -1,7 +1,6 @@
 import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, RefreshControl, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
 import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -381,7 +380,6 @@ type RiskAnswers = Record<string, number>;
 export default function PortfolioXRayScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
-  const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const { user } = useAuth();
   const { selectedMemberId, groupId, members } = useFamily();
@@ -533,7 +531,7 @@ export default function PortfolioXRayScreen() {
       style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
       contentContainerStyle={[
         styles.content,
-        { paddingTop: headerHeight + Spacing.xl, paddingBottom: tabBarHeight + Spacing.xl },
+        { paddingTop: headerHeight + Spacing.xl, paddingBottom: Spacing.xl },
       ]}
       scrollIndicatorInsets={{ bottom: insets.bottom }}
       refreshControl={<RefreshControl refreshing={false} onRefresh={() => refetch()} tintColor="#0A4D68" />}

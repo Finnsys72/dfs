@@ -1,6 +1,5 @@
 import { View, StyleSheet, TextInput, Pressable, ScrollView, Modal, TouchableWithoutFeedback, FlatList, ActivityIndicator, Alert, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { useState, useRef, useMemo } from "react";
@@ -665,7 +664,6 @@ function ComingSoonState({ productLabel }: { productLabel: string }) {
 const ITEMS_PER_PAGE = 25;
 
 export default function ScreenerScreen() {
-  const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const { selectedMemberId, members } = useFamily();
   const { user } = useAuth();
@@ -1123,12 +1121,12 @@ export default function ScreenerScreen() {
                 data={paginatedSchemes}
                 renderItem={renderSchemeItem}
                 keyExtractor={(item) => item.schmId}
-                contentContainerStyle={[styles.schemeList, { paddingBottom: totalPages > 1 ? Spacing.md : tabBarHeight + Spacing.xl }]}
+                contentContainerStyle={[styles.schemeList, { paddingBottom: totalPages > 1 ? Spacing.md : Spacing.xl }]}
                 showsVerticalScrollIndicator={false}
                 testID="list-schemes"
               />
               {totalPages > 1 ? (
-                <View style={[styles.paginationContainer, { paddingBottom: tabBarHeight + Spacing.md }]}>
+                <View style={[styles.paginationContainer, { paddingBottom: Spacing.md }]}>
                   <View style={styles.paginationControls}>
                     <Pressable
                       onPress={() => setCurrentPage(p => Math.max(1, p - 1))}

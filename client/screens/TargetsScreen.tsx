@@ -11,7 +11,6 @@ import {
   Platform,
   UIManager,
 } from "react-native";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
@@ -540,7 +539,6 @@ function extractGoalsArray(data: any): GoalData[] {
 }
 
 export default function TargetsScreen() {
-  const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const { user } = useAuth();
   const { selectedMemberId, selectedMemberName, groupId } = useFamily();
@@ -658,7 +656,7 @@ export default function TargetsScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: tabBarHeight + Spacing.xl },
+          { paddingBottom: Spacing.xl },
         ]}
         showsVerticalScrollIndicator={false}
       >

@@ -1,7 +1,5 @@
 import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Dimensions, Pressable, Modal, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useHeaderHeight } from "@react-navigation/elements";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { useCallback, useMemo, useState } from "react";
@@ -413,8 +411,6 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate,
 
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
-  const headerHeight = useHeaderHeight();
-  const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const { user } = useAuth();
   const navigation = useNavigation<any>();
@@ -678,7 +674,7 @@ export default function DashboardScreen() {
           styles.content,
           {
             paddingTop: Spacing.lg,
-            paddingBottom: tabBarHeight + Spacing.xl,
+            paddingBottom: Spacing.xl,
           },
         ]}
         scrollIndicatorInsets={{ bottom: insets.bottom }}
