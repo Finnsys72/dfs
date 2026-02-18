@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
+import path from "node:path";
 import { getFromRedis, setInRedis, invalidateUserRedisCache } from "./redis";
 import { db } from "./db";
 import { schemeMaster, moneyMysteries } from "@shared/schema";
@@ -7302,7 +7303,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/admin/money-mysteries", (req, res) => {
-    res.sendFile("money-mysteries-admin.html", { root: __dirname + "/templates" });
+    const templatesDir = path.resolve(process.cwd(), "server", "templates");
+    res.sendFile("money-mysteries-admin.html", { root: templatesDir });
   });
 
   const httpServer = createServer(app);
