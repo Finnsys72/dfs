@@ -2,8 +2,8 @@ import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 import { getFromRedis, setInRedis, invalidateUserRedisCache } from "./redis";
 import { db } from "./db";
-import { schemeMaster } from "@shared/schema";
-import { sql } from "drizzle-orm";
+import { schemeMaster, moneyMysteries } from "@shared/schema";
+import { sql, eq, desc, asc } from "drizzle-orm";
 
 const NSE_API_BASE = "http://api.finnsysonline.com:81";
 const PORTFOLIO_API_BASE = "https://portfolio.honeymoneydhani.com/finnsys/app";
@@ -7200,6 +7200,109 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Seed error:", error);
       res.status(500).json({ success: false, message: error.message });
     }
+  });
+
+  // ============ Money Mysteries Blog Management ============
+
+  app.get("/api/money-mysteries", async (req, res) => {
+    try {
+      const posts = await db
+        .select()
+        .from(moneyMysteries)
+        .where(eq(moneyMysteries.isActive, true))
+        .orderBy(asc(moneyMysteries.sortOrder), desc(moneyMysteries.createdAt));
+      res.json({ success: true, data: posts });
+    } catch (error: any) {
+      console.error("Error fetching money mysteries:", error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.get("/api/admin/money-mysteries", async (req, res) => {
+    try {
+      const posts = await db
+        .select()
+        .from(moneyMysteries)
+        .orderBy(asc(moneyMysteries.sortOrder), desc(moneyMysteries.createdAt));
+      res.json({ success: true, data: posts });
+    } catch (error: any) {
+      console.error("Error fetching money mysteries:", error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.post("/api/admin/money-mysteries", async (req, res) => {
+    try {
+      const { title, description, blogUrl, imageUrl, category, isActive, sortOrder } = req.body;
+      if (!title || !blogUrl) {
+        return res.status(400).json({ success: false, message: "Title and Blog URL are required" });
+      }
+      const [post] = await db
+        .insert(moneyMysteries)
+        .values({
+          title,
+          description: description || null,
+          blogUrl,
+          imageUrl: imageUrl || null,
+          category: category || "General",
+          isActive: isActive !== false,
+          sortOrder: sortOrder || 0,
+        })
+        .returning();
+      res.json({ success: true, data: post });
+    } catch (error: any) {
+      console.error("Error creating money mystery:", error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.put("/api/admin/money-mysteries/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { title, description, blogUrl, imageUrl, category, isActive, sortOrder } = req.body;
+      const [post] = await db
+        .update(moneyMysteries)
+        .set({
+          title,
+          description: description || null,
+          blogUrl,
+          imageUrl: imageUrl || null,
+          category: category || "General",
+          isActive,
+          sortOrder: sortOrder || 0,
+          updatedAt: new Date(),
+        })
+        .where(eq(moneyMysteries.id, id))
+        .returning();
+      if (!post) {
+        return res.status(404).json({ success: false, message: "Post not found" });
+      }
+      res.json({ success: true, data: post });
+    } catch (error: any) {
+      console.error("Error updating money mystery:", error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.delete("/api/admin/money-mysteries/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const [deleted] = await db
+        .delete(moneyMysteries)
+        .where(eq(moneyMysteries.id, id))
+        .returning();
+      if (!deleted) {
+        return res.status(404).json({ success: false, message: "Post not found" });
+      }
+      res.json({ success: true, message: "Post deleted" });
+    } catch (error: any) {
+      console.error("Error deleting money mystery:", error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.get("/admin/money-mysteries", (req, res) => {
+    res.sendFile("money-mysteries-admin.html", { root: __dirname + "/templates" });
   });
 
   const httpServer = createServer(app);

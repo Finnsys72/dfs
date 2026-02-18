@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, serial, integer, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, serial, integer, timestamp, boolean as pgBoolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -117,6 +117,28 @@ export const insertSchemeMasterSchema = createInsertSchema(schemeMaster).omit({
 
 export type InsertSchemeMaster = z.infer<typeof insertSchemeMasterSchema>;
 export type SchemeMaster = typeof schemeMaster.$inferSelect;
+
+export const moneyMysteries = pgTable("money_mysteries", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description"),
+  blogUrl: text("blog_url").notNull(),
+  imageUrl: text("image_url"),
+  category: text("category").default("General"),
+  isActive: pgBoolean("is_active").default(true),
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertMoneyMysterySchema = createInsertSchema(moneyMysteries).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertMoneyMystery = z.infer<typeof insertMoneyMysterySchema>;
+export type MoneyMystery = typeof moneyMysteries.$inferSelect;
 
 export const users = pgTable("users", {
   id: varchar("id")

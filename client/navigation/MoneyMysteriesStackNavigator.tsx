@@ -4,9 +4,11 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import MoneyMysteriesScreen from "@/screens/MoneyMysteriesScreen";
+import BlogViewerScreen from "@/screens/BlogViewerScreen";
 
 export type MoneyMysteriesStackParamList = {
   MoneyMysteries: undefined;
+  BlogViewer: { url: string; title: string };
 };
 
 const Stack = createNativeStackNavigator<MoneyMysteriesStackParamList>();
@@ -35,6 +37,14 @@ export default function MoneyMysteriesStackNavigator() {
             </Pressable>
           ),
         })}
+      />
+      <Stack.Screen
+        name="BlogViewer"
+        component={BlogViewerScreen}
+        options={{
+          headerTitle: "Article",
+          headerBackVisible: true,
+        }}
       />
     </Stack.Navigator>
   );

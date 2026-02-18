@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Money Mysteries - Admin Panel</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',sans-serif;background:#f0f4f8;color:#1a1a2e;min-height:100vh}
+.header{background:linear-gradient(135deg,#0A4D68 0%,#0a3d55 100%);padding:24px 32px;color:#fff;box-shadow:0 2px 12px rgba(10,77,104,0.3)}
+.header h1{font-size:24px;font-weight:700;letter-spacing:-0.5px}
+.header p{font-size:13px;opacity:0.75;margin-top:4px;font-weight:400}
+.container{max-width:1200px;margin:0 auto;padding:24px 16px}
+.card{background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,0.08);padding:24px;margin-bottom:24px}
+.card-title{font-size:18px;font-weight:600;color:#0A4D68;margin-bottom:20px;padding-bottom:12px;border-bottom:2px solid #e8f0f5;display:flex;align-items:center;gap:8px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.form-group{display:flex;flex-direction:column;gap:6px}
+.form-group.full-width{grid-column:1/-1}
+.form-group label{font-size:13px;font-weight:600;color:#374151}
+.form-group label .required{color:#ef4444;margin-left:2px}
+.form-group input,.form-group textarea,.form-group select{padding:10px 14px;border:1.5px solid #d1d5db;border-radius:8px;font-size:14px;font-family:'Inter',sans-serif;transition:border-color 0.2s,box-shadow 0.2s;outline:none;background:#fff}
+.form-group input:focus,.form-group textarea:focus,.form-group select:focus{border-color:#0A4D68;box-shadow:0 0 0 3px rgba(10,77,104,0.1)}
+.form-group textarea{resize:vertical;min-height:80px}
+.checkbox-group{flex-direction:row;align-items:center;gap:10px;padding-top:28px}
+.checkbox-group input[type="checkbox"]{width:20px;height:20px;accent-color:#00C896;cursor:pointer}
+.checkbox-group label{font-size:14px;cursor:pointer}
+.btn-row{display:flex;gap:12px;margin-top:8px;grid-column:1/-1}
+.btn{padding:10px 24px;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.2s;font-family:'Inter',sans-serif;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:#00C896;color:#fff}
+.btn-primary:hover{background:#00b386;transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,200,150,0.3)}
+.btn-secondary{background:#e5e7eb;color:#374151}
+.btn-secondary:hover{background:#d1d5db}
+.btn-danger{background:#fee2e2;color:#dc2626;border:1px solid #fecaca}
+.btn-danger:hover{background:#fecaca}
+.btn-edit{background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd}
+.btn-edit:hover{background:#bae6fd}
+.btn-sm{padding:6px 14px;font-size:12px}
+.btn-icon{padding:6px 10px;font-size:16px}
+.table-wrapper{overflow-x:auto;margin-top:4px}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+thead th{background:#f8fafc;color:#64748b;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;padding:12px 14px;text-align:left;border-bottom:2px solid #e2e8f0;white-space:nowrap}
+tbody tr{transition:background 0.15s}
+tbody tr:hover{background:#f8fafc}
+tbody td{padding:12px 14px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+.url-cell{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#6b7280;font-size:13px}
+.badge{display:inline-block;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600;letter-spacing:0.3px}
+.badge-active{background:#d1fae5;color:#065f46}
+.badge-inactive{background:#fee2e2;color:#991b1b}
+.badge-category{background:#ede9fe;color:#5b21b6}
+.toggle{position:relative;display:inline-block;width:40px;height:22px;cursor:pointer}
+.toggle input{opacity:0;width:0;height:0}
+.toggle .slider{position:absolute;inset:0;background:#d1d5db;border-radius:22px;transition:0.3s}
+.toggle .slider:before{content:'';position:absolute;height:16px;width:16px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:0.3s}
+.toggle input:checked+.slider{background:#00C896}
+.toggle input:checked+.slider:before{transform:translateX(18px)}
+.preview-link{color:#0A4D68;text-decoration:none;font-weight:500;font-size:13px;display:inline-flex;align-items:center;gap:4px}
+.preview-link:hover{text-decoration:underline;color:#00C896}
+.actions-cell{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}
+.empty-state{text-align:center;padding:48px 20px;color:#94a3b8}
+.empty-state svg{width:64px;height:64px;margin-bottom:16px;opacity:0.4}
+.empty-state p{font-size:15px;margin-bottom:4px}
+.empty-state span{font-size:13px;opacity:0.7}
+.toast-container{position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.toast{padding:14px 20px;border-radius:10px;color:#fff;font-size:14px;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,0.15);transform:translateX(120%);transition:transform 0.3s ease;max-width:360px;display:flex;align-items:center;gap:10px}
+.toast.show{transform:translateX(0)}
+.toast-success{background:#059669}
+.toast-error{background:#dc2626}
+.sort-order-cell{font-weight:600;color:#E5A525;font-size:15px}
+.loading-overlay{display:none;position:fixed;inset:0;background:rgba(255,255,255,0.7);z-index:9998;justify-content:center;align-items:center}
+.loading-overlay.active{display:flex}
+.spinner{width:40px;height:40px;border:3px solid #e2e8f0;border-top-color:#0A4D68;border-radius:50%;animation:spin 0.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.stat-bar{display:flex;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+.stat-item{background:#fff;border-radius:10px;padding:16px 20px;box-shadow:0 1px 4px rgba(0,0,0,0.06);flex:1;min-width:140px;display:flex;align-items:center;gap:12px}
+.stat-icon{width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px}
+.stat-icon.teal{background:rgba(10,77,104,0.1);color:#0A4D68}
+.stat-icon.green{background:rgba(0,200,150,0.1);color:#00C896}
+.stat-icon.gold{background:rgba(229,165,37,0.1);color:#E5A525}
+.stat-info h3{font-size:22px;font-weight:700;color:#1a1a2e}
+.stat-info p{font-size:12px;color:#94a3b8;font-weight:500}
+@media(max-width:768px){
+.form-grid{grid-template-columns:1fr}
+.checkbox-group{padding-top:0}
+.header{padding:16px 20px}
+.header h1{font-size:20px}
+.container{padding:16px 12px}
+.card{padding:16px}
+.stat-bar{flex-direction:column}
+.actions-cell{flex-direction:column;gap:4px}
+.btn-row{flex-direction:column}
+table{font-size:13px}
+thead th,tbody td{padding:10px 8px}
+}
+</style>
+</head>
+<body>
+<div class="header">
+<h1>Money Mysteries - Admin Panel</h1>
+<p>Durga Financial Services</p>
+</div>
+
+<div class="loading-overlay" id="loadingOverlay">
+<div class="spinner"></div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<div class="container">
+<div class="stat-bar" id="statsBar">
+<div class="stat-item">
+<div class="stat-icon teal">&#9776;</div>
+<div class="stat-info">
+<h3 id="statTotal">0</h3>
+<p>Total Posts</p>
+</div>
+</div>
+<div class="stat-item">
+<div class="stat-icon green">&#10003;</div>
+<div class="stat-info">
+<h3 id="statActive">0</h3>
+<p>Active</p>
+</div>
+</div>
+<div class="stat-item">
+<div class="stat-icon gold">&#9733;</div>
+<div class="stat-info">
+<h3 id="statCategories">0</h3>
+<p>Categories</p>
+</div>
+</div>
+</div>
+
+<div class="card">
+<div class="card-title" id="formTitle">
+<span>&#43;</span> Add New Post
+</div>
+<form id="postForm" onsubmit="return false;">
+<div class="form-grid">
+<div class="form-group">
+<label>Title <span class="required">*</span></label>
+<input type="text" id="fieldTitle" required placeholder="Enter blog post title">
+</div>
+<div class="form-group">
+<label>Category</label>
+<select id="fieldCategory">
+<option value="General">General</option>
+<option value="Investment Basics">Investment Basics</option>
+<option value="Mutual Funds">Mutual Funds</option>
+<option value="Financial Planning">Financial Planning</option>
+<option value="Tax & Regulations">Tax & Regulations</option>
+<option value="Smart Tips">Smart Tips</option>
+</select>
+</div>
+<div class="form-group">
+<label>Blog URL <span class="required">*</span></label>
+<input type="url" id="fieldBlogUrl" required placeholder="https://example.com/blog-post">
+</div>
+<div class="form-group">
+<label>Image URL</label>
+<input type="url" id="fieldImageUrl" placeholder="https://example.com/image.jpg">
+</div>
+<div class="form-group full-width">
+<label>Description</label>
+<textarea id="fieldDescription" placeholder="Brief description of the blog post"></textarea>
+</div>
+<div class="form-group">
+<label>Sort Order</label>
+<input type="number" id="fieldSortOrder" value="0" min="0">
+</div>
+<div class="form-group checkbox-group">
+<input type="checkbox" id="fieldActive" checked>
+<label for="fieldActive">Active</label>
+</div>
+<div class="btn-row">
+<button class="btn btn-primary" id="btnSubmit" onclick="handleSubmit()">Add Post</button>
+<button class="btn btn-secondary" id="btnCancel" onclick="resetForm()" style="display:none">Cancel</button>
+</div>
+</div>
+</form>
+</div>
+
+<div class="card">
+<div class="card-title">
+<span>&#9776;</span> Existing Posts
+</div>
+<div class="table-wrapper">
+<table id="postsTable">
+<thead>
+<tr>
+<th>Title</th>
+<th>Category</th>
+<th>URL</th>
+<th>Active</th>
+<th>Sort</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody id="postsBody"></tbody>
+</table>
+<div class="empty-state" id="emptyState" style="display:none">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V9a2 2 0 012-2h2a2 2 0 012 2v9a2 2 0 01-2 2h-2z"/></svg>
+<p>No posts yet</p>
+<span>Add your first Money Mystery post above</span>
+</div>
+</div>
+</div>
+</div>
+
+<script>
+let posts = [];
+let editingId = null;
+
+function showLoading() {
+document.getElementById('loadingOverlay').classList.add('active');
+}
+
+function hideLoading() {
+document.getElementById('loadingOverlay').classList.remove('active');
+}
+
+function showToast(message, type) {
+var container = document.getElementById('toastContainer');
+var toast = document.createElement('div');
+toast.className = 'toast toast-' + type;
+toast.innerHTML = (type === 'success' ? '&#10003; ' : '&#10007; ') + message;
+container.appendChild(toast);
+setTimeout(function() { toast.classList.add('show'); }, 10);
+setTimeout(function() {
+toast.classList.remove('show');
+setTimeout(function() { toast.remove(); }, 300);
+}, 3000);
+}
+
+function updateStats() {
+document.getElementById('statTotal').textContent = posts.length;
+var activeCount = posts.filter(function(p) { return p.isActive; }).length;
+document.getElementById('statActive').textContent = activeCount;
+var cats = {};
+posts.forEach(function(p) { cats[p.category] = true; });
+document.getElementById('statCategories').textContent = Object.keys(cats).length;
+}
+
+function truncateUrl(url, len) {
+if (!url) return '';
+if (url.length <= (len || 40)) return url;
+return url.substring(0, len || 40) + '...';
+}
+
+function renderPosts() {
+var tbody = document.getElementById('postsBody');
+var emptyState = document.getElementById('emptyState');
+if (posts.length === 0) {
+tbody.innerHTML = '';
+emptyState.style.display = 'block';
+updateStats();
+return;
+}
+emptyState.style.display = 'none';
+var sorted = posts.slice().sort(function(a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
+var html = '';
+sorted.forEach(function(post) {
+html += '<tr>';
+html += '<td><strong>' + escapeHtml(post.title) + '</strong></td>';
+html += '<td><span class="badge badge-category">' + escapeHtml(post.category || 'General') + '</span></td>';
+html += '<td class="url-cell" title="' + escapeHtml(post.blogUrl || '') + '">' + escapeHtml(truncateUrl(post.blogUrl, 35)) + '</td>';
+html += '<td><label class="toggle"><input type="checkbox" ' + (post.isActive ? 'checked' : '') + ' onchange="toggleActive(' + post.id + ', this.checked)"><span class="slider"></span></label></td>';
+html += '<td class="sort-order-cell">' + (post.sortOrder || 0) + '</td>';
+html += '<td><div class="actions-cell">';
+if (post.blogUrl) {
+html += '<a href="' + escapeHtml(post.blogUrl) + '" target="_blank" class="preview-link">Preview &#8599;</a>';
+}
+html += '<button class="btn btn-edit btn-sm" onclick="editPost(' + post.id + ')">Edit</button>';
+html += '<button class="btn btn-danger btn-sm" onclick="deletePost(' + post.id + ')">Delete</button>';
+html += '</div></td>';
+html += '</tr>';
+});
+tbody.innerHTML = html;
+updateStats();
+}
+
+function escapeHtml(str) {
+if (!str) return '';
+var div = document.createElement('div');
+div.appendChild(document.createTextNode(str));
+return div.innerHTML;
+}
+
+function resetForm() {
+editingId = null;
+document.getElementById('fieldTitle').value = '';
+document.getElementById('fieldDescription').value = '';
+document.getElementById('fieldBlogUrl').value = '';
+document.getElementById('fieldImageUrl').value = '';
+document.getElementById('fieldCategory').value = 'General';
+document.getElementById('fieldSortOrder').value = '0';
+document.getElementById('fieldActive').checked = true;
+document.getElementById('btnSubmit').textContent = 'Add Post';
+document.getElementById('btnCancel').style.display = 'none';
+document.getElementById('formTitle').innerHTML = '<span>&#43;</span> Add New Post';
+}
+
+function editPost(id) {
+var post = posts.find(function(p) { return p.id === id; });
+if (!post) return;
+editingId = id;
+document.getElementById('fieldTitle').value = post.title || '';
+document.getElementById('fieldDescription').value = post.description || '';
+document.getElementById('fieldBlogUrl').value = post.blogUrl || '';
+document.getElementById('fieldImageUrl').value = post.imageUrl || '';
+document.getElementById('fieldCategory').value = post.category || 'General';
+document.getElementById('fieldSortOrder').value = post.sortOrder || 0;
+document.getElementById('fieldActive').checked = post.isActive !== false;
+document.getElementById('btnSubmit').textContent = 'Update Post';
+document.getElementById('btnCancel').style.display = 'inline-flex';
+document.getElementById('formTitle').innerHTML = '<span>&#9998;</span> Edit Post';
+window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function fetchPosts() {
+showLoading();
+try {
+var res = await fetch('/api/admin/money-mysteries');
+if (!res.ok) throw new Error('Failed to fetch');
+var data = await res.json();
+posts = Array.isArray(data) ? data : (data.posts || data.data || []);
+renderPosts();
+} catch (e) {
+showToast('Failed to load posts: ' + e.message, 'error');
+} finally {
+hideLoading();
+}
+}
+
+async function handleSubmit() {
+var title = document.getElementById('fieldTitle').value.trim();
+var blogUrl = document.getElementById('fieldBlogUrl').value.trim();
+if (!title) { showToast('Title is required', 'error'); return; }
+if (!blogUrl) { showToast('Blog URL is required', 'error'); return; }
+var payload = {
+title: title,
+description: document.getElementById('fieldDescription').value.trim(),
+blogUrl: blogUrl,
+imageUrl: document.getElementById('fieldImageUrl').value.trim(),
+category: document.getElementById('fieldCategory').value,
+sortOrder: parseInt(document.getElementById('fieldSortOrder').value) || 0,
+isActive: document.getElementById('fieldActive').checked
+};
+showLoading();
+try {
+var url = editingId ? '/api/admin/money-mysteries/' + editingId : '/api/admin/money-mysteries';
+var method = editingId ? 'PUT' : 'POST';
+var res = await fetch(url, {
+method: method,
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify(payload)
+});
+if (!res.ok) {
+var errData = await res.json().catch(function() { return {}; });
+throw new Error(errData.message || 'Operation failed');
+}
+showToast(editingId ? 'Post updated successfully' : 'Post created successfully', 'success');
+resetForm();
+await fetchPosts();
+} catch (e) {
+showToast(e.message, 'error');
+} finally {
+hideLoading();
+}
+}
+
+async function deletePost(id) {
+if (!confirm('Are you sure you want to delete this post?')) return;
+showLoading();
+try {
+var res = await fetch('/api/admin/money-mysteries/' + id, { method: 'DELETE' });
+if (!res.ok) throw new Error('Delete failed');
+showToast('Post deleted successfully', 'success');
+if (editingId === id) resetForm();
+await fetchPosts();
+} catch (e) {
+showToast('Failed to delete: ' + e.message, 'error');
+} finally {
+hideLoading();
+}
+}
+
+async function toggleActive(id, isActive) {
+try {
+var post = posts.find(function(p) { return p.id === id; });
+if (!post) return;
+var res = await fetch('/api/admin/money-mysteries/' + id, {
+method: 'PUT',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ isActive: isActive })
+});
+if (!res.ok) throw new Error('Update failed');
+showToast('Status updated', 'success');
+await fetchPosts();
+} catch (e) {
+showToast('Failed to update status', 'error');
+await fetchPosts();
+}
+}
+
+fetchPosts();
+</script>
+</body>
+</html>

@@ -1,10 +1,9 @@
-import React, { useState, useCallback } from "react";
+import React, { useState } from "react";
 import {
   View,
   StyleSheet,
   ScrollView,
   Pressable,
-  Linking,
   ActivityIndicator,
   RefreshControl,
 } from "react-native";
@@ -12,277 +11,85 @@ import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "@/hooks/useTheme";
 import { ThemedText } from "@/components/ThemedText";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
+import type { MoneyMysteriesStackParamList } from "@/navigation/MoneyMysteriesStackNavigator";
 
-interface ContentCategory {
-  id: string;
+interface BlogPost {
+  id: number;
   title: string;
-  icon: keyof typeof Feather.glyphMap;
-  color: string;
-  articles: Article[];
+  description: string | null;
+  blog_url: string;
+  image_url: string | null;
+  category: string;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
 }
 
-interface Article {
-  id: string;
-  title: string;
-  summary: string;
-  readTime: string;
-  icon: keyof typeof Feather.glyphMap;
-}
+type NavigationProp = NativeStackNavigationProp<MoneyMysteriesStackParamList>;
 
-const contentCategories: ContentCategory[] = [
-  {
-    id: "basics",
-    title: "Investment Basics",
-    icon: "book-open",
-    color: "#0A4D68",
-    articles: [
-      {
-        id: "b1",
-        title: "What is a Mutual Fund?",
-        summary: "Understand how mutual funds pool money from investors to create a diversified portfolio managed by professionals.",
-        readTime: "3 min read",
-        icon: "help-circle",
-      },
-      {
-        id: "b2",
-        title: "SIP vs Lumpsum Investment",
-        summary: "Learn the difference between systematic investing and one-time investments, and when to use each approach.",
-        readTime: "4 min read",
-        icon: "repeat",
-      },
-      {
-        id: "b3",
-        title: "Power of Compounding",
-        summary: "Discover how your money grows exponentially over time when returns generate their own returns.",
-        readTime: "3 min read",
-        icon: "trending-up",
-      },
-      {
-        id: "b4",
-        title: "Understanding NAV",
-        summary: "Net Asset Value explained - how fund prices are calculated and what it means for your investment.",
-        readTime: "2 min read",
-        icon: "dollar-sign",
-      },
-    ],
-  },
-  {
-    id: "types",
-    title: "Types of Mutual Funds",
-    icon: "layers",
-    color: "#00C896",
-    articles: [
-      {
-        id: "t1",
-        title: "Equity Funds",
-        summary: "High-growth potential funds that invest in stocks. Understand large-cap, mid-cap, and small-cap categories.",
-        readTime: "4 min read",
-        icon: "bar-chart-2",
-      },
-      {
-        id: "t2",
-        title: "Debt Funds",
-        summary: "Lower-risk funds investing in bonds and fixed income securities. Ideal for conservative investors.",
-        readTime: "3 min read",
-        icon: "shield",
-      },
-      {
-        id: "t3",
-        title: "Hybrid Funds",
-        summary: "Best of both worlds - combining equity and debt to balance risk and returns in a single fund.",
-        readTime: "3 min read",
-        icon: "git-merge",
-      },
-      {
-        id: "t4",
-        title: "ELSS - Tax Saving Funds",
-        summary: "Save up to Rs. 46,800 in taxes under Section 80C while building wealth through equity investments.",
-        readTime: "4 min read",
-        icon: "percent",
-      },
-    ],
-  },
-  {
-    id: "planning",
-    title: "Financial Planning",
-    icon: "compass",
-    color: "#E5A525",
-    articles: [
-      {
-        id: "p1",
-        title: "Emergency Fund Planning",
-        summary: "Why you need 6-12 months of expenses set aside and the best instruments to park your emergency fund.",
-        readTime: "3 min read",
-        icon: "life-buoy",
-      },
-      {
-        id: "p2",
-        title: "Retirement Planning",
-        summary: "Start early, retire wealthy. Calculate how much you need and the right investment mix for retirement.",
-        readTime: "5 min read",
-        icon: "sunset",
-      },
-      {
-        id: "p3",
-        title: "Child Education Planning",
-        summary: "Plan and invest systematically to build a corpus for your child's higher education needs.",
-        readTime: "4 min read",
-        icon: "award",
-      },
-      {
-        id: "p4",
-        title: "Goal-Based Investing",
-        summary: "Align your investments with specific life goals - from buying a home to planning a vacation.",
-        readTime: "3 min read",
-        icon: "target",
-      },
-    ],
-  },
-  {
-    id: "tax",
-    title: "Tax & Regulations",
-    icon: "file-text",
-    color: "#E74C3C",
-    articles: [
-      {
-        id: "tx1",
-        title: "Capital Gains Tax on Mutual Funds",
-        summary: "STCG vs LTCG - understand how your mutual fund profits are taxed based on holding period.",
-        readTime: "5 min read",
-        icon: "clipboard",
-      },
-      {
-        id: "tx2",
-        title: "Tax Harvesting Strategy",
-        summary: "A smart strategy to book long-term capital gains annually to optimize your tax liability.",
-        readTime: "4 min read",
-        icon: "scissors",
-      },
-      {
-        id: "tx3",
-        title: "IDCW vs Growth Option",
-        summary: "Which is better for you? Compare dividend (IDCW) and growth options in mutual funds.",
-        readTime: "3 min read",
-        icon: "git-branch",
-      },
-    ],
-  },
-  {
-    id: "smart",
-    title: "Smart Investing Tips",
-    icon: "zap",
-    color: "#9B59B6",
-    articles: [
-      {
-        id: "s1",
-        title: "Avoid These Common Mistakes",
-        summary: "Top investing mistakes that can cost you returns - timing the market, chasing past performance, and more.",
-        readTime: "4 min read",
-        icon: "alert-triangle",
-      },
-      {
-        id: "s2",
-        title: "Importance of Asset Allocation",
-        summary: "Don't put all eggs in one basket. Learn how to spread investments across asset classes.",
-        readTime: "4 min read",
-        icon: "pie-chart",
-      },
-      {
-        id: "s3",
-        title: "When to Exit a Fund?",
-        summary: "Know when to stay invested and when it's time to switch or redeem your mutual fund investments.",
-        readTime: "3 min read",
-        icon: "log-out",
-      },
-      {
-        id: "s4",
-        title: "Understanding Risk Profiles",
-        summary: "Conservative, moderate, or aggressive - find out which investor type you are and invest accordingly.",
-        readTime: "3 min read",
-        icon: "sliders",
-      },
-    ],
-  },
-];
+const CATEGORY_COLORS: Record<string, string> = {
+  "General": "#0A4D68",
+  "Investment Basics": "#00C896",
+  "Mutual Funds": "#3498DB",
+  "Financial Planning": "#E5A525",
+  "Tax & Regulations": "#E74C3C",
+  "Smart Tips": "#9B59B6",
+};
 
-function ArticleCard({ article, theme }: { article: Article; theme: any }) {
-  const [expanded, setExpanded] = useState(false);
+const CATEGORY_ICONS: Record<string, keyof typeof Feather.glyphMap> = {
+  "General": "book-open",
+  "Investment Basics": "book",
+  "Mutual Funds": "pie-chart",
+  "Financial Planning": "compass",
+  "Tax & Regulations": "file-text",
+  "Smart Tips": "zap",
+};
+
+function BlogCard({ post, theme, onPress }: { post: BlogPost; theme: any; onPress: () => void }) {
+  const color = CATEGORY_COLORS[post.category] || "#0A4D68";
+  const icon = CATEGORY_ICONS[post.category] || "book-open";
 
   return (
     <Pressable
       style={({ pressed }) => [
-        styles.articleCard,
+        styles.blogCard,
         { backgroundColor: theme.cardBackground, borderColor: theme.border },
-        pressed ? { opacity: 0.8 } : null,
+        pressed ? { opacity: 0.85, transform: [{ scale: 0.98 }] } : null,
       ]}
-      onPress={() => setExpanded(!expanded)}
+      onPress={onPress}
     >
-      <View style={styles.articleHeader}>
-        <View style={[styles.articleIcon, { backgroundColor: theme.primary + '12' }]}>
-          <Feather name={article.icon} size={16} color={theme.primary} />
+      <View style={[styles.cardAccent, { backgroundColor: color }]} />
+      <View style={styles.cardContent}>
+        <View style={styles.cardTopRow}>
+          <View style={[styles.cardIconCircle, { backgroundColor: color + '15' }]}>
+            <Feather name={icon} size={18} color={color} />
+          </View>
+          <View style={[styles.categoryBadge, { backgroundColor: color + '12' }]}>
+            <ThemedText style={[styles.categoryText, { color }]}>{post.category}</ThemedText>
+          </View>
         </View>
-        <View style={styles.articleTitleContainer}>
-          <ThemedText style={[styles.articleTitle, { color: theme.text }]}>
-            {article.title}
+        <ThemedText style={[styles.cardTitle, { color: theme.text }]} numberOfLines={2}>
+          {post.title}
+        </ThemedText>
+        {post.description ? (
+          <ThemedText style={[styles.cardDescription, { color: theme.textSecondary }]} numberOfLines={2}>
+            {post.description}
           </ThemedText>
-          <ThemedText style={[styles.readTime, { color: theme.textTertiary }]}>
-            {article.readTime}
-          </ThemedText>
+        ) : null}
+        <View style={styles.cardFooter}>
+          <View style={styles.readMoreRow}>
+            <ThemedText style={[styles.readMoreText, { color }]}>Read Article</ThemedText>
+            <Feather name="arrow-right" size={14} color={color} />
+          </View>
         </View>
-        <Feather
-          name={expanded ? "chevron-up" : "chevron-down"}
-          size={18}
-          color={theme.textSecondary}
-        />
       </View>
-      {expanded ? (
-        <View style={styles.articleBody}>
-          <ThemedText style={[styles.articleSummary, { color: theme.textSecondary }]}>
-            {article.summary}
-          </ThemedText>
-        </View>
-      ) : null}
     </Pressable>
-  );
-}
-
-function CategorySection({ category, theme }: { category: ContentCategory; theme: any }) {
-  const [collapsed, setCollapsed] = useState(false);
-
-  return (
-    <View style={styles.categorySection}>
-      <Pressable
-        style={styles.categoryHeader}
-        onPress={() => setCollapsed(!collapsed)}
-      >
-        <View style={[styles.categoryIconContainer, { backgroundColor: category.color + '15' }]}>
-          <Feather name={category.icon} size={20} color={category.color} />
-        </View>
-        <View style={styles.categoryTitleContainer}>
-          <ThemedText style={[styles.categoryTitle, { color: theme.text }]}>
-            {category.title}
-          </ThemedText>
-          <ThemedText style={[styles.categoryCount, { color: theme.textSecondary }]}>
-            {category.articles.length} articles
-          </ThemedText>
-        </View>
-        <Feather
-          name={collapsed ? "chevron-right" : "chevron-down"}
-          size={20}
-          color={theme.textSecondary}
-        />
-      </Pressable>
-      {!collapsed ? (
-        <View style={styles.articlesList}>
-          {category.articles.map((article) => (
-            <ArticleCard key={article.id} article={article} theme={theme} />
-          ))}
-        </View>
-      ) : null}
-    </View>
   );
 }
 
@@ -291,6 +98,25 @@ export default function MoneyMysteriesScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
+  const navigation = useNavigation<NavigationProp>();
+
+  const { data, isLoading, isError, refetch, isRefetching } = useQuery<{ success: boolean; data: BlogPost[] }>({
+    queryKey: ['/api/money-mysteries'],
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const posts = data?.data || [];
+
+  const categories = [...new Set(posts.map(p => p.category))];
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+
+  const filteredPosts = selectedCategory
+    ? posts.filter(p => p.category === selectedCategory)
+    : posts;
+
+  const handlePostPress = (post: BlogPost) => {
+    navigation.navigate("BlogViewer", { url: post.blog_url, title: post.title });
+  };
 
   return (
     <ScrollView
@@ -304,6 +130,9 @@ export default function MoneyMysteriesScreen() {
       ]}
       showsVerticalScrollIndicator={false}
       scrollIndicatorInsets={{ bottom: insets.bottom }}
+      refreshControl={
+        <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={theme.primary} />
+      }
     >
       <View style={[styles.heroBanner, { backgroundColor: theme.primary }]}>
         <View style={styles.heroContent}>
@@ -314,50 +143,89 @@ export default function MoneyMysteriesScreen() {
           </View>
           <ThemedText style={styles.heroTitle}>Money Mysteries</ThemedText>
           <ThemedText style={styles.heroSubtitle}>
-            Your learning hub for smart investing. Explore topics to become a confident investor.
+            Your learning hub for smart investing. Explore articles to become a confident investor.
           </ThemedText>
         </View>
         <View style={[styles.heroDecor, { backgroundColor: 'rgba(0,200,150,0.15)' }]} />
       </View>
 
-      <View style={styles.statsRow}>
-        <View style={[styles.statCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-          <Feather name="book" size={20} color={theme.primary} />
-          <ThemedText style={[styles.statNumber, { color: theme.text }]}>
-            {contentCategories.reduce((sum, cat) => sum + cat.articles.length, 0)}
-          </ThemedText>
-          <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
-            Articles
-          </ThemedText>
-        </View>
-        <View style={[styles.statCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-          <Feather name="folder" size={20} color="#00C896" />
-          <ThemedText style={[styles.statNumber, { color: theme.text }]}>
-            {contentCategories.length}
-          </ThemedText>
-          <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
-            Categories
-          </ThemedText>
-        </View>
-        <View style={[styles.statCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-          <Feather name="clock" size={20} color="#E5A525" />
-          <ThemedText style={[styles.statNumber, { color: theme.text }]}>
-            ~45 min
-          </ThemedText>
-          <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
-            Total Read
-          </ThemedText>
-        </View>
-      </View>
+      {categories.length > 1 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}
+        >
+          <Pressable
+            style={[
+              styles.filterPill,
+              !selectedCategory ? { backgroundColor: theme.primary } : { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, borderWidth: 1 },
+            ]}
+            onPress={() => setSelectedCategory(null)}
+          >
+            <ThemedText style={[styles.filterText, { color: !selectedCategory ? '#FFFFFF' : theme.text }]}>
+              All ({posts.length})
+            </ThemedText>
+          </Pressable>
+          {categories.map(cat => {
+            const count = posts.filter(p => p.category === cat).length;
+            const isSelected = selectedCategory === cat;
+            return (
+              <Pressable
+                key={cat}
+                style={[
+                  styles.filterPill,
+                  isSelected ? { backgroundColor: theme.primary } : { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, borderWidth: 1 },
+                ]}
+                onPress={() => setSelectedCategory(isSelected ? null : cat)}
+              >
+                <ThemedText style={[styles.filterText, { color: isSelected ? '#FFFFFF' : theme.text }]}>
+                  {cat} ({count})
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
 
-      {contentCategories.map((category) => (
-        <CategorySection key={category.id} category={category} theme={theme} />
-      ))}
+      {isLoading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={theme.primary} />
+          <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
+            Loading articles...
+          </ThemedText>
+        </View>
+      ) : isError ? (
+        <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+          <Feather name="alert-circle" size={48} color={theme.danger} />
+          <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
+            Unable to load articles
+          </ThemedText>
+          <Pressable style={[styles.retryButton, { backgroundColor: theme.primary }]} onPress={() => refetch()}>
+            <ThemedText style={styles.retryText}>Retry</ThemedText>
+          </Pressable>
+        </View>
+      ) : filteredPosts.length === 0 ? (
+        <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+          <Feather name="book-open" size={48} color={theme.textTertiary} />
+          <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
+            No articles found
+          </ThemedText>
+          <ThemedText style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+            Check back soon for new content.
+          </ThemedText>
+        </View>
+      ) : (
+        <View style={styles.postsList}>
+          {filteredPosts.map((post) => (
+            <BlogCard key={post.id} post={post} theme={theme} onPress={() => handlePostPress(post)} />
+          ))}
+        </View>
+      )}
 
       <View style={[styles.footerCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-        <Feather name="info" size={18} color={theme.primary} />
+        <Feather name="info" size={16} color={theme.primary} />
         <ThemedText style={[styles.footerText, { color: theme.textSecondary }]}>
-          Content is for educational purposes only and does not constitute investment advice. Always consult your financial advisor before making investment decisions.
+          Content is for educational purposes only and does not constitute investment advice.
         </ThemedText>
       </View>
     </ScrollView>
@@ -411,93 +279,119 @@ const styles = StyleSheet.create({
     height: 140,
     borderRadius: 70,
   },
-  statsRow: {
+  filterRow: {
     flexDirection: 'row',
     gap: Spacing.sm,
+    paddingVertical: Spacing.xs,
   },
-  statCard: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-    gap: 4,
-  },
-  statNumber: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  statLabel: {
-    fontSize: 11,
-  },
-  categorySection: {
-    gap: Spacing.sm,
-  },
-  categoryHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  filterPill: {
+    paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
+    borderRadius: 20,
   },
-  categoryIconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: BorderRadius.md,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: Spacing.md,
-  },
-  categoryTitleContainer: {
-    flex: 1,
-  },
-  categoryTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  categoryCount: {
+  filterText: {
     fontSize: 12,
-    marginTop: 1,
-  },
-  articlesList: {
-    gap: Spacing.sm,
-    paddingLeft: Spacing.xs,
-  },
-  articleCard: {
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-    padding: Spacing.md,
-  },
-  articleHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  articleIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  articleTitleContainer: {
-    flex: 1,
-  },
-  articleTitle: {
-    fontSize: 14,
     fontWeight: '600',
   },
-  readTime: {
-    fontSize: 11,
-    marginTop: 1,
+  loadingContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing["5xl"],
+    gap: Spacing.md,
   },
-  articleBody: {
-    marginTop: Spacing.sm,
-    paddingTop: Spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(0,0,0,0.08)',
+  loadingText: {
+    fontSize: 14,
   },
-  articleSummary: {
+  emptyState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing["4xl"],
+    paddingHorizontal: Spacing.xl,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    gap: Spacing.md,
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  emptySubtitle: {
     fontSize: 13,
-    lineHeight: 19,
+    textAlign: 'center',
+  },
+  retryButton: {
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    marginTop: Spacing.sm,
+  },
+  retryText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+    fontSize: 14,
+  },
+  postsList: {
+    gap: Spacing.md,
+  },
+  blogCard: {
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    overflow: 'hidden',
+    flexDirection: 'row',
+  },
+  cardAccent: {
+    width: 4,
+  },
+  cardContent: {
+    flex: 1,
+    padding: Spacing.md,
+    gap: Spacing.sm,
+  },
+  cardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  cardIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  categoryBadge: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 3,
+    borderRadius: 12,
+  },
+  categoryText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    lineHeight: 21,
+  },
+  cardDescription: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    marginTop: Spacing.xs,
+  },
+  readMoreRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  readMoreText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
   footerCard: {
     flexDirection: 'row',
