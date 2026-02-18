@@ -130,26 +130,28 @@ export default function MPINLockScreen() {
           <ThemedText style={styles.userName}>{user.invname}</ThemedText>
         ) : null}
 
-        <ThemedText style={styles.enterPinText}>Enter your MPIN to continue</ThemedText>
+        <View style={styles.pinSection}>
+          <ThemedText style={styles.enterPinText}>Enter your MPIN to continue</ThemedText>
 
-        <Animated.View style={[styles.pinContainer, { transform: [{ translateX: shakeAnim }] }]}>
-          {mpin.map((digit, index) => (
-            <View key={index} style={[styles.pinBox, digit ? styles.pinBoxFilled : null]}>
-              <TextInput
-                ref={(ref) => { inputRefs.current[index] = ref; }}
-                style={styles.pinInput}
-                value={digit}
-                onChangeText={(text) => handleDigitChange(text, index)}
-                onKeyPress={(e) => handleKeyPress(e, index)}
-                keyboardType="number-pad"
-                maxLength={1}
-                secureTextEntry
-                selectTextOnFocus
-                testID={`mpin-lock-${index}`}
-              />
-            </View>
-          ))}
-        </Animated.View>
+          <Animated.View style={[styles.pinContainer, { transform: [{ translateX: shakeAnim }] }]}>
+            {mpin.map((digit, index) => (
+              <View key={index} style={[styles.pinBox, digit ? styles.pinBoxFilled : null]}>
+                <TextInput
+                  ref={(ref) => { inputRefs.current[index] = ref; }}
+                  style={styles.pinInput}
+                  value={digit}
+                  onChangeText={(text) => handleDigitChange(text, index)}
+                  onKeyPress={(e) => handleKeyPress(e, index)}
+                  keyboardType="number-pad"
+                  maxLength={1}
+                  secureTextEntry
+                  selectTextOnFocus
+                  testID={`mpin-lock-${index}`}
+                />
+              </View>
+            ))}
+          </Animated.View>
+        </View>
 
         {isLoading ? (
           <ActivityIndicator color="#0A4D68" size="large" style={{ marginBottom: Spacing.xl }} />
@@ -206,11 +208,16 @@ const styles = StyleSheet.create({
     color: "#0A4D68",
     marginBottom: Spacing.xl,
   },
+  pinSection: {
+    alignSelf: 'flex-end',
+    alignItems: 'flex-end',
+    marginTop: Spacing.lg,
+    paddingRight: Spacing.md,
+  },
   enterPinText: {
     fontSize: 14,
     color: "#9CA3AF",
     marginBottom: Spacing["2xl"],
-    marginTop: Spacing.lg,
   },
   pinContainer: {
     flexDirection: "row",
