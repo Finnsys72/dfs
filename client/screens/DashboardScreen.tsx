@@ -804,12 +804,12 @@ export default function DashboardScreen() {
                 </ThemedText>
               </View>
               <Pressable 
-                style={[styles.metricCard, styles.metricCardClickable, styles.metricCardFull, { backgroundColor: theme.backgroundSecondary }]}
+                style={[styles.metricCard, styles.metricCardClickable, styles.metricCardFull, { backgroundColor: '#0A4D6812' }]}
                 onPress={() => navigation.navigate('AssetXIRR')}
               >
                 <View style={styles.metricCardContent}>
                   <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    Since Inception CAGR (%)
+                    Consolidated Portfolio CAGR (%)
                   </ThemedText>
                   {isXirrLoading ? (
                     <ActivityIndicator size="small" color={theme.primary} />
