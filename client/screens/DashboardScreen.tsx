@@ -1,4 +1,4 @@
-import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Dimensions, Pressable, Modal, Text, ImageBackground } from "react-native";
+import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Dimensions, Pressable, Modal, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
@@ -641,7 +641,7 @@ export default function DashboardScreen() {
   };
 
   return (
-    <ImageBackground source={require('../../assets/images/dashboard-bg.png')} style={[styles.container]} resizeMode="cover">
+    <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
       {isGroupHead ? (
         <View style={[styles.stickyMemberSelector, { backgroundColor: 'transparent' }]}>
           <Pressable
@@ -1104,7 +1104,7 @@ export default function DashboardScreen() {
           </>
         )}
       </ScrollView>
-    </ImageBackground>
+    </View>
   );
 }
 
