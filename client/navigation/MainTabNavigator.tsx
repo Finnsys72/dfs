@@ -8,7 +8,7 @@ import { useTheme } from "@/hooks/useTheme";
 import DashboardStackNavigator from "@/navigation/DashboardStackNavigator";
 import TargetsStackNavigator from "@/navigation/TargetsStackNavigator";
 import ScreenerStackNavigator from "@/navigation/ScreenerStackNavigator";
-import PortfolioXRayStackNavigator from "@/navigation/PortfolioXRayStackNavigator";
+import MoneyMysteriesStackNavigator from "@/navigation/MoneyMysteriesStackNavigator";
 import ReportsStackNavigator from "@/navigation/ReportsStackNavigator";
 import AccountsStackNavigator from "@/navigation/AccountsStackNavigator";
 
@@ -16,7 +16,7 @@ export type MainTabParamList = {
   DashboardTab: undefined;
   TargetsTab: undefined;
   ScreenerTab: undefined;
-  PortfolioXRayTab: undefined;
+  MoneyMysteriesTab: undefined;
   ReportsTab: undefined;
   AccountsTab: undefined;
 };
@@ -84,12 +84,12 @@ export default function MainTabNavigator() {
         }}
       />
       <Tab.Screen
-        name="PortfolioXRayTab"
-        component={PortfolioXRayStackNavigator}
+        name="MoneyMysteriesTab"
+        component={MoneyMysteriesStackNavigator}
         options={{
-          title: "X-Ray",
+          title: "Learn",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="pie-chart" size={size} color={color} />
+            <Feather name="book-open" size={size} color={color} />
           ),
         }}
       />

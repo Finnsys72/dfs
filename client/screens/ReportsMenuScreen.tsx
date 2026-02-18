@@ -90,7 +90,7 @@ export default function ReportsMenuScreen() {
   const headerHeight = useHeaderHeight();
 
   const handleMenuPress = (screen: keyof ReportsStackParamList) => {
-    navigation.navigate(screen);
+    navigation.navigate(screen as any);
   };
 
   return (
