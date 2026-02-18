@@ -13,6 +13,7 @@ import FYLedgersScreen from "@/screens/FYLedgersScreen";
 import CapitalGainTaxScreen from "@/screens/CapitalGainTaxScreen";
 import SchemeDetailsScreen from "@/screens/SchemeDetailsScreen";
 import SOADetailsScreen from "@/screens/SOADetailsScreen";
+import PortfolioXRayScreen from "@/screens/PortfolioXRayScreen";
 
 export type ReportsStackParamList = {
   ReportsMenu: undefined;
@@ -22,6 +23,7 @@ export type ReportsStackParamList = {
   UnitAgingReport: undefined;
   FYLedgers: undefined;
   CapitalGainTaxReports: undefined;
+  PortfolioXRay: undefined;
   SchemeDetails: { schmId: string; schemeName?: string };
   SOADetails: { folio: string; schemeName?: string; costValue?: string; currentValue?: string };
 };
@@ -98,6 +100,14 @@ export default function ReportsStackNavigator() {
         component={CapitalGainTaxScreen}
         options={{
           headerTitle: "Capital Gain Tax Reports",
+          headerBackVisible: true,
+        }}
+      />
+      <Stack.Screen
+        name="PortfolioXRay"
+        component={PortfolioXRayScreen}
+        options={{
+          headerTitle: "Portfolio X-Ray",
           headerBackVisible: true,
         }}
       />

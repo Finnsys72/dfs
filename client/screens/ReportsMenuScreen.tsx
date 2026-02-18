@@ -74,6 +74,14 @@ const menuItems: MenuItem[] = [
     description: "Tax reports for capital gains",
     color: "#E74C3C",
   },
+  {
+    id: "xray",
+    title: "Portfolio X-Ray",
+    icon: "pie-chart",
+    screen: "PortfolioXRay",
+    description: "Portfolio health score & analysis",
+    color: "#1ABC9C",
+  },
 ];
 
 export default function ReportsMenuScreen() {
