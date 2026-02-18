@@ -761,9 +761,9 @@ export default function DashboardScreen() {
                 <ThemedText style={[styles.heroLabel, { color: theme.textSecondary }]}>
                   Portfolio Value
                 </ThemedText>
-                {costValue > 0 ? (
-                  <ThemedText style={[styles.heroAbsReturn, { color: ((value - costValue) / costValue) >= 0 ? theme.success : theme.danger }]}>
-                    {` (Abs Returns: ${((value - costValue) / costValue) >= 0 ? '+' : ''}${(((value - costValue) / costValue) * 100).toFixed(2)}%)`}
+                {absoluteReturn !== 0 ? (
+                  <ThemedText style={[styles.heroAbsReturn, { color: absoluteReturn >= 0 ? theme.success : theme.danger }]}>
+                    {` (Abs Returns: ${absoluteReturn >= 0 ? '+' : ''}${absoluteReturn.toFixed(2)}%)`}
                   </ThemedText>
                 ) : null}
               </View>
