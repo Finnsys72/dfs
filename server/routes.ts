@@ -1281,7 +1281,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const absoluteReturn = netInvestment > 0 ? ((totalCurrentValue - netInvestment) / netInvestment) * 100 : 0;
+      const absoluteReturn = totalCurrentValue > 0 ? (netInvestment / totalCurrentValue) * 100 : 0;
 
       const responseData = {
         success: true,
