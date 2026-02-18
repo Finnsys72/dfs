@@ -495,6 +495,41 @@ export default function DashboardScreen() {
     staleTime: 30 * 60 * 1000, // 30 minutes - backend caches for 6 hours
   });
 
+  const { data: portfolioSummaryData } = useQuery<{
+    success: boolean;
+    netInvestment?: number;
+    totalCurrentValue?: number;
+    absoluteReturn?: number;
+    overallXirr?: string;
+  }>({
+    queryKey: ['/api/portfolio-summary', user?.usr, selectedMemberId, groupId],
+    queryFn: async () => {
+      if (!user?.usr || !user?.pwd) {
+        throw new Error("User credentials not available");
+      }
+      const baseUrl = getApiUrl();
+      const url = new URL("/api/portfolio-summary", baseUrl);
+      url.searchParams.set("usr", user.usr);
+      url.searchParams.set("pwd", user.pwd);
+      
+      if (selectedMemberId === 0 || selectedMemberId === "0") {
+        if (groupId) {
+          url.searchParams.set("group_id", String(groupId));
+        }
+      } else if (selectedMemberId !== null && selectedMemberId !== undefined) {
+        url.searchParams.set("invid", String(selectedMemberId));
+      }
+      
+      const response = await fetch(url.toString());
+      if (!response.ok) {
+        throw new Error("Failed to fetch portfolio summary");
+      }
+      return response.json();
+    },
+    enabled: !!user?.usr && !!user?.pwd,
+    staleTime: 30 * 60 * 1000,
+  });
+
   const onRefresh = useCallback(() => {
     refetch();
   }, [refetch]);
@@ -582,8 +617,8 @@ export default function DashboardScreen() {
   const sipFoliosValue = summary?.sipFoliosValue || 0;
   const nonSipFoliosValue = summary?.nonSipFoliosValue || 0;
   const swpFoliosValue = summary?.swpFoliosValue || 0;
-  const netInvestment = summary?.netInvestment || 0;
-  const absoluteReturn = summary?.absoluteReturn || 0;
+  const netInvestment = portfolioSummaryData?.netInvestment ?? summary?.netInvestment ?? 0;
+  const absoluteReturn = portfolioSummaryData?.absoluteReturn ?? summary?.absoluteReturn ?? 0;
   const wtAvgDays = summary?.wtAvgDays || 0;
   const holdingsCount = summary?.holdingsCount || holdings.length;
   const isGainPositive = unrealisedGainLoss >= 0;
@@ -825,8 +860,8 @@ export default function DashboardScreen() {
                     <View style={{ height: 1, backgroundColor: theme.border }} />
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                       <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>Overall XIRR</ThemedText>
-                      <ThemedText style={[styles.metricValue, { color: parseFloat(xirrData?.sinceInceptionCagr || "0") >= 0 ? theme.success : theme.danger }]}>
-                        {xirrData?.sinceInceptionCagr || "0%"} p.a.
+                      <ThemedText style={[styles.metricValue, { color: parseFloat(portfolioSummaryData?.overallXirr || xirrData?.sinceInceptionCagr || "0") >= 0 ? theme.success : theme.danger }]}>
+                        {portfolioSummaryData?.overallXirr || xirrData?.sinceInceptionCagr || "0%"} p.a.
                       </ThemedText>
                     </View>
                     <View style={{ height: 1, backgroundColor: theme.border }} />
