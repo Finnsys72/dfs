@@ -1119,7 +1119,7 @@ const styles = StyleSheet.create({
   heroCard: {
     padding: Spacing.xl,
     borderRadius: BorderRadius.sm,
-    borderWidth: 2,
+    borderWidth: 0,
     gap: Spacing.sm,
   },
   heroLabel: {
@@ -1166,7 +1166,7 @@ const styles = StyleSheet.create({
   chartCard: {
     padding: Spacing.lg,
     borderRadius: BorderRadius.sm,
-    borderWidth: 2,
+    borderWidth: 0,
     gap: Spacing.md,
     overflow: 'hidden',
   },
@@ -1235,7 +1235,7 @@ const styles = StyleSheet.create({
     minWidth: "45%",
     padding: Spacing.lg,
     borderRadius: BorderRadius.sm,
-    borderWidth: 1.5,
+    borderWidth: 0,
     gap: Spacing.xs,
   },
   statLabel: {
@@ -1248,7 +1248,7 @@ const styles = StyleSheet.create({
   emptyState: {
     padding: Spacing["3xl"],
     borderRadius: BorderRadius.sm,
-    borderWidth: 1.5,
+    borderWidth: 0,
     alignItems: "center",
     gap: Spacing.md,
   },
@@ -1300,7 +1300,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     padding: Spacing.lg,
     borderRadius: BorderRadius.sm,
-    borderWidth: 2,
+    borderWidth: 0,
   },
   memberSelectorContent: {
     flexDirection: "row",
