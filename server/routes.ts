@@ -651,7 +651,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(cachedData);
       }
 
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=sipstp&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=1`;
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=sipstp&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=`;
       
       // If invid is provided and not 0, get specific member's SIP data
       if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {

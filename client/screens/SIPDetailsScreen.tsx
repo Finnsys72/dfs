@@ -583,6 +583,7 @@ export default function SIPDetailsScreen() {
   const { user } = useAuth();
   const { selectedMemberId, groupId, isGroupHead, selectedMemberName } = useFamily();
 
+  const [activeTab, setActiveTab] = useState<'SIP' | 'STP'>('SIP');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAMC, setSelectedAMC] = useState<string | null>(null);
   const [selectedName, setSelectedName] = useState<string | null>(null);
@@ -619,25 +620,27 @@ export default function SIPDetailsScreen() {
   });
 
   const sipData = data?.sipData || [];
+  const stpData: SIPData[] = data?.stpData || [];
+  const currentData = activeTab === 'SIP' ? sipData : stpData;
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      headerTitle: `SIP Report (${sipData.length})`,
+      headerTitle: `${activeTab} Report (${currentData.length})`,
     });
-  }, [navigation, sipData.length]);
+  }, [navigation, activeTab, currentData.length]);
 
   const uniqueAMCs = useMemo(() => {
-    const amcs = [...new Set(sipData.map(s => s.amc).filter(Boolean))];
+    const amcs = [...new Set(currentData.map(s => s.amc).filter(Boolean))];
     return amcs.sort();
-  }, [sipData]);
+  }, [currentData]);
 
   const uniqueNames = useMemo(() => {
-    const names = [...new Set(sipData.map(s => s.invname).filter(Boolean))];
+    const names = [...new Set(currentData.map(s => s.invname).filter(Boolean))];
     return names.sort();
-  }, [sipData]);
+  }, [currentData]);
 
   const filteredData = useMemo(() => {
-    return sipData.filter(sip => {
+    return currentData.filter(sip => {
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
         const matchesSearch = 
@@ -650,7 +653,7 @@ export default function SIPDetailsScreen() {
       if (selectedName && sip.invname !== selectedName) return false;
       return true;
     });
-  }, [sipData, searchQuery, selectedAMC, selectedName]);
+  }, [currentData, searchQuery, selectedAMC, selectedName]);
 
   const assetAllocationData = useMemo(() => {
     const groups: Record<string, number> = {};
@@ -678,6 +681,13 @@ export default function SIPDetailsScreen() {
   const totalSipValue = filteredData.reduce((sum, s) => sum + parseNumber(s.currval), 0);
   const totalMonthlyAmount = activeSIPs.reduce((sum, s) => sum + parseNumber(s.installment), 0);
 
+  const handleTabChange = (tab: 'SIP' | 'STP') => {
+    setActiveTab(tab);
+    setSearchQuery('');
+    setSelectedAMC(null);
+    setSelectedName(null);
+  };
+
   const handleFolioPress = (sip: SIPData) => {
     navigation.navigate('SOADetails', {
       folio: sip.actualfolio || sip.folio,
@@ -704,6 +714,31 @@ export default function SIPDetailsScreen() {
         <ThemedText style={[styles.investorHeaderText, { color: theme.text }]}>
           {selectedMemberName}
         </ThemedText>
+      </View>
+
+      <View style={[styles.tabToggle, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+        <Pressable
+          style={[
+            styles.tabButton,
+            activeTab === 'SIP' ? { backgroundColor: theme.primary } : null,
+          ]}
+          onPress={() => handleTabChange('SIP')}
+        >
+          <ThemedText style={[styles.tabButtonText, { color: activeTab === 'SIP' ? '#FFFFFF' : theme.text }]}>
+            SIP ({sipData.length})
+          </ThemedText>
+        </Pressable>
+        <Pressable
+          style={[
+            styles.tabButton,
+            activeTab === 'STP' ? { backgroundColor: theme.primary } : null,
+          ]}
+          onPress={() => handleTabChange('STP')}
+        >
+          <ThemedText style={[styles.tabButtonText, { color: activeTab === 'STP' ? '#FFFFFF' : theme.text }]}>
+            STP ({stpData.length})
+          </ThemedText>
+        </Pressable>
       </View>
 
       <View style={[styles.searchContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
@@ -772,7 +807,7 @@ export default function SIPDetailsScreen() {
         <View style={styles.summaryRow}>
           <View style={styles.summaryItem}>
             <ThemedText style={[styles.summaryLabel, { color: theme.textSecondary }]}>
-              Total SIP Value
+              Total {activeTab} Value
             </ThemedText>
             <ThemedText style={[styles.summaryValue, { color: theme.text }]}>
               {formatCurrency(totalSipValue)}
@@ -780,7 +815,7 @@ export default function SIPDetailsScreen() {
           </View>
           <View style={styles.summaryItem}>
             <ThemedText style={[styles.summaryLabel, { color: theme.textSecondary }]}>
-              Monthly SIP
+              Monthly {activeTab}
             </ThemedText>
             <ThemedText style={[styles.summaryValue, { color: theme.primary }]}>
               {formatCurrency(totalMonthlyAmount)}
@@ -788,7 +823,7 @@ export default function SIPDetailsScreen() {
           </View>
           <View style={styles.summaryItem}>
             <ThemedText style={[styles.summaryLabel, { color: theme.textSecondary }]}>
-              Active SIPs
+              Active {activeTab}s
             </ThemedText>
             <ThemedText style={[styles.summaryValue, { color: theme.success }]}>
               {activeSIPs.length}
@@ -809,25 +844,25 @@ export default function SIPDetailsScreen() {
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={theme.primary} />
           <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
-            Loading SIP folios...
+            Loading {activeTab} data...
           </ThemedText>
         </View>
       ) : isError ? (
         <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
           <Feather name="alert-circle" size={48} color={theme.danger} />
           <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
-            Unable to load SIP folios
+            Unable to load {activeTab} data
           </ThemedText>
         </View>
       ) : filteredData.length === 0 ? (
         <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
           <Feather name="repeat" size={48} color={theme.textTertiary} />
           <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
-            {sipData.length === 0 ? 'No SIP folios found' : 'No matching SIPs'}
+            {currentData.length === 0 ? `No ${activeTab} registrations found` : `No matching ${activeTab}s`}
           </ThemedText>
           <ThemedText style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-            {sipData.length === 0 
-              ? 'Start a SIP to see your systematic investments here.'
+            {currentData.length === 0 
+              ? `Start a ${activeTab} to see your systematic investments here.`
               : 'Try adjusting your search or filters.'}
           </ThemedText>
         </View>
@@ -853,6 +888,25 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.lg,
     gap: Spacing.md,
+  },
+  tabToggle: {
+    flexDirection: 'row',
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    overflow: 'hidden',
+    padding: 3,
+  },
+  tabButton: {
+    flex: 1,
+    paddingVertical: Spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: BorderRadius.xs,
+  },
+  tabButtonText: {
+    ...Typography.body,
+    fontWeight: '700',
+    fontSize: 14,
   },
   searchContainer: {
     flexDirection: 'row',
