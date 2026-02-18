@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: BorderRadius.lg,
-    borderWidth: 2,
+    borderWidth: 3,
     borderColor: "#E5E7EB",
     alignItems: "center",
     justifyContent: "center",
