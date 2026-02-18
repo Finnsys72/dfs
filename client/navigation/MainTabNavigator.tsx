@@ -1,6 +1,8 @@
 import React from "react";
+import { Platform } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/hooks/useTheme";
 
 import DashboardStackNavigator from "@/navigation/DashboardStackNavigator";
@@ -23,6 +25,8 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export default function MainTabNavigator() {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomPadding = Platform.OS === 'ios' ? Math.max(insets.bottom, 8) : 8;
 
   return (
     <Tab.Navigator
@@ -38,7 +42,10 @@ export default function MainTabNavigator() {
           shadowOffset: { width: 0, height: -4 },
           shadowOpacity: 0.15,
           shadowRadius: 8,
+          paddingBottom: bottomPadding,
+          height: 56 + bottomPadding,
         },
+        tabBarHideOnKeyboard: true,
         headerShown: false,
         tabBarLabelStyle: {
           fontSize: 10,
