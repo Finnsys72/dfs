@@ -809,15 +809,11 @@ export default function DashboardScreen() {
               >
                 <View style={styles.metricCardContent}>
                   <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    Consolidated Portfolio CAGR (%)
+                    Consolidated Portfolio
                   </ThemedText>
-                  {isXirrLoading ? (
-                    <ActivityIndicator size="small" color={theme.primary} />
-                  ) : (
-                    <ThemedText style={[styles.metricValue, { color: parseFloat(xirrData?.sinceInceptionCagr || "0") >= 0 ? theme.success : theme.danger }]}>
-                      {xirrData?.sinceInceptionCagr || "0%"} p.a.
-                    </ThemedText>
-                  )}
+                  <ThemedText style={[styles.metricValue, { color: theme.primary }]}>
+                    View Details
+                  </ThemedText>
                 </View>
                 <Feather name="chevron-right" size={20} color={theme.primary} />
               </Pressable>
