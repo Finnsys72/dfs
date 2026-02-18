@@ -425,6 +425,7 @@ export default function DashboardScreen() {
   } = useFamily();
 
   const [showMemberPicker, setShowMemberPicker] = useState(false);
+  const [showConsolidated, setShowConsolidated] = useState(false);
 
   const { data, isLoading, isError, refetch, isRefetching } = useQuery<PortfolioResponse>({
     queryKey: ['/api/portfolio', user?.usr, selectedMemberId, groupId],
@@ -804,18 +805,39 @@ export default function DashboardScreen() {
                 </ThemedText>
               </View>
               <Pressable 
-                style={[styles.metricCard, styles.metricCardClickable, styles.metricCardFull, { backgroundColor: '#0A4D6812' }]}
-                onPress={() => navigation.navigate('AssetXIRR')}
+                style={[styles.metricCard, styles.metricCardFull, { backgroundColor: '#0A4D6812' }]}
+                onPress={() => setShowConsolidated(!showConsolidated)}
               >
-                <View style={styles.metricCardContent}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                     Consolidated Portfolio
                   </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: theme.primary }]}>
-                    View Details
-                  </ThemedText>
+                  <Feather name={showConsolidated ? "chevron-up" : "chevron-down"} size={20} color={theme.primary} />
                 </View>
-                <Feather name="chevron-right" size={20} color={theme.primary} />
+                {showConsolidated ? (
+                  <View style={{ gap: Spacing.sm, marginTop: Spacing.sm }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>Total Net Investment</ThemedText>
+                      <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                        {formatCurrency(netInvestment)}
+                      </ThemedText>
+                    </View>
+                    <View style={{ height: 1, backgroundColor: theme.border }} />
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>Overall XIRR</ThemedText>
+                      <ThemedText style={[styles.metricValue, { color: parseFloat(xirrData?.sinceInceptionCagr || "0") >= 0 ? theme.success : theme.danger }]}>
+                        {xirrData?.sinceInceptionCagr || "0%"} p.a.
+                      </ThemedText>
+                    </View>
+                    <View style={{ height: 1, backgroundColor: theme.border }} />
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>Absolute Return</ThemedText>
+                      <ThemedText style={[styles.metricValue, { color: absoluteReturn >= 0 ? theme.success : theme.danger }]}>
+                        {absoluteReturn >= 0 ? "+" : ""}{absoluteReturn.toFixed(2)}%
+                      </ThemedText>
+                    </View>
+                  </View>
+                ) : null}
               </Pressable>
             </View>
           </View>
