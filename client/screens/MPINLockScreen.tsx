@@ -193,6 +193,7 @@ const styles = StyleSheet.create({
     width: 160,
     height: 80,
     marginBottom: Spacing["2xl"],
+    marginTop: Spacing["2xl"],
   },
   welcomeText: {
     fontSize: 16,
@@ -209,6 +210,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#9CA3AF",
     marginBottom: Spacing["2xl"],
+    marginTop: Spacing.lg,
   },
   pinContainer: {
     flexDirection: "row",
