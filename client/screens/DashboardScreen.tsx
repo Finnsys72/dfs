@@ -805,7 +805,7 @@ export default function DashboardScreen() {
                 </ThemedText>
               </View>
               <Pressable 
-                style={[styles.metricCard, styles.metricCardFull, { backgroundColor: '#0A4D6812' }]}
+                style={[styles.metricCard, styles.metricCardFull, { backgroundColor: '#0A4D6825' }]}
                 onPress={() => setShowConsolidated(!showConsolidated)}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
