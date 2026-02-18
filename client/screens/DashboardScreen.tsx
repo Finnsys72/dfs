@@ -1389,12 +1389,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
-  metricCardFull: {
-    width: "100%",
-    padding: Spacing.md,
-    borderRadius: BorderRadius.xs,
-    gap: Spacing.xs,
-  },
   metricLabel: {
     ...Typography.caption,
   },
