@@ -1222,6 +1222,102 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get Consolidated Portfolio Summary (Net Investment, XIRR, Absolute Return)
+  app.get("/api/portfolio-summary", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      const cacheKey = getCacheKey('portfolio-summary', { usr, invid, group_id });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        console.log("Portfolio Summary API: Returning cached data");
+        res.set('X-Cache', 'HIT');
+        return res.json(cachedData);
+      }
+
+      let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
+      let xirrUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}`;
+
+      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+        portfolioUrl += `&invid=${encodeURIComponent(invid as string)}`;
+        xirrUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+        portfolioUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+        xirrUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      }
+
+      console.log("Portfolio Summary - Portfolio URL:", portfolioUrl);
+      console.log("Portfolio Summary - XIRR URL:", xirrUrl);
+
+      const [portfolioResponse, xirrResponse] = await Promise.all([
+        fetch(portfolioUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }),
+        fetch(xirrUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } })
+      ]);
+
+      const portfolioData = await portfolioResponse.json();
+      const xirrData = await xirrResponse.json();
+
+      const parseNum = (val: string | number | undefined): number => {
+        if (val === undefined || val === null) return 0;
+        if (typeof val === 'number') return val;
+        const cleaned = val.replace(/,/g, '').replace(/%/g, '').trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+
+      let totalPurchase = 0;
+      let totalRedemption = 0;
+      let totalDivr = 0;
+      let totalDivp = 0;
+      let totalCurrentValue = 0;
+
+      if (portfolioData.code === 1 && portfolioData.results) {
+        portfolioData.results.forEach((result: any) => {
+          if (result.data && Array.isArray(result.data)) {
+            result.data.forEach((folioItem: any) => {
+              (folioItem.subdata || []).forEach((scheme: any) => {
+                totalPurchase += parseNum(scheme.pur);
+                totalRedemption += parseNum(scheme.red);
+                totalDivr += parseNum(scheme.divr);
+                totalDivp += parseNum(scheme.divp);
+                totalCurrentValue += parseNum(scheme.cval);
+              });
+            });
+          }
+        });
+      }
+
+      const netInvestment = totalPurchase + totalDivr - totalRedemption - totalDivp;
+      const absoluteReturn = netInvestment > 0 ? ((totalCurrentValue - netInvestment) / netInvestment) * 100 : 0;
+      const overallXirr = (xirrData.code === 1 && xirrData.xirr) ? xirrData.xirr : "0%";
+
+      const responseData = {
+        success: true,
+        netInvestment,
+        totalCurrentValue,
+        absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
+        overallXirr,
+      };
+
+      await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
+      res.set('X-Cache', 'MISS');
+      res.json(responseData);
+    } catch (error) {
+      console.error("Portfolio Summary fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch portfolio summary",
+      });
+    }
+  });
+
   // Get Assetwise Performance - combines XIRR and Portfolio data
   app.get("/api/assetwise-performance", async (req, res) => {
     try {
