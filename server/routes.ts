@@ -1243,26 +1243,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
-      let xirrUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}`;
 
       if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
         portfolioUrl += `&invid=${encodeURIComponent(invid as string)}`;
-        xirrUrl += `&invid=${encodeURIComponent(invid as string)}`;
       } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
         portfolioUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
-        xirrUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
       }
 
-      console.log("Portfolio Summary - Portfolio URL:", portfolioUrl);
-      console.log("Portfolio Summary - XIRR URL:", xirrUrl);
+      console.log("Portfolio Summary URL:", portfolioUrl);
 
-      const [portfolioResponse, xirrResponse] = await Promise.all([
-        fetch(portfolioUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }),
-        fetch(xirrUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } })
-      ]);
-
+      const portfolioResponse = await fetch(portfolioUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
       const portfolioData = await portfolioResponse.json();
-      const xirrData = await xirrResponse.json();
+
+      console.log("Portfolio Summary response - totinvest:", portfolioData.totinvest, "totxirr:", portfolioData.totxirr);
 
       const parseNum = (val: string | number | undefined): number => {
         if (val === undefined || val === null) return 0;
@@ -1272,21 +1265,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return isNaN(num) ? 0 : num;
       };
 
-      let totalPurchase = 0;
-      let totalRedemption = 0;
-      let totalDivr = 0;
-      let totalDivp = 0;
-      let totalCurrentValue = 0;
+      const netInvestment = parseNum(portfolioData.totinvest);
+      const overallXirr = portfolioData.totxirr ? String(portfolioData.totxirr).replace(/%/g, '').trim() : "0";
 
+      let totalCurrentValue = 0;
       if (portfolioData.code === 1 && portfolioData.results) {
         portfolioData.results.forEach((result: any) => {
           if (result.data && Array.isArray(result.data)) {
             result.data.forEach((folioItem: any) => {
               (folioItem.subdata || []).forEach((scheme: any) => {
-                totalPurchase += parseNum(scheme.pur);
-                totalRedemption += parseNum(scheme.red);
-                totalDivr += parseNum(scheme.divr);
-                totalDivp += parseNum(scheme.divp);
                 totalCurrentValue += parseNum(scheme.cval);
               });
             });
@@ -1294,16 +1281,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const netInvestment = totalPurchase + totalDivr - totalRedemption - totalDivp;
       const absoluteReturn = netInvestment > 0 ? ((totalCurrentValue - netInvestment) / netInvestment) * 100 : 0;
-      const overallXirr = (xirrData.code === 1 && xirrData.xirr) ? xirrData.xirr : "0%";
 
       const responseData = {
         success: true,
         netInvestment,
         totalCurrentValue,
         absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
-        overallXirr,
+        overallXirr: parseFloat(overallXirr).toFixed(2) + "%",
       };
 
       await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
