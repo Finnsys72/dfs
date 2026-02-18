@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Animated,
   Image,
+  ImageBackground,
   Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -116,7 +117,7 @@ export default function MPINLockScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + Spacing["2xl"], paddingBottom: insets.bottom + Spacing.xl }]}>
+    <ImageBackground source={require('../../assets/images/dashboard-bg.png')} style={[styles.container, { paddingTop: insets.top + Spacing["2xl"], paddingBottom: insets.bottom + Spacing.xl }]} resizeMode="cover">
       <View style={styles.mainContent}>
         <Image
           source={require("../../assets/images/company-logo.png")}
@@ -173,14 +174,13 @@ export default function MPINLockScreen() {
           <ThemedText style={styles.logoutText}>Login with different account</ThemedText>
         </Pressable>
       </View>
-    </View>
+    </ImageBackground>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
     paddingHorizontal: Spacing.xl,
   },
   mainContent: {

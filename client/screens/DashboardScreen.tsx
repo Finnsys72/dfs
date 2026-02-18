@@ -1,4 +1,4 @@
-import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Dimensions, Pressable, Modal, Text } from "react-native";
+import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Dimensions, Pressable, Modal, Text, ImageBackground } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
@@ -641,9 +641,9 @@ export default function DashboardScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
+    <ImageBackground source={require('../../assets/images/dashboard-bg.png')} style={[styles.container]} resizeMode="cover">
       {isGroupHead ? (
-        <View style={[styles.stickyMemberSelector, { backgroundColor: theme.backgroundRoot }]}>
+        <View style={[styles.stickyMemberSelector, { backgroundColor: 'transparent' }]}>
           <Pressable
             style={[styles.memberSelector, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
             onPress={() => setShowMemberPicker(true)}
@@ -658,7 +658,7 @@ export default function DashboardScreen() {
           </Pressable>
         </View>
       ) : (
-        <View style={[styles.stickyMemberSelector, { backgroundColor: theme.backgroundRoot }]}>
+        <View style={[styles.stickyMemberSelector, { backgroundColor: 'transparent' }]}>
           <View style={[styles.memberSelector, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <View style={styles.memberSelectorContent}>
               <Feather name="user" size={18} color={theme.primary} />
@@ -1104,7 +1104,7 @@ export default function DashboardScreen() {
           </>
         )}
       </ScrollView>
-    </View>
+    </ImageBackground>
   );
 }
 
