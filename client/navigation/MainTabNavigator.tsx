@@ -77,7 +77,7 @@ export default function MainTabNavigator() {
         name="ScreenerTab"
         component={ScreenerStackNavigator}
         options={{
-          title: "Screener",
+          title: "Funds",
           tabBarIcon: ({ color, size }) => (
             <Feather name="search" size={size} color={color} />
           ),

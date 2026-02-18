@@ -14,6 +14,7 @@ import FolioDetailsScreen from "@/screens/FolioDetailsScreen";
 import SIPDetailsScreen from "@/screens/SIPDetailsScreen";
 import InvestmentLedgerScreen from "@/screens/InvestmentLedgerScreen";
 import InvestedNetBreakdownScreen from "@/screens/InvestedNetBreakdownScreen";
+import SWPDetailsScreen from "@/screens/SWPDetailsScreen";
 import SOADetailsScreen from "@/screens/SOADetailsScreen";
 import YourRMScreen from "@/screens/YourRMScreen";
 import CartScreen from "@/screens/CartScreen";
@@ -26,6 +27,7 @@ export type DashboardStackParamList = {
   Dashboard: undefined;
   FolioDetails: undefined;
   SIPDetails: undefined;
+  SWPDetails: undefined;
   InvestmentLedger: undefined;
   InvestedNetBreakdown: undefined;
   AssetXIRR: undefined;
@@ -195,6 +197,18 @@ export default function DashboardStackNavigator() {
             <View style={styles.headerTitleRow}>
               <Feather name="refresh-cw" size={20} color="#0A4D68" />
               <Text style={styles.headerTitleText}>SIP Details</Text>
+            </View>
+          ),
+        }}
+      />
+      <Stack.Screen
+        name="SWPDetails"
+        component={SWPDetailsScreen}
+        options={{
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="repeat" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>SWP Details</Text>
             </View>
           ),
         }}
