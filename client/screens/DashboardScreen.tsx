@@ -777,24 +777,6 @@ export default function DashboardScreen() {
                   {portfolioCagr} p.a.
                 </ThemedText>
               </View>
-              <Pressable 
-                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: theme.backgroundSecondary }]}
-                onPress={() => navigation.navigate('AssetXIRR')}
-              >
-                <View style={styles.metricCardContent}>
-                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    Since Inception CAGR (%)
-                  </ThemedText>
-                  {isXirrLoading ? (
-                    <ActivityIndicator size="small" color={theme.primary} />
-                  ) : (
-                    <ThemedText style={[styles.metricValue, { color: parseFloat(xirrData?.sinceInceptionCagr || "0") >= 0 ? theme.success : theme.danger }]}>
-                      {xirrData?.sinceInceptionCagr || "0%"} p.a.
-                    </ThemedText>
-                  )}
-                </View>
-                <Feather name="chevron-right" size={20} color={theme.primary} />
-              </Pressable>
               <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                   Non-SIP Folios Value
@@ -825,6 +807,24 @@ export default function DashboardScreen() {
                   {formatCurrency(swpFoliosValue)}
                 </ThemedText>
               </View>
+              <Pressable 
+                style={[styles.metricCard, styles.metricCardClickable, styles.metricCardFull, { backgroundColor: theme.backgroundSecondary }]}
+                onPress={() => navigation.navigate('AssetXIRR')}
+              >
+                <View style={styles.metricCardContent}>
+                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                    Since Inception CAGR (%)
+                  </ThemedText>
+                  {isXirrLoading ? (
+                    <ActivityIndicator size="small" color={theme.primary} />
+                  ) : (
+                    <ThemedText style={[styles.metricValue, { color: parseFloat(xirrData?.sinceInceptionCagr || "0") >= 0 ? theme.success : theme.danger }]}>
+                      {xirrData?.sinceInceptionCagr || "0%"} p.a.
+                    </ThemedText>
+                  )}
+                </View>
+                <Feather name="chevron-right" size={20} color={theme.primary} />
+              </Pressable>
             </View>
           </View>
 
@@ -1376,6 +1376,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  metricCardFull: {
+    width: "100%",
   },
   metricCardContent: {
     flex: 1,
