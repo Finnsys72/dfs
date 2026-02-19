@@ -1,4 +1,4 @@
-import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Dimensions, Pressable, Modal, Text } from "react-native";
+import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Dimensions, Pressable, Modal, Text, ImageBackground } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
@@ -13,6 +13,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useFamily } from "@/contexts/FamilyContext";
 import { useWealthChart } from "@/contexts/WealthChartContext";
 import { getApiUrl } from "@/lib/query-client";
+
+import authBgTexture from "../../assets/images/auth-bg-texture.png";
 
 type Holding = {
   folio?: string;
@@ -676,7 +678,11 @@ export default function DashboardScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
+    <ImageBackground
+      source={authBgTexture}
+      style={[styles.container]}
+      resizeMode="cover"
+    >
       {isGroupHead ? (
         <View style={[styles.stickyMemberSelector, { backgroundColor: 'transparent' }]}>
           <Pressable
@@ -1145,7 +1151,7 @@ export default function DashboardScreen() {
           </>
         )}
       </ScrollView>
-    </View>
+    </ImageBackground>
   );
 }
 
