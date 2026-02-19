@@ -25,8 +25,8 @@ export default function OnboardingScreen({ navigation }: Props) {
 
   return (
     <LinearGradient
-      colors={["#E8F6F3", "#F0F4FF", "#FFFFFF"]}
-      locations={[0, 0.4, 1]}
+      colors={["#D0EDE7", "#E2ECF7", "#F5F7FA", "#FFFFFF"]}
+      locations={[0, 0.3, 0.65, 1]}
       style={[
         styles.container,
         {
