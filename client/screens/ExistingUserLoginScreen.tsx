@@ -1,11 +1,13 @@
 import React from "react";
-import { View, StyleSheet, Pressable } from "react-native";
+import { View, StyleSheet, Pressable, ImageBackground } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { ThemedText } from "@/components/ThemedText";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
+
+import authBgTexture from "../../assets/images/auth-bg-texture.png";
 
 type Props = {
   navigation: NativeStackNavigationProp<AuthStackParamList, "ExistingUserLogin">;
@@ -15,13 +17,16 @@ export default function ExistingUserLoginScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.container, { backgroundColor: "#0B0E11" }]}>
+    <ImageBackground
+      source={authBgTexture}
+      style={[styles.container]}
+      resizeMode="cover"
+    >
       <View
         style={[
           styles.header,
           {
             paddingTop: insets.top + Spacing.md,
-            backgroundColor: "#0B0E11",
           },
         ]}
       >
@@ -29,17 +34,17 @@ export default function ExistingUserLoginScreen({ navigation }: Props) {
           style={styles.backButton}
           onPress={() => navigation.goBack()}
         >
-          <Feather name="arrow-left" size={24} color="#EAECEF" />
+          <Feather name="arrow-left" size={24} color="#1E2329" />
         </Pressable>
         <View style={styles.headerRight}>
           <Pressable style={styles.helpButton} onPress={() => {}}>
-            <Feather name="headphones" size={22} color="#EAECEF" />
+            <Feather name="headphones" size={22} color="#1E2329" />
           </Pressable>
           <Pressable
             style={styles.closeButton}
             onPress={() => navigation.popToTop()}
           >
-            <Feather name="x" size={22} color="#EAECEF" />
+            <Feather name="x" size={22} color="#1E2329" />
           </Pressable>
         </View>
       </View>
@@ -48,7 +53,6 @@ export default function ExistingUserLoginScreen({ navigation }: Props) {
         style={[
           styles.content,
           {
-            backgroundColor: "#FFFFFF",
             paddingBottom: insets.bottom + Spacing.xl,
           },
         ]}
@@ -100,7 +104,7 @@ export default function ExistingUserLoginScreen({ navigation }: Props) {
           </Pressable>
         </View>
       </View>
-    </View>
+    </ImageBackground>
   );
 }
 
