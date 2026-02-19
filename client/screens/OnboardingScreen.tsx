@@ -1,12 +1,13 @@
 import React from "react";
-import { View, StyleSheet, Image, Pressable } from "react-native";
+import { View, StyleSheet, Image, Pressable, ImageBackground } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
 import { Feather } from "@expo/vector-icons";
 import { Colors, Spacing, BorderRadius, Typography } from "@/constants/theme";
 import { ThemedText } from "@/components/ThemedText";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
+
+import authBgTexture from "../../assets/images/auth-bg-texture.png";
 
 type Props = {
   navigation: NativeStackNavigationProp<AuthStackParamList, "Onboarding">;
@@ -24,9 +25,8 @@ export default function OnboardingScreen({ navigation }: Props) {
   };
 
   return (
-    <LinearGradient
-      colors={["#D0EDE7", "#E2ECF7", "#F5F7FA", "#FFFFFF"]}
-      locations={[0, 0.3, 0.65, 1]}
+    <ImageBackground
+      source={authBgTexture}
       style={[
         styles.container,
         {
@@ -34,6 +34,7 @@ export default function OnboardingScreen({ navigation }: Props) {
           paddingBottom: insets.bottom + Spacing.xl,
         },
       ]}
+      resizeMode="cover"
     >
       <View style={styles.logoContainer}>
         <Image
@@ -81,7 +82,7 @@ export default function OnboardingScreen({ navigation }: Props) {
           <Feather name="arrow-right" size={20} color="#C4C4C4" />
         </Pressable>
       </View>
-    </LinearGradient>
+    </ImageBackground>
   );
 }
 

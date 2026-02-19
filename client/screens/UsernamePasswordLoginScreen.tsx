@@ -5,6 +5,7 @@ import {
   TextInput,
   Pressable,
   ActivityIndicator,
+  ImageBackground,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -15,6 +16,8 @@ import { getApiUrl } from "@/lib/query-client";
 import { useAuth } from "@/contexts/AuthContext";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
+
+import authBgTexture from "../../assets/images/auth-bg-texture.png";
 
 type Props = {
   navigation: NativeStackNavigationProp<AuthStackParamList, "UsernamePasswordLogin">;
@@ -73,13 +76,16 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
   const canLogin = username.trim().length > 0 && password.length > 0;
 
   return (
-    <View style={[styles.container, { backgroundColor: "#FFFFFF" }]}>
+    <ImageBackground
+      source={authBgTexture}
+      style={[styles.container]}
+      resizeMode="cover"
+    >
       <View
         style={[
           styles.header,
           {
             paddingTop: insets.top + 30,
-            backgroundColor: "#FFFFFF",
           },
         ]}
       >
@@ -109,7 +115,7 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
           { paddingBottom: insets.bottom + Spacing.xl },
         ]}
       >
-        <View style={[styles.formContainer, { backgroundColor: "#FFFFFF" }]}>
+        <View style={styles.formContainer}>
           <ThemedText style={[styles.title, { color: "#1E2329" }]}>
             Login with Password
           </ThemedText>
@@ -205,7 +211,7 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
           </Pressable>
         </View>
       </KeyboardAwareScrollViewCompat>
-    </View>
+    </ImageBackground>
   );
 }
 
