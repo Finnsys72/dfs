@@ -1,6 +1,7 @@
 import React from "react";
 import { View, StyleSheet, Image, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
 import { Feather } from "@expo/vector-icons";
 import { Colors, Spacing, BorderRadius, Typography } from "@/constants/theme";
 import { ThemedText } from "@/components/ThemedText";
@@ -13,7 +14,6 @@ type Props = {
 
 export default function OnboardingScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const colors = Colors.light;
 
   const handleSelection = (type: "new" | "existing") => {
     if (type === "new") {
@@ -24,12 +24,13 @@ export default function OnboardingScreen({ navigation }: Props) {
   };
 
   return (
-    <View
+    <LinearGradient
+      colors={["#E8F6F3", "#F0F4FF", "#FFFFFF"]}
+      locations={[0, 0.4, 1]}
       style={[
         styles.container,
         {
-          backgroundColor: "#FFFFFF",
-          paddingTop: insets.top + Spacing["3xl"],
+          paddingTop: insets.top + Spacing["5xl"] + 20,
           paddingBottom: insets.bottom + Spacing.xl,
         },
       ]}
@@ -80,7 +81,7 @@ export default function OnboardingScreen({ navigation }: Props) {
           <Feather name="arrow-right" size={20} color="#C4C4C4" />
         </Pressable>
       </View>
-    </View>
+    </LinearGradient>
   );
 }
 
