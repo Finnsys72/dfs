@@ -115,7 +115,7 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
           { paddingBottom: insets.bottom + Spacing.xl },
         ]}
       >
-        <View style={styles.formContainer}>
+        <View style={styles.formCentered}>
           <ThemedText style={[styles.title, { color: "#1E2329" }]}>
             Login with Password
           </ThemedText>
@@ -189,7 +189,8 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
             style={[
               styles.loginButton,
               {
-                backgroundColor: canLogin && !isLoading ? "#0A4D68" : "#E5E5E5",
+                backgroundColor: "#0A4D68",
+                opacity: canLogin && !isLoading ? 1 : 0.5,
               },
             ]}
             onPress={handleLogin}
@@ -197,12 +198,12 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
             testID="button-login"
           >
             {isLoading ? (
-              <ActivityIndicator color="#1E2329" />
+              <ActivityIndicator color="#FFFFFF" />
             ) : (
               <ThemedText
                 style={[
                   styles.loginButtonText,
-                  { color: canLogin ? "#FFFFFF" : "#848E9C" },
+                  { color: "#FFFFFF" },
                 ]}
               >
                 Login
@@ -244,13 +245,10 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
+    justifyContent: "center",
   },
-  formContainer: {
-    flex: 1,
-    borderTopLeftRadius: BorderRadius.lg,
-    borderTopRightRadius: BorderRadius.lg,
+  formCentered: {
     paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing["3xl"],
   },
   title: {
     fontSize: 28,
