@@ -595,10 +595,10 @@ export default function TargetsScreen() {
   useEffect(() => {
     navigation.setOptions({
       headerTitle: () => (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Feather name="target" size={20} color="#0A4D68" />
-          <Text style={{ fontSize: 17, fontWeight: "600", color: "#000" }}>
-            Targets for {displayName}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, maxWidth: 250 }}>
+          <Feather name="target" size={18} color="#0A4D68" />
+          <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "600", color: "#000", flexShrink: 1 }}>
+            Targets - {displayName}
           </Text>
         </View>
       ),
