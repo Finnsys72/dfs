@@ -55,6 +55,15 @@ const CACHE_TTL = {
 
 const APP_PREFIX = "durga-mobile";
 
+const FINNSYS_TIMEOUT = 30000;
+
+function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs: number = FINNSYS_TIMEOUT): Promise<Response> {
+  return fetch(url, {
+    ...options,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+}
+
 function getCacheKey(prefix: string, params: Record<string, any>): string {
   const sortedParams = Object.keys(params)
     .filter(k => params[k] !== undefined && params[k] !== null)
@@ -255,7 +264,7 @@ async function getAllFolioSoaData(
     ledgerUrl += `&group_id=${encodeURIComponent(group_id)}`;
   }
   
-  const ledgerResponse = await fetch(ledgerUrl);
+  const ledgerResponse = await fetchWithTimeout(ledgerUrl);
   const ledgerData = await ledgerResponse.json();
   
   if (ledgerData.code !== 1 || !ledgerData.results) {
@@ -293,7 +302,7 @@ async function getAllFolioSoaData(
     async (folio: string) => {
       try {
         const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
-        const soaResponse = await fetch(soaUrl);
+        const soaResponse = await fetchWithTimeout(soaUrl);
         const soaData = await soaResponse.json();
         return { folio, data: soaData };
       } catch (err) {
@@ -442,7 +451,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const apiUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${params.toString()}`;
       console.log("Sending OTP request to:", apiUrl);
 
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       console.log("OTP API response:", JSON.stringify(data));
 
@@ -491,7 +500,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const apiUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${params.toString()}`;
       console.log("Verifying OTP request to:", apiUrl);
 
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
 
       if (data.code === 0) {
@@ -569,7 +578,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}`;
       
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
 
       if (data.code === 1) {
@@ -615,7 +624,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const apiUrl = `https://www.armfintech.com/mftools/json/api.master.php?master_typ=${masterType}`;
       console.log("Masters API URL:", apiUrl);
       
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       
       if (data && Array.isArray(data)) {
@@ -674,7 +683,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log("SIP API URL:", apiUrl);
       
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
 
       if (data.code === 1) {
@@ -742,7 +751,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log("Portfolio API URL:", apiUrl);
       
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       
       console.log("Portfolio API response code:", data.code);
@@ -980,7 +989,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandlbyfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
       
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
 
       if (data.code === 1 && data.results) {
@@ -1039,7 +1048,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log("Ledger API URL:", apiUrl);
       
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       
       console.log("Ledger API response code:", data.code);
@@ -1194,7 +1203,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log("XIRR API URL:", apiUrl);
       
       // Use simple fetch with Connection: close to avoid keep-alive issues
-      const response = await fetch(apiUrl, { 
+      const response = await fetchWithTimeout(apiUrl, { 
         headers: {
           'Connection': 'close',
           'Accept': 'application/json',
@@ -1262,7 +1271,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log("Portfolio Summary URL:", portfolioUrl);
 
-      const portfolioResponse = await fetch(portfolioUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
+      const portfolioResponse = await fetchWithTimeout(portfolioUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
       const portfolioData = await portfolioResponse.json();
 
       console.log("Portfolio Summary response - totinvest:", portfolioData.totinvest, "totxirr:", portfolioData.totxirr);
@@ -1538,7 +1547,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ledgerUrl += `&group_id=${encodeURIComponent(group_id)}`;
       }
 
-      const ledgerResponse = await fetch(ledgerUrl);
+      const ledgerResponse = await fetchWithTimeout(ledgerUrl);
       const ledgerData = await ledgerResponse.json();
 
       if (ledgerData.code !== 1 || !ledgerData.results) {
@@ -1593,7 +1602,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         try {
           const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
-          const soaResponse = await fetch(soaUrl);
+          const soaResponse = await fetchWithTimeout(soaUrl);
           const soaData = await soaResponse.json();
 
           if (soaData?.code === 1 && soaData.results) {
@@ -1839,7 +1848,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         pandlUrl += `&group_id=${encodeURIComponent(group_id)}`;
       }
 
-      const pandlResponse = await fetch(pandlUrl);
+      const pandlResponse = await fetchWithTimeout(pandlUrl);
       const pandlData = await pandlResponse.json();
       
       // Build map of scheme+folio -> currentNav from portfolio data
@@ -1871,7 +1880,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`Aging Report using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, 'pwd=***')}`);
       
-      const txnResponse = await fetch(apiUrl);
+      const txnResponse = await fetchWithTimeout(apiUrl);
       const txnData = await txnResponse.json();
 
       if (txnData.code !== 1 || !txnData.results) {
@@ -2194,7 +2203,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`P2P Returns using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, 'pwd=***')}`);
       
-      const txnResponse = await fetch(apiUrl);
+      const txnResponse = await fetchWithTimeout(apiUrl);
       const txnData = await txnResponse.json();
 
       if (txnData.code !== 1 || !txnData.results) {
@@ -2387,7 +2396,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
 
         try {
-          const portfolioResponse = await fetch(portfolioUrl);
+          const portfolioResponse = await fetchWithTimeout(portfolioUrl);
           const portfolioData = await portfolioResponse.json();
 
           if (portfolioData.code === 1 && portfolioData.results) {
@@ -2646,7 +2655,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`FY Ledger using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, 'pwd=***')}`);
       
-      const txnResponse = await fetch(apiUrl);
+      const txnResponse = await fetchWithTimeout(apiUrl);
       const txnData = await txnResponse.json();
 
       if (txnData.code !== 1 || !txnData.results) {
@@ -2928,7 +2937,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`Capital Gains using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, 'pwd=***')}`);
       
-      const txnResponse = await fetch(apiUrl);
+      const txnResponse = await fetchWithTimeout(apiUrl);
       const txnData = await txnResponse.json();
 
       if (txnData.code !== 1 || !txnData.results) {
@@ -3782,7 +3791,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log("SOA API URL:", soaUrl);
       
-      const response = await fetch(soaUrl);
+      const response = await fetchWithTimeout(soaUrl);
       const data = await response.json();
       
       console.log("SOA API response code:", data.code);
@@ -3875,7 +3884,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`Testing gettxns API: ${apiUrl}`);
       
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const text = await response.text();
       
       console.log(`gettxns response (first 2000 chars): ${text.substring(0, 2000)}`);
@@ -3984,7 +3993,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`Wealth Chart API: Calling gettxns at ${new Date().toISOString()}`);
       console.log(`Wealth Chart API URL: ${apiUrl.replace(/pwd=[^&]+/, 'pwd=***')}`);
       
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       const apiTime = Date.now() - startTime;
       console.log(`Wealth Chart API: gettxns responded in ${apiTime}ms`);
@@ -4269,7 +4278,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
           portfolioUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
         }
-        const portfolioResp = await fetch(portfolioUrl);
+        const portfolioResp = await fetchWithTimeout(portfolioUrl);
         const portfolioData = await portfolioResp.json();
         
         if (portfolioData.code === 1 && portfolioData.results) {
@@ -4702,7 +4711,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
       console.log("Fetching cart from:", apiUrl);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       console.log("Cart API response:", JSON.stringify(data).substring(0, 500));
 
@@ -4758,7 +4767,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
 
       if (data.code === 1) {
@@ -4806,7 +4815,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
       console.log("Deleting cart item(s):", apiUrl);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       console.log("Delete cart response:", JSON.stringify(data).substring(0, 500));
 
@@ -4853,7 +4862,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
       console.log("Fetching notifications from:", apiUrl);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       console.log("Notifications API response:", JSON.stringify(data).substring(0, 500));
 
@@ -4896,7 +4905,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
 
       if (data.code === 1) {
@@ -4962,7 +4971,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
       console.log("Updating investor:", apiUrl);
 
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
 
       if (data.code === 1) {
@@ -5012,7 +5021,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const apiUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${params.toString()}`;
       console.log("Investor home API URL:", apiUrl);
 
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
 
       if (data.code === 1 || data.success) {
@@ -5067,7 +5076,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
       console.log("Investor details API URL:", apiUrl);
 
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
 
       if (data.code === 1 && data.results && data.results.length > 0) {
@@ -5131,7 +5140,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log("Login attempt:", { username, apiUrl });
 
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       
       if (!response.ok) {
         console.error("Portfolio API error:", response.status);
@@ -5223,7 +5232,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`Forgot password request for: ${email}`);
       console.log(`API URL: ${apiUrl}`);
       
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const text = await response.text();
       
       console.log(`Forgot password API response: ${text}`);
@@ -5312,7 +5321,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`Change password request for: ${username}`);
       console.log(`API URL: ${changeUrl}`);
       
-      const changeResponse = await fetch(changeUrl);
+      const changeResponse = await fetchWithTimeout(changeUrl);
       const changeText = await changeResponse.text();
       
       console.log(`Change password API response: ${changeText}`);
@@ -6071,7 +6080,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const finnsysUrl = `https://portfolio.honeymoneydhani.com/finnsys/app/master.service.asp?svc=addcartlumpsum&log=${encodeURIComponent(login)}&pwd=${encodeURIComponent(pwd)}&invid=${invid}&sub_txn_type=${sub_txn_type || "N"}&amc_code=${encodeURIComponent(amc_code || "")}&amc_name=${encodeURIComponent(amc_name || "")}&prod_code=${encodeURIComponent(prod_code)}&prod_name=${encodeURIComponent(prod_name || "")}&txn_amount=${txn_amount}`;
       
-      const response = await fetch(finnsysUrl);
+      const response = await fetchWithTimeout(finnsysUrl);
       const data = await response.json();
       
       if (data.code === 1) {
@@ -6111,7 +6120,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const finnsysUrl = `https://portfolio.honeymoneydhani.com/finnsys/app/master.service.asp?svc=addcartsip&log=${encodeURIComponent(login)}&pwd=${encodeURIComponent(pwd)}&invid=${invid}&sub_txn_type=${sub_txn_type || "S"}&amc_code=${encodeURIComponent(amc_code || "")}&amc_name=${encodeURIComponent(amc_name || "")}&prod_code=${encodeURIComponent(prod_code)}&prod_name=${encodeURIComponent(prod_name || "")}&txn_amount=${txn_amount}&sip_st_date=${encodeURIComponent(sip_st_date)}&sip_en_date=${encodeURIComponent(sip_en_date)}&sip_freq=${sip_freq || "OM"}&sip_day=${sip_day}&sip_amt=${sip_amt}`;
       
-      const response = await fetch(finnsysUrl);
+      const response = await fetchWithTimeout(finnsysUrl);
       const data = await response.json();
       
       if (data.code === 1) {
@@ -6159,7 +6168,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       console.log("X-Ray API URL:", apiUrl);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       console.log("X-Ray API response code:", data.code, "keys:", Object.keys(data));
       const portfolioData = data.data || data.results;
@@ -6452,7 +6461,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
             xirrUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
           }
-          const xirrResponse = await fetch(xirrUrl, {
+          const xirrResponse = await fetchWithTimeout(xirrUrl, {
             headers: { 'Connection': 'close', 'Accept': 'application/json' }
           });
           const xirrData = await xirrResponse.json();
@@ -6556,7 +6565,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp`;
       console.log("Risk Rating API: POST with form body");
 
-      const response = await fetch(apiUrl, {
+      const response = await fetchWithTimeout(apiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: ratingParams.toString(),
@@ -6615,7 +6624,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp`;
       console.log("Risk Profiling POST body params:", formParams.toString().replace(pwd, "***"));
 
-      const response = await fetch(apiUrl, {
+      const response = await fetchWithTimeout(apiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: formParams.toString(),
@@ -6634,7 +6643,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       ratingParams.append("pwd", pwd);
       ratingParams.append("tojson", "1");
 
-      const ratingResponse = await fetch(apiUrl, {
+      const ratingResponse = await fetchWithTimeout(apiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: ratingParams.toString(),
@@ -6692,7 +6701,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log("Goals API URL:", apiUrl.replace(pwd as string, "***"));
 
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       console.log("Goals API response:", JSON.stringify(data).substring(0, 500));
 
@@ -6780,7 +6789,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log("Set Goal API URL:", apiUrl.replace(pwd, "***"));
 
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       console.log("Set Goal response:", JSON.stringify(data).substring(0, 1000));
 
@@ -6909,7 +6918,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Verify credentials against Finnsys API before allowing reset
       const verifyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
-      const verifyRes = await fetch(verifyUrl);
+      const verifyRes = await fetchWithTimeout(verifyUrl);
       const verifyData = await verifyRes.json();
 
       if (verifyData.code === -1) {
@@ -6955,7 +6964,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log("Get Goal by GID API URL:", apiUrl.replace(pwd as string, "***"));
 
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       console.log("Get Goal by GID response:", JSON.stringify(data).substring(0, 1000));
 
