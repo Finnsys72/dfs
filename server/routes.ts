@@ -435,17 +435,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log("Sending OTP request to:", apiUrl);
 
       const response = await fetch(apiUrl);
-      const data = await response.json();
+      const rawText = await response.text();
+      console.log("OTP API raw response:", rawText);
+      
+      let data: any;
+      try {
+        data = JSON.parse(rawText);
+      } catch (parseErr) {
+        console.error("OTP API response is not valid JSON:", rawText);
+        return res.status(500).json({
+          success: false,
+          message: "Unable to send OTP. Service returned an unexpected response.",
+        });
+      }
 
-      if (data.code === 1) {
+      console.log("OTP API parsed response:", JSON.stringify(data));
+
+      if (data.code === 1 || data.code === "1") {
         res.json({
           success: true,
           message: "OTP sent successfully",
         });
       } else {
+        console.log("OTP failed - code:", data.code, "full response:", JSON.stringify(data));
         res.status(400).json({
           success: false,
-          message: "Failed to send OTP. Please check your mobile number.",
+          message: data.message || data.msg || "Failed to send OTP. Please check your mobile number.",
         });
       }
     } catch (error) {
