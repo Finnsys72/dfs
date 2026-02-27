@@ -327,6 +327,15 @@ async function getAllFolioSoaData(
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  app.use("/api", (req, res, next) => {
+    res.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.set("Pragma", "no-cache");
+    res.set("Expires", "0");
+    res.set("ETag", "false");
+    (app as any).set("etag", false);
+    next();
+  });
+
   // Cache invalidation endpoint - call after transactions
   app.post("/api/cache/invalidate", async (req, res) => {
     const { usr } = req.body;
@@ -5799,6 +5808,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ success: false, message: "schmId or schemeName required" });
       }
       
+      console.log(`Scheme Details: Looking up schmId="${schmId}", schemeName="${schemeName}"`);
+      
       const { eq, like, ilike, or } = await import("drizzle-orm");
       const { db } = await import("./db");
       const { schemeMaster } = await import("@shared/schema");
@@ -5812,6 +5823,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           .from(schemeMaster)
           .where(eq(schemeMaster.schmId, schmId as string))
           .limit(1);
+        console.log(`Scheme Details: schmId="${schmId}" match: ${schemeResult.length}`);
       }
       
       // If not found by ID, try by scheme name
@@ -5859,6 +5871,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       if (schemeResult.length === 0) {
+        console.log(`Scheme Details: NOT FOUND - schmId="${schmId}", schemeName="${schemeName}"`);
         return res.json({ success: false, message: "Scheme not found" });
       }
       
