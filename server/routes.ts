@@ -59,7 +59,7 @@ const FINNSYS_TIMEOUT = 15000;
 const FINNSYS_LOGIN_TIMEOUT = 10000;
 
 let activeFinnsysRequests = 0;
-const MAX_CONCURRENT_FINNSYS = 4;
+const MAX_CONCURRENT_FINNSYS = 8;
 const finnsysQueue: Array<{ resolve: () => void }> = [];
 
 async function waitForFinnsysSlot(): Promise<void> {
@@ -5192,16 +5192,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      const loginCacheKey = getCacheKey('auth-login', { usr: username, pwd: password });
+      const cachedLogin = await getFromCache(loginCacheKey);
+      if (cachedLogin) {
+        console.log(`Login cache HIT for ${username}`);
+        backgroundPreloadUserData(username, password, cachedLogin.user?.invid).catch(err => {
+          console.error("Background pre-load error:", err);
+        });
+        res.set('X-Cache', 'HIT');
+        return res.json(cachedLogin);
+      }
+
       const encodedUsername = encodeURIComponent(username);
       const encodedPassword = encodeURIComponent(password);
-      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
+      const familyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
       
-      console.log("Login attempt:", { username, apiUrl });
+      console.log("Login attempt (cache MISS) via family API:", { username });
 
-      const response = await fetchWithTimeout(apiUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }, FINNSYS_LOGIN_TIMEOUT);
+      const response = await fetchWithTimeout(familyUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }, FINNSYS_LOGIN_TIMEOUT);
       
       if (!response.ok) {
-        console.error("Portfolio API error:", response.status);
+        console.error("Family API error:", response.status);
         return res.status(401).json({ 
           success: false,
           code: -1,
@@ -5212,7 +5223,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const data = await response.json();
       const responseCode = data.code;
 
-      // Handle response codes: -1 (error), 0 (no portfolio), 1 (success)
       if (responseCode === -1 || data.error || data.status === "error") {
         return res.status(401).json({ 
           success: false,
@@ -5222,8 +5232,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       if (responseCode === 0) {
-        // No Portfolio - user has no AUM
-        return res.json({
+        const loginResponse = {
           success: true,
           code: 0,
           hasPortfolio: false,
@@ -5234,32 +5243,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
             usr: username,
             pwd: password,
           },
-        });
+        };
+        await setCache(loginCacheKey, loginResponse, CACHE_TTL.PORTFOLIO);
+        return res.json(loginResponse);
       }
 
-      // Code 1: Success with portfolio
-      // Extract user info from first result if available
-      const firstResult = Array.isArray(data.results) && data.results.length > 0 ? data.results[0] : null;
-      const userInvid = firstResult?.inv_id || 0;
+      const familyResults = data.results || [];
+      const firstMember = familyResults.length > 0 ? familyResults[0] : null;
+      const userInvid = firstMember?.invid || 0;
+      const userName = firstMember?.invname || username;
       
-      // Trigger background pre-load (non-blocking)
-      backgroundPreloadUserData(username, password, userInvid).catch(err => {
-        console.error("Background pre-load error:", err);
-      });
-      
-      res.json({
+      const loginResponse = {
         success: true,
         code: 1,
         hasPortfolio: true,
         message: "Login successful",
         user: {
           invid: userInvid,
-          invname: firstResult?.inv_name || username,
+          invname: userName,
           usr: username,
           pwd: password,
+          group_id: data.group_id,
+          group_name: data.group_name,
         },
-        portfolioData: data.results,
+        familyMembers: familyResults,
+      };
+
+      await setCache(loginCacheKey, loginResponse, CACHE_TTL.PORTFOLIO);
+
+      const familyCacheKey = getCacheKey('family', { usr: username });
+      await setCache(familyCacheKey, data, CACHE_TTL.FAMILY);
+
+      backgroundPreloadUserData(username, password, userInvid).catch(err => {
+        console.error("Background pre-load error:", err);
       });
+      
+      res.set('X-Cache', 'MISS');
+      res.json(loginResponse);
     } catch (error: any) {
       console.error("Login error:", error?.message || error);
       const isTimeout = error?.code === 'UND_ERR_HEADERS_TIMEOUT' || error?.name === 'TimeoutError' || error?.message?.includes('timeout');
