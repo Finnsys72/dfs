@@ -55,33 +55,62 @@ const CACHE_TTL = {
 
 const APP_PREFIX = "durga-mobile";
 
-const FINNSYS_TIMEOUT = 30000;
+const FINNSYS_TIMEOUT = 15000;
+const FINNSYS_LOGIN_TIMEOUT = 10000;
+
+let activeFinnsysRequests = 0;
+const MAX_CONCURRENT_FINNSYS = 4;
+const finnsysQueue: Array<{ resolve: () => void }> = [];
+
+async function waitForFinnsysSlot(): Promise<void> {
+  if (activeFinnsysRequests < MAX_CONCURRENT_FINNSYS) {
+    activeFinnsysRequests++;
+    return;
+  }
+  return new Promise<void>((resolve) => {
+    finnsysQueue.push({ resolve });
+  });
+}
+
+function releaseFinnsysSlot(): void {
+  activeFinnsysRequests--;
+  if (finnsysQueue.length > 0 && activeFinnsysRequests < MAX_CONCURRENT_FINNSYS) {
+    activeFinnsysRequests++;
+    const next = finnsysQueue.shift();
+    next?.resolve();
+  }
+}
 
 async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs: number = FINNSYS_TIMEOUT): Promise<Response> {
-  const maxRetries = 2;
+  const maxRetries = 1;
   let lastError: any;
 
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      const response = await fetch(url, {
-        ...options,
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      return response;
-    } catch (error: any) {
-      lastError = error;
-      const isTimeout = error?.code === 'UND_ERR_HEADERS_TIMEOUT' || 
-                         error?.name === 'TimeoutError' ||
-                         error?.message?.includes('timeout');
-      if (attempt < maxRetries && isTimeout) {
-        console.log(`Fetch retry ${attempt + 1}/${maxRetries} for: ${url.replace(/pwd=[^&]+/, 'pwd=***').substring(0, 120)}`);
-        await new Promise(r => setTimeout(r, 500 * (attempt + 1)));
-        continue;
+  await waitForFinnsysSlot();
+  try {
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        const response = await fetch(url, {
+          ...options,
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        return response;
+      } catch (error: any) {
+        lastError = error;
+        const isTimeout = error?.code === 'UND_ERR_HEADERS_TIMEOUT' || 
+                           error?.name === 'TimeoutError' ||
+                           error?.message?.includes('timeout');
+        if (attempt < maxRetries && isTimeout) {
+          console.log(`Fetch retry ${attempt + 1}/${maxRetries} for: ${url.replace(/pwd=[^&]+/, 'pwd=***').substring(0, 120)}`);
+          await new Promise(r => setTimeout(r, 1000));
+          continue;
+        }
+        throw error;
       }
-      throw error;
     }
+    throw lastError;
+  } finally {
+    releaseFinnsysSlot();
   }
-  throw lastError;
 }
 
 function getCacheKey(prefix: string, params: Record<string, any>): string {
@@ -5169,7 +5198,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log("Login attempt:", { username, apiUrl });
 
-      const response = await fetchWithTimeout(apiUrl);
+      const response = await fetchWithTimeout(apiUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }, FINNSYS_LOGIN_TIMEOUT);
       
       if (!response.ok) {
         console.error("Portfolio API error:", response.status);
@@ -5231,12 +5260,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         },
         portfolioData: data.results,
       });
-    } catch (error) {
-      console.error("Login error:", error);
+    } catch (error: any) {
+      console.error("Login error:", error?.message || error);
+      const isTimeout = error?.code === 'UND_ERR_HEADERS_TIMEOUT' || error?.name === 'TimeoutError' || error?.message?.includes('timeout');
       res.status(500).json({ 
         success: false,
         code: -1,
-        message: "Unable to connect to server" 
+        message: isTimeout ? "Server is busy, please try again" : "Unable to connect to server" 
       });
     }
   });
