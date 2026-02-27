@@ -194,51 +194,6 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
       );
     }
 
-    const xirrCacheKey = getCacheKey('xirr', { usr, invid, group_id });
-    const xirrCached = await getFromCache(xirrCacheKey);
-    if (!xirrCached) {
-      let xirrUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodedUsr}&pwd=${encodedPwd}`;
-      if (invid && String(invid) !== "0" && String(invid) !== "") {
-        xirrUrl += `&invid=${encodedInvid}`;
-      } else if (encodedGroupId) {
-        xirrUrl += `&group_id=${encodedGroupId}`;
-      }
-      preloadTasks.push(
-        fetchWithTimeout(xirrUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }).then(async (res) => {
-          if (res.ok) {
-            const data = await res.json();
-            if (data.code === 1 && data.xirr) {
-              const responseData = { success: true, sinceInceptionCagr: data.xirr, assets: data.assets || {} };
-              await setCache(xirrCacheKey, responseData, CACHE_TTL.PORTFOLIO);
-              console.log(`[Pre-load] XIRR cached for ${usr} (${Date.now() - startTime}ms)`);
-            }
-          }
-        }).catch(err => console.error(`[Pre-load] XIRR error: ${err.message}`))
-      );
-    }
-
-    const summaryCacheKey = getCacheKey('portfolio-summary', { usr, invid, group_id });
-    const summaryCached = await getFromCache(summaryCacheKey);
-    if (!summaryCached) {
-      let summaryUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1&rep=f`;
-      if (invid && String(invid) !== "0" && String(invid) !== "") {
-        summaryUrl += `&invid=${encodedInvid}`;
-      } else if (encodedGroupId) {
-        summaryUrl += `&group_id=${encodedGroupId}`;
-      }
-      preloadTasks.push(
-        fetchWithTimeout(summaryUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }).then(async (res) => {
-          if (res.ok) {
-            const data = await res.json();
-            if (data.code === 1) {
-              await setCache(summaryCacheKey, data, CACHE_TTL.PORTFOLIO);
-              console.log(`[Pre-load] Portfolio summary cached for ${usr} (${Date.now() - startTime}ms)`);
-            }
-          }
-        }).catch(err => console.error(`[Pre-load] Summary error: ${err.message}`))
-      );
-    }
-    
     if (preloadTasks.length > 0) {
       await Promise.allSettled(preloadTasks);
     }
