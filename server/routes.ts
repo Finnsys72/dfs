@@ -57,11 +57,31 @@ const APP_PREFIX = "durga-mobile";
 
 const FINNSYS_TIMEOUT = 30000;
 
-function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs: number = FINNSYS_TIMEOUT): Promise<Response> {
-  return fetch(url, {
-    ...options,
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs: number = FINNSYS_TIMEOUT): Promise<Response> {
+  const maxRetries = 2;
+  let lastError: any;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const response = await fetch(url, {
+        ...options,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      return response;
+    } catch (error: any) {
+      lastError = error;
+      const isTimeout = error?.code === 'UND_ERR_HEADERS_TIMEOUT' || 
+                         error?.name === 'TimeoutError' ||
+                         error?.message?.includes('timeout');
+      if (attempt < maxRetries && isTimeout) {
+        console.log(`Fetch retry ${attempt + 1}/${maxRetries} for: ${url.replace(/pwd=[^&]+/, 'pwd=***').substring(0, 120)}`);
+        await new Promise(r => setTimeout(r, 500 * (attempt + 1)));
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw lastError;
 }
 
 function getCacheKey(prefix: string, params: Record<string, any>): string {
@@ -126,12 +146,12 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
     if (!portfolioCached) {
       const portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsr}&pwd=${encodedPwd}&invid=${encodedInvid}&tojson=1`;
       preloadTasks.push(
-        fetch(portfolioUrl).then(async (res) => {
+        fetchWithTimeout(portfolioUrl).then(async (res) => {
           if (res.ok) {
             const data = await res.json();
             if (data.code === 1) {
               await setCache(portfolioCacheKey, { success: true, results: data.results }, CACHE_TTL.PORTFOLIO);
-              console.log(`[Pre-load] Portfolio cached for ${usr}`);
+              console.log(`[Pre-load] Portfolio cached for ${usr} (${Date.now() - startTime}ms)`);
             }
           }
         }).catch(err => console.error(`[Pre-load] Portfolio error: ${err.message}`))
@@ -145,12 +165,12 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
     if (!sipCached) {
       const sipUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=sip&log=${encodedUsr}&pwd=${encodedPwd}&invid=${encodedInvid}&tojson=1`;
       preloadTasks.push(
-        fetch(sipUrl).then(async (res) => {
+        fetchWithTimeout(sipUrl).then(async (res) => {
           if (res.ok) {
             const data = await res.json();
             if (data.code === 1) {
               await setCache(sipCacheKey, { success: true, sipData: data.sipdata || [], stpData: data.stpdata || [] }, CACHE_TTL.PORTFOLIO);
-              console.log(`[Pre-load] SIP data cached for ${usr}`);
+              console.log(`[Pre-load] SIP data cached for ${usr} (${Date.now() - startTime}ms)`);
             }
           }
         }).catch(err => console.error(`[Pre-load] SIP error: ${err.message}`))
@@ -162,15 +182,60 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
     if (!familyCached) {
       const familyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1`;
       preloadTasks.push(
-        fetch(familyUrl).then(async (res) => {
+        fetchWithTimeout(familyUrl).then(async (res) => {
           if (res.ok) {
             const data = await res.json();
             if (data.code === 1) {
               await setCache(familyCacheKey, data, CACHE_TTL.FAMILY);
-              console.log(`[Pre-load] Family data cached for ${usr}`);
+              console.log(`[Pre-load] Family data cached for ${usr} (${Date.now() - startTime}ms)`);
             }
           }
         }).catch(err => console.error(`[Pre-load] Family error: ${err.message}`))
+      );
+    }
+
+    const xirrCacheKey = getCacheKey('xirr', { usr, invid, group_id });
+    const xirrCached = await getFromCache(xirrCacheKey);
+    if (!xirrCached) {
+      let xirrUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodedUsr}&pwd=${encodedPwd}`;
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        xirrUrl += `&invid=${encodedInvid}`;
+      } else if (encodedGroupId) {
+        xirrUrl += `&group_id=${encodedGroupId}`;
+      }
+      preloadTasks.push(
+        fetchWithTimeout(xirrUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }).then(async (res) => {
+          if (res.ok) {
+            const data = await res.json();
+            if (data.code === 1 && data.xirr) {
+              const responseData = { success: true, sinceInceptionCagr: data.xirr, assets: data.assets || {} };
+              await setCache(xirrCacheKey, responseData, CACHE_TTL.PORTFOLIO);
+              console.log(`[Pre-load] XIRR cached for ${usr} (${Date.now() - startTime}ms)`);
+            }
+          }
+        }).catch(err => console.error(`[Pre-load] XIRR error: ${err.message}`))
+      );
+    }
+
+    const summaryCacheKey = getCacheKey('portfolio-summary', { usr, invid, group_id });
+    const summaryCached = await getFromCache(summaryCacheKey);
+    if (!summaryCached) {
+      let summaryUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1&rep=f`;
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        summaryUrl += `&invid=${encodedInvid}`;
+      } else if (encodedGroupId) {
+        summaryUrl += `&group_id=${encodedGroupId}`;
+      }
+      preloadTasks.push(
+        fetchWithTimeout(summaryUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }).then(async (res) => {
+          if (res.ok) {
+            const data = await res.json();
+            if (data.code === 1) {
+              await setCache(summaryCacheKey, data, CACHE_TTL.PORTFOLIO);
+              console.log(`[Pre-load] Portfolio summary cached for ${usr} (${Date.now() - startTime}ms)`);
+            }
+          }
+        }).catch(err => console.error(`[Pre-load] Summary error: ${err.message}`))
       );
     }
     
@@ -179,7 +244,7 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
     }
     
     const elapsed = Date.now() - startTime;
-    console.log(`[Pre-load] Completed background pre-load for ${usr} in ${elapsed}ms`);
+    console.log(`[Pre-load] Completed for ${usr} in ${elapsed}ms (${preloadTasks.length} tasks)`);
   } catch (error) {
     console.error(`[Pre-load] Error during background pre-load:`, error);
   }
