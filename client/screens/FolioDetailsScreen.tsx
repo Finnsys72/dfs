@@ -586,7 +586,7 @@ export default function FolioDetailsScreen() {
       contentContainerStyle={[
         styles.content,
         {
-          paddingTop: headerHeight + Spacing.sm,
+          paddingTop: headerHeight,
           paddingBottom: insets.bottom + Spacing.xl,
         },
       ]}
