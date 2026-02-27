@@ -8,6 +8,7 @@ import {
   Animated,
   Image,
   Platform,
+  Keyboard,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -53,6 +54,7 @@ export default function MPINLockScreen() {
     if (digit && index === 3) {
       const fullPin = newArr.join("");
       if (fullPin.length === 4) {
+        Keyboard.dismiss();
         setTimeout(() => verifyPin(fullPin), 200);
       }
     }

@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Animated,
   Platform,
+  Keyboard,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -85,6 +86,7 @@ export default function MPINSetupScreen() {
       return;
     }
 
+    Keyboard.dismiss();
     setStep("confirm");
     setErrorMessage(null);
     setTimeout(() => confirmInputRefs.current[0]?.focus(), 300);
@@ -108,6 +110,7 @@ export default function MPINSetupScreen() {
       return;
     }
 
+    Keyboard.dismiss();
     setIsLoading(true);
     setErrorMessage(null);
 
