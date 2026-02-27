@@ -534,7 +534,6 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
 
 export default function FolioDetailsScreen() {
   const insets = useSafeAreaInsets();
-  const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const { user } = useAuth();
   const { selectedMemberId, groupId, selectedMemberName } = useFamily();
@@ -586,7 +585,7 @@ export default function FolioDetailsScreen() {
       contentContainerStyle={[
         styles.content,
         {
-          paddingTop: headerHeight,
+          paddingTop: Spacing.sm,
           paddingBottom: insets.bottom + Spacing.xl,
         },
       ]}
