@@ -448,7 +448,7 @@ export default function CapitalGainTaxScreen() {
             </Text>
           </View>
 
-          <View style={[styles.taxRow, { borderBottomColor: 'transparent' }]}>
+          <View style={[styles.taxRow, { borderBottomColor: theme.border }]}>
             <View style={styles.taxRowLeft}>
               <View style={[styles.categoryDot, { backgroundColor: GOLDEN_COLOR }]} />
               <View style={styles.taxLabelColumn}>
@@ -458,6 +458,26 @@ export default function CapitalGainTaxScreen() {
             </View>
             <Text style={[styles.taxRowValue, (summary?.debtGains.gain || 0) >= 0 ? { color: theme.success } : { color: theme.danger }]}>
               {formatCurrency(summary?.debtGains.gain || 0)}
+            </Text>
+          </View>
+
+          <View style={[styles.taxRow, { borderBottomColor: 'transparent' }]}>
+            <View style={styles.taxRowLeft}>
+              <View style={[styles.categoryDot, { backgroundColor: '#9B59B6' }]} />
+              <View style={styles.taxLabelColumn}>
+                <Text style={[styles.taxRowLabel, { color: theme.text }]}>Dividend Income at Slab Rate</Text>
+                <Text style={[styles.taxSubLabel, { color: theme.textSecondary }]}>{data?.dividendIncome?.length || 0} payout{(data?.dividendIncome?.length || 0) !== 1 ? 's' : ''}</Text>
+              </View>
+            </View>
+            <Text style={[styles.taxRowValue, { color: '#9B59B6' }]}>
+              {formatCurrency(data?.totalDividendIncome || 0)}
+            </Text>
+          </View>
+
+          <View style={[styles.taxNote, { backgroundColor: theme.primary + '08' }]}>
+            <Feather name="info" size={14} color={theme.primary} />
+            <Text style={[styles.taxNoteText, { color: theme.primary }]}>
+              Imp: Use your Long Term Exemption limit (₹1.25L) before paying any Tax on your Capital Gain
             </Text>
           </View>
         </View>
@@ -808,6 +828,21 @@ const styles = StyleSheet.create({
   exemptionNote: {
     fontSize: 10,
     marginTop: 2,
+  },
+  taxNote: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    marginTop: Spacing.sm,
+    borderRadius: BorderRadius.md,
+  },
+  taxNoteText: {
+    fontSize: 11,
+    lineHeight: 16,
+    flex: 1,
+    fontWeight: '500',
   },
   schemesHeader: {
     flexDirection: 'row',
