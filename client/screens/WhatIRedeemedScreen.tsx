@@ -93,6 +93,19 @@ export default function WhatIRedeemedScreen() {
         schemesHtml += `<div style="background: #0A4D68; color: white; padding: 8px 10px; font-size: 11px; font-weight: bold;">${scheme.schemeName}<br/><span style="font-weight: normal; font-size: 9px;">Folio: ${scheme.folio} | ${scheme.assetType}</span></div>`;
         scheme.transactions.forEach((txn) => {
           const cagrColor = txn.cagr >= 0 ? '#00C896' : '#E53935';
+          const pdfGainLoss = txn.redeemedValue - txn.costValue;
+          const pdfIsGain = pdfGainLoss >= 0;
+          const pdfGainColor = pdfIsGain ? '#00C896' : '#E53935';
+          const pdfCostNav = txn.units > 0 ? (txn.costValue / txn.units).toFixed(4) : '0.0000';
+          let pdfCagrStr = 'N/A';
+          let pdfCagrColor = '#333';
+          if (txn.costValue > 0 && txn.days > 0) {
+            const c = (Math.pow(txn.redeemedValue / txn.costValue, 365 / txn.days) - 1) * 100;
+            if (isFinite(c)) {
+              pdfCagrStr = (c >= 0 ? '+' : '') + c.toFixed(2) + '%';
+              pdfCagrColor = c >= 0 ? '#00C896' : '#E53935';
+            }
+          }
           schemesHtml += `
             <div style="padding: 8px 10px; border-bottom: 1px solid #eee;">
               <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
@@ -101,14 +114,14 @@ export default function WhatIRedeemedScreen() {
                 <div style="text-align: right;"><span style="font-size: 8px; color: #999;">NAV</span><br/><span style="font-size: 10px;">${txn.nav.toFixed(4)}</span></div>
               </div>
               <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-                <div><span style="font-size: 8px; color: #999;">Cost NAV</span><br/><span style="font-size: 10px;">${txn.units > 0 ? (txn.costValue / txn.units).toFixed(4) : '0.0000'}</span></div>
+                <div><span style="font-size: 8px; color: #999;">Cost NAV</span><br/><span style="font-size: 10px;">${pdfCostNav}</span></div>
                 <div style="text-align: center;"><span style="font-size: 8px; color: #999;">Cost Value</span><br/><span style="font-size: 10px;">₹${formatCurrency(txn.costValue)}</span></div>
                 <div style="text-align: right;"><span style="font-size: 8px; color: #999;">Redeemed Value</span><br/><span style="font-size: 10px; color: #E67E22;">₹${formatCurrency(txn.redeemedValue)}</span></div>
               </div>
               <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
                 <div><span style="font-size: 8px; color: #999;">Days</span><br/><span style="font-size: 10px;">${txn.days}</span></div>
-                <div style="text-align: center;"><span style="font-size: 8px; color: #999;">Gain/Loss</span><br/><span style="font-size: 10px; color: ${(txn.redeemedValue - txn.costValue) >= 0 ? '#00C896' : '#E53935'}; font-weight: 600;">${(txn.redeemedValue - txn.costValue) >= 0 ? '+' : ''}₹${formatCurrency(txn.redeemedValue - txn.costValue)}</span></div>
-                <div style="text-align: right;"><span style="font-size: 8px; color: #999;">CAGR%</span><br/><span style="font-size: 10px; color: ${txn.costValue > 0 && txn.days > 0 ? ((Math.pow(txn.redeemedValue / txn.costValue, 365 / txn.days) - 1) * 100 >= 0 ? '#00C896' : '#E53935') : '#333'}; font-weight: 600;">${txn.costValue > 0 && txn.days > 0 ? (() => { const c = (Math.pow(txn.redeemedValue / txn.costValue, 365 / txn.days) - 1) * 100; return (c >= 0 ? '+' : '') + c.toFixed(2) + '%'; })() : 'N/A'}</span></div>
+                <div style="text-align: center;"><span style="font-size: 8px; color: #999;">Gain/Loss</span><br/><span style="font-size: 10px; color: ${pdfGainColor}; font-weight: 600;">${pdfIsGain ? '+' : ''}₹${formatCurrency(pdfGainLoss)}</span></div>
+                <div style="text-align: right;"><span style="font-size: 8px; color: #999;">CAGR%</span><br/><span style="font-size: 10px; color: ${pdfCagrColor}; font-weight: 600;">${pdfCagrStr}</span></div>
               </div>
               ${txn.currentNav > 0 ? `<div style="background: ${txn.cagr >= 0 ? '#E8F5E9' : '#FFEBEE'}; padding: 6px 8px; border-radius: 4px; margin-top: 4px;">
                 <div style="font-size: 9px; font-weight: 600; color: ${txn.cagr >= 0 ? '#2E7D32' : '#C62828'}; margin-bottom: 4px;">If Not Redeemed</div>
@@ -256,6 +269,12 @@ export default function WhatIRedeemedScreen() {
                     <View style={[styles.txnListContainer, { borderTopColor: theme.border }]}>
                       {scheme.transactions.map((txn, tIdx) => {
                         const isGain = txn.cagr >= 0;
+                        const gainLoss = txn.redeemedValue - txn.costValue;
+                        const isRedeemedGain = gainLoss >= 0;
+                        const redeemedCagr = (txn.costValue > 0 && txn.days > 0) ? (Math.pow(txn.redeemedValue / txn.costValue, 365 / txn.days) - 1) * 100 : null;
+                        const redeemedCagrStr = redeemedCagr !== null && isFinite(redeemedCagr) ? ((redeemedCagr >= 0 ? '+' : '') + redeemedCagr.toFixed(2) + '%') : 'N/A';
+                        const redeemedCagrColor = redeemedCagr !== null && isFinite(redeemedCagr) ? (redeemedCagr >= 0 ? '#00C896' : '#E53935') : theme.text;
+                        const costNav = txn.units > 0 ? (txn.costValue / txn.units).toFixed(4) : '0.0000';
                         return (
                           <View key={tIdx} style={[styles.txnCard, tIdx > 0 ? { borderTopWidth: 1, borderTopColor: theme.border } : null]}>
                             <View style={styles.txnRow}>
@@ -276,7 +295,7 @@ export default function WhatIRedeemedScreen() {
                             <View style={styles.txnRow}>
                               <View style={styles.txnCell}>
                                 <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Cost NAV</Text>
-                                <Text style={[styles.txnValue, { color: theme.text }]}>{txn.units > 0 ? (txn.costValue / txn.units).toFixed(4) : '0.0000'}</Text>
+                                <Text style={[styles.txnValue, { color: theme.text }]}>{costNav}</Text>
                               </View>
                               <View style={[styles.txnCell, { alignItems: 'center' }]}>
                                 <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Cost Value</Text>
@@ -295,14 +314,14 @@ export default function WhatIRedeemedScreen() {
                               </View>
                               <View style={[styles.txnCell, { alignItems: 'center' }]}>
                                 <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Gain/Loss</Text>
-                                <Text style={[styles.txnValue, { color: (txn.redeemedValue - txn.costValue) >= 0 ? '#00C896' : '#E53935', fontWeight: '600' }]}>
-                                  {(txn.redeemedValue - txn.costValue) >= 0 ? '+' : ''}{formatCurrency(txn.redeemedValue - txn.costValue)}
+                                <Text style={[styles.txnValue, { color: isRedeemedGain ? '#00C896' : '#E53935', fontWeight: '600' }]}>
+                                  {isRedeemedGain ? '+' : ''}{formatCurrency(gainLoss)}
                                 </Text>
                               </View>
                               <View style={[styles.txnCell, { alignItems: 'flex-end' }]}>
                                 <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>CAGR%</Text>
-                                <Text style={[styles.txnValue, { color: (txn.costValue > 0 && txn.days > 0) ? ((Math.pow(txn.redeemedValue / txn.costValue, 365 / txn.days) - 1) * 100 >= 0 ? '#00C896' : '#E53935') : theme.text, fontWeight: '600' }]}>
-                                  {txn.costValue > 0 && txn.days > 0 ? (() => { const c = (Math.pow(txn.redeemedValue / txn.costValue, 365 / txn.days) - 1) * 100; return (c >= 0 ? '+' : '') + c.toFixed(2) + '%'; })() : 'N/A'}
+                                <Text style={[styles.txnValue, { color: redeemedCagrColor, fontWeight: '600' }]}>
+                                  {redeemedCagrStr}
                                 </Text>
                               </View>
                             </View>
