@@ -1783,34 +1783,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     };
 
     try {
-      updateProgress({ message: 'Fetching current portfolio values...' });
-
-      // First fetch pandl to get current NAVs
-      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=pandl&tojson=1`;
-      if (invid && invid !== "0" && invid !== "") {
-        pandlUrl += `&invid=${encodeURIComponent(invid)}`;
-      } else if (group_id && group_id !== "" && group_id !== "0") {
-        pandlUrl += `&group_id=${encodeURIComponent(group_id)}`;
-      }
-
-      const pandlResponse = await fetchBackground(pandlUrl);
-      const pandlData = await pandlResponse.json();
-      
-      const currentNavMap = new Map<string, number>();
-      if (pandlData.code === 1 && pandlData.results) {
-        pandlData.results.forEach((holding: any) => {
-          const schemeName = holding.schemename || holding.scheme || '';
-          const folio = holding.folio || '';
-          const units = parseFloat(String(holding.units || 0).replace(/,/g, '')) || 0;
-          const currentValue = parseFloat(String(holding.currentvalue || holding.current || 0).replace(/,/g, '')) || 0;
-          if (units > 0) {
-            const nav = currentValue / units;
-            currentNavMap.set(`${schemeName}_${folio}`, nav);
-          }
-        });
-      }
-      console.log(`Aging Report: Loaded current NAVs for ${currentNavMap.size} holdings`);
-
       updateProgress({ message: 'Fetching all transactions...' });
 
       let transactions: any[];
@@ -1897,13 +1869,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const dateStr = txn.txndate || txn.date || '';
         const txnDate = parseDate(dateStr);
 
-        const currentNav = currentNavMap.get(schemeKey);
-        if (currentNav && currentNav > 0) {
-          schemeData.currentNav = currentNav;
-        } else if (nav > 0 && schemeData.currentNav === 0) {
-          schemeData.currentNav = nav;
-        }
-
         const isPurchase = txnNature.includes('purchase') || txnNature.includes('sip') || 
                           txnNature.includes('switch in') || txnNature.includes('div reinvest') ||
                           txnNature === 'nfo' || txnNature.includes('bonus') ||
@@ -1929,6 +1894,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
+      updateProgress({ message: 'Fetching latest NAVs from MFAPI...' });
+
+      const activeSchemeNames = new Set<string>();
+      schemeAgingMap.forEach((scheme) => {
+        const hasActiveUnits = scheme.purchaseLots.some(lot => lot.units > 0.001);
+        if (hasActiveUnits) activeSchemeNames.add(scheme.schemeName);
+      });
+
+      const schemeNameToMfapiNav = new Map<string, number>();
+      if (activeSchemeNames.size > 0) {
+        try {
+          const namesArray = Array.from(activeSchemeNames);
+          const schemeMasterResults = await db.select({
+            schemeName: schemeMaster.schemeName,
+            mappingCode: schemeMaster.mappingCode
+          }).from(schemeMaster)
+            .where(sql`${schemeMaster.schemeName} = ANY(${namesArray})`);
+
+          const schemeToCode = new Map<string, string>();
+          schemeMasterResults.forEach(row => {
+            if (row.schemeName && row.mappingCode) {
+              schemeToCode.set(row.schemeName, row.mappingCode);
+            }
+          });
+          console.log(`Aging Report: Found ${schemeToCode.size}/${activeSchemeNames.size} MFAPI mapping codes`);
+
+          const yesterday = new Date();
+          yesterday.setDate(yesterday.getDate() - 1);
+          const yd = String(yesterday.getDate()).padStart(2, '0');
+          const ym = String(yesterday.getMonth() + 1).padStart(2, '0');
+          const yy = yesterday.getFullYear();
+          const yesterdayStr = `${yd}-${ym}-${yy}`;
+
+          const batchSize = 5;
+          const entries = Array.from(schemeToCode.entries());
+          for (let i = 0; i < entries.length; i += batchSize) {
+            const batch = entries.slice(i, i + batchSize);
+            await Promise.all(batch.map(async ([name, code]) => {
+              try {
+                const navRes = await fetch(`https://api.mfapi.in/mf/${code}`);
+                if (!navRes.ok) return;
+                const navData = await navRes.json();
+                if (navData.data && Array.isArray(navData.data) && navData.data.length > 0) {
+                  let navValue: number | null = null;
+                  for (const item of navData.data) {
+                    const parts = item.date.split('-');
+                    if (parts.length === 3) {
+                      const itemDate = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
+                      if (itemDate.getTime() <= yesterday.getTime()) {
+                        navValue = parseFloat(item.nav);
+                        break;
+                      }
+                    }
+                  }
+                  if (navValue && navValue > 0) {
+                    schemeNameToMfapiNav.set(name, navValue);
+                  }
+                }
+              } catch (e) {
+                console.error(`Aging Report: Failed to fetch MFAPI NAV for ${name}:`, e);
+              }
+            }));
+          }
+          console.log(`Aging Report: Fetched yesterday's (${yesterdayStr}) MFAPI NAVs for ${schemeNameToMfapiNav.size} schemes`);
+        } catch (e) {
+          console.error('Aging Report: Failed to lookup scheme mapping codes:', e);
+        }
+      }
+
+      schemeAgingMap.forEach((scheme) => {
+        const mfapiNav = schemeNameToMfapiNav.get(scheme.schemeName);
+        if (mfapiNav && mfapiNav > 0) {
+          scheme.currentNav = mfapiNav;
+        }
+      });
+
       // Calculate aging buckets
       const schemes: any[] = [];
       let total3M = 0, total6M = 0, total1Y = 0, total3Y = 0;
@@ -1937,7 +1978,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let totalUnits = 0, totalValue = 0;
 
       schemeAgingMap.forEach((scheme) => {
-        const nav = scheme.currentNav || 1;
+        const nav = scheme.currentNav;
         let schemeUnits = 0;
         let u3M = 0, u6M = 0, u1Y = 0, u3Y = 0;
         let cost3M = 0, cost6M = 0, cost1Y = 0, cost3Y = 0;
