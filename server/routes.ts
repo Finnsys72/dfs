@@ -3038,7 +3038,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const capitalGains: CapitalGainEntry[] = [];
       const fmvFetchPromises: Map<string, Promise<number | null>> = new Map();
 
-      const isRedemptionNature = (nature: string): boolean => {
+      const isRedemptionNature = (nature: string, txntype?: string): boolean => {
+        const isDividend = txntype && (txntype.toLowerCase().includes('dividend') || txntype.toLowerCase().includes('idcw'));
+        if (isDividend) return false;
         return nature === 'REDEMPTION' || nature.includes('SWITCH OUT') ||
           nature.includes('REDEEM') || nature.includes('SWP') || nature.includes('WITHDRAWAL');
       };
@@ -3046,7 +3048,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const equitySchemeIdsNeedingFmv = new Set<string>();
       allTxnsSorted.forEach((txn: any) => {
         const nature = (txn.txnnature || txn.nature || '').toUpperCase();
-        if (!isRedemptionNature(nature)) return;
+        if (!isRedemptionNature(nature, txn.txntype)) return;
         const folio = txn.folio || '';
         const schemeId = txn.schemeid || '';
         const key = folioSchemeKey(folio, schemeId);
@@ -3076,7 +3078,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       allTxnsSorted.forEach((txn: any) => {
         const nature = (txn.txnnature || txn.nature || '').toUpperCase();
-        if (!isRedemptionNature(nature)) return;
+        if (!isRedemptionNature(nature, txn.txntype)) return;
 
         const txnDate = parseDate(getTxnDate(txn));
         if (fyStart && fyEnd && (txnDate < fyStart || txnDate > fyEnd)) return;
@@ -3086,6 +3088,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!folio || !schemeId) return;
 
         const key = folioSchemeKey(folio, schemeId);
+        const lots = purchaseLotsMap.get(key);
         let redemptionUnits = Math.abs(parseNum(txn.units));
         const saleValue = Math.abs(parseNum(txn.amount));
         const rateVal = parseNum(txn.rate);
@@ -3093,8 +3096,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const schemetypeid = txn.schemetypeid || '';
         const meta = schemeMetaMap[schemeId] || { isin: '', mappingCode: '' };
         const taxRule = taxRulesMap[schemetypeid] || { taxTreatment: 'debt', ltcgThresholdDays: 730, stcgRate: 'Slab Rate', ltcgRate: '12.5%' };
-
-        const lots = purchaseLotsMap.get(key);
         if (!lots || lots.length === 0) {
           const holdingDays = 0;
           const gainType = 'STCG';
@@ -3161,6 +3162,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`Capital Gains: FIFO processed ${capitalGains.length} entries in ${Date.now() - startTime}ms`);
 
+      const dividendPayouts: { date: string; schemeName: string; folio: string; amount: number }[] = [];
+      allTxnsSorted.forEach((txn: any) => {
+        const nature = (txn.txnnature || txn.nature || '').toUpperCase();
+        const txntype = (txn.txntype || '').toLowerCase();
+        if (nature !== 'REDEMPTION' || (!txntype.includes('dividend') && !txntype.includes('idcw'))) return;
+        const txnDate = parseDate(getTxnDate(txn));
+        if (fyStart && fyEnd && (txnDate < fyStart || txnDate > fyEnd)) return;
+        dividendPayouts.push({
+          date: formatDateShort(txnDate),
+          schemeName: txn.schemename || '',
+          folio: txn.folio || '',
+          amount: Math.abs(parseNum(txn.amount)),
+        });
+      });
+
       capitalGains.sort((a, b) => b.saleDateObj.getTime() - a.saleDateObj.getTime());
 
       const equitySTCG = capitalGains.filter(e => e.fundCategory === 'equity' && e.gainType === 'STCG');
@@ -3202,6 +3218,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         summary,
         transactionCount: capitalGains.length,
         grandfatheredCount: capitalGains.filter(e => e.grandfathered).length,
+        dividendIncome: dividendPayouts,
+        totalDividendIncome: dividendPayouts.reduce((sum, d) => sum + d.amount, 0),
       };
 
       await setCache(cacheKey, response, CACHE_TTL.PORTFOLIO);

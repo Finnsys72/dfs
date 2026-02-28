@@ -54,6 +54,13 @@ interface GainSummary {
   taxableGain?: number;
 }
 
+interface DividendEntry {
+  date: string;
+  schemeName: string;
+  folio: string;
+  amount: number;
+}
+
 interface CapitalGainsResponse {
   success: boolean;
   fy: string;
@@ -69,6 +76,8 @@ interface CapitalGainsResponse {
   };
   transactionCount: number;
   grandfatheredCount: number;
+  dividendIncome?: DividendEntry[];
+  totalDividendIncome?: number;
 }
 
 interface SchemeGroup {
@@ -578,6 +587,32 @@ export default function CapitalGainTaxScreen() {
             </View>
           ))
         )}
+
+        {data?.dividendIncome && data.dividendIncome.length > 0 ? (
+          <View style={styles.dividendSection}>
+            <View style={[styles.dividendHeader, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+              <View style={styles.dividendHeaderLeft}>
+                <View style={[styles.taxCategoryDot, { backgroundColor: GOLDEN_COLOR }]} />
+                <View>
+                  <Text style={[styles.dividendTitle, { color: theme.text }]}>Dividend / IDCW Income</Text>
+                  <Text style={[styles.dividendSubtitle, { color: theme.textSecondary }]}>Taxed as per income slab | {data.dividendIncome.length} payout{data.dividendIncome.length !== 1 ? 's' : ''}</Text>
+                </View>
+              </View>
+              <Text style={[styles.dividendTotal, { color: GOLDEN_COLOR }]}>
+                {formatCurrency(data.totalDividendIncome || 0)}
+              </Text>
+            </View>
+            {data.dividendIncome.map((div, idx) => (
+              <View key={`div-${idx}`} style={[styles.dividendRow, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                <View style={styles.dividendRowLeft}>
+                  <Text style={[styles.dividendSchemeName, { color: theme.text }]} numberOfLines={1}>{div.schemeName}</Text>
+                  <Text style={[styles.dividendMeta, { color: theme.textSecondary }]}>{div.date} | Folio: {div.folio}</Text>
+                </View>
+                <Text style={[styles.dividendAmount, { color: GOLDEN_COLOR }]}>{formatFullCurrency(div.amount)}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -1017,5 +1052,62 @@ const styles = StyleSheet.create({
   detailTotalGain: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  dividendSection: {
+    marginTop: Spacing.lg,
+  },
+  dividendHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    marginBottom: Spacing.xs,
+  },
+  dividendHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: Spacing.sm,
+  },
+  dividendTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  dividendSubtitle: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  dividendTotal: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  dividendRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderWidth: 1,
+    borderRadius: BorderRadius.md,
+    marginBottom: 4,
+    marginLeft: Spacing.md,
+  },
+  dividendRowLeft: {
+    flex: 1,
+    marginRight: Spacing.sm,
+  },
+  dividendSchemeName: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  dividendMeta: {
+    fontSize: 10,
+    marginTop: 2,
+  },
+  dividendAmount: {
+    fontSize: 13,
+    fontWeight: '600',
   },
 });
