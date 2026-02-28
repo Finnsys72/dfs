@@ -5,7 +5,6 @@ import {
   TextInput,
   Pressable,
   ActivityIndicator,
-  ImageBackground,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -17,7 +16,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
 
-import authBgTexture from "../../assets/images/auth-bg-texture.png";
 
 type Props = {
   navigation: NativeStackNavigationProp<AuthStackParamList, "UsernamePasswordLogin">;
@@ -76,10 +74,8 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
   const canLogin = username.trim().length > 0 && password.length > 0;
 
   return (
-    <ImageBackground
-      source={authBgTexture}
-      style={[styles.container]}
-      resizeMode="cover"
+    <View
+      style={[styles.container, { backgroundColor: '#FFFFFF' }]}
     >
       <View
         style={[
@@ -212,7 +208,7 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
           </Pressable>
         </View>
       </KeyboardAwareScrollViewCompat>
-    </ImageBackground>
+    </View>
   );
 }
 

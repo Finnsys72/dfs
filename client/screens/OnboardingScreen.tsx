@@ -1,5 +1,5 @@
 import React from "react";
-import { View, StyleSheet, Image, Pressable, ImageBackground } from "react-native";
+import { View, StyleSheet, Image, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { Colors, Spacing, BorderRadius, Typography } from "@/constants/theme";
@@ -7,7 +7,6 @@ import { ThemedText } from "@/components/ThemedText";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
 
-import authBgTexture from "../../assets/images/auth-bg-texture.png";
 
 type Props = {
   navigation: NativeStackNavigationProp<AuthStackParamList, "Onboarding">;
@@ -25,16 +24,15 @@ export default function OnboardingScreen({ navigation }: Props) {
   };
 
   return (
-    <ImageBackground
-      source={authBgTexture}
+    <View
       style={[
         styles.container,
         {
           paddingTop: insets.top + Spacing["5xl"] + 20,
           paddingBottom: insets.bottom + Spacing.xl,
+          backgroundColor: '#FFFFFF',
         },
       ]}
-      resizeMode="cover"
     >
       <View style={styles.logoContainer}>
         <Image
@@ -82,7 +80,7 @@ export default function OnboardingScreen({ navigation }: Props) {
           <Feather name="arrow-right" size={20} color="#C4C4C4" />
         </Pressable>
       </View>
-    </ImageBackground>
+    </View>
   );
 }
 

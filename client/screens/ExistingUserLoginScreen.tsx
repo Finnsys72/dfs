@@ -1,5 +1,5 @@
 import React from "react";
-import { View, StyleSheet, Pressable, ImageBackground } from "react-native";
+import { View, StyleSheet, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
@@ -7,7 +7,6 @@ import { ThemedText } from "@/components/ThemedText";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
 
-import authBgTexture from "../../assets/images/auth-bg-texture.png";
 
 type Props = {
   navigation: NativeStackNavigationProp<AuthStackParamList, "ExistingUserLogin">;
@@ -17,10 +16,8 @@ export default function ExistingUserLoginScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
 
   return (
-    <ImageBackground
-      source={authBgTexture}
-      style={[styles.container]}
-      resizeMode="cover"
+    <View
+      style={[styles.container, { backgroundColor: '#FFFFFF' }]}
     >
       <View
         style={[
@@ -104,7 +101,7 @@ export default function ExistingUserLoginScreen({ navigation }: Props) {
           </Pressable>
         </View>
       </View>
-    </ImageBackground>
+    </View>
   );
 }
 

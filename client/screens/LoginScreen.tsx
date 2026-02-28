@@ -5,7 +5,6 @@ import {
   TextInput,
   Pressable,
   KeyboardAvoidingView,
-  ImageBackground,
   Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -34,7 +33,7 @@ export default function LoginScreen({ navigation }: Props) {
   const canContinue = phoneNumber.length >= 10 && agreedToTerms;
 
   return (
-    <ImageBackground source={require('../../assets/images/dashboard-bg.png')} style={[styles.container]} resizeMode="cover">
+    <View style={[styles.container, { backgroundColor: '#FFFFFF' }]}>
       <View
         style={[
           styles.header,
@@ -146,7 +145,7 @@ export default function LoginScreen({ navigation }: Props) {
           </Pressable>
         </View>
       </KeyboardAwareScrollViewCompat>
-    </ImageBackground>
+    </View>
   );
 }
 
