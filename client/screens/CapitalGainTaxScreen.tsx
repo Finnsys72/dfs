@@ -226,7 +226,11 @@ export default function CapitalGainTaxScreen() {
     }
   }, [fetchData, effectiveInvid]);
 
-  const downloadExcel = useCallback(async () => {
+  const [expandedTaxCategory, setExpandedTaxCategory] = useState<string | null>(null);
+
+  const categoryFileLabels: Record<string, string> = { ltcg: 'Equity_LTCG', stcg: 'Equity_STCG', debt: 'Debt_Gains', dividend: 'Dividend_Income' };
+
+  const downloadCategoryExcel = useCallback(async (category: string) => {
     if (!user || !effectiveInvid || isDownloading) return;
     setIsDownloading(true);
     try {
@@ -235,10 +239,12 @@ export default function CapitalGainTaxScreen() {
         pwd: user.pwd,
         fy: selectedFY,
         invid: effectiveInvid,
+        category,
       });
       const apiUrl = `${getApiUrl()}api/capital-gains-excel?${params}`;
       const investorName = (selectedMemberName || 'Investor').replace(/[^a-zA-Z0-9 ]/g, '').trim().replace(/ /g, '_');
-      const filename = `Capital_Gains_${investorName}_FY${selectedFY}.xlsx`;
+      const label = categoryFileLabels[category] || 'Report';
+      const filename = `${label}_${investorName}_FY${selectedFY}.xlsx`;
 
       if (Platform.OS === 'web') {
         const response = await fetch(apiUrl);
@@ -255,7 +261,7 @@ export default function CapitalGainTaxScreen() {
         if (downloadResult.status === 200) {
           await Sharing.shareAsync(downloadResult.uri, {
             mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            dialogTitle: 'Save Capital Gains Report',
+            dialogTitle: `Save ${label.replace(/_/g, ' ')} Report`,
           });
         }
       }
@@ -266,7 +272,7 @@ export default function CapitalGainTaxScreen() {
     }
   }, [user, selectedFY, effectiveInvid, isDownloading, selectedMemberName]);
 
-  const shareOnWhatsApp = useCallback(async () => {
+  const shareCategoryOnWhatsApp = useCallback(async (category: string) => {
     if (!user || !effectiveInvid) return;
     try {
       const params = new URLSearchParams({
@@ -274,13 +280,16 @@ export default function CapitalGainTaxScreen() {
         pwd: user.pwd,
         fy: selectedFY,
         invid: effectiveInvid,
+        category,
       });
       const apiUrl = `${getApiUrl()}api/capital-gains-excel?${params}`;
       const investorName = (selectedMemberName || 'Investor').replace(/[^a-zA-Z0-9 ]/g, '').trim().replace(/ /g, '_');
-      const filename = `Capital_Gains_${investorName}_FY${selectedFY}.xlsx`;
+      const label = categoryFileLabels[category] || 'Report';
+      const filename = `${label}_${investorName}_FY${selectedFY}.xlsx`;
 
       if (Platform.OS === 'web') {
-        const message = `Capital Gains Tax Report for ${selectedMemberName || 'Investor'} - FY ${selectedFY}\n\nPlease find the attached Capital Gains report for your review.`;
+        const displayLabel = label.replace(/_/g, ' ');
+        const message = `${displayLabel} Report for ${selectedMemberName || 'Investor'} - FY ${selectedFY}\n\nPlease find the attached report for your review.`;
         const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
         window.open(waUrl, '_blank');
       } else {
@@ -289,7 +298,7 @@ export default function CapitalGainTaxScreen() {
         if (downloadResult.status === 200) {
           await Sharing.shareAsync(downloadResult.uri, {
             mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            dialogTitle: 'Share Capital Gains Report via WhatsApp',
+            dialogTitle: `Share ${label.replace(/_/g, ' ')} Report`,
             UTI: 'com.microsoft.excel.xlsx',
           });
         }
@@ -495,57 +504,87 @@ export default function CapitalGainTaxScreen() {
         <View style={[styles.taxBreakdownCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
           <Text style={[styles.taxBreakdownTitle, { color: theme.text }]}>Tax Classification</Text>
           
-          <View style={[styles.taxRow, { borderBottomColor: theme.border }]}>
-            <View style={styles.taxRowLeft}>
-              <View style={[styles.categoryDot, { backgroundColor: theme.success }]} />
-              <View style={styles.taxLabelColumn}>
-                <Text style={[styles.taxRowLabel, { color: theme.text }]}>Equity LTCG</Text>
-                <Text style={[styles.taxSubLabel, { color: theme.textSecondary }]}>{summary?.equityLTCG.count || 0} transactions</Text>
-              </View>
-            </View>
-            <Text style={[styles.taxRowValue, (summary?.equityLTCG.gain || 0) >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-              {formatCurrency(summary?.equityLTCG.gain || 0)}
-            </Text>
-          </View>
+          {[
+            { key: 'ltcg', label: 'Equity LTCG', color: theme.success, count: summary?.equityLTCG.count || 0, countLabel: 'transactions', amount: summary?.equityLTCG.gain || 0, entries: data?.entries?.filter(e => e.fundCategory === 'equity' && e.gainType === 'LTCG') || [] },
+            { key: 'stcg', label: 'Equity STCG', color: theme.primary, count: summary?.equitySTCG.count || 0, countLabel: 'transactions', amount: summary?.equitySTCG.gain || 0, entries: data?.entries?.filter(e => e.fundCategory === 'equity' && e.gainType === 'STCG') || [] },
+            { key: 'debt', label: 'Debt at Slab Rate', color: GOLDEN_COLOR, count: summary?.debtGains.count || 0, countLabel: 'transactions', amount: summary?.debtGains.gain || 0, entries: data?.entries?.filter(e => e.fundCategory === 'debt') || [] },
+            { key: 'dividend', label: 'Dividend Income at Slab Rate', color: '#9B59B6', count: data?.dividendIncome?.length || 0, countLabel: 'payouts', amount: data?.totalDividendIncome || 0, entries: [] },
+          ].map((cat, catIdx, arr) => {
+            const isExpCat = expandedTaxCategory === cat.key;
+            const isLast = catIdx === arr.length - 1;
+            const divEntries = cat.key === 'dividend' ? (data?.dividendIncome || []) : [];
+            return (
+              <View key={cat.key}>
+                <Pressable
+                  style={[styles.taxRow, { borderBottomColor: isLast && !isExpCat ? 'transparent' : theme.border }]}
+                  onPress={() => setExpandedTaxCategory(isExpCat ? null : cat.key)}
+                >
+                  <View style={styles.taxRowLeft}>
+                    <View style={[styles.categoryDot, { backgroundColor: cat.color }]} />
+                    <View style={styles.taxLabelColumn}>
+                      <Text style={[styles.taxRowLabel, { color: theme.text }]}>{cat.label}</Text>
+                      <Text style={[styles.taxSubLabel, { color: theme.textSecondary }]}>{cat.count} {cat.countLabel}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.taxRowRightActions}>
+                    <Text style={[styles.taxRowValue, cat.key === 'dividend' ? { color: cat.color } : (cat.amount >= 0 ? { color: theme.success } : { color: theme.danger })]}>
+                      {formatCurrency(cat.amount)}
+                    </Text>
+                    <View style={styles.taxRowIcons}>
+                      <Pressable onPress={(e) => { e.stopPropagation(); downloadCategoryExcel(cat.key); }} hitSlop={8}>
+                        <Feather name="download" size={14} color={theme.success} />
+                      </Pressable>
+                      <Pressable onPress={(e) => { e.stopPropagation(); shareCategoryOnWhatsApp(cat.key); }} hitSlop={8}>
+                        <Feather name="message-circle" size={14} color="#25D366" />
+                      </Pressable>
+                      <Feather name={isExpCat ? 'chevron-up' : 'chevron-down'} size={14} color={theme.textSecondary} />
+                    </View>
+                  </View>
+                </Pressable>
 
-          <View style={[styles.taxRow, { borderBottomColor: theme.border }]}>
-            <View style={styles.taxRowLeft}>
-              <View style={[styles.categoryDot, { backgroundColor: theme.primary }]} />
-              <View style={styles.taxLabelColumn}>
-                <Text style={[styles.taxRowLabel, { color: theme.text }]}>Equity STCG</Text>
-                <Text style={[styles.taxSubLabel, { color: theme.textSecondary }]}>{summary?.equitySTCG.count || 0} transactions</Text>
+                {isExpCat ? (
+                  <View style={[styles.taxCatDetails, { backgroundColor: theme.background, borderBottomColor: isLast ? 'transparent' : theme.border }]}>
+                    {cat.key !== 'dividend' ? (
+                      cat.entries.length > 0 ? (
+                        cat.entries.slice(0, 10).map((entry, idx) => (
+                          <View key={`${entry.folio}-${idx}`} style={[styles.taxCatDetailRow, { borderBottomColor: theme.border }]}>
+                            <View style={styles.taxCatDetailLeft}>
+                              <Text style={[styles.taxCatSchemeName, { color: theme.text }]} numberOfLines={1}>{entry.schemeName}</Text>
+                              <Text style={[styles.taxCatMeta, { color: theme.textSecondary }]}>
+                                {entry.saleDate} | {entry.holdingPeriod} | {entry.units.toFixed(3)} units
+                              </Text>
+                            </View>
+                            <Text style={[styles.taxCatGain, entry.gain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+                              {entry.gain >= 0 ? '+' : ''}{formatFullCurrency(entry.gain)}
+                            </Text>
+                          </View>
+                        ))
+                      ) : (
+                        <Text style={[styles.taxCatEmpty, { color: theme.textSecondary }]}>No transactions in this category</Text>
+                      )
+                    ) : (
+                      divEntries.length > 0 ? (
+                        divEntries.map((div, idx) => (
+                          <View key={`div-${idx}`} style={[styles.taxCatDetailRow, { borderBottomColor: theme.border }]}>
+                            <View style={styles.taxCatDetailLeft}>
+                              <Text style={[styles.taxCatSchemeName, { color: theme.text }]} numberOfLines={1}>{div.schemeName}</Text>
+                              <Text style={[styles.taxCatMeta, { color: theme.textSecondary }]}>{div.date} | Folio: {div.folio}</Text>
+                            </View>
+                            <Text style={[styles.taxCatGain, { color: '#9B59B6' }]}>{formatFullCurrency(div.amount)}</Text>
+                          </View>
+                        ))
+                      ) : (
+                        <Text style={[styles.taxCatEmpty, { color: theme.textSecondary }]}>No dividend payouts in this period</Text>
+                      )
+                    )}
+                    {cat.entries.length > 10 ? (
+                      <Text style={[styles.taxCatMore, { color: theme.primary }]}>+{cat.entries.length - 10} more entries (download Excel for full report)</Text>
+                    ) : null}
+                  </View>
+                ) : null}
               </View>
-            </View>
-            <Text style={[styles.taxRowValue, (summary?.equitySTCG.gain || 0) >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-              {formatCurrency(summary?.equitySTCG.gain || 0)}
-            </Text>
-          </View>
-
-          <View style={[styles.taxRow, { borderBottomColor: theme.border }]}>
-            <View style={styles.taxRowLeft}>
-              <View style={[styles.categoryDot, { backgroundColor: GOLDEN_COLOR }]} />
-              <View style={styles.taxLabelColumn}>
-                <Text style={[styles.taxRowLabel, { color: theme.text }]}>Debt at Slab Rate</Text>
-                <Text style={[styles.taxSubLabel, { color: theme.textSecondary }]}>{summary?.debtGains.count || 0} transactions</Text>
-              </View>
-            </View>
-            <Text style={[styles.taxRowValue, (summary?.debtGains.gain || 0) >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-              {formatCurrency(summary?.debtGains.gain || 0)}
-            </Text>
-          </View>
-
-          <View style={[styles.taxRow, { borderBottomColor: 'transparent' }]}>
-            <View style={styles.taxRowLeft}>
-              <View style={[styles.categoryDot, { backgroundColor: '#9B59B6' }]} />
-              <View style={styles.taxLabelColumn}>
-                <Text style={[styles.taxRowLabel, { color: theme.text }]}>Dividend Income at Slab Rate</Text>
-                <Text style={[styles.taxSubLabel, { color: theme.textSecondary }]}>{data?.dividendIncome?.length || 0} payout{(data?.dividendIncome?.length || 0) !== 1 ? 's' : ''}</Text>
-              </View>
-            </View>
-            <Text style={[styles.taxRowValue, { color: '#9B59B6' }]}>
-              {formatCurrency(data?.totalDividendIncome || 0)}
-            </Text>
-          </View>
+            );
+          })}
 
           <View style={[styles.taxNote, { backgroundColor: theme.primary + '08' }]}>
             <Feather name="info" size={14} color={theme.primary} />
@@ -553,30 +592,6 @@ export default function CapitalGainTaxScreen() {
               Imp: Use your Long Term Exemption limit before paying any Tax on your Capital Gain
             </Text>
           </View>
-        </View>
-
-        <View style={styles.actionButtonsRow}>
-          <Pressable
-            style={[styles.actionButton, { backgroundColor: theme.success }]}
-            onPress={downloadExcel}
-            disabled={isDownloading}
-          >
-            {isDownloading ? (
-              <ActivityIndicator size="small" color="#fff" />
-            ) : (
-              <Feather name="download" size={16} color="#fff" />
-            )}
-            <Text style={styles.actionButtonText}>
-              {isDownloading ? 'Preparing...' : 'Download Excel'}
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[styles.actionButton, { backgroundColor: '#25D366' }]}
-            onPress={shareOnWhatsApp}
-          >
-            <Feather name="share-2" size={16} color="#fff" />
-            <Text style={styles.actionButtonText}>Share with CA</Text>
-          </Pressable>
         </View>
 
         <View style={styles.schemesHeader}>
@@ -704,31 +719,6 @@ export default function CapitalGainTaxScreen() {
           ))
         )}
 
-        {data?.dividendIncome && data.dividendIncome.length > 0 ? (
-          <View style={styles.dividendSection}>
-            <View style={[styles.dividendHeader, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-              <View style={styles.dividendHeaderLeft}>
-                <View style={[styles.taxCategoryDot, { backgroundColor: GOLDEN_COLOR }]} />
-                <View>
-                  <Text style={[styles.dividendTitle, { color: theme.text }]}>Dividend / IDCW Income</Text>
-                  <Text style={[styles.dividendSubtitle, { color: theme.textSecondary }]}>Taxed as per income slab | {data.dividendIncome.length} payout{data.dividendIncome.length !== 1 ? 's' : ''}</Text>
-                </View>
-              </View>
-              <Text style={[styles.dividendTotal, { color: GOLDEN_COLOR }]}>
-                {formatCurrency(data.totalDividendIncome || 0)}
-              </Text>
-            </View>
-            {data.dividendIncome.map((div, idx) => (
-              <View key={`div-${idx}`} style={[styles.dividendRow, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-                <View style={styles.dividendRowLeft}>
-                  <Text style={[styles.dividendSchemeName, { color: theme.text }]} numberOfLines={1}>{div.schemeName}</Text>
-                  <Text style={[styles.dividendMeta, { color: theme.textSecondary }]}>{div.date} | Folio: {div.folio}</Text>
-                </View>
-                <Text style={[styles.dividendAmount, { color: GOLDEN_COLOR }]}>{formatFullCurrency(div.amount)}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
       </ScrollView>
     </View>
   );
@@ -921,29 +911,53 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
-  actionButtonsRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    marginTop: Spacing.md,
-    marginBottom: Spacing.sm,
+  taxRowRightActions: {
+    alignItems: 'flex-end',
+    gap: 4,
   },
-  actionButton: {
-    flex: 1,
+  taxRowIcons: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.xs,
-    paddingVertical: Spacing.sm + 2,
-    borderRadius: BorderRadius.lg,
+    gap: Spacing.sm,
   },
-  actionButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
+  taxCatDetails: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderBottomWidth: 1,
+  },
+  taxCatDetailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: Spacing.xs + 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  taxCatDetailLeft: {
+    flex: 1,
+    marginRight: Spacing.sm,
+  },
+  taxCatSchemeName: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  taxCatMeta: {
+    fontSize: 10,
+    marginTop: 1,
+  },
+  taxCatGain: {
+    fontSize: 12,
     fontWeight: '600',
   },
-  exemptionNote: {
-    fontSize: 10,
-    marginTop: 2,
+  taxCatEmpty: {
+    fontSize: 12,
+    textAlign: 'center',
+    paddingVertical: Spacing.md,
+  },
+  taxCatMore: {
+    fontSize: 11,
+    textAlign: 'center',
+    paddingVertical: Spacing.sm,
+    fontWeight: '500',
   },
   taxNote: {
     flexDirection: 'row',

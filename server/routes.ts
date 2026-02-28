@@ -3235,13 +3235,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Capital Gains Excel Download
   app.get("/api/capital-gains-excel", async (req, res) => {
     try {
-      const { usr, pwd, fy, invid } = req.query;
+      const { usr, pwd, fy, invid, category } = req.query;
       if (!usr || !pwd) {
         return res.status(400).json({ success: false, message: "Credentials required" });
       }
 
       const cgParams = new URLSearchParams({ usr: String(usr), pwd: String(pwd), fy: String(fy || ''), invid: String(invid || '') });
-      const cgUrl = `http://localhost:5000/api/capital-gains?${cgParams}&nocache=1`;
+      const cgUrl = `http://localhost:5000/api/capital-gains?${cgParams}`;
       const cgRes = await fetch(cgUrl);
       const cgData = await cgRes.json();
 
@@ -3251,11 +3251,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const XLSX = require('xlsx');
       const wb = XLSX.utils.book_new();
+      const cat = String(category || 'all').toLowerCase();
 
       const ltcgEntries = (cgData.entries || []).filter((e: any) => e.fundCategory === 'equity' && e.gainType === 'LTCG');
       const stcgEntries = (cgData.entries || []).filter((e: any) => e.fundCategory === 'equity' && e.gainType === 'STCG');
       const debtEntries = (cgData.entries || []).filter((e: any) => e.fundCategory === 'debt');
       const dividends = cgData.dividendIncome || [];
+
+      const colWidths = [{ wch: 14 }, { wch: 35 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 18 }];
 
       const formatEntryRows = (entries: any[]) => {
         const rows = entries.map((e: any) => ({
@@ -3291,57 +3294,67 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return rows;
       };
 
-      if (ltcgEntries.length > 0) {
-        const ws = XLSX.utils.json_to_sheet(formatEntryRows(ltcgEntries));
-        ws['!cols'] = [{ wch: 14 }, { wch: 35 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 18 }];
-        XLSX.utils.book_append_sheet(wb, ws, 'Equity LTCG');
+      const categoryLabels: Record<string, string> = { ltcg: 'Equity_LTCG', stcg: 'Equity_STCG', debt: 'Debt_Gains', dividend: 'Dividend_Income', all: 'Capital_Gains' };
+
+      if (cat === 'all' || cat === 'ltcg') {
+        if (ltcgEntries.length > 0) {
+          const ws = XLSX.utils.json_to_sheet(formatEntryRows(ltcgEntries));
+          ws['!cols'] = colWidths;
+          XLSX.utils.book_append_sheet(wb, ws, 'Equity LTCG');
+        }
+      }
+      if (cat === 'all' || cat === 'stcg') {
+        if (stcgEntries.length > 0) {
+          const ws = XLSX.utils.json_to_sheet(formatEntryRows(stcgEntries));
+          ws['!cols'] = colWidths;
+          XLSX.utils.book_append_sheet(wb, ws, 'Equity STCG');
+        }
+      }
+      if (cat === 'all' || cat === 'debt') {
+        if (debtEntries.length > 0) {
+          const ws = XLSX.utils.json_to_sheet(formatEntryRows(debtEntries));
+          ws['!cols'] = colWidths;
+          XLSX.utils.book_append_sheet(wb, ws, 'Debt Gains');
+        }
+      }
+      if (cat === 'all' || cat === 'dividend') {
+        if (dividends.length > 0) {
+          const divRows = dividends.map((d: any) => ({
+            'Date': d.date || '',
+            'Scheme Name': d.schemeName || '',
+            'Folio': d.folio || '',
+            'Amount (₹)': d.amount,
+          }));
+          const totalDiv = dividends.reduce((s: number, d: any) => s + (d.amount || 0), 0);
+          divRows.push({ 'Date': '', 'Scheme Name': 'TOTAL', 'Folio': '', 'Amount (₹)': totalDiv });
+          const ws = XLSX.utils.json_to_sheet(divRows);
+          ws['!cols'] = [{ wch: 14 }, { wch: 40 }, { wch: 16 }, { wch: 14 }];
+          XLSX.utils.book_append_sheet(wb, ws, 'Dividend Income');
+        }
       }
 
-      if (stcgEntries.length > 0) {
-        const ws = XLSX.utils.json_to_sheet(formatEntryRows(stcgEntries));
-        ws['!cols'] = [{ wch: 14 }, { wch: 35 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 18 }];
-        XLSX.utils.book_append_sheet(wb, ws, 'Equity STCG');
+      if (cat === 'all') {
+        const summaryRows = [
+          { 'Category': 'Equity LTCG', 'Transactions': cgData.summary?.equityLTCG?.count || 0, 'Cost of Acquisition (₹)': cgData.summary?.equityLTCG?.costValue || 0, 'Sale Value (₹)': cgData.summary?.equityLTCG?.saleValue || 0, 'Gain/Loss (₹)': cgData.summary?.equityLTCG?.gain || 0 },
+          { 'Category': 'Equity STCG', 'Transactions': cgData.summary?.equitySTCG?.count || 0, 'Cost of Acquisition (₹)': cgData.summary?.equitySTCG?.costValue || 0, 'Sale Value (₹)': cgData.summary?.equitySTCG?.saleValue || 0, 'Gain/Loss (₹)': cgData.summary?.equitySTCG?.gain || 0 },
+          { 'Category': 'Debt at Slab Rate', 'Transactions': cgData.summary?.debtGains?.count || 0, 'Cost of Acquisition (₹)': cgData.summary?.debtGains?.costValue || 0, 'Sale Value (₹)': cgData.summary?.debtGains?.saleValue || 0, 'Gain/Loss (₹)': cgData.summary?.debtGains?.gain || 0 },
+          { 'Category': 'Dividend Income', 'Transactions': dividends.length, 'Cost of Acquisition (₹)': '' as any, 'Sale Value (₹)': '' as any, 'Gain/Loss (₹)': cgData.totalDividendIncome || 0 },
+          { 'Category': 'TOTAL', 'Transactions': (cgData.summary?.equityLTCG?.count || 0) + (cgData.summary?.equitySTCG?.count || 0) + (cgData.summary?.debtGains?.count || 0), 'Cost of Acquisition (₹)': cgData.summary?.totalCostValue || 0, 'Sale Value (₹)': cgData.summary?.totalSaleValue || 0, 'Gain/Loss (₹)': cgData.summary?.totalGain || 0 },
+        ];
+        const summaryWs = XLSX.utils.json_to_sheet(summaryRows);
+        summaryWs['!cols'] = [{ wch: 20 }, { wch: 14 }, { wch: 22 }, { wch: 16 }, { wch: 16 }];
+        XLSX.utils.book_append_sheet(wb, summaryWs, 'Summary');
       }
 
-      if (debtEntries.length > 0) {
-        const ws = XLSX.utils.json_to_sheet(formatEntryRows(debtEntries));
-        ws['!cols'] = [{ wch: 14 }, { wch: 35 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 18 }];
-        XLSX.utils.book_append_sheet(wb, ws, 'Debt Gains');
-      }
-
-      if (dividends.length > 0) {
-        const divRows = dividends.map((d: any) => ({
-          'Date': d.date || '',
-          'Scheme Name': d.schemeName || '',
-          'Folio': d.folio || '',
-          'Amount (₹)': d.amount,
-        }));
-        const totalDiv = dividends.reduce((s: number, d: any) => s + (d.amount || 0), 0);
-        divRows.push({ 'Date': '', 'Scheme Name': 'TOTAL', 'Folio': '', 'Amount (₹)': totalDiv });
-        const ws = XLSX.utils.json_to_sheet(divRows);
-        ws['!cols'] = [{ wch: 14 }, { wch: 40 }, { wch: 16 }, { wch: 14 }];
-        XLSX.utils.book_append_sheet(wb, ws, 'Dividend Income');
-      }
-
-      const summaryRows = [
-        { 'Category': 'Equity LTCG', 'Transactions': cgData.summary?.equityLTCG?.count || 0, 'Cost of Acquisition (₹)': cgData.summary?.equityLTCG?.costValue || 0, 'Sale Value (₹)': cgData.summary?.equityLTCG?.saleValue || 0, 'Gain/Loss (₹)': cgData.summary?.equityLTCG?.gain || 0 },
-        { 'Category': 'Equity STCG', 'Transactions': cgData.summary?.equitySTCG?.count || 0, 'Cost of Acquisition (₹)': cgData.summary?.equitySTCG?.costValue || 0, 'Sale Value (₹)': cgData.summary?.equitySTCG?.saleValue || 0, 'Gain/Loss (₹)': cgData.summary?.equitySTCG?.gain || 0 },
-        { 'Category': 'Debt at Slab Rate', 'Transactions': cgData.summary?.debtGains?.count || 0, 'Cost of Acquisition (₹)': cgData.summary?.debtGains?.costValue || 0, 'Sale Value (₹)': cgData.summary?.debtGains?.saleValue || 0, 'Gain/Loss (₹)': cgData.summary?.debtGains?.gain || 0 },
-        { 'Category': 'Dividend Income', 'Transactions': dividends.length, 'Cost of Acquisition (₹)': '' as any, 'Sale Value (₹)': '' as any, 'Gain/Loss (₹)': cgData.totalDividendIncome || 0 },
-        { 'Category': 'TOTAL', 'Transactions': (cgData.summary?.equityLTCG?.count || 0) + (cgData.summary?.equitySTCG?.count || 0) + (cgData.summary?.debtGains?.count || 0), 'Cost of Acquisition (₹)': cgData.summary?.totalCostValue || 0, 'Sale Value (₹)': cgData.summary?.totalSaleValue || 0, 'Gain/Loss (₹)': cgData.summary?.totalGain || 0 },
-      ];
-      const summaryWs = XLSX.utils.json_to_sheet(summaryRows);
-      summaryWs['!cols'] = [{ wch: 20 }, { wch: 14 }, { wch: 22 }, { wch: 16 }, { wch: 16 }];
-      XLSX.utils.book_append_sheet(wb, summaryWs, 'Summary');
-
-      if (wb.SheetNames.length === 1) {
-        const emptyWs = XLSX.utils.json_to_sheet([{ 'Info': 'No capital gains transactions found for this period' }]);
+      if (wb.SheetNames.length === 0) {
+        const emptyWs = XLSX.utils.json_to_sheet([{ 'Info': `No ${categoryLabels[cat] || ''} transactions found for this period` }]);
         XLSX.utils.book_append_sheet(wb, emptyWs, 'No Data');
       }
 
       const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
       const investorName = (cgData.investorName || 'Investor').replace(/[^a-zA-Z0-9 ]/g, '').trim();
-      const filename = `Capital_Gains_${investorName}_FY${fy || 'All'}.xlsx`;
+      const label = categoryLabels[cat] || 'Capital_Gains';
+      const filename = `${label}_${investorName}_FY${fy || 'All'}.xlsx`;
 
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
