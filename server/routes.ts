@@ -3421,7 +3421,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Check cache first (unless nocache=1 is set)
-      const cacheKey = getCacheKey('redemptions', { usr, invid, group_id });
+      const cacheKey = getCacheKey('redemptions-v2', { usr, invid, group_id });
       if (!req.query.nocache) {
         const cachedData = await getFromCache(cacheKey);
         if (cachedData) {
