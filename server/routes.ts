@@ -3127,7 +3127,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
             if (mappingCode && fmvNavCache[mappingCode] !== undefined && fmvNavCache[mappingCode] !== null) {
               fmvNav = fmvNavCache[mappingCode]!;
               const grandfatheredCost = Math.max(purchaseNav, fmvNav);
-              costPerUnit = Math.min(saleNav, grandfatheredCost);
+              if (saleNav >= grandfatheredCost) {
+                costPerUnit = grandfatheredCost;
+              } else if (saleNav >= purchaseNav) {
+                costPerUnit = saleNav;
+              } else {
+                costPerUnit = purchaseNav;
+              }
               if (costPerUnit > purchaseNav) grandfathered = true;
             }
           }
