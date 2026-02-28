@@ -314,6 +314,16 @@ export default function CapitalGainTaxScreen() {
     return 'slab';
   };
 
+  const dividendsByFolio = useMemo(() => {
+    const map: Record<string, any[]> = {};
+    (data?.dividendIncome || []).forEach((d: any) => {
+      const key = d.folio || '';
+      if (!map[key]) map[key] = [];
+      map[key].push(d);
+    });
+    return map;
+  }, [data?.dividendIncome]);
+
   const schemeGroups = useMemo(() => {
     if (!data?.entries) return [];
     
@@ -689,45 +699,71 @@ export default function CapitalGainTaxScreen() {
                     {isExpanded ? (
                       <View style={[styles.schemeDetails, { borderTopColor: theme.border }]}>
                         <View style={styles.detailTableHeader}>
-                          <Text style={[styles.detailHeaderCell, styles.detailCellDate, { color: theme.textSecondary }]}>Sale / Purchase</Text>
-                          <Text style={[styles.detailHeaderCell, styles.detailCellNav, { color: theme.textSecondary }]}>NAV (S/P)</Text>
-                          <Text style={[styles.detailHeaderCell, styles.detailCellUnits, { color: theme.textSecondary }]}>Units</Text>
-                          <Text style={[styles.detailHeaderCell, styles.detailCellAmount, { color: theme.textSecondary }]}>Gain</Text>
+                          <Text style={[styles.detailHeaderCell, styles.detailCellDate, { color: theme.textSecondary }]}>Redemption</Text>
+                          <Text style={[styles.detailHeaderCell, styles.detailCellPurchase, { color: theme.textSecondary }]}>Purchase</Text>
+                          <Text style={[styles.detailHeaderCell, styles.detailCellAmount, { color: theme.textSecondary }]}>Capital Gain</Text>
                         </View>
 
-                        {group.entries.map((entry, idx) => (
-                          <View key={`${entry.folio}-${entry.saleDate}-${idx}`} style={[styles.detailTableRow, { borderBottomColor: theme.border }]}>
-                            <View style={[styles.detailCell, styles.detailCellDate]}>
-                              <Text style={[styles.detailDateText, { color: theme.text }]}>{entry.saleDate}</Text>
-                              <Text style={[styles.detailDateSubtext, { color: theme.textSecondary }]}>{entry.purchaseDate}</Text>
-                              <View style={styles.detailBadgeRow}>
+                        {group.entries.map((entry, idx) => {
+                          const actualCost = entry.originalCostValue || entry.costValue;
+                          const hasGF = entry.grandfathered && Math.abs(actualCost - entry.costValue) > 0.01;
+                          return (
+                            <View key={`${entry.folio}-${entry.saleDate}-${idx}`} style={[styles.detailTableRow, { borderBottomColor: theme.border }]}>
+                              <View style={[styles.detailCell, styles.detailCellDate]}>
+                                <Text style={[styles.detailDateText, { color: theme.text }]}>{entry.saleDate}</Text>
+                                <Text style={[styles.detailNavSubtext, { color: theme.textSecondary }]}>{entry.units.toFixed(3)} u @ {entry.saleNav.toFixed(2)}</Text>
+                                <Text style={[styles.detailNavSubtext, { color: theme.text }]}>{formatFullCurrency(entry.saleValue)}</Text>
+                              </View>
+                              <View style={[styles.detailCell, styles.detailCellPurchase]}>
+                                <Text style={[styles.detailDateText, { color: theme.text }]}>{entry.purchaseDate}</Text>
+                                <Text style={[styles.detailNavSubtext, { color: theme.textSecondary }]}>
+                                  {hasGF ? 'Actual: ' + formatFullCurrency(actualCost) : formatFullCurrency(entry.costValue)}
+                                </Text>
+                                {hasGF ? (
+                                  <View style={styles.gfRow}>
+                                    <Text style={[styles.detailNavSubtext, { color: theme.success }]}>GF: {formatFullCurrency(entry.costValue)}</Text>
+                                  </View>
+                                ) : null}
+                                <Text style={[styles.holdingText, { color: theme.textSecondary }]}>{entry.holdingPeriod}</Text>
+                              </View>
+                              <View style={[styles.detailCell, styles.detailCellAmount]}>
                                 <View style={[styles.gainTypeBadge, { backgroundColor: (entry.gainType === 'LTCG' ? theme.success : GOLDEN_COLOR) + '20' }]}>
                                   <Text style={[styles.gainTypeText, { color: entry.gainType === 'LTCG' ? theme.success : GOLDEN_COLOR }]}>{entry.gainType}</Text>
                                 </View>
-                                <Text style={[styles.holdingText, { color: theme.textSecondary }]}>{entry.holdingPeriod}</Text>
+                                <Text style={[styles.detailGainText, entry.gain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+                                  {entry.gain >= 0 ? '+' : ''}{formatFullCurrency(entry.gain)}
+                                </Text>
                               </View>
                             </View>
-                            <View style={[styles.detailCell, styles.detailCellNav]}>
-                              <Text style={[styles.detailNavText, { color: theme.text }]}>{entry.saleNav.toFixed(4)}</Text>
-                              <Text style={[styles.detailNavSubtext, { color: theme.textSecondary }]}>{entry.purchaseNav.toFixed(4)}</Text>
-                              {entry.grandfathered ? (
-                                <Text style={[styles.grandfatherLabel, { color: theme.success }]}>GF</Text>
-                              ) : null}
+                          );
+                        })}
+
+                        {(() => {
+                          const folioDivs = group.folios.flatMap(f => dividendsByFolio[f] || []);
+                          if (folioDivs.length === 0) return null;
+                          const divTotal = folioDivs.reduce((s: number, d: any) => s + (d.amount || 0), 0);
+                          return (
+                            <View style={[styles.divInlineSection, { borderTopColor: theme.border }]}>
+                              <Text style={[styles.divInlineTitle, { color: '#9B59B6' }]}>Dividend / IDCW Paid</Text>
+                              {folioDivs.map((div: any, di: number) => (
+                                <View key={`fdiv-${di}`} style={[styles.divInlineRow, { borderBottomColor: theme.border }]}>
+                                  <Text style={[styles.detailNavSubtext, { color: theme.textSecondary }]}>{div.date}</Text>
+                                  <Text style={[styles.detailNavSubtext, { color: '#9B59B6' }]}>{formatFullCurrency(div.amount)}</Text>
+                                </View>
+                              ))}
+                              <View style={styles.divInlineRow}>
+                                <Text style={[styles.divInlineTotalLabel, { color: theme.text }]}>Div Total</Text>
+                                <Text style={[styles.divInlineTotalValue, { color: '#9B59B6' }]}>{formatFullCurrency(divTotal)}</Text>
+                              </View>
                             </View>
-                            <View style={[styles.detailCell, styles.detailCellUnits]}>
-                              <Text style={[styles.detailUnitsText, { color: theme.text }]}>{entry.units.toFixed(3)}</Text>
-                            </View>
-                            <View style={[styles.detailCell, styles.detailCellAmount]}>
-                              <Text style={[styles.detailGainText, entry.gain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-                                {entry.gain >= 0 ? '+' : ''}{formatFullCurrency(entry.gain)}
-                              </Text>
-                            </View>
-                          </View>
-                        ))}
+                          );
+                        })()}
 
                         <View style={[styles.detailTotalRow, { backgroundColor: theme.primary + '08' }]}>
-                          <Text style={[styles.detailTotalLabel, { color: theme.text }]}>Total</Text>
-                          <Text style={[styles.detailTotalUnits, { color: theme.text }]}>{group.totalUnits.toFixed(3)} units</Text>
+                          <Text style={[styles.detailTotalLabel, { color: theme.text }]}>Total ({group.entries.length} txns)</Text>
+                          <Text style={[styles.detailTotalUnits, { color: theme.text }]}>
+                            Sale: {formatFullCurrency(group.totalSale)} | Cost: {formatFullCurrency(group.totalCost)}
+                          </Text>
                           <Text style={[styles.detailTotalGain, group.totalGain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
                             {group.totalGain >= 0 ? '+' : ''}{formatFullCurrency(group.totalGain)}
                           </Text>
@@ -1181,6 +1217,9 @@ const styles = StyleSheet.create({
   detailCellDate: {
     flex: 3,
   },
+  detailCellPurchase: {
+    flex: 3,
+  },
   detailCellNav: {
     flex: 2,
     alignItems: 'flex-end',
@@ -1190,8 +1229,38 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   detailCellAmount: {
-    flex: 2.5,
+    flex: 2,
     alignItems: 'flex-end',
+  },
+  gfRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  divInlineSection: {
+    borderTopWidth: 1,
+    paddingTop: Spacing.xs,
+    marginTop: Spacing.xs,
+  },
+  divInlineTitle: {
+    fontSize: 11,
+    fontWeight: '600',
+    paddingHorizontal: Spacing.sm,
+    paddingBottom: 4,
+  },
+  divInlineRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 3,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  divInlineTotalLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  divInlineTotalValue: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   detailDateText: {
     fontSize: 11,
