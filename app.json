@@ -2,7 +2,7 @@
   "expo": {
     "name": "DFS - Mutual Fund App",
     "slug": "dfs-mutual-fund-app",
-    "version": "1.2.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "myapp",
@@ -10,10 +10,10 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "buildNumber": "3"
+      "buildNumber": "2"
     },
     "android": {
-      "versionCode": 3,
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
