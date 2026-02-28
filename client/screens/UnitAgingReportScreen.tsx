@@ -324,7 +324,7 @@ export default function UnitAgingReportScreen() {
           {buckets.map((bucket, bIdx) => (
             <View key={bIdx} style={[styles.bucketCard, { backgroundColor: bucket.bg, borderColor: bucket.border }]}>
               <Text style={styles.bucketLabel}>{bucket.label}</Text>
-              <Text style={styles.bucketUnits}>{formatUnits(bucket.units)}</Text>
+              <Text style={styles.bucketUnits}>U- {formatUnits(bucket.units)}</Text>
               <Text style={styles.bucketValue}>(C=₹{formatAmount(bucket.cost)} | V=₹{formatAmount(bucket.value)})</Text>
               <Text style={[styles.bucketProfit, { color: bucket.profit >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
                 {formatProfit(bucket.profit)}
