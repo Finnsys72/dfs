@@ -6,7 +6,7 @@ import {
   ScrollView,
   Pressable,
   Platform,
-  Animated,
+  ActivityIndicator,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -92,29 +92,7 @@ export default function WhatIRedeemedScreen() {
   const navigation = useNavigation();
   const [expandedSchemes, setExpandedSchemes] = useState<Set<string>>(new Set());
   
-  // Use context for background loading
-  const { data, isLoading, isError, statusMessage, folioProgress, progressAnim, refresh } = useRedemptions();
-  
-  // Spinning animation ref
-  const spinAnim = React.useRef(new Animated.Value(0)).current;
-
-  // Spinning animation - only run when loading
-  React.useEffect(() => {
-    if (isLoading) {
-      const spin = Animated.loop(
-        Animated.timing(spinAnim, {
-          toValue: 1,
-          duration: 1500,
-          useNativeDriver: false,
-        })
-      );
-      spin.start();
-      return () => spin.stop();
-    } else {
-      spinAnim.stopAnimation();
-      spinAnim.setValue(0);
-    }
-  }, [spinAnim, isLoading]);
+  const { data, isLoading, isError, refresh } = useRedemptions();
 
   const toggleExpand = (schemeKey: string) => {
     setExpandedSchemes((prev) => {
@@ -126,58 +104,6 @@ export default function WhatIRedeemedScreen() {
       }
       return newSet;
     });
-  };
-
-  // Spinning loader component - same as Aging Report
-  const GOLDEN_COLOR = "#E5A525";
-  const SUCCESS_COLOR = "#00C896";
-
-  const renderProgressLoader = () => {
-    const spin = spinAnim.interpolate({
-      inputRange: [0, 1],
-      outputRange: ["0deg", "360deg"],
-    });
-
-    const progressWidth = progressAnim.interpolate({
-      inputRange: [0, 1],
-      outputRange: ["0%", "100%"],
-    });
-
-    return (
-      <View style={[styles.loaderContainer, { paddingTop: headerHeight + Spacing.xl }]}>
-        <Animated.View style={[styles.spinnerContainer, { transform: [{ rotate: spin }] }]}>
-          <View style={[styles.spinnerCircle, { borderColor: GOLDEN_COLOR, borderTopColor: "transparent" }]} />
-        </Animated.View>
-        <Text style={[styles.loadingText, { color: GOLDEN_COLOR }]}>
-          {statusMessage}
-        </Text>
-        {folioProgress.total > 0 ? (
-          <View style={styles.progressSection}>
-            <View style={styles.progressHeader}>
-              <Text style={styles.progressLabel}>Processing folios</Text>
-              <Text style={[styles.progressCount, { color: "#0A4D68" }]}>
-                {folioProgress.completed} / {folioProgress.total}
-              </Text>
-            </View>
-            <View style={styles.progressBarContainer}>
-              <Animated.View style={[styles.progressBar, { width: progressWidth, backgroundColor: SUCCESS_COLOR }]} />
-            </View>
-            {folioProgress.completedList.length > 0 ? (
-              <View style={styles.completedListSection}>
-                <Text style={styles.completedListTitle}>Recently Loaded (last 5):</Text>
-                <View style={styles.folioChipsContainer}>
-                  {folioProgress.completedList.map((folio, idx) => (
-                    <View key={idx} style={styles.folioChip}>
-                      <Text style={styles.folioChipText}>{folio}</Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-      </View>
-    );
   };
 
   const generatePDF = useCallback(async () => {
@@ -360,7 +286,8 @@ export default function WhatIRedeemedScreen() {
   if (isLoading) {
     return (
       <View style={[styles.loadingContainer, { paddingTop: headerHeight + Spacing.xl, backgroundColor: theme.backgroundRoot }]}>
-        {renderProgressLoader()}
+        <ActivityIndicator size="large" color="#E5A525" />
+        <Text style={{ color: "#E5A525", marginTop: Spacing.md, fontSize: 14 }}>Loading redemptions...</Text>
       </View>
     );
   }
@@ -809,86 +736,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "500",
     marginTop: 2,
-  },
-  loaderContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: Spacing.xl,
-    backgroundColor: "#F8FAFB",
-  },
-  spinnerContainer: {
-    width: 60,
-    height: 60,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  spinnerCircle: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    borderWidth: 4,
-    borderColor: "#0A4D68",
-    borderTopColor: "transparent",
-  },
-  loadingText: {
-    marginTop: Spacing.lg,
-    fontSize: 18,
-    fontWeight: "500",
-  },
-  progressSection: {
-    width: "100%",
-    marginTop: Spacing.xl,
-    paddingHorizontal: Spacing.lg,
-  },
-  progressHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: Spacing.sm,
-  },
-  progressLabel: {
-    color: "#666",
-    fontSize: 16,
-  },
-  progressCount: {
-    color: "#0A4D68",
-    fontWeight: "600",
-  },
-  progressBarContainer: {
-    height: 8,
-    backgroundColor: "#e0e0e0",
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  progressBar: {
-    height: "100%",
-    backgroundColor: "#00C896",
-    borderRadius: 4,
-  },
-  completedListSection: {
-    marginTop: Spacing.lg,
-  },
-  completedListTitle: {
-    fontSize: 15,
-    color: "#666",
-    marginBottom: Spacing.sm,
-  },
-  folioChipsContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.xs,
-  },
-  folioChip: {
-    backgroundColor: "#F5F5F5",
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1,
-    borderColor: "#E0E0E0",
-  },
-  folioChipText: {
-    fontSize: 14,
-    color: "#333",
-    fontWeight: "500",
   },
 });
