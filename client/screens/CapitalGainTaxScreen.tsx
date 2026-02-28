@@ -551,7 +551,10 @@ export default function CapitalGainTaxScreen() {
                             <View style={styles.taxCatDetailLeft}>
                               <Text style={[styles.taxCatSchemeName, { color: theme.text }]} numberOfLines={1}>{entry.schemeName}</Text>
                               <Text style={[styles.taxCatMeta, { color: theme.textSecondary }]}>
-                                {entry.saleDate} | {entry.holdingPeriod} | {entry.units.toFixed(3)} units
+                                Sold: {entry.saleDate} | Bought: {entry.purchaseDate} | {entry.holdingPeriod}
+                              </Text>
+                              <Text style={[styles.taxCatMeta, { color: theme.textSecondary }]}>
+                                Sale: {formatFullCurrency(entry.saleValue)} | Cost: {formatFullCurrency(entry.costValue)}
                               </Text>
                             </View>
                             <Text style={[styles.taxCatGain, entry.gain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
