@@ -1902,6 +1902,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (hasActiveUnits) activeSchemeNames.add(scheme.schemeName);
       });
 
+      console.log(`Aging Report: ${activeSchemeNames.size} active schemes need MFAPI NAVs`);
       const schemeNameToMfapiNav = new Map<string, number>();
       if (activeSchemeNames.size > 0) {
         try {
@@ -1967,6 +1968,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const mfapiNav = schemeNameToMfapiNav.get(scheme.schemeName);
         if (mfapiNav && mfapiNav > 0) {
           scheme.currentNav = mfapiNav;
+        } else {
+          const activeLots = scheme.purchaseLots.filter(lot => lot.units > 0.001);
+          if (activeLots.length > 0) {
+            scheme.currentNav = activeLots[activeLots.length - 1].nav;
+          }
         }
       });
 
