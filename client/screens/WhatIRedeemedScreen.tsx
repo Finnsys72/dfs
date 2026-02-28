@@ -118,11 +118,13 @@ export default function WhatIRedeemedScreen() {
                   <div style="text-align: right;"><span style="font-size: 8px; color: #999;">Cost NAV</span><br/><span style="font-size: 10px;">${txn.nav.toFixed(4)}</span></div>
                 </div>
                 <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-                  <div><span style="font-size: 8px; color: #999;">Today's NAV (${txn.currentNavDate})</span><br/><span style="font-size: 10px;">${txn.currentNav.toFixed(4)}</span></div>
+                  <div><span style="font-size: 8px; color: #999;">Cost Value</span><br/><span style="font-size: 10px;">₹${formatCurrency(txn.redeemedValue)}</span></div>
+                  <div style="text-align: center;"><span style="font-size: 8px; color: #999;">Today's NAV (${txn.currentNavDate})</span><br/><span style="font-size: 10px;">${txn.currentNav.toFixed(4)}</span></div>
                   <div style="text-align: right;"><span style="font-size: 8px; color: #999;">Current Value</span><br/><span style="font-size: 10px; color: ${cagrColor}; font-weight: 600;">₹${formatCurrency(txn.currentValue)}</span></div>
                 </div>
                 <div style="display: flex; justify-content: space-between;">
                   <div><span style="font-size: 8px; color: #999;">Days</span><br/><span style="font-size: 10px;">${txn.days}</span></div>
+                  <div style="text-align: center;"><span style="font-size: 8px; color: #999;">Gain/Loss</span><br/><span style="font-size: 10px; color: ${cagrColor}; font-weight: 600;">${txn.cagr >= 0 ? '+' : ''}₹${formatCurrency(txn.currentValue - txn.redeemedValue)}</span></div>
                   <div style="text-align: right;"><span style="font-size: 8px; color: #999;">CAGR</span><br/><span style="font-size: 10px; color: ${cagrColor}; font-weight: 600;">${txn.cagr >= 0 ? '+' : ''}${txn.cagr.toFixed(2)}%</span></div>
                 </div>
               </div>` : ''}
@@ -326,6 +328,10 @@ export default function WhatIRedeemedScreen() {
                                 </View>
                                 <View style={[styles.txnRow, { marginTop: 4 }]}>
                                   <View style={styles.txnCell}>
+                                    <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Cost Value</Text>
+                                    <Text style={[styles.txnValue, { color: theme.text }]}>{formatCurrency(txn.redeemedValue)}</Text>
+                                  </View>
+                                  <View style={[styles.txnCell, { alignItems: 'center' }]}>
                                     <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Today's NAV ({txn.currentNavDate})</Text>
                                     <Text style={[styles.txnValue, { color: theme.text }]}>{txn.currentNav.toFixed(4)}</Text>
                                   </View>
@@ -338,6 +344,12 @@ export default function WhatIRedeemedScreen() {
                                   <View style={styles.txnCell}>
                                     <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Days</Text>
                                     <Text style={[styles.txnValue, { color: theme.text }]}>{txn.days}</Text>
+                                  </View>
+                                  <View style={[styles.txnCell, { alignItems: 'center' }]}>
+                                    <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Gain/Loss</Text>
+                                    <Text style={[styles.txnValue, { color: isGain ? '#00C896' : '#E53935', fontWeight: '600' }]}>
+                                      {isGain ? '+' : ''}{formatCurrency(txn.currentValue - txn.redeemedValue)}
+                                    </Text>
                                   </View>
                                   <View style={[styles.txnCell, { alignItems: 'flex-end' }]}>
                                     <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>CAGR</Text>
