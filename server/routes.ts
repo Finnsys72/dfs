@@ -4,7 +4,7 @@ import path from "node:path";
 import { getFromRedis, setInRedis, invalidateUserRedisCache } from "./redis";
 import { db } from "./db";
 import { schemeMaster, moneyMysteries } from "@shared/schema";
-import { sql, eq, desc, asc } from "drizzle-orm";
+import { sql, eq, desc, asc, inArray } from "drizzle-orm";
 
 const NSE_API_BASE = "http://api.finnsysonline.com:81";
 const PORTFOLIO_API_BASE = "https://portfolio.honeymoneydhani.com/finnsys/app";
@@ -1910,7 +1910,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             schemeName: schemeMaster.schemeName,
             mappingCode: schemeMaster.mappingCode
           }).from(schemeMaster)
-            .where(sql`${schemeMaster.schemeName} = ANY(${namesArray})`);
+            .where(inArray(schemeMaster.schemeName, namesArray));
 
           const schemeToCode = new Map<string, string>();
           schemeMasterResults.forEach(row => {
