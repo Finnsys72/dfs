@@ -758,7 +758,7 @@ export default function DashboardScreen() {
         ) : (
           <>
 
-          <View style={[styles.heroCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+          <View style={[styles.heroCard, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}>
             <Pressable 
               style={styles.heroHeaderRow}
               onPress={() => navigation.navigate('FolioDetails')}
@@ -785,7 +785,7 @@ export default function DashboardScreen() {
             </ThemedText>
             
             <View style={styles.metricsGrid}>
-              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
+              <View style={[styles.metricCard, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                   Avg Yrs
                 </ThemedText>
@@ -794,7 +794,7 @@ export default function DashboardScreen() {
                 </ThemedText>
               </View>
               <Pressable 
-                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: theme.backgroundSecondary }]}
+                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}
                 onPress={() => navigation.navigate('InvestedNetBreakdown')}
               >
                 <View style={styles.metricCardContent}>
@@ -807,7 +807,7 @@ export default function DashboardScreen() {
                 </View>
                 <Feather name="chevron-right" size={20} color={theme.primary} />
               </Pressable>
-              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
+              <View style={[styles.metricCard, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                   Unrealised CAGR (%)
                 </ThemedText>
@@ -815,7 +815,7 @@ export default function DashboardScreen() {
                   {portfolioCagr} p.a.
                 </ThemedText>
               </View>
-              <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
+              <View style={[styles.metricCard, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
                   Non-SIP Folios Value
                 </ThemedText>
@@ -824,7 +824,7 @@ export default function DashboardScreen() {
                 </ThemedText>
               </View>
               <Pressable 
-                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: theme.backgroundSecondary }]}
+                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}
                 onPress={() => navigation.navigate('SIPDetails')}
               >
                 <View style={styles.metricCardContent}>
@@ -838,7 +838,7 @@ export default function DashboardScreen() {
                 <Feather name="chevron-right" size={20} color={theme.primary} />
               </Pressable>
               <Pressable 
-                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: theme.backgroundSecondary }]}
+                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}
                 onPress={() => navigation.navigate('SWPDetails')}
               >
                 <View style={styles.metricCardContent}>
@@ -852,7 +852,7 @@ export default function DashboardScreen() {
                 <Feather name="chevron-right" size={20} color={theme.primary} />
               </Pressable>
               <Pressable 
-                style={[styles.metricCard, styles.metricCardFull, { backgroundColor: '#0A4D6825' }]}
+                style={[styles.metricCard, styles.metricCardFull, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}
                 onPress={() => setShowConsolidated(!showConsolidated)}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -1184,7 +1184,7 @@ const styles = StyleSheet.create({
   heroCard: {
     padding: Spacing.xl,
     borderRadius: BorderRadius.sm,
-    borderWidth: 0,
+    borderWidth: 1,
     gap: Spacing.sm,
   },
   heroLabel: {
@@ -1432,6 +1432,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.xs,
     gap: Spacing.xs,
     justifyContent: "space-between",
+    borderWidth: 1,
   },
   metricCardClickable: {
     flexDirection: "row",
