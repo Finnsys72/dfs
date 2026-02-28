@@ -84,7 +84,11 @@ export default function WhatIRedeemedScreen() {
       const dateStr = `${now.getDate().toString().padStart(2, '0')}/${(now.getMonth() + 1).toString().padStart(2, '0')}/${now.getFullYear()}`;
 
       let schemesHtml = '';
-      data.redemptions.forEach((scheme: RedemptionScheme) => {
+      const pdfSchemes = (data.redemptions as RedemptionScheme[]).filter((s: RedemptionScheme) => {
+        const n = s.schemeName.toUpperCase();
+        return !(/\bIDCW\b/.test(n) || /\bDISTRIBUTION\b/.test(n) || /\bDIVIDEND\b/.test(n) || /\bDIV\b/.test(n));
+      });
+      pdfSchemes.forEach((scheme: RedemptionScheme) => {
         schemesHtml += `<div style="margin-bottom: 12px; border: 1px solid #ddd; border-radius: 6px; overflow: hidden;">`;
         schemesHtml += `<div style="background: #0A4D68; color: white; padding: 8px 10px; font-size: 11px; font-weight: bold;">${scheme.schemeName}<br/><span style="font-weight: normal; font-size: 9px;">Folio: ${scheme.folio} | ${scheme.assetType}</span></div>`;
         scheme.transactions.forEach((txn) => {
@@ -100,6 +104,9 @@ export default function WhatIRedeemedScreen() {
                 <div><span style="font-size: 8px; color: #999;">Cost NAV</span><br/><span style="font-size: 10px;">${txn.units > 0 ? (txn.costValue / txn.units).toFixed(4) : '0.0000'}</span></div>
                 <div style="text-align: center;"><span style="font-size: 8px; color: #999;">Cost Value</span><br/><span style="font-size: 10px;">₹${formatCurrency(txn.costValue)}</span></div>
                 <div style="text-align: right;"><span style="font-size: 8px; color: #999;">Redeemed Value</span><br/><span style="font-size: 10px; color: #E67E22;">₹${formatCurrency(txn.redeemedValue)}</span></div>
+              </div>
+              <div style="margin-bottom: 6px;">
+                <span style="font-size: 8px; color: #999;">Days</span><br/><span style="font-size: 10px;">${txn.days}</span>
               </div>
               ${txn.currentNav > 0 ? `<div style="background: ${txn.cagr >= 0 ? '#E8F5E9' : '#FFEBEE'}; padding: 6px 8px; border-radius: 4px; margin-top: 4px;">
                 <div style="font-size: 9px; font-weight: 600; color: ${txn.cagr >= 0 ? '#2E7D32' : '#C62828'}; margin-bottom: 4px;">If Not Redeemed</div>
@@ -190,7 +197,10 @@ export default function WhatIRedeemedScreen() {
     );
   }
 
-  const schemes: RedemptionScheme[] = data?.redemptions || [];
+  const schemes: RedemptionScheme[] = (data?.redemptions || []).filter((s: RedemptionScheme) => {
+    const name = s.schemeName.toUpperCase();
+    return !(/\bIDCW\b/.test(name) || /\bDISTRIBUTION\b/.test(name) || /\bDIVIDEND\b/.test(name) || /\bDIV\b/.test(name));
+  });
 
   return (
     <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
@@ -201,7 +211,7 @@ export default function WhatIRedeemedScreen() {
       >
         <View style={styles.sectionContainer}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>
-            Redeemed Holdings ({data?.schemeCount || 0} Schemes)
+            Redeemed Holdings ({schemes.length} Schemes)
           </Text>
 
           {schemes.length === 0 ? (
@@ -271,6 +281,13 @@ export default function WhatIRedeemedScreen() {
                               <View style={[styles.txnCell, { alignItems: 'flex-end' }]}>
                                 <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Redeemed Value</Text>
                                 <Text style={[styles.txnValue, { color: '#E67E22', fontWeight: '600' }]}>{formatCurrency(txn.redeemedValue)}</Text>
+                              </View>
+                            </View>
+
+                            <View style={styles.txnRow}>
+                              <View style={styles.txnCell}>
+                                <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Days</Text>
+                                <Text style={[styles.txnValue, { color: theme.text }]}>{txn.days}</Text>
                               </View>
                             </View>
 
