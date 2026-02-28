@@ -376,46 +376,6 @@ export default function UnitAgingReportScreen() {
           
           <View style={styles.summaryRow}>
             <View style={styles.summaryItem}>
-              <Text style={styles.summaryLabel}>{"Held >= 3 Months"}</Text>
-              <View style={styles.costValueRow}>
-                <View style={styles.costValueItem}>
-                  <Text style={styles.summarySub}>₹{formatAmount(data.cost3M)}</Text>
-                  <Text style={styles.summaryDescriptor}>Cost</Text>
-                </View>
-                <View style={styles.costValueItem}>
-                  <Text style={styles.summarySub}>₹{formatAmount(data.value3M)}</Text>
-                  <Text style={styles.summaryDescriptor}>Value</Text>
-                </View>
-              </View>
-              <Text style={[styles.summaryProfit, { color: data.profit3M >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
-                {formatProfit(data.profit3M)}
-              </Text>
-              <Text style={styles.summaryDescriptor}>Gain</Text>
-            </View>
-            <View style={styles.columnDivider} />
-            <View style={styles.summaryItem}>
-              <Text style={styles.summaryLabel}>{"Held >= 6 Months"}</Text>
-              <View style={styles.costValueRow}>
-                <View style={styles.costValueItem}>
-                  <Text style={styles.summarySub}>₹{formatAmount(data.cost6M)}</Text>
-                  <Text style={styles.summaryDescriptor}>Cost</Text>
-                </View>
-                <View style={styles.costValueItem}>
-                  <Text style={styles.summarySub}>₹{formatAmount(data.value6M)}</Text>
-                  <Text style={styles.summaryDescriptor}>Value</Text>
-                </View>
-              </View>
-              <Text style={[styles.summaryProfit, { color: data.profit6M >= 0 ? SUCCESS_COLOR : ERROR_COLOR }]}>
-                {formatProfit(data.profit6M)}
-              </Text>
-              <Text style={styles.summaryDescriptor}>Gain</Text>
-            </View>
-          </View>
-          
-          <View style={styles.rowDivider} />
-          
-          <View style={styles.summaryRow}>
-            <View style={styles.summaryItem}>
               <Text style={styles.summaryLabel}>{"Held >= 1 Year"}</Text>
               <View style={styles.costValueRow}>
                 <View style={styles.costValueItem}>
