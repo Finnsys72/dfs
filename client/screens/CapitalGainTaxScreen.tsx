@@ -505,14 +505,14 @@ export default function CapitalGainTaxScreen() {
           <Text style={[styles.taxBreakdownTitle, { color: theme.text }]}>Tax Classification</Text>
           
           {[
-            { key: 'ltcg', label: 'Equity LTCG', color: theme.success, count: summary?.equityLTCG.count || 0, countLabel: 'transactions', amount: summary?.equityLTCG.gain || 0, entries: data?.entries?.filter(e => e.fundCategory === 'equity' && e.gainType === 'LTCG') || [] },
-            { key: 'stcg', label: 'Equity STCG', color: theme.primary, count: summary?.equitySTCG.count || 0, countLabel: 'transactions', amount: summary?.equitySTCG.gain || 0, entries: data?.entries?.filter(e => e.fundCategory === 'equity' && e.gainType === 'STCG') || [] },
-            { key: 'debt', label: 'Debt at Slab Rate', color: GOLDEN_COLOR, count: summary?.debtGains.count || 0, countLabel: 'transactions', amount: summary?.debtGains.gain || 0, entries: data?.entries?.filter(e => e.fundCategory === 'debt') || [] },
-            { key: 'dividend', label: 'Dividend Income at Slab Rate', color: '#9B59B6', count: data?.dividendIncome?.length || 0, countLabel: 'payouts', amount: data?.totalDividendIncome || 0, entries: [] },
+            { key: 'ltcg', label: 'Equity LTCG', remarks: 'Long Term', color: theme.success, count: summary?.equityLTCG.count || 0, countLabel: 'transactions', saleValue: summary?.equityLTCG.saleValue || 0, costValue: summary?.equityLTCG.costValue || 0, actualCostValue: (summary?.equityLTCG as any)?.actualCostValue || 0, gain: summary?.equityLTCG.gain || 0 },
+            { key: 'stcg', label: 'Equity STCG', remarks: 'Short Term', color: theme.primary, count: summary?.equitySTCG.count || 0, countLabel: 'transactions', saleValue: summary?.equitySTCG.saleValue || 0, costValue: summary?.equitySTCG.costValue || 0, actualCostValue: (summary?.equitySTCG as any)?.actualCostValue || 0, gain: summary?.equitySTCG.gain || 0 },
+            { key: 'debt', label: 'Debt at Slab Rate', remarks: 'Slab Rate', color: GOLDEN_COLOR, count: summary?.debtGains.count || 0, countLabel: 'transactions', saleValue: summary?.debtGains.saleValue || 0, costValue: summary?.debtGains.costValue || 0, actualCostValue: (summary?.debtGains as any)?.actualCostValue || 0, gain: summary?.debtGains.gain || 0 },
+            { key: 'dividend', label: 'Dividend Income', remarks: 'Income', color: '#9B59B6', count: data?.dividendIncome?.length || 0, countLabel: 'payouts', saleValue: 0, costValue: 0, actualCostValue: 0, gain: data?.totalDividendIncome || 0 },
           ].map((cat, catIdx, arr) => {
             const isExpCat = expandedTaxCategory === cat.key;
             const isLast = catIdx === arr.length - 1;
-            const divEntries = cat.key === 'dividend' ? (data?.dividendIncome || []) : [];
+            const hasAdjustment = cat.actualCostValue > 0 && Math.abs(cat.actualCostValue - cat.costValue) > 0.01;
             return (
               <View key={cat.key}>
                 <Pressable
@@ -527,8 +527,8 @@ export default function CapitalGainTaxScreen() {
                     </View>
                   </View>
                   <View style={styles.taxRowRightActions}>
-                    <Text style={[styles.taxRowValue, cat.key === 'dividend' ? { color: cat.color } : (cat.amount >= 0 ? { color: theme.success } : { color: theme.danger })]}>
-                      {formatCurrency(cat.amount)}
+                    <Text style={[styles.taxRowValue, cat.key === 'dividend' ? { color: cat.color } : (cat.gain >= 0 ? { color: theme.success } : { color: theme.danger })]}>
+                      {cat.key === 'dividend' ? formatCurrency(cat.gain) : (cat.gain >= 0 ? '+' : '') + formatCurrency(cat.gain)}
                     </Text>
                     <View style={styles.taxRowIcons}>
                       <Pressable onPress={(e) => { e.stopPropagation(); downloadCategoryExcel(cat.key); }} hitSlop={8}>
@@ -545,44 +545,63 @@ export default function CapitalGainTaxScreen() {
                 {isExpCat ? (
                   <View style={[styles.taxCatDetails, { backgroundColor: theme.background, borderBottomColor: isLast ? 'transparent' : theme.border }]}>
                     {cat.key !== 'dividend' ? (
-                      cat.entries.length > 0 ? (
-                        cat.entries.slice(0, 10).map((entry, idx) => (
-                          <View key={`${entry.folio}-${idx}`} style={[styles.taxCatDetailRow, { borderBottomColor: theme.border }]}>
-                            <View style={styles.taxCatDetailLeft}>
-                              <Text style={[styles.taxCatSchemeName, { color: theme.text }]} numberOfLines={1}>{entry.schemeName}</Text>
-                              <Text style={[styles.taxCatMeta, { color: theme.textSecondary }]}>
-                                Sold: {entry.saleDate} | Bought: {entry.purchaseDate} | {entry.holdingPeriod}
-                              </Text>
-                              <Text style={[styles.taxCatMeta, { color: theme.textSecondary }]}>
-                                Sale: {formatFullCurrency(entry.saleValue)} | Cost: {formatFullCurrency(entry.costValue)}
-                              </Text>
+                      cat.count > 0 ? (
+                        <View style={styles.taxSummaryTable}>
+                          <View style={[styles.taxSummaryRow, { borderBottomColor: theme.border }]}>
+                            <Text style={[styles.taxSummaryLabel, { color: theme.textSecondary }]}>Cost (Actual)</Text>
+                            <Text style={[styles.taxSummaryValue, { color: theme.text }]}>{formatFullCurrency(cat.actualCostValue)}</Text>
+                          </View>
+                          {hasAdjustment ? (
+                            <View style={[styles.taxSummaryRow, { borderBottomColor: theme.border }]}>
+                              <Text style={[styles.taxSummaryLabel, { color: theme.textSecondary }]}>Cost (Adjusted)</Text>
+                              <Text style={[styles.taxSummaryValue, { color: theme.text }]}>{formatFullCurrency(cat.costValue)}</Text>
                             </View>
-                            <Text style={[styles.taxCatGain, entry.gain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-                              {entry.gain >= 0 ? '+' : ''}{formatFullCurrency(entry.gain)}
+                          ) : null}
+                          <View style={[styles.taxSummaryRow, { borderBottomColor: theme.border }]}>
+                            <Text style={[styles.taxSummaryLabel, { color: theme.textSecondary }]}>Redemption Value</Text>
+                            <Text style={[styles.taxSummaryValue, { color: theme.text }]}>{formatFullCurrency(cat.saleValue)}</Text>
+                          </View>
+                          <View style={[styles.taxSummaryRow, { borderBottomColor: theme.border }]}>
+                            <Text style={[styles.taxSummaryLabel, { color: theme.textSecondary }]}>Income ({cat.remarks})</Text>
+                            <Text style={[styles.taxSummaryValue, cat.gain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+                              {cat.gain >= 0 ? '+' : ''}{formatFullCurrency(cat.gain)}
                             </Text>
                           </View>
-                        ))
+                          {hasAdjustment ? (
+                            <View style={[styles.taxSummaryRow, { borderBottomColor: 'transparent' }]}>
+                              <Text style={[styles.taxSummaryLabel, { color: theme.textSecondary }]}>PnL (w/o adjustment)</Text>
+                              <Text style={[styles.taxSummaryValue, (cat.saleValue - cat.actualCostValue) >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+                                {(cat.saleValue - cat.actualCostValue) >= 0 ? '+' : ''}{formatFullCurrency(cat.saleValue - cat.actualCostValue)}
+                              </Text>
+                            </View>
+                          ) : null}
+                          <View style={[styles.taxSummaryNote, { backgroundColor: theme.primary + '06' }]}>
+                            <Feather name="file-text" size={12} color={theme.primary} />
+                            <Text style={[styles.taxSummaryNoteText, { color: theme.primary }]}>
+                              Download Excel for {cat.count} transaction details
+                            </Text>
+                          </View>
+                        </View>
                       ) : (
                         <Text style={[styles.taxCatEmpty, { color: theme.textSecondary }]}>No transactions in this category</Text>
                       )
                     ) : (
-                      divEntries.length > 0 ? (
-                        divEntries.map((div, idx) => (
-                          <View key={`div-${idx}`} style={[styles.taxCatDetailRow, { borderBottomColor: theme.border }]}>
-                            <View style={styles.taxCatDetailLeft}>
-                              <Text style={[styles.taxCatSchemeName, { color: theme.text }]} numberOfLines={1}>{div.schemeName}</Text>
-                              <Text style={[styles.taxCatMeta, { color: theme.textSecondary }]}>{div.date} | Folio: {div.folio}</Text>
+                      (data?.dividendIncome?.length || 0) > 0 ? (
+                        <View>
+                          {(data?.dividendIncome || []).map((div: any, idx: number) => (
+                            <View key={`div-${idx}`} style={[styles.taxCatDetailRow, { borderBottomColor: theme.border }]}>
+                              <View style={styles.taxCatDetailLeft}>
+                                <Text style={[styles.taxCatSchemeName, { color: theme.text }]} numberOfLines={1}>{div.schemeName}</Text>
+                                <Text style={[styles.taxCatMeta, { color: theme.textSecondary }]}>{div.date} | Folio: {div.folio}</Text>
+                              </View>
+                              <Text style={[styles.taxCatGain, { color: '#9B59B6' }]}>{formatFullCurrency(div.amount)}</Text>
                             </View>
-                            <Text style={[styles.taxCatGain, { color: '#9B59B6' }]}>{formatFullCurrency(div.amount)}</Text>
-                          </View>
-                        ))
+                          ))}
+                        </View>
                       ) : (
                         <Text style={[styles.taxCatEmpty, { color: theme.textSecondary }]}>No dividend payouts in this period</Text>
                       )
                     )}
-                    {cat.entries.length > 10 ? (
-                      <Text style={[styles.taxCatMore, { color: theme.primary }]}>+{cat.entries.length - 10} more entries (download Excel for full report)</Text>
-                    ) : null}
                   </View>
                 ) : null}
               </View>
@@ -956,10 +975,35 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingVertical: Spacing.md,
   },
-  taxCatMore: {
+  taxSummaryTable: {
+    paddingVertical: Spacing.xs,
+  },
+  taxSummaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: Spacing.xs + 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  taxSummaryLabel: {
+    fontSize: 12,
+    fontWeight: '400',
+  },
+  taxSummaryValue: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  taxSummaryNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    marginTop: Spacing.sm,
+    paddingVertical: Spacing.xs + 2,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: BorderRadius.md,
+  },
+  taxSummaryNoteText: {
     fontSize: 11,
-    textAlign: 'center',
-    paddingVertical: Spacing.sm,
     fontWeight: '500',
   },
   taxNote: {

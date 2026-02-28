@@ -2877,7 +2877,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`Capital Gains: Fetched ${transactions.length} transactions in ${Date.now() - startTime}ms for FY ${fy}`);
 
       if (!transactions.length) {
-        return res.json({ success: true, fy: fy || 'all', investorName: '', entries: [], summary: { equitySTCG: { count: 0, saleValue: 0, costValue: 0, gain: 0, taxRate: '20%' }, equityLTCG: { count: 0, saleValue: 0, costValue: 0, gain: 0, exemption: 125000, taxableGain: 0, taxRate: '12.5%' }, debtGains: { count: 0, saleValue: 0, costValue: 0, gain: 0, taxRate: 'Slab Rate' }, totalGain: 0, totalSaleValue: 0, totalCostValue: 0 }, transactionCount: 0 });
+        return res.json({ success: true, fy: fy || 'all', investorName: '', entries: [], summary: { equitySTCG: { count: 0, saleValue: 0, costValue: 0, actualCostValue: 0, gain: 0, taxRate: '20%' }, equityLTCG: { count: 0, saleValue: 0, costValue: 0, actualCostValue: 0, gain: 0, exemption: 125000, taxableGain: 0, taxRate: '12.5%' }, debtGains: { count: 0, saleValue: 0, costValue: 0, actualCostValue: 0, gain: 0, taxRate: 'Slab Rate' }, totalGain: 0, totalSaleValue: 0, totalCostValue: 0, totalActualCostValue: 0 }, transactionCount: 0 });
       }
 
       const investorName = transactions[0]?.investor_name || '';
@@ -3186,14 +3186,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const sumGains = (entries: CapitalGainEntry[]) => entries.reduce((sum, e) => sum + e.gain, 0);
       const sumSaleValue = (entries: CapitalGainEntry[]) => entries.reduce((sum, e) => sum + e.saleValue, 0);
       const sumCostValue = (entries: CapitalGainEntry[]) => entries.reduce((sum, e) => sum + e.costValue, 0);
+      const sumActualCost = (entries: CapitalGainEntry[]) => entries.reduce((sum, e) => sum + e.originalCostValue, 0);
 
       const summary = {
-        equitySTCG: { count: equitySTCG.length, saleValue: sumSaleValue(equitySTCG), costValue: sumCostValue(equitySTCG), gain: sumGains(equitySTCG), taxRate: '20%' },
-        equityLTCG: { count: equityLTCG.length, saleValue: sumSaleValue(equityLTCG), costValue: sumCostValue(equityLTCG), gain: sumGains(equityLTCG), exemption: 125000, taxableGain: Math.max(0, sumGains(equityLTCG) - 125000), taxRate: '12.5%' },
-        debtGains: { count: debtGains.length, saleValue: sumSaleValue(debtGains), costValue: sumCostValue(debtGains), gain: sumGains(debtGains), taxRate: 'Slab Rate' },
+        equitySTCG: { count: equitySTCG.length, saleValue: sumSaleValue(equitySTCG), costValue: sumCostValue(equitySTCG), actualCostValue: sumActualCost(equitySTCG), gain: sumGains(equitySTCG), taxRate: '20%' },
+        equityLTCG: { count: equityLTCG.length, saleValue: sumSaleValue(equityLTCG), costValue: sumCostValue(equityLTCG), actualCostValue: sumActualCost(equityLTCG), gain: sumGains(equityLTCG), exemption: 125000, taxableGain: Math.max(0, sumGains(equityLTCG) - 125000), taxRate: '12.5%' },
+        debtGains: { count: debtGains.length, saleValue: sumSaleValue(debtGains), costValue: sumCostValue(debtGains), actualCostValue: sumActualCost(debtGains), gain: sumGains(debtGains), taxRate: 'Slab Rate' },
         totalGain: sumGains(capitalGains),
         totalSaleValue: sumSaleValue(capitalGains),
-        totalCostValue: sumCostValue(capitalGains)
+        totalCostValue: sumCostValue(capitalGains),
+        totalActualCostValue: sumActualCost(capitalGains)
       };
 
       const response = {
