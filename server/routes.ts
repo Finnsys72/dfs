@@ -55,8 +55,8 @@ const CACHE_TTL = {
 
 const APP_PREFIX = "durga-mobile";
 
-const FINNSYS_TIMEOUT = 30000;
-const FINNSYS_BACKGROUND_TIMEOUT = 60000;
+const FINNSYS_TIMEOUT = 45000;
+const FINNSYS_BACKGROUND_TIMEOUT = 90000;
 const FINNSYS_LOGIN_TIMEOUT = 10000;
 
 function createFinnsysPool(maxConcurrent: number) {

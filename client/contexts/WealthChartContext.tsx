@@ -63,7 +63,7 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
   const isFetchingRef = useRef(false);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const retryCountRef = useRef(0);
-  const MAX_RETRIES = 2;
+  const MAX_RETRIES = 0;
 
   const buildQueryParams = useCallback(() => {
     const params: Record<string, string> = {};
@@ -197,14 +197,11 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (!user?.usr || !user?.pwd) return;
     
-    if (fetchKey !== lastFetchKey) {
+    if (fetchKey !== lastFetchKey && !isFetchingRef.current) {
       retryCountRef.current = 0;
       startFetch();
-    } else if (!data && !isLoading && !isError && !isFetchingRef.current && retryCountRef.current < MAX_RETRIES) {
-      retryCountRef.current++;
-      startFetch();
     }
-  }, [user?.usr, user?.pwd, fetchKey, lastFetchKey, data, isLoading, isError, startFetch]);
+  }, [user?.usr, user?.pwd, fetchKey, lastFetchKey, startFetch]);
 
   useEffect(() => {
     return () => {

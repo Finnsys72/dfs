@@ -133,6 +133,9 @@ export function RedemptionsProvider({ children }: { children: React.ReactNode })
               clearInterval(pollIntervalRef.current);
               pollIntervalRef.current = null;
             }
+            setIsError(true);
+            setStatusMessage("Session expired. Pull down to retry.");
+            setIsLoading(false);
             isFetchingRef.current = false;
             return;
           }
@@ -197,16 +200,14 @@ export function RedemptionsProvider({ children }: { children: React.ReactNode })
       pollIntervalRef.current = null;
     }
     isFetchingRef.current = false;
+    setIsError(false);
     startFetch();
   }, [startFetch]);
 
   useEffect(() => {
     if (!user?.usr || !user?.pwd) return;
     
-    // Fetch if: key changed (different user/member) OR we have no data and not already fetching
-    const shouldFetch = (fetchKey !== lastFetchKey) || (!data && !isLoading && !isFetchingRef.current);
-    
-    if (shouldFetch && !isFetchingRef.current) {
+    if (fetchKey !== lastFetchKey && !isFetchingRef.current) {
       startFetch();
     }
 
@@ -216,7 +217,7 @@ export function RedemptionsProvider({ children }: { children: React.ReactNode })
         pollIntervalRef.current = null;
       }
     };
-  }, [fetchKey, lastFetchKey, startFetch, user?.usr, user?.pwd, data, isLoading]);
+  }, [fetchKey, lastFetchKey, startFetch, user?.usr, user?.pwd]);
 
   return (
     <RedemptionsContext.Provider value={{
