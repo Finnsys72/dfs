@@ -62,6 +62,8 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
   const progressAnim = useRef(new Animated.Value(0)).current;
   const isFetchingRef = useRef(false);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const retryCountRef = useRef(0);
+  const MAX_RETRIES = 2;
 
   const buildQueryParams = useCallback(() => {
     const params: Record<string, string> = {};
@@ -118,6 +120,18 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
           
           const progressResponse = await fetch(progressUrl.toString());
           const progressData = await progressResponse.json();
+
+          if (progressData.status === "not_found") {
+            if (pollIntervalRef.current) {
+              clearInterval(pollIntervalRef.current);
+              pollIntervalRef.current = null;
+            }
+            setIsError(true);
+            setIsLoading(false);
+            setStatusMessage("Session expired. Pull down to retry.");
+            isFetchingRef.current = false;
+            return;
+          }
           
           if (progressData.total > 0) {
             setFolioProgress({
@@ -174,20 +188,23 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
       clearInterval(pollIntervalRef.current);
       pollIntervalRef.current = null;
     }
+    retryCountRef.current = 0;
     isFetchingRef.current = false;
+    setIsError(false);
     startFetch();
   }, [startFetch]);
 
   useEffect(() => {
     if (!user?.usr || !user?.pwd) return;
     
-    // Fetch if: key changed (different user/member) OR we have no data and not already fetching
-    const shouldFetch = (fetchKey !== lastFetchKey) || (!data && !isLoading && !isFetchingRef.current);
-    
-    if (shouldFetch && !isFetchingRef.current) {
+    if (fetchKey !== lastFetchKey) {
+      retryCountRef.current = 0;
+      startFetch();
+    } else if (!data && !isLoading && !isError && !isFetchingRef.current && retryCountRef.current < MAX_RETRIES) {
+      retryCountRef.current++;
       startFetch();
     }
-  }, [user?.usr, user?.pwd, fetchKey, lastFetchKey, data, isLoading, startFetch]);
+  }, [user?.usr, user?.pwd, fetchKey, lastFetchKey, data, isLoading, isError, startFetch]);
 
   useEffect(() => {
     return () => {

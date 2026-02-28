@@ -55,7 +55,8 @@ const CACHE_TTL = {
 
 const APP_PREFIX = "durga-mobile";
 
-const FINNSYS_TIMEOUT = 15000;
+const FINNSYS_TIMEOUT = 30000;
+const FINNSYS_BACKGROUND_TIMEOUT = 60000;
 const FINNSYS_LOGIN_TIMEOUT = 10000;
 
 function createFinnsysPool(maxConcurrent: number) {
@@ -113,7 +114,7 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutM
   }
 }
 
-async function fetchBackground(url: string, options: RequestInit = {}, timeoutMs: number = FINNSYS_TIMEOUT): Promise<Response> {
+async function fetchBackground(url: string, options: RequestInit = {}, timeoutMs: number = FINNSYS_BACKGROUND_TIMEOUT): Promise<Response> {
   await backgroundPool.acquire();
   try {
     const response = await fetch(url, {
