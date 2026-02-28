@@ -7,11 +7,16 @@ import {
   Pressable,
   ActivityIndicator,
   RefreshControl,
+  Platform,
+  Linking,
+  Alert,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useNavigation } from '@react-navigation/native';
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 import { Spacing, BorderRadius } from '@/constants/theme';
 
 const GOLDEN_COLOR = '#E5A525';
@@ -211,6 +216,8 @@ export default function CapitalGainTaxScreen() {
     }
   }, [user, selectedFY, effectiveInvid]);
 
+  const [isDownloading, setIsDownloading] = useState(false);
+
   useEffect(() => {
     if (effectiveInvid) {
       fetchData();
@@ -218,6 +225,79 @@ export default function CapitalGainTaxScreen() {
       setData(null);
     }
   }, [fetchData, effectiveInvid]);
+
+  const downloadExcel = useCallback(async () => {
+    if (!user || !effectiveInvid || isDownloading) return;
+    setIsDownloading(true);
+    try {
+      const params = new URLSearchParams({
+        usr: user.usr,
+        pwd: user.pwd,
+        fy: selectedFY,
+        invid: effectiveInvid,
+      });
+      const apiUrl = `${getApiUrl()}api/capital-gains-excel?${params}`;
+      const investorName = (selectedMemberName || 'Investor').replace(/[^a-zA-Z0-9 ]/g, '').trim().replace(/ /g, '_');
+      const filename = `Capital_Gains_${investorName}_FY${selectedFY}.xlsx`;
+
+      if (Platform.OS === 'web') {
+        const response = await fetch(apiUrl);
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      } else {
+        const fileUri = `${FileSystem.cacheDirectory}${filename}`;
+        const downloadResult = await FileSystem.downloadAsync(apiUrl, fileUri);
+        if (downloadResult.status === 200) {
+          await Sharing.shareAsync(downloadResult.uri, {
+            mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            dialogTitle: 'Save Capital Gains Report',
+          });
+        }
+      }
+    } catch (err: any) {
+      console.error('Download failed:', err);
+    } finally {
+      setIsDownloading(false);
+    }
+  }, [user, selectedFY, effectiveInvid, isDownloading, selectedMemberName]);
+
+  const shareOnWhatsApp = useCallback(async () => {
+    if (!user || !effectiveInvid) return;
+    try {
+      const params = new URLSearchParams({
+        usr: user.usr,
+        pwd: user.pwd,
+        fy: selectedFY,
+        invid: effectiveInvid,
+      });
+      const apiUrl = `${getApiUrl()}api/capital-gains-excel?${params}`;
+      const investorName = (selectedMemberName || 'Investor').replace(/[^a-zA-Z0-9 ]/g, '').trim().replace(/ /g, '_');
+      const filename = `Capital_Gains_${investorName}_FY${selectedFY}.xlsx`;
+
+      if (Platform.OS === 'web') {
+        const message = `Capital Gains Tax Report for ${selectedMemberName || 'Investor'} - FY ${selectedFY}\n\nPlease find the attached Capital Gains report for your review.`;
+        const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+        window.open(waUrl, '_blank');
+      } else {
+        const fileUri = `${FileSystem.cacheDirectory}${filename}`;
+        const downloadResult = await FileSystem.downloadAsync(apiUrl, fileUri);
+        if (downloadResult.status === 200) {
+          await Sharing.shareAsync(downloadResult.uri, {
+            mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            dialogTitle: 'Share Capital Gains Report via WhatsApp',
+            UTI: 'com.microsoft.excel.xlsx',
+          });
+        }
+      }
+    } catch (err: any) {
+      console.error('WhatsApp share failed:', err);
+    }
+  }, [user, selectedFY, effectiveInvid, selectedMemberName]);
 
   const getTaxCategory = (entry: CapitalGainEntry): 'ltcg125' | 'stcg20' | 'slab' => {
     if (entry.fundCategory === 'equity' && entry.gainType === 'LTCG') return 'ltcg125';
@@ -473,6 +553,30 @@ export default function CapitalGainTaxScreen() {
               Imp: Use your Long Term Exemption limit before paying any Tax on your Capital Gain
             </Text>
           </View>
+        </View>
+
+        <View style={styles.actionButtonsRow}>
+          <Pressable
+            style={[styles.actionButton, { backgroundColor: theme.success }]}
+            onPress={downloadExcel}
+            disabled={isDownloading}
+          >
+            {isDownloading ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Feather name="download" size={16} color="#fff" />
+            )}
+            <Text style={styles.actionButtonText}>
+              {isDownloading ? 'Preparing...' : 'Download Excel'}
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[styles.actionButton, { backgroundColor: '#25D366' }]}
+            onPress={shareOnWhatsApp}
+          >
+            <Feather name="share-2" size={16} color="#fff" />
+            <Text style={styles.actionButtonText}>Share with CA</Text>
+          </Pressable>
         </View>
 
         <View style={styles.schemesHeader}>
@@ -815,6 +919,26 @@ const styles = StyleSheet.create({
   },
   taxRowValue: {
     fontSize: 14,
+    fontWeight: '600',
+  },
+  actionButtonsRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  actionButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xs,
+    paddingVertical: Spacing.sm + 2,
+    borderRadius: BorderRadius.lg,
+  },
+  actionButtonText: {
+    color: '#FFFFFF',
+    fontSize: 13,
     fontWeight: '600',
   },
   exemptionNote: {

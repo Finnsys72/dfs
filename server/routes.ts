@@ -3232,6 +3232,127 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Capital Gains Excel Download
+  app.get("/api/capital-gains-excel", async (req, res) => {
+    try {
+      const { usr, pwd, fy, invid } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "Credentials required" });
+      }
+
+      const cgParams = new URLSearchParams({ usr: String(usr), pwd: String(pwd), fy: String(fy || ''), invid: String(invid || '') });
+      const cgUrl = `http://localhost:5000/api/capital-gains?${cgParams}&nocache=1`;
+      const cgRes = await fetch(cgUrl);
+      const cgData = await cgRes.json();
+
+      if (!cgData.success) {
+        return res.status(400).json({ success: false, message: cgData.message || 'Failed to fetch data' });
+      }
+
+      const XLSX = require('xlsx');
+      const wb = XLSX.utils.book_new();
+
+      const ltcgEntries = (cgData.entries || []).filter((e: any) => e.fundCategory === 'equity' && e.gainType === 'LTCG');
+      const stcgEntries = (cgData.entries || []).filter((e: any) => e.fundCategory === 'equity' && e.gainType === 'STCG');
+      const debtEntries = (cgData.entries || []).filter((e: any) => e.fundCategory === 'debt');
+      const dividends = cgData.dividendIncome || [];
+
+      const formatEntryRows = (entries: any[]) => {
+        const rows = entries.map((e: any) => ({
+          'ISIN': e.isin || '',
+          'Scheme Name': e.schemeName || '',
+          'Folio': e.folio || '',
+          'Units': e.units,
+          'Purchase Date': e.purchaseDate || '',
+          'Purchase NAV': e.purchaseNav,
+          'Purchase Cost (₹)': e.costValue,
+          'Sale Date': e.saleDate || '',
+          'Sale NAV': e.saleNav,
+          'Sale Value (₹)': e.saleValue,
+          'Holding Period': e.holdingPeriod || '',
+          'Holding Days': e.holdingDays,
+          'Gain/Loss (₹)': e.gain,
+          'Grandfathered': e.grandfathered ? 'Yes' : 'No',
+          'FMV NAV (31-Jan-2018)': e.fmvNav || '',
+        }));
+        if (entries.length > 0) {
+          const totalCost = entries.reduce((s: number, e: any) => s + (e.costValue || 0), 0);
+          const totalSale = entries.reduce((s: number, e: any) => s + (e.saleValue || 0), 0);
+          const totalGain = entries.reduce((s: number, e: any) => s + (e.gain || 0), 0);
+          const totalUnits = entries.reduce((s: number, e: any) => s + (e.units || 0), 0);
+          rows.push({
+            'ISIN': '', 'Scheme Name': 'TOTAL', 'Folio': '', 'Units': totalUnits,
+            'Purchase Date': '', 'Purchase NAV': '' as any, 'Purchase Cost (₹)': totalCost,
+            'Sale Date': '', 'Sale NAV': '' as any, 'Sale Value (₹)': totalSale,
+            'Holding Period': '', 'Holding Days': '' as any, 'Gain/Loss (₹)': totalGain,
+            'Grandfathered': '', 'FMV NAV (31-Jan-2018)': '',
+          });
+        }
+        return rows;
+      };
+
+      if (ltcgEntries.length > 0) {
+        const ws = XLSX.utils.json_to_sheet(formatEntryRows(ltcgEntries));
+        ws['!cols'] = [{ wch: 14 }, { wch: 35 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 18 }];
+        XLSX.utils.book_append_sheet(wb, ws, 'Equity LTCG');
+      }
+
+      if (stcgEntries.length > 0) {
+        const ws = XLSX.utils.json_to_sheet(formatEntryRows(stcgEntries));
+        ws['!cols'] = [{ wch: 14 }, { wch: 35 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 18 }];
+        XLSX.utils.book_append_sheet(wb, ws, 'Equity STCG');
+      }
+
+      if (debtEntries.length > 0) {
+        const ws = XLSX.utils.json_to_sheet(formatEntryRows(debtEntries));
+        ws['!cols'] = [{ wch: 14 }, { wch: 35 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 18 }];
+        XLSX.utils.book_append_sheet(wb, ws, 'Debt Gains');
+      }
+
+      if (dividends.length > 0) {
+        const divRows = dividends.map((d: any) => ({
+          'Date': d.date || '',
+          'Scheme Name': d.schemeName || '',
+          'Folio': d.folio || '',
+          'Amount (₹)': d.amount,
+        }));
+        const totalDiv = dividends.reduce((s: number, d: any) => s + (d.amount || 0), 0);
+        divRows.push({ 'Date': '', 'Scheme Name': 'TOTAL', 'Folio': '', 'Amount (₹)': totalDiv });
+        const ws = XLSX.utils.json_to_sheet(divRows);
+        ws['!cols'] = [{ wch: 14 }, { wch: 40 }, { wch: 16 }, { wch: 14 }];
+        XLSX.utils.book_append_sheet(wb, ws, 'Dividend Income');
+      }
+
+      const summaryRows = [
+        { 'Category': 'Equity LTCG', 'Transactions': cgData.summary?.equityLTCG?.count || 0, 'Cost of Acquisition (₹)': cgData.summary?.equityLTCG?.costValue || 0, 'Sale Value (₹)': cgData.summary?.equityLTCG?.saleValue || 0, 'Gain/Loss (₹)': cgData.summary?.equityLTCG?.gain || 0 },
+        { 'Category': 'Equity STCG', 'Transactions': cgData.summary?.equitySTCG?.count || 0, 'Cost of Acquisition (₹)': cgData.summary?.equitySTCG?.costValue || 0, 'Sale Value (₹)': cgData.summary?.equitySTCG?.saleValue || 0, 'Gain/Loss (₹)': cgData.summary?.equitySTCG?.gain || 0 },
+        { 'Category': 'Debt at Slab Rate', 'Transactions': cgData.summary?.debtGains?.count || 0, 'Cost of Acquisition (₹)': cgData.summary?.debtGains?.costValue || 0, 'Sale Value (₹)': cgData.summary?.debtGains?.saleValue || 0, 'Gain/Loss (₹)': cgData.summary?.debtGains?.gain || 0 },
+        { 'Category': 'Dividend Income', 'Transactions': dividends.length, 'Cost of Acquisition (₹)': '' as any, 'Sale Value (₹)': '' as any, 'Gain/Loss (₹)': cgData.totalDividendIncome || 0 },
+        { 'Category': 'TOTAL', 'Transactions': (cgData.summary?.equityLTCG?.count || 0) + (cgData.summary?.equitySTCG?.count || 0) + (cgData.summary?.debtGains?.count || 0), 'Cost of Acquisition (₹)': cgData.summary?.totalCostValue || 0, 'Sale Value (₹)': cgData.summary?.totalSaleValue || 0, 'Gain/Loss (₹)': cgData.summary?.totalGain || 0 },
+      ];
+      const summaryWs = XLSX.utils.json_to_sheet(summaryRows);
+      summaryWs['!cols'] = [{ wch: 20 }, { wch: 14 }, { wch: 22 }, { wch: 16 }, { wch: 16 }];
+      XLSX.utils.book_append_sheet(wb, summaryWs, 'Summary');
+
+      if (wb.SheetNames.length === 1) {
+        const emptyWs = XLSX.utils.json_to_sheet([{ 'Info': 'No capital gains transactions found for this period' }]);
+        XLSX.utils.book_append_sheet(wb, emptyWs, 'No Data');
+      }
+
+      const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+      const investorName = (cgData.investorName || 'Investor').replace(/[^a-zA-Z0-9 ]/g, '').trim();
+      const filename = `Capital_Gains_${investorName}_FY${fy || 'All'}.xlsx`;
+
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.send(Buffer.from(buffer));
+
+    } catch (error) {
+      console.error("Capital Gains Excel error:", error);
+      res.status(500).json({ success: false, message: "Failed to generate Excel report" });
+    }
+  });
+
   // Get Redemptions Report - scans SOA for all folios to find redemption transactions
   app.get("/api/redemptions", async (req, res) => {
     try {
