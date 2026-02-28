@@ -2018,7 +2018,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         });
 
-        if (schemeUnits > 0) {
+        if (schemeUnits > 0 && nav > 0) {
           const currentValue = schemeUnits * nav;
           const v3M = u3M * nav;
           const v6M = u6M * nav;
