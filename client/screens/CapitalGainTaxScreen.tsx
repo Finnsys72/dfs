@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHeaderHeight } from '@react-navigation/elements';
 import { useNavigation } from '@react-navigation/native';
 import { Spacing, BorderRadius } from '@/constants/theme';
 
@@ -133,6 +134,7 @@ const generateFYOptions = (): string[] => {
 export default function CapitalGainTaxScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
   const navigation = useNavigation<any>();
   const { user } = useAuth();
   const { selectedMemberId, groupId, members } = useFamily();
@@ -292,7 +294,7 @@ export default function CapitalGainTaxScreen() {
 
   if (isAllMembers) {
     return (
-      <View style={[styles.container, styles.centered, { backgroundColor: theme.backgroundRoot }]}>
+      <View style={[styles.container, styles.centered, { backgroundColor: theme.backgroundRoot, paddingTop: headerHeight }]}>
         <Feather name="users" size={48} color={theme.textSecondary} />
         <Text style={[styles.restrictionTitle, { color: theme.text }]}>Individual Member Required</Text>
         <Text style={[styles.restrictionText, { color: theme.textSecondary }]}>
@@ -304,7 +306,7 @@ export default function CapitalGainTaxScreen() {
 
   if (isLoading && !data) {
     return (
-      <View style={[styles.container, styles.centered, { backgroundColor: theme.backgroundRoot }]}>
+      <View style={[styles.container, styles.centered, { backgroundColor: theme.backgroundRoot, paddingTop: headerHeight }]}>
         <ActivityIndicator size="large" color={theme.primary} />
         <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Generating Capital Gains Report...</Text>
         <Text style={[styles.loadingSubtext, { color: theme.textSecondary }]}>This may take a moment for grandfathering calculations</Text>
@@ -314,7 +316,7 @@ export default function CapitalGainTaxScreen() {
 
   if (error && !data) {
     return (
-      <View style={[styles.container, styles.centered, { backgroundColor: theme.backgroundRoot }]}>
+      <View style={[styles.container, styles.centered, { backgroundColor: theme.backgroundRoot, paddingTop: headerHeight }]}>
         <Feather name="alert-circle" size={48} color={theme.danger} />
         <Text style={[styles.errorText, { color: theme.danger }]}>{error}</Text>
         <Pressable style={[styles.retryButton, { backgroundColor: theme.primary }]} onPress={fetchData}>
@@ -330,7 +332,7 @@ export default function CapitalGainTaxScreen() {
     <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + Spacing.xl }]}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight + Spacing.sm, paddingBottom: insets.bottom + Spacing.xl }]}
         refreshControl={
           <RefreshControl refreshing={isLoading} onRefresh={fetchData} colors={[theme.primary]} />
         }
