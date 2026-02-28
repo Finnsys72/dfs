@@ -7,6 +7,7 @@ import {
   Pressable,
   Platform,
   Animated,
+  ActivityIndicator,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -400,7 +401,14 @@ export default function UnitAgingReportScreen() {
 
       <View style={styles.schemesSection}>
         <Text style={styles.sectionTitle}>Scheme-wise Aging</Text>
-        {data.schemes.map((scheme, idx) => renderSchemeCard(scheme, idx))}
+        {data.schemes.length > 0 ? (
+          data.schemes.map((scheme, idx) => renderSchemeCard(scheme, idx))
+        ) : (
+          <View style={styles.centeredLoader}>
+            <ActivityIndicator size="large" color={GOLDEN_COLOR} />
+            <Text style={styles.centeredLoaderText}>Loading scheme data...</Text>
+          </View>
+        )}
       </View>
     </ScrollView>
   );
@@ -642,6 +650,16 @@ const styles = StyleSheet.create({
   chartXLabel: {
     fontSize: 9,
     color: "#999",
+  },
+  centeredLoader: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 80,
+  },
+  centeredLoaderText: {
+    marginTop: Spacing.md,
+    fontSize: 14,
+    color: "#666",
   },
   schemesSection: {
     padding: Spacing.md,
