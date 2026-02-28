@@ -1863,8 +1863,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const schemeAgingMap = new Map<string, SchemeAging>();
 
-      // Process all transactions from gettxns
-      transactions.forEach((txn: any) => {
+      const sortedTxns = [...transactions].sort((a: any, b: any) => {
+        const dateA = parseDate(a.txndate || a.date || '');
+        const dateB = parseDate(b.txndate || b.date || '');
+        return dateA.getTime() - dateB.getTime();
+      });
+
+      sortedTxns.forEach((txn: any) => {
         const schemeName = txn.schemename || txn.scheme || '';
         const folioNum = txn.folio || '';
         const assetType = txn.asset || txn.assettype || '';
@@ -1892,12 +1897,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const dateStr = txn.txndate || txn.date || '';
         const txnDate = parseDate(dateStr);
 
-        // Use current NAV from pandl (yesterday's closing NAV), fallback to transaction NAV
         const currentNav = currentNavMap.get(schemeKey);
         if (currentNav && currentNav > 0) {
           schemeData.currentNav = currentNav;
         } else if (nav > 0 && schemeData.currentNav === 0) {
-          schemeData.currentNav = nav; // Fallback only if no pandl data
+          schemeData.currentNav = nav;
         }
 
         const isPurchase = txnNature.includes('purchase') || txnNature.includes('sip') || 
@@ -1911,14 +1915,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (isPurchase && units > 0 && nav > 0) {
           schemeData.purchaseLots.push({ date: txnDate, units, nav });
         } else if (isRedemption && units > 0) {
-          // FIFO: remove units from oldest lots purchased BEFORE redemption date
           let unitsToRedeem = units;
-          // Sort lots by date (oldest first)
           schemeData.purchaseLots.sort((a, b) => a.date.getTime() - b.date.getTime());
           
           for (let i = 0; i < schemeData.purchaseLots.length && unitsToRedeem > 0.001; i++) {
             const lot = schemeData.purchaseLots[i];
-            // Only deduct from lots purchased BEFORE or ON redemption date
             if (lot.date <= txnDate && lot.units > 0.001) {
               const deductible = Math.min(lot.units, unitsToRedeem);
               lot.units -= deductible;
