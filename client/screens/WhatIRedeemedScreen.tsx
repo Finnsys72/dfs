@@ -9,7 +9,6 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -300,61 +299,11 @@ export default function WhatIRedeemedScreen() {
     );
   }
 
-  const isOpportunityGain = (data?.totalOpportunityLoss || 0) >= 0;
-  const isProfitPositive = (data?.totalProfitLoss || 0) >= 0;
-
   return (
     <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
-      {/* Sticky Hero Card */}
-      <View style={{ paddingTop: headerHeight + Spacing.md, paddingHorizontal: Spacing.md }}>
-        <LinearGradient
-          colors={['#E67E22', '#D35400']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.heroCard}
-        >
-          <View style={styles.heroContent}>
-            <View style={styles.heroIconContainer}>
-              <Feather name="arrow-down-circle" size={28} color="#fff" />
-            </View>
-            <View style={styles.heroTextContainer}>
-              <Text style={styles.heroLabel}>Total Redeemed Value</Text>
-              <Text style={styles.heroValue}>{formatCurrency(data?.totalRedeemedValue || 0)}</Text>
-              <Text style={styles.heroSubtext}>{data?.schemeCount || 0} Schemes</Text>
-            </View>
-          </View>
-          <View style={styles.heroStats}>
-            <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>Net Cost</Text>
-              <Text style={styles.heroStatValue}>{formatCurrency(data?.totalCostValue || 0)}</Text>
-            </View>
-            <View style={styles.heroStatDivider} />
-            <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>Profit/Loss</Text>
-              <Text style={[styles.heroStatValue, { color: isProfitPositive ? '#A7F3D0' : '#FCA5A5' }]}>
-                {isProfitPositive ? '+' : ''}{formatCurrency(data?.totalProfitLoss || 0)}
-              </Text>
-            </View>
-            <View style={styles.heroStatDivider} />
-            <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>Abs Return</Text>
-              <Text style={[styles.heroStatValue, { color: isProfitPositive ? '#A7F3D0' : '#FCA5A5' }]}>
-                {isProfitPositive ? '+' : ''}{(data?.overallAbsoluteReturn || 0).toFixed(2)}%
-              </Text>
-            </View>
-          </View>
-          <View style={styles.opportunityBanner}>
-            <Text style={styles.opportunityLabel}>Opportunity {isOpportunityGain ? 'Gain' : 'Loss'} (if not redeemed)</Text>
-            <Text style={[styles.opportunityValue, { color: isOpportunityGain ? '#A7F3D0' : '#FCA5A5' }]}>
-              {isOpportunityGain ? '+' : ''}{formatCurrency(data?.totalOpportunityLoss || 0)}
-            </Text>
-          </View>
-        </LinearGradient>
-      </View>
-
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xl }}
+        contentContainerStyle={{ paddingTop: headerHeight + Spacing.md, paddingBottom: insets.bottom + Spacing.xl }}
         showsVerticalScrollIndicator={false}
       >
         {/* Scheme List */}
@@ -530,84 +479,6 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 16,
     textAlign: "center",
-  },
-  heroCard: {
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    marginBottom: Spacing.md,
-  },
-  heroContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: Spacing.md,
-  },
-  heroIconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: Spacing.md,
-  },
-  heroTextContainer: {
-    flex: 1,
-  },
-  heroLabel: {
-    fontSize: 14,
-    color: "rgba(255,255,255,0.8)",
-    marginBottom: 4,
-  },
-  heroValue: {
-    fontSize: 30,
-    fontWeight: "700",
-    color: "#fff",
-  },
-  heroSubtext: {
-    fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
-    marginTop: 2,
-  },
-  heroStats: {
-    flexDirection: "row",
-    backgroundColor: "rgba(255,255,255,0.15)",
-    borderRadius: BorderRadius.md,
-    padding: Spacing.sm,
-  },
-  heroStatItem: {
-    flex: 1,
-    alignItems: "center",
-  },
-  heroStatDivider: {
-    width: 1,
-    backgroundColor: "rgba(255,255,255,0.3)",
-  },
-  heroStatLabel: {
-    fontSize: 11,
-    color: "rgba(255,255,255,0.7)",
-    marginBottom: 2,
-  },
-  heroStatValue: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#fff",
-  },
-  opportunityBanner: {
-    marginTop: Spacing.sm,
-    backgroundColor: "rgba(0,0,0,0.15)",
-    borderRadius: BorderRadius.sm,
-    padding: Spacing.sm,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  opportunityLabel: {
-    fontSize: 13,
-    color: "rgba(255,255,255,0.9)",
-  },
-  opportunityValue: {
-    fontSize: 18,
-    fontWeight: "700",
   },
   scrollView: {
     flex: 1,
