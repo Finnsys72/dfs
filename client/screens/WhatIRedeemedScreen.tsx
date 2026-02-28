@@ -105,8 +105,10 @@ export default function WhatIRedeemedScreen() {
                 <div style="text-align: center;"><span style="font-size: 8px; color: #999;">Cost Value</span><br/><span style="font-size: 10px;">₹${formatCurrency(txn.costValue)}</span></div>
                 <div style="text-align: right;"><span style="font-size: 8px; color: #999;">Redeemed Value</span><br/><span style="font-size: 10px; color: #E67E22;">₹${formatCurrency(txn.redeemedValue)}</span></div>
               </div>
-              <div style="margin-bottom: 6px;">
-                <span style="font-size: 8px; color: #999;">Days</span><br/><span style="font-size: 10px;">${txn.days}</span>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                <div><span style="font-size: 8px; color: #999;">Days</span><br/><span style="font-size: 10px;">${txn.days}</span></div>
+                <div style="text-align: center;"><span style="font-size: 8px; color: #999;">Gain/Loss</span><br/><span style="font-size: 10px; color: ${(txn.redeemedValue - txn.costValue) >= 0 ? '#00C896' : '#E53935'}; font-weight: 600;">${(txn.redeemedValue - txn.costValue) >= 0 ? '+' : ''}₹${formatCurrency(txn.redeemedValue - txn.costValue)}</span></div>
+                <div style="text-align: right;"><span style="font-size: 8px; color: #999;">CAGR%</span><br/><span style="font-size: 10px; color: ${txn.costValue > 0 && txn.days > 0 ? ((Math.pow(txn.redeemedValue / txn.costValue, 365 / txn.days) - 1) * 100 >= 0 ? '#00C896' : '#E53935') : '#333'}; font-weight: 600;">${txn.costValue > 0 && txn.days > 0 ? (() => { const c = (Math.pow(txn.redeemedValue / txn.costValue, 365 / txn.days) - 1) * 100; return (c >= 0 ? '+' : '') + c.toFixed(2) + '%'; })() : 'N/A'}</span></div>
               </div>
               ${txn.currentNav > 0 ? `<div style="background: ${txn.cagr >= 0 ? '#E8F5E9' : '#FFEBEE'}; padding: 6px 8px; border-radius: 4px; margin-top: 4px;">
                 <div style="font-size: 9px; font-weight: 600; color: ${txn.cagr >= 0 ? '#2E7D32' : '#C62828'}; margin-bottom: 4px;">If Not Redeemed</div>
@@ -288,6 +290,18 @@ export default function WhatIRedeemedScreen() {
                               <View style={styles.txnCell}>
                                 <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Days</Text>
                                 <Text style={[styles.txnValue, { color: theme.text }]}>{txn.days}</Text>
+                              </View>
+                              <View style={[styles.txnCell, { alignItems: 'center' }]}>
+                                <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Gain/Loss</Text>
+                                <Text style={[styles.txnValue, { color: (txn.redeemedValue - txn.costValue) >= 0 ? '#00C896' : '#E53935', fontWeight: '600' }]}>
+                                  {(txn.redeemedValue - txn.costValue) >= 0 ? '+' : ''}{formatCurrency(txn.redeemedValue - txn.costValue)}
+                                </Text>
+                              </View>
+                              <View style={[styles.txnCell, { alignItems: 'flex-end' }]}>
+                                <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>CAGR%</Text>
+                                <Text style={[styles.txnValue, { color: (txn.costValue > 0 && txn.days > 0) ? ((Math.pow(txn.redeemedValue / txn.costValue, 365 / txn.days) - 1) * 100 >= 0 ? '#00C896' : '#E53935') : theme.text, fontWeight: '600' }]}>
+                                  {txn.costValue > 0 && txn.days > 0 ? (() => { const c = (Math.pow(txn.redeemedValue / txn.costValue, 365 / txn.days) - 1) * 100; return (c >= 0 ? '+' : '') + c.toFixed(2) + '%'; })() : 'N/A'}
+                                </Text>
                               </View>
                             </View>
 
