@@ -76,7 +76,7 @@ export default function UnitAgingReportScreen() {
     navigation.setOptions({
       headerTitle: () => (
         <View>
-          <Text style={{ fontSize: 17, fontWeight: "600", color: "#000" }}>Age-wise Transaction</Text>
+          <Text style={{ fontSize: 17, fontWeight: "600", color: "#000" }}>Aging Report</Text>
           {displayName ? (
             <Text style={{ fontSize: 12, color: "#666", marginTop: 2 }}>{displayName}</Text>
           ) : null}
@@ -145,7 +145,7 @@ export default function UnitAgingReportScreen() {
     <div class="subtitle">AMFI Registered Mutual Fund Distributor</div>
   </div>
   
-  <div class="report-title">Age-wise Transaction Report - ${data.asOfDate}</div>
+  <div class="report-title">Aging Report as on ${data.asOfDate}</div>
   
   <div class="summary">
     <div class="summary-item">
@@ -213,7 +213,7 @@ export default function UnitAgingReportScreen() {
     try {
       const { uri } = await Print.printToFileAsync({ html });
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: "Age-wise Transaction Report" });
+        await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: "Aging Report" });
       }
     } catch (error) {
       console.error("PDF error:", error);
@@ -365,7 +365,7 @@ export default function UnitAgingReportScreen() {
     >
       <View style={styles.summaryCard}>
         <LinearGradient colors={["#0A4D68", "#0A5D78"]} style={styles.summaryGradient}>
-          <Text style={styles.summaryDate}>Capital Gain Analysis on {data.asOfDate}</Text>
+          <Text style={styles.summaryDate}>Aging Report as on {data.asOfDate}</Text>
         </LinearGradient>
         
         <View style={styles.summaryGrid}>
