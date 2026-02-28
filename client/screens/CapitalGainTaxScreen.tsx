@@ -137,7 +137,7 @@ export default function CapitalGainTaxScreen() {
   const headerHeight = useHeaderHeight();
   const navigation = useNavigation<any>();
   const { user } = useAuth();
-  const { selectedMemberId, groupId, members } = useFamily();
+  const { selectedMemberId, groupId, members, selectedMemberName } = useFamily();
   
   const [selectedFY, setSelectedFY] = useState<string>(() => {
     const currentDate = new Date();
@@ -337,8 +337,8 @@ export default function CapitalGainTaxScreen() {
           <RefreshControl refreshing={isLoading} onRefresh={fetchData} colors={[theme.primary]} />
         }
       >
-        {data?.investorName ? (
-          <Text style={[styles.investorName, { color: theme.text }]}>{data.investorName}</Text>
+        {selectedMemberName ? (
+          <Text style={[styles.investorName, { color: theme.text }]}>{selectedMemberName}</Text>
         ) : null}
 
         <Pressable 
