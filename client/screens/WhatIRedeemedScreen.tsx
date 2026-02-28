@@ -97,7 +97,8 @@ export default function WhatIRedeemedScreen() {
                 <div style="text-align: right;"><span style="font-size: 8px; color: #999;">NAV</span><br/><span style="font-size: 10px;">${txn.nav.toFixed(4)}</span></div>
               </div>
               <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-                <div><span style="font-size: 8px; color: #999;">Cost Value</span><br/><span style="font-size: 10px;">₹${formatCurrency(txn.costValue)}</span></div>
+                <div><span style="font-size: 8px; color: #999;">Cost NAV</span><br/><span style="font-size: 10px;">${txn.units > 0 ? (txn.costValue / txn.units).toFixed(4) : '0.0000'}</span></div>
+                <div style="text-align: center;"><span style="font-size: 8px; color: #999;">Cost Value</span><br/><span style="font-size: 10px;">₹${formatCurrency(txn.costValue)}</span></div>
                 <div style="text-align: right;"><span style="font-size: 8px; color: #999;">Redeemed Value</span><br/><span style="font-size: 10px; color: #E67E22;">₹${formatCurrency(txn.redeemedValue)}</span></div>
               </div>
               ${txn.currentNav > 0 ? `<div style="background: ${txn.cagr >= 0 ? '#E8F5E9' : '#FFEBEE'}; padding: 6px 8px; border-radius: 4px; margin-top: 4px;">
@@ -260,6 +261,10 @@ export default function WhatIRedeemedScreen() {
 
                             <View style={styles.txnRow}>
                               <View style={styles.txnCell}>
+                                <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Cost NAV</Text>
+                                <Text style={[styles.txnValue, { color: theme.text }]}>{txn.units > 0 ? (txn.costValue / txn.units).toFixed(4) : '0.0000'}</Text>
+                              </View>
+                              <View style={[styles.txnCell, { alignItems: 'center' }]}>
                                 <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Cost Value</Text>
                                 <Text style={[styles.txnValue, { color: theme.text }]}>{formatCurrency(txn.costValue)}</Text>
                               </View>
