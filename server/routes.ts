@@ -1923,10 +1923,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           const yesterday = new Date();
           yesterday.setDate(yesterday.getDate() - 1);
-          const yd = String(yesterday.getDate()).padStart(2, '0');
-          const ym = String(yesterday.getMonth() + 1).padStart(2, '0');
-          const yy = yesterday.getFullYear();
-          const yesterdayStr = `${yd}-${ym}-${yy}`;
+          const startDate = new Date();
+          startDate.setDate(startDate.getDate() - 7);
+          const formatMfapiDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          const startDateStr = formatMfapiDate(startDate);
+          const endDateStr = formatMfapiDate(yesterday);
+          console.log(`Aging Report: Fetching MFAPI NAVs for date range ${startDateStr} to ${endDateStr}`);
 
           const batchSize = 5;
           const entries = Array.from(schemeToCode.entries());
@@ -1934,31 +1936,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const batch = entries.slice(i, i + batchSize);
             await Promise.all(batch.map(async ([name, code]) => {
               try {
-                const navRes = await fetch(`https://api.mfapi.in/mf/${code}`);
-                if (!navRes.ok) return;
+                const navUrl = `https://api.mfapi.in/mf/${code}?startDate=${startDateStr}&endDate=${endDateStr}`;
+                const navRes = await fetch(navUrl);
+                if (!navRes.ok) {
+                  console.log(`Aging Report: MFAPI ${code} returned ${navRes.status}`);
+                  return;
+                }
                 const navData = await navRes.json();
                 if (navData.data && Array.isArray(navData.data) && navData.data.length > 0) {
-                  let navValue: number | null = null;
-                  for (const item of navData.data) {
-                    const parts = item.date.split('-');
-                    if (parts.length === 3) {
-                      const itemDate = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
-                      if (itemDate.getTime() <= yesterday.getTime()) {
-                        navValue = parseFloat(item.nav);
-                        break;
-                      }
-                    }
+                  const latestNav = parseFloat(navData.data[0].nav);
+                  if (latestNav > 0) {
+                    schemeNameToMfapiNav.set(name, latestNav);
                   }
-                  if (navValue && navValue > 0) {
-                    schemeNameToMfapiNav.set(name, navValue);
-                  }
+                } else {
+                  console.log(`Aging Report: No MFAPI data for ${name} (code ${code})`);
                 }
               } catch (e) {
                 console.error(`Aging Report: Failed to fetch MFAPI NAV for ${name}:`, e);
               }
             }));
           }
-          console.log(`Aging Report: Fetched yesterday's (${yesterdayStr}) MFAPI NAVs for ${schemeNameToMfapiNav.size} schemes`);
+          console.log(`Aging Report: Fetched MFAPI NAVs for ${schemeNameToMfapiNav.size}/${entries.length} schemes`);
         } catch (e) {
           console.error('Aging Report: Failed to lookup scheme mapping codes:', e);
         }
