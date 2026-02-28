@@ -3617,112 +3617,117 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
-      // Build redemption response
-      const redemptions: any[] = [];
-      let totalRedeemedValue = 0;
-      let totalCostValue = 0;
-      let totalOpportunityLoss = 0;
-      let totalCurrentValueIfHeld = 0;
-      let weightedDaysSum = 0;
-      const today = new Date();
+      // Fetch current NAVs from MFAPI for all schemes with redemptions
+      const uniqueSchemeNames = new Set<string>();
+      redemptionMap.forEach((entry) => uniqueSchemeNames.add(entry.schemeName));
 
-      redemptionMap.forEach((entry, key) => {
-        const units = entry.totalRedeemedUnits;
-        const redeemedValue = entry.totalRedeemedAmount;
-        const costValue = entry.totalCostValue;
-        const profitLoss = redeemedValue - costValue;
-        const absoluteReturn = costValue > 0 ? ((redeemedValue - costValue) / costValue) * 100 : 0;
-        
-        // Calculate opportunity cost
-        const currentValueIfHeld = units * entry.currentNav;
-        const opportunityLoss = currentValueIfHeld - redeemedValue;
-        
-        // Calculate days from first redemption to today
-        const days = entry.firstRedemptionDate ? daysBetween(entry.firstRedemptionDate, today) : 0;
-        
-        // Determine return type
-        let opportunityReturnValue = 0;
-        let opportunityReturnType = 'Abs';
-        
-        if (redeemedValue > 0 && days > 0) {
-          if (days >= 365) {
-            opportunityReturnType = 'CAGR';
-            opportunityReturnValue = calculateCAGR(redeemedValue, currentValueIfHeld, days);
-          } else {
-            opportunityReturnType = 'Abs';
-            opportunityReturnValue = ((currentValueIfHeld - redeemedValue) / redeemedValue) * 100;
-          }
-        }
-        
-        // Calculate XIRR from cash flows (purchases + redemptions)
-        let xirrValue = 0;
-        if (entry.cashFlows.length >= 2) {
-          try {
-            xirrValue = calculateXIRR(entry.cashFlows);
-            // Bound check for invalid results
-            if (!isFinite(xirrValue) || isNaN(xirrValue)) {
-              xirrValue = 0;
+      const schemeNameToCurrentNav = new Map<string, { nav: number; date: string }>();
+      if (uniqueSchemeNames.size > 0) {
+        try {
+          const namesArray = Array.from(uniqueSchemeNames);
+          const schemeMasterResults = await db.select({
+            schemeName: schemeMaster.schemeName,
+            mappingCode: schemeMaster.mappingCode
+          }).from(schemeMaster)
+            .where(inArray(schemeMaster.schemeName, namesArray));
+
+          const schemeToCode = new Map<string, string>();
+          schemeMasterResults.forEach(row => {
+            if (row.schemeName && row.mappingCode) {
+              schemeToCode.set(row.schemeName, row.mappingCode);
             }
-          } catch (e) {
-            xirrValue = 0;
+          });
+          console.log(`Redemptions: Found ${schemeToCode.size}/${uniqueSchemeNames.size} MFAPI mapping codes`);
+
+          const yesterday = new Date();
+          yesterday.setDate(yesterday.getDate() - 1);
+          const navStartDate = new Date();
+          navStartDate.setDate(navStartDate.getDate() - 7);
+          const fmtNavDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+          const navBatchSize = 5;
+          const codeEntries = Array.from(schemeToCode.entries());
+          for (let i = 0; i < codeEntries.length; i += navBatchSize) {
+            const batch = codeEntries.slice(i, i + navBatchSize);
+            await Promise.all(batch.map(async ([name, code]) => {
+              try {
+                const navUrl = `https://api.mfapi.in/mf/${code}?startDate=${fmtNavDate(navStartDate)}&endDate=${fmtNavDate(yesterday)}`;
+                const navRes = await fetch(navUrl);
+                if (!navRes.ok) return;
+                const navData = await navRes.json();
+                if (navData.data && Array.isArray(navData.data) && navData.data.length > 0) {
+                  const latestNav = parseFloat(navData.data[0].nav);
+                  if (latestNav > 0) {
+                    schemeNameToCurrentNav.set(name, { nav: latestNav, date: navData.data[0].date });
+                  }
+                }
+              } catch (e) {
+                console.error(`Redemptions: Failed to fetch MFAPI NAV for ${name}:`, e);
+              }
+            }));
           }
+          console.log(`Redemptions: Fetched current NAVs for ${schemeNameToCurrentNav.size}/${codeEntries.length} schemes`);
+        } catch (e) {
+          console.error('Redemptions: Failed to lookup scheme mapping codes:', e);
         }
+      }
+
+      // Build redemption response with individual transactions
+      const redemptions: any[] = [];
+      const today = new Date();
+      const todayStr = `${today.getDate().toString().padStart(2, '0')}-${(today.getMonth() + 1).toString().padStart(2, '0')}-${today.getFullYear()}`;
+
+      redemptionMap.forEach((entry) => {
+        const currentNavInfo = schemeNameToCurrentNav.get(entry.schemeName);
+        const currentNav = currentNavInfo?.nav || 0;
+        const currentNavDate = currentNavInfo?.date || '';
+
+        const txns = entry.transactions.map((txn: any) => {
+          const txnDate = parseDate(txn.date);
+          const days = daysBetween(txnDate, today);
+          const currentValue = txn.units * currentNav;
+          let cagr = 0;
+          if (txn.amount > 0 && days > 0 && currentNav > 0) {
+            cagr = calculateCAGR(txn.amount, currentValue, days);
+          }
+          return {
+            date: txn.date,
+            units: txn.units,
+            nav: txn.rate,
+            costValue: txn.costValue,
+            redeemedValue: txn.amount,
+            days,
+            currentDate: todayStr,
+            currentNav,
+            currentNavDate,
+            currentValue,
+            cagr,
+          };
+        });
 
         redemptions.push({
           schemeName: entry.schemeName,
           folio: entry.folio,
-          units,
-          costValue,
-          currentValue: redeemedValue, // For consistency with holdings format
-          redeemedValue,
-          profitLoss,
-          absoluteReturn,
-          xirr: xirrValue,
-          latestNav: entry.currentNav,
-          latestNavDate: entry.currentNavDate,
-          currentValueIfHeld,
-          opportunityLoss,
-          days,
-          opportunityReturnType,
-          opportunityReturnValue,
           assetType: entry.assetType,
-          transactionCount: entry.transactions.length,
-          firstRedemptionDate: entry.firstRedemptionDate?.toISOString().split('T')[0] || '',
-          lastRedemptionDate: entry.lastRedemptionDate?.toISOString().split('T')[0] || '',
+          transactions: txns,
         });
-
-        totalRedeemedValue += redeemedValue;
-        totalCostValue += costValue;
-        totalOpportunityLoss += opportunityLoss;
-        totalCurrentValueIfHeld += currentValueIfHeld;
-        weightedDaysSum += redeemedValue * days;
       });
 
-      // Sort by redeemed value (highest first)
-      redemptions.sort((a, b) => b.redeemedValue - a.redeemedValue);
-
-      const totalProfitLoss = totalRedeemedValue - totalCostValue;
-      const overallAbsoluteReturn = totalCostValue > 0 ? ((totalRedeemedValue - totalCostValue) / totalCostValue) * 100 : 0;
-      const weightedAvgDays = totalRedeemedValue > 0 ? Math.round(weightedDaysSum / totalRedeemedValue) : 0;
+      redemptions.sort((a: any, b: any) => {
+        const aTotal = a.transactions.reduce((s: number, t: any) => s + t.redeemedValue, 0);
+        const bTotal = b.transactions.reduce((s: number, t: any) => s + t.redeemedValue, 0);
+        return bTotal - aTotal;
+      });
 
       const totalTime = Date.now() - startTime;
-      console.log(`Redemptions - Complete! Found ${redemptions.length} schemes, total value: ₹${totalRedeemedValue.toFixed(0)}, took ${totalTime}ms`);
+      console.log(`Redemptions - Complete! Found ${redemptions.length} schemes, took ${totalTime}ms`);
 
       const responseData = {
         success: true,
-        totalRedeemedValue,
-        totalCurrentValue: totalRedeemedValue, // For consistency
-        totalCostValue,
-        totalProfitLoss,
-        overallAbsoluteReturn,
-        totalOpportunityLoss,
-        totalCurrentValueIfHeld,
-        weightedAvgDays,
         schemeCount: redemptions.length,
         redemptions,
       };
 
-      // Cache the response (24 hours - transaction data)
       await setCache(cacheKey, responseData, CACHE_TTL.TRANSACTIONS);
       res.set('X-Cache', 'MISS');
       res.json(responseData);

@@ -3,38 +3,10 @@ import { useAuth } from './AuthContext';
 import { useFamily } from './FamilyContext';
 import { getApiUrl } from '@/lib/query-client';
 
-interface RedeemedScheme {
-  schemeName: string;
-  folio: string;
-  units: number;
-  costValue: number;
-  currentValue: number;
-  redeemedValue: number;
-  profitLoss: number;
-  absoluteReturn: number;
-  xirr: number;
-  latestNav: number;
-  latestNavDate: string;
-  currentValueIfHeld: number;
-  opportunityLoss: number;
-  days: number;
-  opportunityReturnType: string;
-  opportunityReturnValue: number;
-  assetType: string;
-}
-
 interface RedemptionsData {
   success: boolean;
-  totalRedeemedValue: number;
-  totalCurrentValue: number;
-  totalCostValue: number;
-  totalProfitLoss: number;
-  overallAbsoluteReturn: number;
-  totalOpportunityLoss: number;
-  totalCurrentValueIfHeld: number;
-  weightedAvgDays: number;
   schemeCount: number;
-  redemptions: RedeemedScheme[];
+  redemptions: any[];
 }
 
 interface RedemptionsContextType {
