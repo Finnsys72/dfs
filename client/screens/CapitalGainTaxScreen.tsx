@@ -268,15 +268,15 @@ export default function CapitalGainTaxScreen() {
 
     return [
       {
-        title: 'LTCG @ 12.5%',
-        subtitle: 'Equity Long Term Capital Gains',
+        title: 'Equity LTCG',
+        subtitle: 'Long Term Capital Gains',
         color: theme.success,
         schemes: ltcg125Schemes,
         totalGain: ltcg125Schemes.reduce((sum, s) => sum + s.totalGain, 0),
       },
       {
-        title: 'STCG @ 20%',
-        subtitle: 'Equity Short Term Capital Gains',
+        title: 'Equity STCG',
+        subtitle: 'Short Term Capital Gains',
         color: theme.primary,
         schemes: stcg20Schemes,
         totalGain: stcg20Schemes.reduce((sum, s) => sum + s.totalGain, 0),
@@ -419,27 +419,20 @@ export default function CapitalGainTaxScreen() {
             <View style={styles.taxRowLeft}>
               <View style={[styles.categoryDot, { backgroundColor: theme.success }]} />
               <View style={styles.taxLabelColumn}>
-                <Text style={[styles.taxRowLabel, { color: theme.text }]}>Equity LTCG @ 12.5%</Text>
+                <Text style={[styles.taxRowLabel, { color: theme.text }]}>Equity LTCG</Text>
                 <Text style={[styles.taxSubLabel, { color: theme.textSecondary }]}>{summary?.equityLTCG.count || 0} transactions</Text>
               </View>
             </View>
-            <View style={styles.taxRowRight}>
-              <Text style={[styles.taxRowValue, (summary?.equityLTCG.gain || 0) >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-                {formatCurrency(summary?.equityLTCG.gain || 0)}
-              </Text>
-              {(summary?.equityLTCG.gain || 0) > 0 ? (
-                <Text style={[styles.exemptionNote, { color: theme.textSecondary }]}>
-                  Exemption: ₹1.25L
-                </Text>
-              ) : null}
-            </View>
+            <Text style={[styles.taxRowValue, (summary?.equityLTCG.gain || 0) >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+              {formatCurrency(summary?.equityLTCG.gain || 0)}
+            </Text>
           </View>
 
           <View style={[styles.taxRow, { borderBottomColor: theme.border }]}>
             <View style={styles.taxRowLeft}>
               <View style={[styles.categoryDot, { backgroundColor: theme.primary }]} />
               <View style={styles.taxLabelColumn}>
-                <Text style={[styles.taxRowLabel, { color: theme.text }]}>Equity STCG @ 20%</Text>
+                <Text style={[styles.taxRowLabel, { color: theme.text }]}>Equity STCG</Text>
                 <Text style={[styles.taxSubLabel, { color: theme.textSecondary }]}>{summary?.equitySTCG.count || 0} transactions</Text>
               </View>
             </View>
@@ -477,7 +470,7 @@ export default function CapitalGainTaxScreen() {
           <View style={[styles.taxNote, { backgroundColor: theme.primary + '08' }]}>
             <Feather name="info" size={14} color={theme.primary} />
             <Text style={[styles.taxNoteText, { color: theme.primary }]}>
-              Imp: Use your Long Term Exemption limit (₹1.25L) before paying any Tax on your Capital Gain
+              Imp: Use your Long Term Exemption limit before paying any Tax on your Capital Gain
             </Text>
           </View>
         </View>
@@ -587,7 +580,6 @@ export default function CapitalGainTaxScreen() {
                               <Text style={[styles.detailGainText, entry.gain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
                                 {entry.gain >= 0 ? '+' : ''}{formatFullCurrency(entry.gain)}
                               </Text>
-                              <Text style={[styles.detailTaxRate, { color: theme.textSecondary }]}>{entry.taxRate}</Text>
                             </View>
                           </View>
                         ))}
