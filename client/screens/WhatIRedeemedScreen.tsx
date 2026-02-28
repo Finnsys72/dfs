@@ -179,16 +179,16 @@ export default function WhatIRedeemedScreen() {
             <div class="summary-value">₹${formatFullCurrency(data.totalRedeemedValue)}</div>
             <div class="summary-grid">
               <div class="summary-item">
-                <div class="summary-label">Net Cost Value</div>
-                <div class="summary-val">₹${formatFullCurrency(data.totalRedeemedValue)}</div>
+                <div class="summary-label">Net Cost</div>
+                <div class="summary-val">₹${formatFullCurrency(data.totalCostValue)}</div>
               </div>
               <div class="summary-item">
-                <div class="summary-label">Curr Value If Held</div>
-                <div class="summary-val">₹${formatFullCurrency(data.totalCurrentValueIfHeld || 0)}</div>
+                <div class="summary-label">Profit/Loss</div>
+                <div class="summary-val" style="color: ${data.totalProfitLoss >= 0 ? '#A7F3D0' : '#FCA5A5'};">${data.totalProfitLoss >= 0 ? '+' : ''}₹${formatFullCurrency(data.totalProfitLoss)}</div>
               </div>
               <div class="summary-item">
-                <div class="summary-label">Wtd Avg Days</div>
-                <div class="summary-val">${data.weightedAvgDays || 0}</div>
+                <div class="summary-label">Abs Return</div>
+                <div class="summary-val" style="color: ${data.overallAbsoluteReturn >= 0 ? '#A7F3D0' : '#FCA5A5'};">${data.overallAbsoluteReturn >= 0 ? '+' : ''}${data.overallAbsoluteReturn.toFixed(2)}%</div>
               </div>
               <div class="summary-item">
                 <div class="summary-label">Opp. ${(data.totalOpportunityLoss || 0) >= 0 ? 'Gain' : 'Loss'}</div>
@@ -325,21 +325,24 @@ export default function WhatIRedeemedScreen() {
           </View>
           <View style={styles.heroStats}>
             <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>Net Cost Value</Text>
-              <Text style={styles.heroStatValue}>{formatCurrency(data?.totalRedeemedValue || 0)}</Text>
+              <Text style={styles.heroStatLabel}>Net Cost</Text>
+              <Text style={styles.heroStatValue}>{formatCurrency(data?.totalCostValue || 0)}</Text>
             </View>
             <View style={styles.heroStatDivider} />
             <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>Curr Value If Held</Text>
-              <Text style={styles.heroStatValue}>{formatCurrency(data?.totalCurrentValueIfHeld || 0)}</Text>
+              <Text style={styles.heroStatLabel}>Profit/Loss</Text>
+              <Text style={[styles.heroStatValue, { color: isProfitPositive ? '#A7F3D0' : '#FCA5A5' }]}>
+                {isProfitPositive ? '+' : ''}{formatCurrency(data?.totalProfitLoss || 0)}
+              </Text>
             </View>
             <View style={styles.heroStatDivider} />
             <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>Wtd Avg Days</Text>
-              <Text style={styles.heroStatValue}>{data?.weightedAvgDays || 0}</Text>
+              <Text style={styles.heroStatLabel}>Abs Return</Text>
+              <Text style={[styles.heroStatValue, { color: isProfitPositive ? '#A7F3D0' : '#FCA5A5' }]}>
+                {isProfitPositive ? '+' : ''}{(data?.overallAbsoluteReturn || 0).toFixed(2)}%
+              </Text>
             </View>
           </View>
-          {/* Opportunity Section */}
           <View style={styles.opportunityBanner}>
             <Text style={styles.opportunityLabel}>Opportunity {isOpportunityGain ? 'Gain' : 'Loss'} (if not redeemed)</Text>
             <Text style={[styles.opportunityValue, { color: isOpportunityGain ? '#A7F3D0' : '#FCA5A5' }]}>
@@ -374,9 +377,6 @@ export default function WhatIRedeemedScreen() {
                   </View>
                   <View style={styles.assetTypeTotals}>
                     <Text style={styles.assetTypeTotalValue}>{formatCurrency(group.totalValue)}</Text>
-                    <Text style={[styles.assetTypePL, { color: group.totalPL >= 0 ? '#A7F3D0' : '#FCA5A5' }]}>
-                      P/L: {group.totalPL >= 0 ? '+' : ''}{formatCurrency(group.totalPL)}
-                    </Text>
                   </View>
                 </View>
                 
