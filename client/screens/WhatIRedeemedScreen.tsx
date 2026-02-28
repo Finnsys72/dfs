@@ -118,8 +118,8 @@ export default function WhatIRedeemedScreen() {
                   <div style="text-align: right;"><span style="font-size: 8px; color: #999;">Cost NAV</span><br/><span style="font-size: 10px;">${txn.nav.toFixed(4)}</span></div>
                 </div>
                 <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-                  <div><span style="font-size: 8px; color: #999;">Cost Value</span><br/><span style="font-size: 10px;">₹${formatCurrency(txn.redeemedValue)}</span></div>
-                  <div style="text-align: center;"><span style="font-size: 8px; color: #999;">Today's NAV (${txn.currentNavDate})</span><br/><span style="font-size: 10px;">${txn.currentNav.toFixed(4)}</span></div>
+                  <div><span style="font-size: 8px; color: #999;">NAV (As on ${txn.currentNavDate})</span><br/><span style="font-size: 10px;">${txn.currentNav.toFixed(4)}</span></div>
+                  <div style="text-align: center;"><span style="font-size: 8px; color: #999;">Cost Value</span><br/><span style="font-size: 10px;">₹${formatCurrency(txn.redeemedValue)}</span></div>
                   <div style="text-align: right;"><span style="font-size: 8px; color: #999;">Current Value</span><br/><span style="font-size: 10px; color: ${cagrColor}; font-weight: 600;">₹${formatCurrency(txn.currentValue)}</span></div>
                 </div>
                 <div style="display: flex; justify-content: space-between;">
@@ -328,12 +328,12 @@ export default function WhatIRedeemedScreen() {
                                 </View>
                                 <View style={[styles.txnRow, { marginTop: 4 }]}>
                                   <View style={styles.txnCell}>
-                                    <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Cost Value</Text>
-                                    <Text style={[styles.txnValue, { color: theme.text }]}>{formatCurrency(txn.redeemedValue)}</Text>
+                                    <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>NAV (As on {txn.currentNavDate})</Text>
+                                    <Text style={[styles.txnValue, { color: theme.text }]}>{txn.currentNav.toFixed(4)}</Text>
                                   </View>
                                   <View style={[styles.txnCell, { alignItems: 'center' }]}>
-                                    <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Today's NAV ({txn.currentNavDate})</Text>
-                                    <Text style={[styles.txnValue, { color: theme.text }]}>{txn.currentNav.toFixed(4)}</Text>
+                                    <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Cost Value</Text>
+                                    <Text style={[styles.txnValue, { color: theme.text }]}>{formatCurrency(txn.redeemedValue)}</Text>
                                   </View>
                                   <View style={[styles.txnCell, { alignItems: 'flex-end' }]}>
                                     <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Current Value</Text>
