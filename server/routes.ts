@@ -4318,23 +4318,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             mfapiCode = String((schemeResult.rows[0] as any).mapping_code);
           }
           if (!mfapiCode) return null;
-          const navRes = await fetch(`https://api.mfapi.in/mf/${mfapiCode}`);
+          const rangeStart = new Date(targetDate);
+          rangeStart.setDate(rangeStart.getDate() - 10);
+          const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          const navRes = await fetch(`https://api.mfapi.in/mf/${mfapiCode}?startDate=${fmtDate(rangeStart)}&endDate=${fmtDate(targetDate)}`);
           if (!navRes.ok) return null;
           const navData = await navRes.json();
-          if (!navData.data || !Array.isArray(navData.data)) return null;
-          const targetTime = targetDate.getTime();
-          let closestNav: { date: Date; nav: number } | null = null;
-          for (const item of navData.data) {
-            const parts = item.date.split('-');
-            if (parts.length !== 3) continue;
-            const navDate = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
-            if (navDate.getTime() <= targetTime) {
-              if (!closestNav || navDate.getTime() > closestNav.date.getTime()) {
-                closestNav = { date: navDate, nav: parseFloat(item.nav) };
-              }
-            }
-          }
-          return closestNav?.nav || null;
+          if (!navData.data || !Array.isArray(navData.data) || navData.data.length === 0) return null;
+          return parseFloat(navData.data[0].nav) || null;
         } catch (e) {
           return null;
         }
@@ -5396,8 +5387,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ success: false, message: "mappingCode required" });
       }
       
-      // Fetch full NAV history from MFAPI
-      const mfapiUrl = `https://api.mfapi.in/mf/${mappingCode}`;
+      const sixYearsAgo = new Date();
+      sixYearsAgo.setFullYear(sixYearsAgo.getFullYear() - 6);
+      const fmtScreenerDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const mfapiUrl = `https://api.mfapi.in/mf/${mappingCode}?startDate=${fmtScreenerDate(sixYearsAgo)}&endDate=${fmtScreenerDate(new Date())}`;
       const response = await fetch(mfapiUrl);
       if (!response.ok) {
         return res.json({ success: false, returnValue: null });
@@ -5547,7 +5540,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const batch = mappingCodes.slice(i, i + batchSize);
         const promises = batch.map(async (code: string) => {
           try {
-            const mfapiUrl = `https://api.mfapi.in/mf/${code}`;
+            const sixYAgo = new Date();
+            sixYAgo.setFullYear(sixYAgo.getFullYear() - 6);
+            const fmtD = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const mfapiUrl = `https://api.mfapi.in/mf/${code}?startDate=${fmtD(sixYAgo)}&endDate=${fmtD(new Date())}`;
             const response = await fetch(mfapiUrl);
             if (!response.ok) {
               return { code, returnValue: null };
