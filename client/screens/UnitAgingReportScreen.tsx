@@ -316,7 +316,7 @@ export default function UnitAgingReportScreen() {
         <Pressable onPress={() => toggleExpand(schemeKey)}>
           <Text style={styles.schemeName}>{scheme.schemeName}</Text>
           <Text style={styles.schemeInfo}>
-            ({scheme.assetType} - {scheme.schemeTypeId || scheme.subAssetType} Txns)
+            ({scheme.assetType} - {scheme.schemeTypeId || scheme.subAssetType})
           </Text>
           <Text style={styles.folioText}>Folio: {scheme.folio}</Text>
         </Pressable>
