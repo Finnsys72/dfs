@@ -58,34 +58,34 @@ const APP_PREFIX = "durga-mobile";
 const FINNSYS_TIMEOUT = 15000;
 const FINNSYS_LOGIN_TIMEOUT = 10000;
 
-let activeFinnsysRequests = 0;
-const MAX_CONCURRENT_FINNSYS = 8;
-const finnsysQueue: Array<{ resolve: () => void }> = [];
-
-async function waitForFinnsysSlot(): Promise<void> {
-  if (activeFinnsysRequests < MAX_CONCURRENT_FINNSYS) {
-    activeFinnsysRequests++;
-    return;
-  }
-  return new Promise<void>((resolve) => {
-    finnsysQueue.push({ resolve });
-  });
+function createFinnsysPool(maxConcurrent: number) {
+  let active = 0;
+  const queue: Array<{ resolve: () => void }> = [];
+  return {
+    async acquire(): Promise<void> {
+      if (active < maxConcurrent) { active++; return; }
+      return new Promise<void>((resolve) => { queue.push({ resolve }); });
+    },
+    release(): void {
+      active--;
+      if (queue.length > 0 && active < maxConcurrent) {
+        active++;
+        queue.shift()?.resolve();
+      }
+    },
+    get active() { return active; },
+    get queued() { return queue.length; },
+  };
 }
 
-function releaseFinnsysSlot(): void {
-  activeFinnsysRequests--;
-  if (finnsysQueue.length > 0 && activeFinnsysRequests < MAX_CONCURRENT_FINNSYS) {
-    activeFinnsysRequests++;
-    const next = finnsysQueue.shift();
-    next?.resolve();
-  }
-}
+const primaryPool = createFinnsysPool(6);
+const backgroundPool = createFinnsysPool(2);
 
 async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs: number = FINNSYS_TIMEOUT): Promise<Response> {
   const maxRetries = 1;
   let lastError: any;
 
-  await waitForFinnsysSlot();
+  await primaryPool.acquire();
   try {
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
@@ -109,7 +109,20 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutM
     }
     throw lastError;
   } finally {
-    releaseFinnsysSlot();
+    primaryPool.release();
+  }
+}
+
+async function fetchBackground(url: string, options: RequestInit = {}, timeoutMs: number = FINNSYS_TIMEOUT): Promise<Response> {
+  await backgroundPool.acquire();
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return response;
+  } finally {
+    backgroundPool.release();
   }
 }
 
@@ -1906,10 +1919,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         pandlUrl += `&group_id=${encodeURIComponent(group_id)}`;
       }
 
-      const pandlResponse = await fetchWithTimeout(pandlUrl);
+      const pandlResponse = await fetchBackground(pandlUrl);
       const pandlData = await pandlResponse.json();
       
-      // Build map of scheme+folio -> currentNav from portfolio data
       const currentNavMap = new Map<string, number>();
       if (pandlData.code === 1 && pandlData.results) {
         pandlData.results.forEach((holding: any) => {
@@ -1927,7 +1939,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       updateProgress({ message: 'Fetching all transactions...' });
 
-      // Use faster gettxns API instead of folio-by-folio SOA
       let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=gettxns&tojson=1&sort=D`;
       
       if (invid && invid !== "0" && invid !== "") {
@@ -1938,7 +1949,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`Aging Report using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, 'pwd=***')}`);
       
-      const txnResponse = await fetchWithTimeout(apiUrl);
+      const txnResponse = await fetchBackground(apiUrl);
       const txnData = await txnResponse.json();
 
       if (txnData.code !== 1 || !txnData.results) {
@@ -4051,7 +4062,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`Wealth Chart API: Calling gettxns at ${new Date().toISOString()}`);
       console.log(`Wealth Chart API URL: ${apiUrl.replace(/pwd=[^&]+/, 'pwd=***')}`);
       
-      const response = await fetchWithTimeout(apiUrl);
+      const response = await fetchBackground(apiUrl);
       const data = await response.json();
       const apiTime = Date.now() - startTime;
       console.log(`Wealth Chart API: gettxns responded in ${apiTime}ms`);
