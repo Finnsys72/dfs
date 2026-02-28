@@ -1813,26 +1813,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       updateProgress({ message: 'Fetching all transactions...' });
 
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=gettxns&tojson=1&sort=D`;
-      
-      if (invid && invid !== "0" && invid !== "") {
-        apiUrl += `&invid=${encodeURIComponent(invid)}`;
-      } else if (group_id && group_id !== "" && group_id !== "0") {
-        apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
-      }
-
-      console.log(`Aging Report using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, 'pwd=***')}`);
-      
-      const txnResponse = await fetchBackground(apiUrl);
-      const txnData = await txnResponse.json();
-
-      if (txnData.code !== 1 || !txnData.results) {
+      let transactions: any[];
+      try {
+        transactions = await getAllTransactions(usr, pwd, invid, group_id);
+      } catch (err) {
         updateProgress({ status: 'error', message: 'Failed to fetch transactions' });
         return;
       }
-
-      const transactions = txnData.results;
-      console.log(`Aging Report: Processing ${transactions.length} transactions`);
+      console.log(`Aging Report: Processing ${transactions.length} transactions (from getAllTransactions cache)`);
       updateProgress({ total: 1, completed: 1, message: `Processing ${transactions.length} transactions...` });
 
       const parseNum = (val: string | number | undefined): number => {
