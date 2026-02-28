@@ -515,9 +515,9 @@ export default function CapitalGainTaxScreen() {
           <Text style={[styles.taxBreakdownTitle, { color: theme.text }]}>Tax Classification</Text>
           
           {[
-            { key: 'ltcg', label: 'Equity LTCG', remarks: 'Long Term', color: theme.success, count: summary?.equityLTCG.count || 0, countLabel: 'transactions', saleValue: summary?.equityLTCG.saleValue || 0, costValue: summary?.equityLTCG.costValue || 0, actualCostValue: (summary?.equityLTCG as any)?.actualCostValue || 0, gain: summary?.equityLTCG.gain || 0 },
-            { key: 'stcg', label: 'Equity STCG', remarks: 'Short Term', color: theme.primary, count: summary?.equitySTCG.count || 0, countLabel: 'transactions', saleValue: summary?.equitySTCG.saleValue || 0, costValue: summary?.equitySTCG.costValue || 0, actualCostValue: (summary?.equitySTCG as any)?.actualCostValue || 0, gain: summary?.equitySTCG.gain || 0 },
-            { key: 'debt', label: 'Debt at Slab Rate', remarks: 'Slab Rate', color: GOLDEN_COLOR, count: summary?.debtGains.count || 0, countLabel: 'transactions', saleValue: summary?.debtGains.saleValue || 0, costValue: summary?.debtGains.costValue || 0, actualCostValue: (summary?.debtGains as any)?.actualCostValue || 0, gain: summary?.debtGains.gain || 0 },
+            { key: 'ltcg', label: 'Equity LTCG', remarks: 'LT', color: theme.success, count: summary?.equityLTCG.count || 0, countLabel: 'transactions', saleValue: summary?.equityLTCG.saleValue || 0, costValue: summary?.equityLTCG.costValue || 0, actualCostValue: (summary?.equityLTCG as any)?.actualCostValue || 0, gain: summary?.equityLTCG.gain || 0 },
+            { key: 'stcg', label: 'Equity STCG', remarks: 'ST', color: theme.primary, count: summary?.equitySTCG.count || 0, countLabel: 'transactions', saleValue: summary?.equitySTCG.saleValue || 0, costValue: summary?.equitySTCG.costValue || 0, actualCostValue: (summary?.equitySTCG as any)?.actualCostValue || 0, gain: summary?.equitySTCG.gain || 0 },
+            { key: 'debt', label: 'Debt at Slab Rate', remarks: 'Debt', color: GOLDEN_COLOR, count: summary?.debtGains.count || 0, countLabel: 'transactions', saleValue: summary?.debtGains.saleValue || 0, costValue: summary?.debtGains.costValue || 0, actualCostValue: (summary?.debtGains as any)?.actualCostValue || 0, gain: summary?.debtGains.gain || 0 },
             { key: 'dividend', label: 'Dividend Income', remarks: 'Income', color: '#9B59B6', count: data?.dividendIncome?.length || 0, countLabel: 'payouts', saleValue: 0, costValue: 0, actualCostValue: 0, gain: data?.totalDividendIncome || 0 },
           ].map((cat, catIdx, arr) => {
             const isExpCat = expandedTaxCategory === cat.key;
@@ -572,7 +572,7 @@ export default function CapitalGainTaxScreen() {
                             <Text style={[styles.taxSummaryValue, { color: theme.text }]}>{formatFullCurrency(cat.saleValue)}</Text>
                           </View>
                           <View style={[styles.taxSummaryRow, { borderBottomColor: theme.border }]}>
-                            <Text style={[styles.taxSummaryLabel, { color: theme.textSecondary }]}>Income ({cat.remarks})</Text>
+                            <Text style={[styles.taxSummaryLabel, { color: theme.textSecondary }]}>Capital Gain ({cat.remarks})</Text>
                             <Text style={[styles.taxSummaryValue, cat.gain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
                               {cat.gain >= 0 ? '+' : ''}{formatFullCurrency(cat.gain)}
                             </Text>
