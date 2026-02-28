@@ -153,16 +153,6 @@ export default function UnitAgingReportScreen() {
       <div class="summary-value">${data.totalSchemes}</div>
     </div>
     <div class="summary-item">
-      <div class="summary-label">Units &gt;= 3 Months</div>
-      <div class="summary-value">${formatUnits(data.units3M)}</div>
-      <div class="summary-sub">(₹${formatAmount(data.value3M)})</div>
-    </div>
-    <div class="summary-item">
-      <div class="summary-label">Units &gt;= 6 Months</div>
-      <div class="summary-value">${formatUnits(data.units6M)}</div>
-      <div class="summary-sub">(₹${formatAmount(data.value6M)})</div>
-    </div>
-    <div class="summary-item">
       <div class="summary-label">Units &gt;= 1 Year</div>
       <div class="summary-value">${formatUnits(data.units1Y)}</div>
       <div class="summary-sub">(₹${formatAmount(data.value1Y)})</div>
@@ -178,8 +168,6 @@ export default function UnitAgingReportScreen() {
     <thead>
       <tr>
         <th>Scheme</th>
-        <th style="text-align:right">&gt;=3M Units</th>
-        <th style="text-align:right">&gt;=6M Units</th>
         <th style="text-align:right">&gt;=1Y Units</th>
         <th style="text-align:right">&gt;=3Y Units</th>
       </tr>
@@ -191,8 +179,6 @@ export default function UnitAgingReportScreen() {
             <div class="scheme-name">${s.schemeName}</div>
             <div class="folio">Folio: ${s.folio}</div>
           </td>
-          <td style="text-align:right">${formatUnits(s.units3M)}<br><span style="font-size:8px;color:#666">₹${formatAmount(s.value3M)}</span></td>
-          <td style="text-align:right">${formatUnits(s.units6M)}<br><span style="font-size:8px;color:#666">₹${formatAmount(s.value6M)}</span></td>
           <td style="text-align:right">${formatUnits(s.units1Y)}<br><span style="font-size:8px;color:#666">₹${formatAmount(s.value1Y)}</span></td>
           <td style="text-align:right">${formatUnits(s.units3Y)}<br><span style="font-size:8px;color:#666">₹${formatAmount(s.value3Y)}</span></td>
         </tr>
@@ -280,10 +266,8 @@ export default function UnitAgingReportScreen() {
 
   const renderBarChart = () => {
     if (!data) return null;
-    const maxValue = Math.max(data.value3M, data.value6M, data.value1Y, data.value3Y, 1);
+    const maxValue = Math.max(data.value1Y, data.value3Y, 1);
     const buckets = [
-      { label: ">=3\nMonths", value: data.value3M, profit: data.profit3M, color: "#22C55E" },
-      { label: ">=6\nMonths", value: data.value6M, profit: data.profit6M, color: "#EAB308" },
       { label: ">=1 Year", value: data.value1Y, profit: data.profit1Y, color: "#3B82F6" },
       { label: ">=3 Years", value: data.value3Y, profit: data.profit3Y, color: "#A855F7" },
     ];
@@ -322,8 +306,6 @@ export default function UnitAgingReportScreen() {
     const schemeKey = `${scheme.schemeName}_${scheme.folio}`;
 
     const buckets = [
-      { label: ">=3M", units: scheme.units3M, value: scheme.value3M, cost: scheme.cost3M || 0, profit: scheme.profit3M, bg: "#DCFCE7", border: "#22C55E" },
-      { label: ">=6M", units: scheme.units6M, value: scheme.value6M, cost: scheme.cost6M || 0, profit: scheme.profit6M, bg: "#FEF9C3", border: "#EAB308" },
       { label: ">=1Y", units: scheme.units1Y, value: scheme.value1Y, cost: scheme.cost1Y || 0, profit: scheme.profit1Y, bg: "#DBEAFE", border: "#3B82F6" },
       { label: ">=3Y", units: scheme.units3Y, value: scheme.value3Y, cost: scheme.cost3Y || 0, profit: scheme.profit3Y, bg: "#F3E8FF", border: "#A855F7" },
     ];
