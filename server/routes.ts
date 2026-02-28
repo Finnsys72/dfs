@@ -2857,8 +2857,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ success: false, message: "User credentials required" });
       }
 
-      // Check cache first
-      const cacheKey = getCacheKey('capital-gains', { usr, invid, group_id, fy });
+      if (!invid || String(invid) === "0" || String(invid) === "") {
+        return res.status(400).json({ success: false, message: "Capital Gain report is available only for individual members. Please select a specific member." });
+      }
+
+      const cacheKey = getCacheKey('capital-gains-v2', { usr, invid, fy });
       if (!req.query.nocache) {
         const cachedData = await getFromCache(cacheKey);
         if (cachedData) {
@@ -2868,49 +2871,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      // Fetch all transactions using gettxns
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(String(usr))}&pwd=${encodeURIComponent(String(pwd))}&svc=gettxns&tojson=1&sort=A`;
-      
-      if (invid && String(invid) !== "0" && String(invid) !== "") {
-        apiUrl += `&invid=${encodeURIComponent(String(invid))}`;
-      } else if (group_id) {
-        apiUrl += `&group_id=${encodeURIComponent(String(group_id))}`;
+      const startTime = Date.now();
+      const transactions = await getAllTransactions(usr as string, pwd as string, invid as string);
+      console.log(`Capital Gains: Fetched ${transactions.length} transactions in ${Date.now() - startTime}ms for FY ${fy}`);
+
+      if (!transactions.length) {
+        return res.json({ success: true, fy: fy || 'all', investorName: '', entries: [], summary: { equitySTCG: { count: 0, saleValue: 0, costValue: 0, gain: 0, taxRate: '20%' }, equityLTCG: { count: 0, saleValue: 0, costValue: 0, gain: 0, exemption: 125000, taxableGain: 0, taxRate: '12.5%' }, debtGains: { count: 0, saleValue: 0, costValue: 0, gain: 0, taxRate: 'Slab Rate' }, totalGain: 0, totalSaleValue: 0, totalCostValue: 0 }, transactionCount: 0 });
       }
 
-      console.log(`Capital Gains using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, 'pwd=***')}`);
-      
-      const txnResponse = await fetchWithTimeout(apiUrl);
-      const txnData = await txnResponse.json();
+      const investorName = transactions[0]?.investor_name || '';
 
-      if (txnData.code !== 1 || !txnData.results) {
-        return res.json({ success: false, message: 'Failed to fetch transactions' });
-      }
+      const { db } = await import("./db");
+      const { sql, inArray } = await import("drizzle-orm");
+      const { schemeMaster, subAssetTypeMaster } = await import("../shared/schema");
 
-      const transactions = txnData.results;
-      console.log(`Capital Gains: Processing ${transactions.length} transactions for FY ${fy}`);
-
-      // Fetch ISINs from scheme_master for all unique scheme IDs
       const schemeIds = [...new Set(transactions.map((t: any) => t.schemeid).filter(Boolean))] as string[];
-      const isinMap: Record<string, string> = {};
+      const schemeMetaMap: Record<string, { isin: string; mappingCode: string }> = {};
       if (schemeIds.length > 0) {
         try {
-          const { db } = await import("./db");
-          const { sql, inArray } = await import("drizzle-orm");
-          const { schemeMaster } = await import("../shared/schema");
-          const isinResult = await db.select({
-            schm_id: schemeMaster.schmId,
-            isin: schemeMaster.isin
-          }).from(schemeMaster).where(
-            inArray(schemeMaster.schmId, schemeIds.map(id => parseInt(id)))
-          );
-          isinResult.forEach((row: any) => {
-            isinMap[String(row.schm_id)] = row.isin || '';
+          const metaResult = await db.select({
+            schmId: schemeMaster.schmId, isin: schemeMaster.isin, mappingCode: schemeMaster.mappingCode
+          }).from(schemeMaster).where(inArray(schemeMaster.schmId, schemeIds));
+          metaResult.forEach((row: any) => {
+            schemeMetaMap[String(row.schmId)] = { isin: row.isin || '', mappingCode: row.mappingCode || '' };
           });
-          console.log(`Fetched ISINs for ${isinResult.length} schemes`);
-        } catch (e) {
-          console.log('Could not fetch ISINs from scheme_master:', e);
-        }
+        } catch (e) { console.log('Could not fetch scheme metadata:', e); }
       }
+
+      const taxRulesMap: Record<string, { taxTreatment: string; ltcgThresholdDays: number; stcgRate: string; ltcgRate: string }> = {};
+      try {
+        const taxRules = await db.select({
+          subAssetId: subAssetTypeMaster.subAssetId,
+          taxTreatment: subAssetTypeMaster.taxTreatment,
+          ltcgThresholdDays: subAssetTypeMaster.ltcgThresholdDays,
+          stcgRate: subAssetTypeMaster.stcgRate,
+          ltcgRate: subAssetTypeMaster.ltcgRate,
+        }).from(subAssetTypeMaster);
+        taxRules.forEach((r: any) => {
+          taxRulesMap[String(r.subAssetId)] = { taxTreatment: r.taxTreatment || 'debt', ltcgThresholdDays: r.ltcgThresholdDays || 730, stcgRate: r.stcgRate || 'Slab Rate', ltcgRate: r.ltcgRate || '12.5%' };
+        });
+      } catch (e) { console.log('Could not fetch tax rules:', e); }
+
+      const FMV_DATE = new Date(2018, 0, 31);
+      const fmvNavCache: Record<string, number | null> = {};
+
+      const fetchFmvNav = async (mappingCode: string): Promise<number | null> => {
+        if (fmvNavCache[mappingCode] !== undefined) return fmvNavCache[mappingCode];
+        try {
+          const navRes = await fetch(`https://api.mfapi.in/mf/${mappingCode}?startDate=2018-01-25&endDate=2018-02-05`);
+          if (!navRes.ok) { fmvNavCache[mappingCode] = null; return null; }
+          const navData = await navRes.json();
+          if (!navData.data || !Array.isArray(navData.data)) { fmvNavCache[mappingCode] = null; return null; }
+          let closestNav: number | null = null;
+          let closestDiff = Infinity;
+          const targetTime = FMV_DATE.getTime();
+          for (const item of navData.data) {
+            const parts = item.date.split('-');
+            if (parts.length !== 3) continue;
+            const navDate = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
+            const diff = Math.abs(navDate.getTime() - targetTime);
+            if (diff < closestDiff && navDate.getTime() <= targetTime) {
+              closestDiff = diff;
+              closestNav = parseFloat(item.nav);
+            }
+          }
+          fmvNavCache[mappingCode] = closestNav;
+          return closestNav;
+        } catch { fmvNavCache[mappingCode] = null; return null; }
+      };
 
       const parseNum = (val: string | number | undefined): number => {
         if (val === undefined || val === null) return 0;
@@ -2923,301 +2951,219 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
       const formatDateShort = (date: Date): string => {
-        const day = String(date.getDate()).padStart(2, '0');
-        const month = monthNames[date.getMonth()];
-        const year = String(date.getFullYear()).slice(-2);
-        return `${day}-${month}-${year}`;
+        return `${String(date.getDate()).padStart(2, '0')}-${monthNames[date.getMonth()]}-${date.getFullYear()}`;
       };
 
       const parseDate = (dateStr: string): Date => {
         if (!dateStr) return new Date(0);
         const parts = dateStr.split('-');
         if (parts.length === 3) {
-          if (months[parts[1]] !== undefined) {
-            return new Date(parseInt(parts[2]), months[parts[1]], parseInt(parts[0]));
-          }
-          if (parts[0].length === 4) {
-            return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-          }
+          if (months[parts[1]] !== undefined) return new Date(parseInt(parts[2]), months[parts[1]], parseInt(parts[0]));
+          if (parts[0].length === 4) return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
         }
         return new Date(dateStr);
       };
 
-      // Determine FY date range for filtering redemptions
       let fyStart: Date | null = null;
       let fyEnd: Date | null = null;
-
       if (fy && fy !== 'all') {
-        const fyStr = String(fy);
-        const fyParts = fyStr.split('-');
+        const fyParts = String(fy).split('-');
         if (fyParts.length === 2) {
           const startYear = parseInt(fyParts[0]);
-          fyStart = new Date(startYear, 3, 1); // April 1
-          fyEnd = new Date(startYear + 1, 2, 31); // March 31 next year
+          fyStart = new Date(startYear, 3, 1);
+          fyEnd = new Date(startYear + 1, 2, 31);
         }
       }
-
-      // Hybrid sub-asset IDs treated as Equity (≥65% equity)
-      const equityHybridSubAssets = ['58', '20', '18', '21', '14', '69', '76', '77'];
-      // Hybrid sub-asset IDs treated as true Hybrid (35-65% equity)
-      const hybridSubAssets = ['36', '57'];
-
-      // Function to determine fund tax category
-      const getFundTaxCategory = (assetType: string, subAssetId: string): 'equity' | 'hybrid' | 'debt' => {
-        const assetTypeLower = (assetType || '').toLowerCase();
-        
-        // Pure equity funds
-        if (assetTypeLower === 'equity' || assetTypeLower === '1') {
-          return 'equity';
-        }
-        
-        // Hybrid funds - check sub-asset
-        if (assetTypeLower === 'hybrid' || assetTypeLower === '3') {
-          if (equityHybridSubAssets.includes(subAssetId)) {
-            return 'equity'; // Treated as equity for tax
-          }
-          if (hybridSubAssets.includes(subAssetId)) {
-            return 'hybrid'; // True hybrid 35-65%
-          }
-          return 'equity'; // Default hybrid to equity treatment
-        }
-        
-        // Debt, Liquid, and others - treated as debt
-        return 'debt';
-      };
-
-      // Function to determine if STCG or LTCG based on category and holding period
-      const getGainType = (category: 'equity' | 'hybrid' | 'debt', holdingDays: number): 'STCG' | 'LTCG' => {
-        if (category === 'equity') {
-          return holdingDays > 365 ? 'LTCG' : 'STCG';
-        } else if (category === 'hybrid') {
-          return holdingDays > 730 ? 'LTCG' : 'STCG'; // 24 months = ~730 days
-        } else {
-          // Debt - all gains are STCG (no LTCG benefit post Apr 2023)
-          return 'STCG';
-        }
-      };
-
-      // Get tax rate based on category and gain type
-      const getTaxRate = (category: 'equity' | 'hybrid' | 'debt', gainType: 'STCG' | 'LTCG'): string => {
-        if (category === 'equity') {
-          return gainType === 'STCG' ? '20%' : '12.5%';
-        } else if (category === 'hybrid') {
-          return gainType === 'STCG' ? 'Slab Rate' : '12.5%';
-        } else {
-          return 'Slab Rate';
-        }
-      };
 
       interface CapitalGainEntry {
-        saleDate: string;
-        saleDateObj: Date;
-        purchaseDate: string;
-        schemeName: string;
-        schemeId: string;
-        isin: string;
-        folio: string;
-        units: number;
-        purchaseNav: number;
-        saleNav: number;
-        costValue: number;
-        saleValue: number;
-        gain: number;
-        holdingDays: number;
-        holdingPeriod: string;
-        fundCategory: 'equity' | 'hybrid' | 'debt';
-        gainType: 'STCG' | 'LTCG';
-        taxRate: string;
+        saleDate: string; saleDateObj: Date; purchaseDate: string;
+        schemeName: string; schemeId: string; isin: string; folio: string;
+        units: number; purchaseNav: number; saleNav: number;
+        costValue: number; saleValue: number; gain: number;
+        holdingDays: number; holdingPeriod: string;
+        fundCategory: 'equity' | 'debt'; gainType: 'STCG' | 'LTCG';
+        taxRate: string; txnType: string;
+        grandfathered: boolean; fmvNav: number | null; originalCostValue: number;
       }
 
-      // FIFO implementation - group transactions by folio+scheme
       interface PurchaseLot {
-        date: Date;
-        dateStr: string;
-        units: number;
-        nav: number;
-        amount: number;
+        date: Date; dateStr: string; units: number; nav: number; amount: number;
+        schemeId: string; txnType: string;
       }
 
-      interface FolioSchemeData {
-        schemeName: string;
-        schemeId: string;
-        isin: string;
-        assetType: string;
-        subAssetId: string;
-        purchaseLots: PurchaseLot[];
-      }
+      const folioSchemeKey = (folio: string, schemeId: string) => `${folio}__${schemeId}`;
+      const purchaseLotsMap: Map<string, PurchaseLot[]> = new Map();
+      const schemeInfoMap: Map<string, { schemeName: string; schemeId: string; schemetypeid: string; assettype: string; }> = new Map();
 
-      // Group all purchases by folio
-      const folioData: Map<string, FolioSchemeData> = new Map();
-
-      // First pass: collect all purchase transactions (sorted by date for FIFO)
-      const allTxnsSorted = [...transactions].sort((a: any, b: any) => {
-        const dateA = parseDate(a.txndate || a.date || '');
-        const dateB = parseDate(b.txndate || b.date || '');
-        return dateA.getTime() - dateB.getTime();
-      });
+      const getTxnDate = (txn: any): string => txn.txndate || txn.date || '';
+      const allTxnsSorted = [...transactions].sort((a: any, b: any) =>
+        parseDate(getTxnDate(a)).getTime() - parseDate(getTxnDate(b)).getTime()
+      );
 
       allTxnsSorted.forEach((txn: any) => {
         const nature = (txn.txnnature || txn.nature || '').toUpperCase();
         const folio = txn.folio || '';
-        if (!folio) return;
+        const schemeId = txn.schemeid || '';
+        if (!folio || !schemeId) return;
 
-        const isPurchase = nature.includes('PURCHASE') || nature.includes('SWITCH IN') || 
-          nature.includes('SIP') || nature.includes('NEW') || nature.includes('ADDITIONAL') ||
-          nature.includes('REINVEST') || nature.includes('DIV PAYOUT REINV');
+        const key = folioSchemeKey(folio, schemeId);
+        if (!schemeInfoMap.has(key)) {
+          schemeInfoMap.set(key, { schemeName: txn.schemename || txn.scheme || txn.sname || '', schemeId, schemetypeid: txn.schemetypeid || txn.subassetid || '', assettype: txn.assettype || txn.assettypeid || '' });
+        }
+
+        const isPurchase = nature === 'PURCHASE' || nature === 'SWITCH IN' ||
+          nature.includes('REINVEST') || nature.includes('SIP') ||
+          nature.includes('NEW') || nature.includes('ADDITIONAL') ||
+          nature.includes('DIV PAYOUT REINV');
 
         if (isPurchase) {
-          const txnDate = parseDate(txn.txndate || txn.date || '');
+          const txnDate = parseDate(getTxnDate(txn));
           const units = Math.abs(parseNum(txn.units));
           const amount = Math.abs(parseNum(txn.amount));
-          // Calculate NAV from amount/units for consistency (more reliable than rate field)
-          const nav = units > 0 ? amount / units : parseNum(txn.rate || txn.nav);
-
+          const rateVal = parseNum(txn.rate);
+          const nav = rateVal > 0 ? rateVal : (units > 0 ? amount / units : 0);
           if (units <= 0) return;
 
-          if (!folioData.has(folio)) {
-            const schemeId = txn.schemeid || '';
-            folioData.set(folio, {
-              schemeName: txn.schemename || txn.scheme || txn.sname || '',
-              schemeId,
-              isin: isinMap[schemeId] || txn.isin || txn.ISIN || '',
-              assetType: txn.assettype || txn.assettypeid || txn.asset_type || '',
-              subAssetId: txn.subassetid || txn.schemetypeid || txn.sub_asset_id || '',
-              purchaseLots: []
-            });
-          }
-
-          folioData.get(folio)!.purchaseLots.push({
-            date: txnDate,
-            dateStr: formatDateShort(txnDate),
-            units,
+          if (!purchaseLotsMap.has(key)) purchaseLotsMap.set(key, []);
+          purchaseLotsMap.get(key)!.push({
+            date: txnDate, dateStr: formatDateShort(txnDate), units,
             nav,
-            amount: amount > 0 ? amount : units * nav
+            amount: amount > 0 ? amount : units * nav,
+            schemeId, txnType: txn.txntype || ''
           });
         }
       });
 
       const capitalGains: CapitalGainEntry[] = [];
+      const fmvFetchPromises: Map<string, Promise<number | null>> = new Map();
 
-      // Second pass: process redemptions and match against purchases using FIFO
+      const isRedemptionNature = (nature: string): boolean => {
+        return nature === 'REDEMPTION' || nature.includes('SWITCH OUT') ||
+          nature.includes('REDEEM') || nature.includes('SWP') || nature.includes('WITHDRAWAL');
+      };
+
+      const equitySchemeIdsNeedingFmv = new Set<string>();
       allTxnsSorted.forEach((txn: any) => {
         const nature = (txn.txnnature || txn.nature || '').toUpperCase();
-        
-        const isRedemption = nature.includes('REDEMPTION') || nature.includes('SWITCH OUT') || 
-          nature.includes('REDEEM') || nature.includes('WITHDRAWAL') || nature.includes('SWP');
-        
-        if (!isRedemption) return;
-
-        const txnDateStr = txn.txndate || txn.date || '';
-        const txnDate = parseDate(txnDateStr);
-
-        // Filter by FY if specified
-        if (fyStart && fyEnd) {
-          if (txnDate < fyStart || txnDate > fyEnd) return;
-        }
-
+        if (!isRedemptionNature(nature)) return;
         const folio = txn.folio || '';
-        if (!folio) return;
-
-        let redemptionUnits = Math.abs(parseNum(txn.units));
-        const saleValue = Math.abs(parseNum(txn.amount));
-        // Calculate actual sale NAV from the transaction data (more reliable)
-        const saleNav = redemptionUnits > 0 ? saleValue / redemptionUnits : parseNum(txn.rate || txn.nav);
-
-        const folioInfo = folioData.get(folio);
-        if (!folioInfo) {
-          // No purchase data found - still record but with 0 cost
-          const fundCategory = getFundTaxCategory(txn.assettype || '', txn.subassetid || '');
-          capitalGains.push({
-            saleDate: formatDateShort(txnDate),
-            saleDateObj: txnDate,
-            purchaseDate: 'N/A',
-            schemeName: txn.schemename || txn.scheme || '',
-            schemeId: txn.schemeid || '',
-            isin: txn.isin || '',
-            folio,
-            units: redemptionUnits,
-            purchaseNav: 0,
-            saleNav,
-            costValue: 0,
-            saleValue,
-            gain: saleValue,
-            holdingDays: 0,
-            holdingPeriod: '0M',
-            fundCategory,
-            gainType: 'STCG',
-            taxRate: getTaxRate(fundCategory, 'STCG')
-          });
-          return;
-        }
-
-        // FIFO matching - consume from oldest purchase lots first
-        while (redemptionUnits > 0 && folioInfo.purchaseLots.length > 0) {
-          const oldestLot = folioInfo.purchaseLots[0];
-          
-          // Only use lots purchased BEFORE the redemption date
-          if (oldestLot.date > txnDate) break;
-
-          const unitsToUse = Math.min(redemptionUnits, oldestLot.units);
-          const costPerUnit = oldestLot.amount / oldestLot.units;
-          const costValue = unitsToUse * costPerUnit;
-          const redemptionValue = unitsToUse * saleNav;
-
-          // Calculate holding period from purchase date to redemption date
-          const holdingDays = Math.floor((txnDate.getTime() - oldestLot.date.getTime()) / (1000 * 60 * 60 * 24));
-          const holdingYears = Math.floor(holdingDays / 365);
-          const holdingMonths = Math.floor((holdingDays % 365) / 30);
-          const holdingPeriod = holdingYears > 0 ? `${holdingYears}Y ${holdingMonths}M` : `${Math.max(0, holdingMonths)}M`;
-
-          // Determine tax category
-          const fundCategory = getFundTaxCategory(folioInfo.assetType, folioInfo.subAssetId);
-          const gainType = getGainType(fundCategory, holdingDays);
-          const taxRate = getTaxRate(fundCategory, gainType);
-
-          capitalGains.push({
-            saleDate: formatDateShort(txnDate),
-            saleDateObj: txnDate,
-            purchaseDate: oldestLot.dateStr,
-            schemeName: folioInfo.schemeName,
-            schemeId: folioInfo.schemeId,
-            isin: folioInfo.isin,
-            folio,
-            units: unitsToUse,
-            purchaseNav: oldestLot.nav,
-            saleNav,
-            costValue,
-            saleValue: redemptionValue,
-            gain: redemptionValue - costValue,
-            holdingDays: Math.max(0, holdingDays),
-            holdingPeriod,
-            fundCategory,
-            gainType,
-            taxRate
-          });
-
-          // Update remaining units
-          redemptionUnits -= unitsToUse;
-          oldestLot.units -= unitsToUse;
-          oldestLot.amount -= costValue;
-
-          // Remove exhausted lot
-          if (oldestLot.units <= 0.001) {
-            folioInfo.purchaseLots.shift();
+        const schemeId = txn.schemeid || '';
+        const key = folioSchemeKey(folio, schemeId);
+        const lots = purchaseLotsMap.get(key);
+        if (!lots) return;
+        const schemetypeid = txn.schemetypeid || '';
+        const taxRule = taxRulesMap[schemetypeid];
+        if (taxRule?.taxTreatment === 'equity') {
+          for (const lot of lots) {
+            if (lot.date < FMV_DATE) {
+              const meta = schemeMetaMap[schemeId];
+              if (meta?.mappingCode) equitySchemeIdsNeedingFmv.add(meta.mappingCode);
+              break;
+            }
           }
         }
       });
 
-      console.log(`Capital Gains: FIFO processed ${capitalGains.length} entries`);
+      if (equitySchemeIdsNeedingFmv.size > 0) {
+        console.log(`Capital Gains: Fetching FMV NAVs for ${equitySchemeIdsNeedingFmv.size} equity schemes...`);
+        const fmvPromises = Array.from(equitySchemeIdsNeedingFmv).map(async (code) => {
+          fmvNavCache[code] = await fetchFmvNav(code);
+        });
+        await Promise.all(fmvPromises);
+        console.log(`Capital Gains: FMV NAVs fetched`);
+      }
 
-      // Sort by sale date descending
+      allTxnsSorted.forEach((txn: any) => {
+        const nature = (txn.txnnature || txn.nature || '').toUpperCase();
+        if (!isRedemptionNature(nature)) return;
+
+        const txnDate = parseDate(getTxnDate(txn));
+        if (fyStart && fyEnd && (txnDate < fyStart || txnDate > fyEnd)) return;
+
+        const folio = txn.folio || '';
+        const schemeId = txn.schemeid || '';
+        if (!folio || !schemeId) return;
+
+        const key = folioSchemeKey(folio, schemeId);
+        let redemptionUnits = Math.abs(parseNum(txn.units));
+        const saleValue = Math.abs(parseNum(txn.amount));
+        const rateVal = parseNum(txn.rate);
+        const saleNav = rateVal > 0 ? rateVal : (redemptionUnits > 0 ? saleValue / redemptionUnits : 0);
+        const schemetypeid = txn.schemetypeid || '';
+        const meta = schemeMetaMap[schemeId] || { isin: '', mappingCode: '' };
+        const taxRule = taxRulesMap[schemetypeid] || { taxTreatment: 'debt', ltcgThresholdDays: 730, stcgRate: 'Slab Rate', ltcgRate: '12.5%' };
+
+        const lots = purchaseLotsMap.get(key);
+        if (!lots || lots.length === 0) {
+          const holdingDays = 0;
+          const gainType = 'STCG';
+          capitalGains.push({
+            saleDate: formatDateShort(txnDate), saleDateObj: txnDate, purchaseDate: 'N/A',
+            schemeName: txn.schemename || '', schemeId, isin: meta.isin, folio,
+            units: redemptionUnits, purchaseNav: 0, saleNav, costValue: 0, saleValue,
+            gain: saleValue, holdingDays, holdingPeriod: '0M',
+            fundCategory: taxRule.taxTreatment as 'equity' | 'debt', gainType,
+            taxRate: taxRule.stcgRate, txnType: txn.txntype || '',
+            grandfathered: false, fmvNav: null, originalCostValue: 0
+          });
+          return;
+        }
+
+        while (redemptionUnits > 0.001 && lots.length > 0) {
+          const lot = lots[0];
+          if (lot.date > txnDate) break;
+
+          const unitsToUse = Math.min(redemptionUnits, lot.units);
+          const purchaseNav = lot.nav;
+          let costPerUnit = purchaseNav;
+          let grandfathered = false;
+          let fmvNav: number | null = null;
+          const originalCostPerUnit = purchaseNav;
+
+          if (taxRule.taxTreatment === 'equity' && lot.date < FMV_DATE) {
+            const mappingCode = meta.mappingCode;
+            if (mappingCode && fmvNavCache[mappingCode] !== undefined && fmvNavCache[mappingCode] !== null) {
+              fmvNav = fmvNavCache[mappingCode]!;
+              const grandfatheredCost = Math.max(purchaseNav, fmvNav);
+              costPerUnit = Math.min(saleNav, grandfatheredCost);
+              if (costPerUnit > purchaseNav) grandfathered = true;
+            }
+          }
+
+          const costValue = unitsToUse * costPerUnit;
+          const redemptionValue = unitsToUse * saleNav;
+          const holdingDays = Math.max(0, Math.floor((txnDate.getTime() - lot.date.getTime()) / (1000 * 60 * 60 * 24)));
+          const holdingYears = Math.floor(holdingDays / 365);
+          const holdingMonths = Math.floor((holdingDays % 365) / 30);
+          const holdingPeriod = holdingYears > 0 ? `${holdingYears}Y ${holdingMonths}M` : `${Math.max(0, holdingMonths)}M`;
+
+          const gainType = holdingDays >= taxRule.ltcgThresholdDays ? 'LTCG' : 'STCG';
+          const taxRate = gainType === 'LTCG' ? taxRule.ltcgRate : taxRule.stcgRate;
+
+          capitalGains.push({
+            saleDate: formatDateShort(txnDate), saleDateObj: txnDate, purchaseDate: lot.dateStr,
+            schemeName: txn.schemename || '', schemeId, isin: meta.isin, folio,
+            units: unitsToUse, purchaseNav, saleNav, costValue,
+            saleValue: redemptionValue, gain: redemptionValue - costValue,
+            holdingDays, holdingPeriod,
+            fundCategory: taxRule.taxTreatment as 'equity' | 'debt', gainType, taxRate,
+            txnType: txn.txntype || lot.txnType || '',
+            grandfathered, fmvNav, originalCostValue: unitsToUse * originalCostPerUnit
+          });
+
+          redemptionUnits -= unitsToUse;
+          lot.units -= unitsToUse;
+          lot.amount -= unitsToUse * purchaseNav;
+          if (lot.units <= 0.001) lots.shift();
+        }
+      });
+
+      console.log(`Capital Gains: FIFO processed ${capitalGains.length} entries in ${Date.now() - startTime}ms`);
+
       capitalGains.sort((a, b) => b.saleDateObj.getTime() - a.saleDateObj.getTime());
 
-      // Calculate summaries
       const equitySTCG = capitalGains.filter(e => e.fundCategory === 'equity' && e.gainType === 'STCG');
       const equityLTCG = capitalGains.filter(e => e.fundCategory === 'equity' && e.gainType === 'LTCG');
-      const hybridSTCG = capitalGains.filter(e => e.fundCategory === 'hybrid' && e.gainType === 'STCG');
-      const hybridLTCG = capitalGains.filter(e => e.fundCategory === 'hybrid' && e.gainType === 'LTCG');
       const debtGains = capitalGains.filter(e => e.fundCategory === 'debt');
 
       const sumGains = (entries: CapitalGainEntry[]) => entries.reduce((sum, e) => sum + e.gain, 0);
@@ -3225,43 +3171,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const sumCostValue = (entries: CapitalGainEntry[]) => entries.reduce((sum, e) => sum + e.costValue, 0);
 
       const summary = {
-        equitySTCG: {
-          count: equitySTCG.length,
-          saleValue: sumSaleValue(equitySTCG),
-          costValue: sumCostValue(equitySTCG),
-          gain: sumGains(equitySTCG),
-          taxRate: '20%'
-        },
-        equityLTCG: {
-          count: equityLTCG.length,
-          saleValue: sumSaleValue(equityLTCG),
-          costValue: sumCostValue(equityLTCG),
-          gain: sumGains(equityLTCG),
-          exemption: 125000, // ₹1.25 lakh exemption
-          taxableGain: Math.max(0, sumGains(equityLTCG) - 125000),
-          taxRate: '12.5%'
-        },
-        hybridSTCG: {
-          count: hybridSTCG.length,
-          saleValue: sumSaleValue(hybridSTCG),
-          costValue: sumCostValue(hybridSTCG),
-          gain: sumGains(hybridSTCG),
-          taxRate: 'Slab Rate'
-        },
-        hybridLTCG: {
-          count: hybridLTCG.length,
-          saleValue: sumSaleValue(hybridLTCG),
-          costValue: sumCostValue(hybridLTCG),
-          gain: sumGains(hybridLTCG),
-          taxRate: '12.5%'
-        },
-        debtGains: {
-          count: debtGains.length,
-          saleValue: sumSaleValue(debtGains),
-          costValue: sumCostValue(debtGains),
-          gain: sumGains(debtGains),
-          taxRate: 'Slab Rate'
-        },
+        equitySTCG: { count: equitySTCG.length, saleValue: sumSaleValue(equitySTCG), costValue: sumCostValue(equitySTCG), gain: sumGains(equitySTCG), taxRate: '20%' },
+        equityLTCG: { count: equityLTCG.length, saleValue: sumSaleValue(equityLTCG), costValue: sumCostValue(equityLTCG), gain: sumGains(equityLTCG), exemption: 125000, taxableGain: Math.max(0, sumGains(equityLTCG) - 125000), taxRate: '12.5%' },
+        debtGains: { count: debtGains.length, saleValue: sumSaleValue(debtGains), costValue: sumCostValue(debtGains), gain: sumGains(debtGains), taxRate: 'Slab Rate' },
         totalGain: sumGains(capitalGains),
         totalSaleValue: sumSaleValue(capitalGains),
         totalCostValue: sumCostValue(capitalGains)
@@ -3270,30 +3182,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const response = {
         success: true,
         fy: fy || 'all',
+        investorName,
         entries: capitalGains.map(e => ({
-          saleDate: e.saleDate,
-          purchaseDate: e.purchaseDate,
-          schemeName: e.schemeName,
-          schemeId: e.schemeId,
-          isin: e.isin,
-          folio: e.folio,
-          units: e.units,
-          purchaseNav: e.purchaseNav,
-          saleNav: e.saleNav,
-          costValue: e.costValue,
-          saleValue: e.saleValue,
-          gain: e.gain,
-          holdingDays: e.holdingDays,
-          holdingPeriod: e.holdingPeriod,
-          fundCategory: e.fundCategory,
-          gainType: e.gainType,
-          taxRate: e.taxRate
+          saleDate: e.saleDate, purchaseDate: e.purchaseDate,
+          schemeName: e.schemeName, schemeId: e.schemeId, isin: e.isin, folio: e.folio,
+          units: parseFloat(e.units.toFixed(3)),
+          purchaseNav: parseFloat(e.purchaseNav.toFixed(4)),
+          saleNav: parseFloat(e.saleNav.toFixed(4)),
+          costValue: parseFloat(e.costValue.toFixed(2)),
+          saleValue: parseFloat(e.saleValue.toFixed(2)),
+          gain: parseFloat(e.gain.toFixed(2)),
+          holdingDays: e.holdingDays, holdingPeriod: e.holdingPeriod,
+          fundCategory: e.fundCategory, gainType: e.gainType, taxRate: e.taxRate,
+          txnType: e.txnType,
+          grandfathered: e.grandfathered, fmvNav: e.fmvNav ? parseFloat(e.fmvNav.toFixed(4)) : null,
+          originalCostValue: e.grandfathered ? parseFloat(e.originalCostValue.toFixed(2)) : null,
         })),
         summary,
-        transactionCount: capitalGains.length
+        transactionCount: capitalGains.length,
+        grandfatheredCount: capitalGains.filter(e => e.grandfathered).length,
       };
 
-      // Cache for 6 hours
       await setCache(cacheKey, response, CACHE_TTL.PORTFOLIO);
       res.set('X-Cache', 'MISS');
       res.json(response);

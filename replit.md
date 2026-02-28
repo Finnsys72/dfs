@@ -38,6 +38,16 @@ The app adheres to a professional financial aesthetic with a light theme, clean 
 - **Order Management**: Enables cart management for transactions (add, remove, checkout) and viewing order status with filtering capabilities.
 - **NSE Integration**: Facilitates transaction authorization via an embedded WebView for NSE gateway.
 
+### Capital Gain Tax Report
+- **Individual member only** — disabled/blocked when "All Members" (group view) is selected
+- **Tax classification** driven by `sub_asset_type_master` table columns: `tax_treatment` (equity/debt), `ltcg_threshold_days`, `stcg_rate`, `ltcg_rate`
+- **`schemetypeid`** from `gettxns` maps to `sub_asset_id` in `sub_asset_type_master` for tax rules
+- **FIFO cost matching** — purchase lots consumed oldest-first per folio+scheme
+- **Grandfathering** — for equity purchases before Feb 1, 2018: Cost of Acquisition = `min(saleNav, max(purchaseNav, fmvJan31_2018))` using MFAPI historical NAV
+- **Three tax buckets**: Equity LTCG @ 12.5% (with ₹1.25L exemption), Equity STCG @ 20%, Debt at Slab Rate
+- **Formatting**: NAV 4 decimal places, units 3 decimal places, amounts 2 decimal places
+- **Cache key**: `capital-gains-v2` (6-hour TTL)
+
 ### Data Handling & Formatting
 - Monetary values are parsed from strings with commas and formatted to `₹X.XX Cr/L/K` based on magnitude.
 - Percentages are consistently displayed with two decimal places and a sign prefix.

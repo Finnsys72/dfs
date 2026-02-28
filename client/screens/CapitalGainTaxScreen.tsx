@@ -34,9 +34,13 @@ interface CapitalGainEntry {
   gain: number;
   holdingDays: number;
   holdingPeriod: string;
-  fundCategory: 'equity' | 'hybrid' | 'debt';
+  fundCategory: 'equity' | 'debt';
   gainType: 'STCG' | 'LTCG';
   taxRate: string;
+  txnType: string;
+  grandfathered: boolean;
+  fmvNav: number | null;
+  originalCostValue: number | null;
 }
 
 interface GainSummary {
@@ -52,18 +56,18 @@ interface GainSummary {
 interface CapitalGainsResponse {
   success: boolean;
   fy: string;
+  investorName: string;
   entries: CapitalGainEntry[];
   summary: {
     equitySTCG: GainSummary;
     equityLTCG: GainSummary & { exemption: number; taxableGain: number };
-    hybridSTCG: GainSummary;
-    hybridLTCG: GainSummary;
     debtGains: GainSummary;
     totalGain: number;
     totalSaleValue: number;
     totalCostValue: number;
   };
   transactionCount: number;
+  grandfatheredCount: number;
 }
 
 interface SchemeGroup {
@@ -76,7 +80,7 @@ interface SchemeGroup {
   totalSale: number;
   totalGain: number;
   entries: CapitalGainEntry[];
-  fundCategory: 'equity' | 'hybrid' | 'debt';
+  fundCategory: 'equity' | 'debt';
   taxCategory: 'ltcg125' | 'stcg20' | 'slab';
 }
 
@@ -108,7 +112,7 @@ const formatCurrency = (num: number): string => {
 const formatFullCurrency = (num: number): string => {
   const isNegative = num < 0;
   const absNum = Math.abs(num);
-  const formatted = absNum.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  const formatted = absNum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return isNegative ? `-₹${formatted}` : `₹${formatted}`;
 };
 
@@ -126,14 +130,12 @@ const generateFYOptions = (): string[] => {
   return options;
 };
 
-const ITEMS_PER_PAGE = 10;
-
 export default function CapitalGainTaxScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const { user } = useAuth();
-  const { selectedMemberId, groupId } = useFamily();
+  const { selectedMemberId, groupId, members } = useFamily();
   
   const [selectedFY, setSelectedFY] = useState<string>(() => {
     const currentDate = new Date();
@@ -143,23 +145,29 @@ export default function CapitalGainTaxScreen() {
     return `${startFY}-${(startFY + 1).toString().slice(-2)}`;
   });
   const [showFYPicker, setShowFYPicker] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
   const [expandedScheme, setExpandedScheme] = useState<string | null>(null);
   const [data, setData] = useState<CapitalGainsResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fyOptions = useMemo(() => generateFYOptions(), []);
 
+  const effectiveInvid = useMemo(() => {
+    if (selectedMemberId === 0 || selectedMemberId === "0") return null;
+    if (selectedMemberId !== null && selectedMemberId !== undefined) return String(selectedMemberId);
+    if (user?.invid) return String(user.invid);
+    return null;
+  }, [selectedMemberId, user?.invid]);
+
+  const isAllMembers = selectedMemberId === 0 || selectedMemberId === "0";
+
   const fetchData = useCallback(async () => {
-    if (!user) {
-      console.log('CapitalGainTax: No user found');
+    if (!user || !effectiveInvid) {
       setIsLoading(false);
-      setError('Please login to view this report');
+      if (!user) setError('Please login to view this report');
       return;
     }
     
-    console.log('CapitalGainTax: Fetching data for', user.usr);
     setIsLoading(true);
     setError(null);
     
@@ -168,42 +176,40 @@ export default function CapitalGainTaxScreen() {
         usr: user.usr,
         pwd: user.pwd,
         fy: selectedFY,
+        invid: effectiveInvid,
       });
       
-      if (selectedMemberId) {
-        params.append('invid', String(selectedMemberId));
-      }
-      if (groupId) {
-        params.append('group_id', String(groupId));
-      }
-      
       const apiUrl = `${getApiUrl()}api/capital-gains?${params}`;
-      console.log('CapitalGainTax: API URL', apiUrl);
-      
       const response = await fetch(apiUrl);
-      console.log('CapitalGainTax: Response status', response.status);
-      if (!response.ok) throw new Error(`Failed to fetch: ${response.status}`);
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => null);
+        throw new Error(errorData?.message || `Failed to fetch: ${response.status}`);
+      }
       const result = await response.json();
       
       if (result.success) {
         setData(result);
+        setError(null);
       } else {
         setError(result.message || 'Failed to load data');
       }
-    } catch (err) {
-      setError('Failed to load capital gains data');
+    } catch (err: any) {
+      setError(err.message || 'Failed to load capital gains data');
     } finally {
       setIsLoading(false);
     }
-  }, [user, selectedFY, selectedMemberId, groupId]);
+  }, [user, selectedFY, effectiveInvid]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (effectiveInvid) {
+      fetchData();
+    } else {
+      setData(null);
+    }
+  }, [fetchData, effectiveInvid]);
 
   const getTaxCategory = (entry: CapitalGainEntry): 'ltcg125' | 'stcg20' | 'slab' => {
     if (entry.fundCategory === 'equity' && entry.gainType === 'LTCG') return 'ltcg125';
-    if (entry.fundCategory === 'hybrid' && entry.gainType === 'LTCG') return 'ltcg125';
     if (entry.fundCategory === 'equity' && entry.gainType === 'STCG') return 'stcg20';
     return 'slab';
   };
@@ -215,7 +221,7 @@ export default function CapitalGainTaxScreen() {
     
     data.entries.forEach(entry => {
       const taxCat = getTaxCategory(entry);
-      const key = `${entry.schemeId || entry.schemeName}-${entry.isin}-${taxCat}`;
+      const key = `${entry.schemeId || entry.schemeName}-${entry.folio}-${taxCat}`;
       if (!groups[key]) {
         groups[key] = {
           schemeName: entry.schemeName,
@@ -251,22 +257,22 @@ export default function CapitalGainTaxScreen() {
 
     return [
       {
-        title: 'Gains Taxable @ 12.5% LTCG',
-        subtitle: 'Equity + Hybrid Long Term',
+        title: 'LTCG @ 12.5%',
+        subtitle: 'Equity Long Term Capital Gains',
         color: theme.success,
         schemes: ltcg125Schemes,
         totalGain: ltcg125Schemes.reduce((sum, s) => sum + s.totalGain, 0),
       },
       {
-        title: 'Gains Taxable @ 20% STCG',
-        subtitle: 'Equity Short Term',
+        title: 'STCG @ 20%',
+        subtitle: 'Equity Short Term Capital Gains',
         color: theme.primary,
         schemes: stcg20Schemes,
         totalGain: stcg20Schemes.reduce((sum, s) => sum + s.totalGain, 0),
       },
       {
-        title: 'Gains to Add to Your Slab',
-        subtitle: 'Hybrid STCG + Debt Gains',
+        title: 'Gains at Slab Rate',
+        subtitle: 'Debt / Other Gains',
         color: GOLDEN_COLOR,
         schemes: slabSchemes,
         totalGain: slabSchemes.reduce((sum, s) => sum + s.totalGain, 0),
@@ -274,46 +280,34 @@ export default function CapitalGainTaxScreen() {
     ].filter(group => group.schemes.length > 0);
   }, [schemeGroups, theme.success, theme.primary]);
 
-  const paginatedSchemes = useMemo(() => {
-    const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return schemeGroups.slice(start, start + ITEMS_PER_PAGE);
-  }, [schemeGroups, currentPage]);
-
-  const totalPages = Math.ceil(schemeGroups.length / ITEMS_PER_PAGE);
-
   const handleSchemePress = useCallback((schemeId: string, schemeName: string) => {
     if (schemeId) {
       navigation.navigate('SchemeDetails', { schmId: schemeId, schemeName });
     }
   }, [navigation]);
 
-  const handleFolioPress = useCallback((folio: string, schemeName: string) => {
-    if (folio) {
-      navigation.navigate('SOADetails', { folio, schemeName });
-    }
-  }, [navigation]);
-
-  const getCategoryColor = (category: 'equity' | 'hybrid' | 'debt') => {
-    switch (category) {
-      case 'equity': return theme.primary;
-      case 'hybrid': return GOLDEN_COLOR;
-      case 'debt': return theme.textSecondary;
-    }
-  };
-
-  const getGainTypeColor = (gainType: 'STCG' | 'LTCG') => {
-    return gainType === 'LTCG' ? theme.success : GOLDEN_COLOR;
-  };
-
   const toggleSchemeExpand = (key: string) => {
     setExpandedScheme(expandedScheme === key ? null : key);
   };
+
+  if (isAllMembers) {
+    return (
+      <View style={[styles.container, styles.centered, { backgroundColor: theme.backgroundRoot }]}>
+        <Feather name="users" size={48} color={theme.textSecondary} />
+        <Text style={[styles.restrictionTitle, { color: theme.text }]}>Individual Member Required</Text>
+        <Text style={[styles.restrictionText, { color: theme.textSecondary }]}>
+          Capital Gain Tax Report is available only for individual members. Please select a specific family member from the dashboard.
+        </Text>
+      </View>
+    );
+  }
 
   if (isLoading && !data) {
     return (
       <View style={[styles.container, styles.centered, { backgroundColor: theme.backgroundRoot }]}>
         <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading Capital Gains Report...</Text>
+        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Generating Capital Gains Report...</Text>
+        <Text style={[styles.loadingSubtext, { color: theme.textSecondary }]}>This may take a moment for grandfathering calculations</Text>
       </View>
     );
   }
@@ -334,7 +328,17 @@ export default function CapitalGainTaxScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
-      <View style={[styles.fixedHeader, { backgroundColor: theme.backgroundRoot }]}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + Spacing.xl }]}
+        refreshControl={
+          <RefreshControl refreshing={isLoading} onRefresh={fetchData} colors={[theme.primary]} />
+        }
+      >
+        {data?.investorName ? (
+          <Text style={[styles.investorName, { color: theme.text }]}>{data.investorName}</Text>
+        ) : null}
+
         <Pressable 
           style={[styles.fySelector, { backgroundColor: theme.cardBackground, borderColor: theme.border }]} 
           onPress={() => setShowFYPicker(!showFYPicker)}
@@ -348,42 +352,46 @@ export default function CapitalGainTaxScreen() {
           </View>
         </Pressable>
 
-        {showFYPicker && (
+        {showFYPicker ? (
           <View style={[styles.fyPickerContainer, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <ScrollView style={styles.fyPickerScroll} nestedScrollEnabled>
               {fyOptions.map((fy) => (
                 <Pressable
                   key={fy}
-                  style={[styles.fyOption, selectedFY === fy && { backgroundColor: theme.primary + '15' }]}
+                  style={[styles.fyOption, selectedFY === fy ? { backgroundColor: theme.primary + '15' } : undefined]}
                   onPress={() => {
                     setSelectedFY(fy);
                     setShowFYPicker(false);
-                    setCurrentPage(1);
                     setExpandedScheme(null);
                   }}
                 >
-                  <Text style={[styles.fyOptionText, { color: theme.text }, selectedFY === fy && { color: theme.primary, fontWeight: '600' }]}>
+                  <Text style={[styles.fyOptionText, { color: theme.text }, selectedFY === fy ? { color: theme.primary, fontWeight: '600' } : undefined]}>
                     FY {fy}
                   </Text>
                 </Pressable>
               ))}
             </ScrollView>
           </View>
-        )}
+        ) : null}
 
         <View style={[styles.heroCard, { backgroundColor: theme.primary }]}>
           <Text style={styles.heroLabel}>Total Redeemed in FY {selectedFY}</Text>
           <Text style={styles.heroValue}>{formatCurrency(summary?.totalSaleValue || 0)}</Text>
-          <Text style={styles.heroSubtext}>{data?.transactionCount || 0} transaction{(data?.transactionCount || 0) !== 1 ? 's' : ''}</Text>
+          <View style={styles.heroRow}>
+            <Text style={styles.heroSubtext}>{data?.transactionCount || 0} transaction{(data?.transactionCount || 0) !== 1 ? 's' : ''}</Text>
+            {(data?.grandfatheredCount || 0) > 0 ? (
+              <Text style={styles.heroSubtext}> | {data?.grandfatheredCount} grandfathered</Text>
+            ) : null}
+          </View>
         </View>
 
         <View style={styles.bifurcationRow}>
           <View style={[styles.bifurcationCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-            <Text style={[styles.bifurcationLabel, { color: theme.textSecondary }]}>Cost of Redemptions</Text>
+            <Text style={[styles.bifurcationLabel, { color: theme.textSecondary }]}>Cost of Acquisition</Text>
             <Text style={[styles.bifurcationValue, { color: theme.text }]}>{formatCurrency(summary?.totalCostValue || 0)}</Text>
           </View>
           <View style={[styles.bifurcationCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-            <Text style={[styles.bifurcationLabel, { color: theme.textSecondary }]}>Gain/Loss</Text>
+            <Text style={[styles.bifurcationLabel, { color: theme.textSecondary }]}>Total Gain/Loss</Text>
             <Text style={[
               styles.bifurcationValue, 
               (summary?.totalGain || 0) >= 0 ? { color: theme.success } : { color: theme.danger }
@@ -394,213 +402,179 @@ export default function CapitalGainTaxScreen() {
         </View>
 
         <View style={[styles.taxBreakdownCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-          <Text style={[styles.taxBreakdownTitle, { color: theme.text }]}>Tax Breakdown</Text>
+          <Text style={[styles.taxBreakdownTitle, { color: theme.text }]}>Tax Classification</Text>
           
-          {(() => {
-            const ltcg125 = (summary?.equityLTCG.gain || 0) + (summary?.hybridLTCG.gain || 0);
-            const stcg20 = summary?.equitySTCG.gain || 0;
-            const slabGains = (summary?.hybridSTCG.gain || 0) + (summary?.debtGains.gain || 0);
-            
-            return (
-              <>
-                <View style={[styles.taxRow, { borderBottomColor: theme.border }]}>
-                  <View style={styles.taxRowLeft}>
-                    <View style={[styles.categoryDot, { backgroundColor: theme.success }]} />
-                    <View style={styles.taxLabelColumn}>
-                      <Text style={[styles.taxRowLabel, { color: theme.text }]}>Gains Taxable @ 12.5% LTCG</Text>
-                      <Text style={[styles.taxSubLabel, { color: theme.textSecondary }]}>Equity + Hybrid LTCG</Text>
-                    </View>
-                  </View>
-                  <View style={styles.taxRowRight}>
-                    <Text style={[styles.taxRowValue, ltcg125 >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-                      {formatCurrency(ltcg125)}
-                    </Text>
-                    {ltcg125 > 0 && (
-                      <Text style={[styles.exemptionNote, { color: theme.textSecondary }]}>
-                        ₹1.25L exempt
-                      </Text>
-                    )}
-                  </View>
-                </View>
+          <View style={[styles.taxRow, { borderBottomColor: theme.border }]}>
+            <View style={styles.taxRowLeft}>
+              <View style={[styles.categoryDot, { backgroundColor: theme.success }]} />
+              <View style={styles.taxLabelColumn}>
+                <Text style={[styles.taxRowLabel, { color: theme.text }]}>Equity LTCG @ 12.5%</Text>
+                <Text style={[styles.taxSubLabel, { color: theme.textSecondary }]}>{summary?.equityLTCG.count || 0} transactions</Text>
+              </View>
+            </View>
+            <View style={styles.taxRowRight}>
+              <Text style={[styles.taxRowValue, (summary?.equityLTCG.gain || 0) >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+                {formatCurrency(summary?.equityLTCG.gain || 0)}
+              </Text>
+              {(summary?.equityLTCG.gain || 0) > 0 ? (
+                <Text style={[styles.exemptionNote, { color: theme.textSecondary }]}>
+                  Exemption: ₹1.25L
+                </Text>
+              ) : null}
+            </View>
+          </View>
 
-                <View style={[styles.taxRow, { borderBottomColor: theme.border }]}>
-                  <View style={styles.taxRowLeft}>
-                    <View style={[styles.categoryDot, { backgroundColor: theme.primary }]} />
-                    <View style={styles.taxLabelColumn}>
-                      <Text style={[styles.taxRowLabel, { color: theme.text }]}>Gains Taxable @ 20% STCG</Text>
-                      <Text style={[styles.taxSubLabel, { color: theme.textSecondary }]}>Equity Short Term</Text>
-                    </View>
-                  </View>
-                  <Text style={[styles.taxRowValue, stcg20 >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-                    {formatCurrency(stcg20)}
-                  </Text>
-                </View>
+          <View style={[styles.taxRow, { borderBottomColor: theme.border }]}>
+            <View style={styles.taxRowLeft}>
+              <View style={[styles.categoryDot, { backgroundColor: theme.primary }]} />
+              <View style={styles.taxLabelColumn}>
+                <Text style={[styles.taxRowLabel, { color: theme.text }]}>Equity STCG @ 20%</Text>
+                <Text style={[styles.taxSubLabel, { color: theme.textSecondary }]}>{summary?.equitySTCG.count || 0} transactions</Text>
+              </View>
+            </View>
+            <Text style={[styles.taxRowValue, (summary?.equitySTCG.gain || 0) >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+              {formatCurrency(summary?.equitySTCG.gain || 0)}
+            </Text>
+          </View>
 
-                <View style={[styles.taxRow, { borderBottomColor: 'transparent' }]}>
-                  <View style={styles.taxRowLeft}>
-                    <View style={[styles.categoryDot, { backgroundColor: GOLDEN_COLOR }]} />
-                    <View style={styles.taxLabelColumn}>
-                      <Text style={[styles.taxRowLabel, { color: theme.text }]}>Gains to Add to Your Slab</Text>
-                      <Text style={[styles.taxSubLabel, { color: theme.textSecondary }]}>Hybrid STCG + Debt Gains</Text>
-                    </View>
-                  </View>
-                  <Text style={[styles.taxRowValue, slabGains >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-                    {formatCurrency(slabGains)}
-                  </Text>
-                </View>
-              </>
-            );
-          })()}
+          <View style={[styles.taxRow, { borderBottomColor: 'transparent' }]}>
+            <View style={styles.taxRowLeft}>
+              <View style={[styles.categoryDot, { backgroundColor: GOLDEN_COLOR }]} />
+              <View style={styles.taxLabelColumn}>
+                <Text style={[styles.taxRowLabel, { color: theme.text }]}>Debt at Slab Rate</Text>
+                <Text style={[styles.taxSubLabel, { color: theme.textSecondary }]}>{summary?.debtGains.count || 0} transactions</Text>
+              </View>
+            </View>
+            <Text style={[styles.taxRowValue, (summary?.debtGains.gain || 0) >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+              {formatCurrency(summary?.debtGains.gain || 0)}
+            </Text>
+          </View>
         </View>
 
         <View style={styles.schemesHeader}>
           <Text style={[styles.schemesTitle, { color: theme.text }]}>Scheme-wise Breakdown</Text>
           <Text style={[styles.schemesCount, { color: theme.textSecondary }]}>{schemeGroups.length} scheme{schemeGroups.length !== 1 ? 's' : ''}</Text>
         </View>
-      </View>
 
-      <ScrollView
-        style={styles.schemeScrollView}
-        contentContainerStyle={[styles.schemeScrollContent, { paddingBottom: insets.bottom + Spacing.xl }]}
-        refreshControl={
-          <RefreshControl refreshing={isLoading} onRefresh={fetchData} colors={[theme.primary]} />
-        }
-      >
         {schemeGroups.length === 0 ? (
           <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <Feather name="file-text" size={40} color={theme.textSecondary} />
             <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No redemptions found for FY {selectedFY}</Text>
           </View>
         ) : (
-          <>
-            {taxCategoryGroups.map((taxGroup) => (
-              <View key={taxGroup.title} style={styles.taxCategorySection}>
-                <View style={[styles.taxCategoryHeader, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-                  <View style={styles.taxCategoryHeaderLeft}>
-                    <View style={[styles.taxCategoryDot, { backgroundColor: taxGroup.color }]} />
-                    <View>
-                      <Text style={[styles.taxCategoryTitle, { color: theme.text }]}>{taxGroup.title}</Text>
-                      <Text style={[styles.taxCategorySubtitle, { color: theme.textSecondary }]}>{taxGroup.subtitle} | {taxGroup.schemes.length} scheme{taxGroup.schemes.length !== 1 ? 's' : ''}</Text>
-                    </View>
+          taxCategoryGroups.map((taxGroup) => (
+            <View key={taxGroup.title} style={styles.taxCategorySection}>
+              <View style={[styles.taxCategoryHeader, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                <View style={styles.taxCategoryHeaderLeft}>
+                  <View style={[styles.taxCategoryDot, { backgroundColor: taxGroup.color }]} />
+                  <View>
+                    <Text style={[styles.taxCategoryTitle, { color: theme.text }]}>{taxGroup.title}</Text>
+                    <Text style={[styles.taxCategorySubtitle, { color: theme.textSecondary }]}>{taxGroup.subtitle} | {taxGroup.schemes.length} scheme{taxGroup.schemes.length !== 1 ? 's' : ''}</Text>
                   </View>
-                  <Text style={[styles.taxCategoryTotal, taxGroup.totalGain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-                    {taxGroup.totalGain >= 0 ? '+' : ''}{formatCurrency(taxGroup.totalGain)}
-                  </Text>
                 </View>
+                <Text style={[styles.taxCategoryTotal, taxGroup.totalGain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+                  {taxGroup.totalGain >= 0 ? '+' : ''}{formatCurrency(taxGroup.totalGain)}
+                </Text>
+              </View>
 
-                {taxGroup.schemes.map((group) => {
-                  const key = `${group.schemeId || group.schemeName}-${group.isin}-${group.taxCategory}`;
-                  const isExpanded = expandedScheme === key;
-                  
-                  return (
-                    <View key={key} style={[styles.schemeCard, styles.schemeCardNested, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-                      <Pressable style={styles.schemeHeader} onPress={() => toggleSchemeExpand(key)}>
-                        <View style={styles.schemeInfoFull}>
-                          <View style={styles.schemeTopRow}>
-                            <View style={styles.schemeNameRow}>
-                              <View style={[styles.categoryIndicator, { backgroundColor: taxGroup.color }]} />
-                              <Pressable onPress={() => handleSchemePress(group.schemeId, group.schemeName)} style={styles.schemeNamePress}>
-                                <Text style={[styles.schemeName, { color: theme.primary }]} numberOfLines={2}>{group.schemeName}</Text>
-                              </Pressable>
-                            </View>
-                            <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={theme.textSecondary} />
+              {taxGroup.schemes.map((group) => {
+                const key = `${group.schemeId || group.schemeName}-${group.folios.join(',')}-${group.taxCategory}`;
+                const isExpanded = expandedScheme === key;
+                
+                return (
+                  <View key={key} style={[styles.schemeCard, styles.schemeCardNested, { backgroundColor: theme.cardBackground, borderColor: theme.border, borderLeftColor: taxGroup.color }]}>
+                    <Pressable style={styles.schemeHeader} onPress={() => toggleSchemeExpand(key)}>
+                      <View style={styles.schemeInfoFull}>
+                        <View style={styles.schemeTopRow}>
+                          <View style={styles.schemeNameRow}>
+                            <Pressable onPress={() => handleSchemePress(group.schemeId, group.schemeName)} style={styles.schemeNamePress}>
+                              <Text style={[styles.schemeName, { color: theme.primary }]} numberOfLines={2}>{group.schemeName}</Text>
+                            </Pressable>
                           </View>
-                          
-                          <View style={styles.schemeMetaRow}>
-                            <Text style={[styles.isinText, { color: theme.textSecondary }]}>ISIN: {group.isin || 'N/A'}</Text>
-                            <Text style={[styles.metaSeparator, { color: theme.textSecondary }]}>|</Text>
-                            <Text style={[styles.folioLabel, { color: theme.textSecondary }]}>Folio:</Text>
-                            {group.folios.slice(0, 2).map((folio) => (
-                              <Pressable 
-                                key={folio} 
-                                onPress={() => handleFolioPress(folio, group.schemeName)}
-                                style={styles.folioChip}
-                              >
-                                <Text style={[styles.folioChipText, { color: theme.primary }]}>
-                                  {folio}
-                                </Text>
-                              </Pressable>
-                            ))}
-                            {group.folios.length > 2 && (
-                              <Text style={[styles.moreFolios, { color: theme.textSecondary }]}>
-                                +{group.folios.length - 2} more
-                              </Text>
-                            )}
-                          </View>
-
-                          <View style={styles.schemeValuesRow}>
-                            <View style={styles.schemeValueItem}>
-                              <Text style={[styles.schemeValueLabel, { color: theme.textSecondary }]}>Redeemed</Text>
-                              <Text style={[styles.schemeRedeemed, { color: theme.text }]}>{formatCurrency(group.totalSale)}</Text>
-                            </View>
-                            <View style={styles.schemeValueItem}>
-                              <Text style={[styles.schemeValueLabel, { color: theme.textSecondary }]}>Gain/Loss</Text>
-                              <Text style={[styles.schemeGain, group.totalGain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-                                {group.totalGain >= 0 ? '+' : ''}{formatCurrency(group.totalGain)}
-                              </Text>
-                            </View>
-                            <View style={styles.schemeValueItem}>
-                              <Text style={[styles.schemeValueLabel, { color: theme.textSecondary }]}>Cost</Text>
-                              <Text style={[styles.schemeCost, { color: theme.text }]}>{formatCurrency(group.totalCost)}</Text>
-                            </View>
-                          </View>
+                          <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={theme.textSecondary} />
                         </View>
-                      </Pressable>
-
-                      {isExpanded && (
-                        <View style={[styles.schemeDetails, { borderTopColor: theme.border }]}>
-                          <View style={styles.schemeSummaryRow}>
-                            <View style={styles.summaryItem}>
-                              <Text style={[styles.summaryLabel, { color: theme.textSecondary }]}>Units Redeemed</Text>
-                              <Text style={[styles.summaryValue, { color: theme.text }]}>{group.totalUnits.toFixed(3)}</Text>
-                            </View>
-                            <View style={styles.summaryItem}>
-                              <Text style={[styles.summaryLabel, { color: theme.textSecondary }]}>Cost Value</Text>
-                              <Text style={[styles.summaryValue, { color: theme.text }]}>{formatFullCurrency(group.totalCost)}</Text>
-                            </View>
-                            <View style={styles.summaryItem}>
-                              <Text style={[styles.summaryLabel, { color: theme.textSecondary }]}>Sale Value</Text>
-                              <Text style={[styles.summaryValue, { color: theme.text }]}>{formatFullCurrency(group.totalSale)}</Text>
-                            </View>
-                          </View>
-
-                          <Text style={[styles.transactionsLabel, { color: theme.textSecondary }]}>
-                            {group.entries.length} Transaction{group.entries.length !== 1 ? 's' : ''}
-                          </Text>
-
-                          {group.entries.map((entry, idx) => (
-                            <View key={`${entry.folio}-${entry.saleDate}-${idx}`} style={[styles.transactionRow, { borderBottomColor: theme.border }]}>
-                              <View style={styles.transactionLeft}>
-                                <View style={styles.transactionDates}>
-                                  <Text style={[styles.dateText, { color: theme.text }]}>{entry.saleDate}</Text>
-                                  <View style={[styles.gainTypeBadge, { backgroundColor: getGainTypeColor(entry.gainType) + '20' }]}>
-                                    <Text style={[styles.gainTypeText, { color: getGainTypeColor(entry.gainType) }]}>{entry.gainType}</Text>
-                                  </View>
-                                </View>
-                                <Pressable onPress={() => handleFolioPress(entry.folio, entry.schemeName)}>
-                                  <Text style={[styles.folioLink, { color: theme.primary }]}>Folio: {entry.folio}</Text>
-                                </Pressable>
-                                <Text style={[styles.holdingText, { color: theme.textSecondary }]}>
-                                  {entry.holdingPeriod} | {entry.units.toFixed(3)} units
-                                </Text>
-                              </View>
-                              <View style={styles.transactionRight}>
-                                <Text style={[styles.transactionValue, { color: theme.text }]}>{formatFullCurrency(entry.saleValue)}</Text>
-                                <Text style={[styles.transactionGain, entry.gain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
-                                  {entry.gain >= 0 ? '+' : ''}{formatFullCurrency(entry.gain)}
-                                </Text>
-                                <Text style={[styles.taxRateNote, { color: theme.textSecondary }]}>{entry.taxRate}</Text>
-                              </View>
-                            </View>
+                        
+                        <View style={styles.schemeMetaRow}>
+                          {group.folios.map((folio) => (
+                            <Text key={folio} style={[styles.folioText, { color: theme.textSecondary }]}>
+                              Folio: {folio}
+                            </Text>
                           ))}
                         </View>
-                      )}
-                    </View>
-                  );
-                })}
-              </View>
-            ))}
-          </>
+
+                        <View style={styles.schemeValuesRow}>
+                          <View style={styles.schemeValueItem}>
+                            <Text style={[styles.schemeValueLabel, { color: theme.textSecondary }]}>Redeemed</Text>
+                            <Text style={[styles.schemeRedeemed, { color: theme.text }]}>{formatCurrency(group.totalSale)}</Text>
+                          </View>
+                          <View style={styles.schemeValueItem}>
+                            <Text style={[styles.schemeValueLabel, { color: theme.textSecondary }]}>Cost</Text>
+                            <Text style={[styles.schemeCost, { color: theme.text }]}>{formatCurrency(group.totalCost)}</Text>
+                          </View>
+                          <View style={styles.schemeValueItem}>
+                            <Text style={[styles.schemeValueLabel, { color: theme.textSecondary }]}>Gain/Loss</Text>
+                            <Text style={[styles.schemeGain, group.totalGain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+                              {group.totalGain >= 0 ? '+' : ''}{formatCurrency(group.totalGain)}
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+                    </Pressable>
+
+                    {isExpanded ? (
+                      <View style={[styles.schemeDetails, { borderTopColor: theme.border }]}>
+                        <View style={styles.detailTableHeader}>
+                          <Text style={[styles.detailHeaderCell, styles.detailCellDate, { color: theme.textSecondary }]}>Sale / Purchase</Text>
+                          <Text style={[styles.detailHeaderCell, styles.detailCellNav, { color: theme.textSecondary }]}>NAV (S/P)</Text>
+                          <Text style={[styles.detailHeaderCell, styles.detailCellUnits, { color: theme.textSecondary }]}>Units</Text>
+                          <Text style={[styles.detailHeaderCell, styles.detailCellAmount, { color: theme.textSecondary }]}>Gain</Text>
+                        </View>
+
+                        {group.entries.map((entry, idx) => (
+                          <View key={`${entry.folio}-${entry.saleDate}-${idx}`} style={[styles.detailTableRow, { borderBottomColor: theme.border }]}>
+                            <View style={[styles.detailCell, styles.detailCellDate]}>
+                              <Text style={[styles.detailDateText, { color: theme.text }]}>{entry.saleDate}</Text>
+                              <Text style={[styles.detailDateSubtext, { color: theme.textSecondary }]}>{entry.purchaseDate}</Text>
+                              <View style={styles.detailBadgeRow}>
+                                <View style={[styles.gainTypeBadge, { backgroundColor: (entry.gainType === 'LTCG' ? theme.success : GOLDEN_COLOR) + '20' }]}>
+                                  <Text style={[styles.gainTypeText, { color: entry.gainType === 'LTCG' ? theme.success : GOLDEN_COLOR }]}>{entry.gainType}</Text>
+                                </View>
+                                <Text style={[styles.holdingText, { color: theme.textSecondary }]}>{entry.holdingPeriod}</Text>
+                              </View>
+                            </View>
+                            <View style={[styles.detailCell, styles.detailCellNav]}>
+                              <Text style={[styles.detailNavText, { color: theme.text }]}>{entry.saleNav.toFixed(4)}</Text>
+                              <Text style={[styles.detailNavSubtext, { color: theme.textSecondary }]}>{entry.purchaseNav.toFixed(4)}</Text>
+                              {entry.grandfathered ? (
+                                <Text style={[styles.grandfatherLabel, { color: theme.success }]}>GF</Text>
+                              ) : null}
+                            </View>
+                            <View style={[styles.detailCell, styles.detailCellUnits]}>
+                              <Text style={[styles.detailUnitsText, { color: theme.text }]}>{entry.units.toFixed(3)}</Text>
+                            </View>
+                            <View style={[styles.detailCell, styles.detailCellAmount]}>
+                              <Text style={[styles.detailGainText, entry.gain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+                                {entry.gain >= 0 ? '+' : ''}{formatFullCurrency(entry.gain)}
+                              </Text>
+                              <Text style={[styles.detailTaxRate, { color: theme.textSecondary }]}>{entry.taxRate}</Text>
+                            </View>
+                          </View>
+                        ))}
+
+                        <View style={[styles.detailTotalRow, { backgroundColor: theme.primary + '08' }]}>
+                          <Text style={[styles.detailTotalLabel, { color: theme.text }]}>Total</Text>
+                          <Text style={[styles.detailTotalUnits, { color: theme.text }]}>{group.totalUnits.toFixed(3)} units</Text>
+                          <Text style={[styles.detailTotalGain, group.totalGain >= 0 ? { color: theme.success } : { color: theme.danger }]}>
+                            {group.totalGain >= 0 ? '+' : ''}{formatFullCurrency(group.totalGain)}
+                          </Text>
+                        </View>
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </View>
+          ))
         )}
       </ScrollView>
     </View>
@@ -614,30 +588,43 @@ const styles = StyleSheet.create({
   centered: {
     justifyContent: 'center',
     alignItems: 'center',
+    padding: Spacing.xl,
   },
   scrollView: {
     flex: 1,
   },
-  content: {
+  scrollContent: {
     padding: Spacing.md,
   },
-  fixedHeader: {
-    paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.md,
+  restrictionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginTop: Spacing.md,
+    textAlign: 'center',
   },
-  schemeScrollView: {
-    flex: 1,
+  restrictionText: {
+    fontSize: 14,
+    marginTop: Spacing.sm,
+    textAlign: 'center',
+    lineHeight: 20,
   },
-  schemeScrollContent: {
-    paddingHorizontal: Spacing.md,
+  investorName: {
+    fontSize: 15,
+    fontWeight: '600',
+    marginBottom: Spacing.md,
   },
   loadingText: {
     marginTop: Spacing.md,
     fontSize: 14,
   },
+  loadingSubtext: {
+    marginTop: Spacing.xs,
+    fontSize: 12,
+  },
   errorText: {
     marginTop: Spacing.md,
     fontSize: 14,
+    textAlign: 'center',
   },
   retryButton: {
     marginTop: Spacing.md,
@@ -706,10 +693,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
   },
+  heroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: Spacing.xs,
+  },
   heroSubtext: {
     fontSize: 12,
     color: 'rgba(255,255,255,0.7)',
-    marginTop: Spacing.xs,
   },
   bifurcationRow: {
     flexDirection: 'row',
@@ -769,16 +760,6 @@ const styles = StyleSheet.create({
   taxSubLabel: {
     fontSize: 11,
     marginTop: 2,
-  },
-  taxRateBadge: {
-    marginLeft: Spacing.sm,
-    paddingHorizontal: Spacing.xs,
-    paddingVertical: 2,
-    borderRadius: BorderRadius.sm,
-  },
-  taxRateText: {
-    fontSize: 10,
-    fontWeight: '600',
   },
   taxRowRight: {
     alignItems: 'flex-end',
@@ -858,16 +839,10 @@ const styles = StyleSheet.create({
   },
   schemeCardNested: {
     marginLeft: Spacing.sm,
-    borderLeftWidth: 2,
+    borderLeftWidth: 3,
   },
   schemeHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     padding: Spacing.md,
-  },
-  schemeInfo: {
-    flex: 1,
-    marginRight: Spacing.sm,
   },
   schemeInfoFull: {
     flex: 1,
@@ -877,20 +852,29 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
   },
+  schemeNameRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    flex: 1,
+    marginRight: Spacing.sm,
+  },
+  schemeNamePress: {
+    flex: 1,
+  },
+  schemeName: {
+    fontSize: 13,
+    fontWeight: '500',
+    flex: 1,
+  },
   schemeMetaRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    marginTop: 6,
-    marginLeft: 12,
+    marginTop: 4,
     gap: 6,
   },
-  metaSeparator: {
+  folioText: {
     fontSize: 10,
-    marginHorizontal: 4,
-  },
-  schemeNamePress: {
-    flex: 1,
   },
   schemeValuesRow: {
     flexDirection: 'row',
@@ -908,155 +892,128 @@ const styles = StyleSheet.create({
     fontSize: 10,
     marginBottom: 2,
   },
-  schemeCost: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  schemeNameRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    flex: 1,
-  },
-  categoryIndicator: {
-    width: 4,
-    height: 16,
-    borderRadius: 2,
-    marginRight: Spacing.sm,
-    marginTop: 2,
-  },
-  schemeName: {
-    fontSize: 13,
-    fontWeight: '500',
-    flex: 1,
-  },
-  isinText: {
-    fontSize: 10,
-  },
-  folioRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  folioChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 4,
-    backgroundColor: 'rgba(10, 77, 104, 0.08)',
-  },
-  folioChipText: {
-    fontSize: 10,
-    fontWeight: '500',
-  },
-  folioLabel: {
-    fontSize: 10,
-    marginRight: 4,
-  },
-  moreFolios: {
-    fontSize: 10,
-    alignSelf: 'center',
-  },
-  schemeValues: {
-    alignItems: 'flex-end',
-  },
   schemeRedeemed: {
     fontSize: 14,
     fontWeight: '600',
   },
+  schemeCost: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
   schemeGain: {
-    fontSize: 12,
-    marginTop: 2,
+    fontSize: 13,
+    fontWeight: '600',
   },
   schemeDetails: {
     borderTopWidth: 1,
-    padding: Spacing.md,
+    paddingHorizontal: Spacing.sm,
+    paddingBottom: Spacing.sm,
   },
-  schemeSummaryRow: {
+  detailTableHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(0,0,0,0.08)',
   },
-  summaryItem: {
-    alignItems: 'center',
-  },
-  summaryLabel: {
+  detailHeaderCell: {
     fontSize: 10,
-    marginBottom: 2,
-  },
-  summaryValue: {
-    fontSize: 12,
     fontWeight: '600',
+    textTransform: 'uppercase',
   },
-  transactionsLabel: {
-    fontSize: 11,
-    marginBottom: Spacing.sm,
-  },
-  transactionRow: {
+  detailTableRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     paddingVertical: Spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
+    alignItems: 'flex-start',
   },
-  transactionLeft: {
-    flex: 1,
+  detailCell: {
+    justifyContent: 'flex-start',
   },
-  transactionDates: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
+  detailCellDate: {
+    flex: 3,
   },
-  dateText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  gainTypeBadge: {
-    paddingHorizontal: Spacing.xs,
-    paddingVertical: 1,
-    borderRadius: BorderRadius.sm,
-  },
-  gainTypeText: {
-    fontSize: 9,
-    fontWeight: '600',
-  },
-  folioLink: {
-    fontSize: 11,
-    marginTop: 2,
-    textDecorationLine: 'underline',
-  },
-  holdingText: {
-    fontSize: 10,
-    marginTop: 2,
-  },
-  transactionRight: {
+  detailCellNav: {
+    flex: 2,
     alignItems: 'flex-end',
   },
-  transactionValue: {
-    fontSize: 12,
-    fontWeight: '600',
+  detailCellUnits: {
+    flex: 1.5,
+    alignItems: 'flex-end',
   },
-  transactionGain: {
+  detailCellAmount: {
+    flex: 2.5,
+    alignItems: 'flex-end',
+  },
+  detailDateText: {
     fontSize: 11,
+    fontWeight: '500',
+  },
+  detailDateSubtext: {
+    fontSize: 10,
+    marginTop: 1,
+  },
+  detailBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 3,
+    gap: 4,
+  },
+  gainTypeBadge: {
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 3,
+  },
+  gainTypeText: {
+    fontSize: 8,
+    fontWeight: '700',
+  },
+  holdingText: {
+    fontSize: 9,
+  },
+  detailNavText: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  detailNavSubtext: {
+    fontSize: 10,
+    marginTop: 1,
+  },
+  grandfatherLabel: {
+    fontSize: 8,
+    fontWeight: '700',
     marginTop: 2,
   },
-  taxRateNote: {
+  detailUnitsText: {
+    fontSize: 11,
+  },
+  detailGainText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  detailTaxRate: {
     fontSize: 9,
     marginTop: 2,
   },
-  pagination: {
+  detailTotalRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: Spacing.md,
-    gap: Spacing.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
+    marginTop: Spacing.xs,
+    borderRadius: BorderRadius.sm,
   },
-  pageButton: {
-    padding: Spacing.sm,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
+  detailTotalLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    flex: 1,
   },
-  pageButtonDisabled: {
-    opacity: 0.5,
+  detailTotalUnits: {
+    fontSize: 11,
+    marginRight: Spacing.md,
   },
-  pageInfo: {
-    fontSize: 14,
+  detailTotalGain: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

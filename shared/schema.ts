@@ -46,6 +46,10 @@ export const subAssetTypeMaster = pgTable("sub_asset_type_master", {
   subAssetId: text("sub_asset_id").notNull().unique(),
   subAssetName: text("sub_asset_name").notNull(),
   assetTypeId: text("asset_type_id").notNull(),
+  taxTreatment: text("tax_treatment").default("debt"),
+  ltcgThresholdDays: integer("ltcg_threshold_days").default(730),
+  stcgRate: text("stcg_rate").default("Slab Rate"),
+  ltcgRate: text("ltcg_rate").default("12.5%"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
