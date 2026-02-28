@@ -3421,7 +3421,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Check cache first (unless nocache=1 is set)
-      const cacheKey = getCacheKey('redemptions-v2', { usr, invid, group_id });
+      const cacheKey = getCacheKey('redemptions-v3', { usr, invid, group_id });
       if (!req.query.nocache) {
         const cachedData = await getFromCache(cacheKey);
         if (cachedData) {
@@ -3625,18 +3625,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (uniqueSchemeNames.size > 0) {
         try {
           const namesArray = Array.from(uniqueSchemeNames);
-          const schemeMasterResults = await db.select({
-            schemeName: schemeMaster.schemeName,
-            mappingCode: schemeMaster.mappingCode
-          }).from(schemeMaster)
-            .where(inArray(schemeMaster.schemeName, namesArray));
-
           const schemeToCode = new Map<string, string>();
-          schemeMasterResults.forEach(row => {
-            if (row.schemeName && row.mappingCode) {
-              schemeToCode.set(row.schemeName, row.mappingCode);
+
+          for (const name of namesArray) {
+            const coreName = name.split(/\s*-\s*/)[0].trim();
+            const searchTerm = coreName.length >= 8 ? coreName : name.substring(0, 30);
+            const isGrowth = /growth/i.test(name);
+            const isIDCW = /idcw|dividend/i.test(name);
+            const isDirect = /direct/i.test(name);
+            let planFilter = '';
+            if (isGrowth) planFilter = '%GROWTH%';
+            else if (isIDCW) planFilter = '%IDCW%';
+
+            let results;
+            if (planFilter) {
+              results = await db.execute(
+                sql`SELECT scheme_name, mapping_code FROM scheme_master WHERE LOWER(scheme_name) LIKE LOWER(${'%' + searchTerm + '%'}) AND LOWER(scheme_name) LIKE LOWER(${planFilter}) AND mapping_code IS NOT NULL LIMIT 1`
+              );
+            } else {
+              results = await db.execute(
+                sql`SELECT scheme_name, mapping_code FROM scheme_master WHERE LOWER(scheme_name) LIKE LOWER(${'%' + searchTerm + '%'}) AND mapping_code IS NOT NULL LIMIT 1`
+              );
             }
-          });
+            if (results.rows && results.rows.length > 0) {
+              const row = results.rows[0] as any;
+              if (row.mapping_code) {
+                schemeToCode.set(name, row.mapping_code);
+              }
+            }
+          }
           console.log(`Redemptions: Found ${schemeToCode.size}/${uniqueSchemeNames.size} MFAPI mapping codes`);
 
           const yesterday = new Date();

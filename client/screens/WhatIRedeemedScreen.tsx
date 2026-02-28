@@ -93,22 +93,29 @@ export default function WhatIRedeemedScreen() {
             <div style="padding: 8px 10px; border-bottom: 1px solid #eee;">
               <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
                 <div><span style="font-size: 8px; color: #999;">Redeemed Date</span><br/><span style="font-size: 10px;">${txn.date}</span></div>
-                <div style="text-align: right;"><span style="font-size: 8px; color: #999;">Units</span><br/><span style="font-size: 10px;">U-${txn.units.toFixed(3)}</span></div>
+                <div style="text-align: center;"><span style="font-size: 8px; color: #999;">Units</span><br/><span style="font-size: 10px;">${txn.units.toFixed(3)}</span></div>
                 <div style="text-align: right;"><span style="font-size: 8px; color: #999;">NAV</span><br/><span style="font-size: 10px;">${txn.nav.toFixed(4)}</span></div>
               </div>
               <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
                 <div><span style="font-size: 8px; color: #999;">Cost Value</span><br/><span style="font-size: 10px;">₹${formatCurrency(txn.costValue)}</span></div>
                 <div style="text-align: right;"><span style="font-size: 8px; color: #999;">Redeemed Value</span><br/><span style="font-size: 10px; color: #E67E22;">₹${formatCurrency(txn.redeemedValue)}</span></div>
               </div>
-              <div style="background: #f5f5f5; padding: 6px 8px; border-radius: 4px; margin-top: 4px;">
-                <div style="font-size: 9px; font-weight: 600; color: #0A4D68; margin-bottom: 4px;">If Not Redeemed</div>
+              ${txn.currentNav > 0 ? `<div style="background: ${txn.cagr >= 0 ? '#E8F5E9' : '#FFEBEE'}; padding: 6px 8px; border-radius: 4px; margin-top: 4px;">
+                <div style="font-size: 9px; font-weight: 600; color: ${txn.cagr >= 0 ? '#2E7D32' : '#C62828'}; margin-bottom: 4px;">If Not Redeemed</div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                  <div><span style="font-size: 8px; color: #999;">Assumed Invested Date</span><br/><span style="font-size: 10px;">${txn.date}</span></div>
+                  <div style="text-align: center;"><span style="font-size: 8px; color: #999;">Units</span><br/><span style="font-size: 10px;">${txn.units.toFixed(3)}</span></div>
+                  <div style="text-align: right;"><span style="font-size: 8px; color: #999;">Cost NAV</span><br/><span style="font-size: 10px;">${txn.nav.toFixed(4)}</span></div>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                  <div><span style="font-size: 8px; color: #999;">Today's NAV (${txn.currentNavDate})</span><br/><span style="font-size: 10px;">${txn.currentNav.toFixed(4)}</span></div>
+                  <div style="text-align: right;"><span style="font-size: 8px; color: #999;">Current Value</span><br/><span style="font-size: 10px; color: ${cagrColor}; font-weight: 600;">₹${formatCurrency(txn.currentValue)}</span></div>
+                </div>
                 <div style="display: flex; justify-content: space-between;">
                   <div><span style="font-size: 8px; color: #999;">Days</span><br/><span style="font-size: 10px;">${txn.days}</span></div>
-                  <div><span style="font-size: 8px; color: #999;">Cur NAV</span><br/><span style="font-size: 10px;">${txn.currentNav.toFixed(4)}</span></div>
-                  <div><span style="font-size: 8px; color: #999;">Cur Value</span><br/><span style="font-size: 10px;">₹${formatCurrency(txn.currentValue)}</span></div>
-                  <div style="text-align: right;"><span style="font-size: 8px; color: #999;">CAGR</span><br/><span style="font-size: 10px; color: ${cagrColor};">${txn.cagr >= 0 ? '+' : ''}${txn.cagr.toFixed(2)}%</span></div>
+                  <div style="text-align: right;"><span style="font-size: 8px; color: #999;">CAGR</span><br/><span style="font-size: 10px; color: ${cagrColor}; font-weight: 600;">${txn.cagr >= 0 ? '+' : ''}${txn.cagr.toFixed(2)}%</span></div>
                 </div>
-              </div>
+              </div>` : ''}
             </div>`;
         });
         schemesHtml += `</div>`;
@@ -243,7 +250,7 @@ export default function WhatIRedeemedScreen() {
                               </View>
                               <View style={[styles.txnCell, { alignItems: 'center' }]}>
                                 <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Units</Text>
-                                <Text style={[styles.txnValue, { color: theme.text }]}>U-{txn.units.toFixed(3)}</Text>
+                                <Text style={[styles.txnValue, { color: theme.text }]}>{txn.units.toFixed(3)}</Text>
                               </View>
                               <View style={[styles.txnCell, { alignItems: 'flex-end' }]}>
                                 <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>NAV</Text>
@@ -269,22 +276,32 @@ export default function WhatIRedeemedScreen() {
                                 </Text>
                                 <View style={styles.txnRow}>
                                   <View style={styles.txnCell}>
-                                    <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Days</Text>
-                                    <Text style={[styles.txnValue, { color: theme.text }]}>{txn.days}</Text>
+                                    <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Assumed Invested Date</Text>
+                                    <Text style={[styles.txnValue, { color: theme.text }]}>{txn.date}</Text>
                                   </View>
                                   <View style={[styles.txnCell, { alignItems: 'center' }]}>
-                                    <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Cur NAV</Text>
-                                    <Text style={[styles.txnValue, { color: theme.text }]}>{txn.currentNav.toFixed(4)}</Text>
+                                    <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Units</Text>
+                                    <Text style={[styles.txnValue, { color: theme.text }]}>{txn.units.toFixed(3)}</Text>
                                   </View>
                                   <View style={[styles.txnCell, { alignItems: 'flex-end' }]}>
-                                    <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Cur Value</Text>
-                                    <Text style={[styles.txnValue, { color: theme.text }]}>{formatCurrency(txn.currentValue)}</Text>
+                                    <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Cost NAV</Text>
+                                    <Text style={[styles.txnValue, { color: theme.text }]}>{txn.nav.toFixed(4)}</Text>
                                   </View>
                                 </View>
                                 <View style={[styles.txnRow, { marginTop: 4 }]}>
                                   <View style={styles.txnCell}>
-                                    <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Cost (Redeemed Val)</Text>
-                                    <Text style={[styles.txnValue, { color: theme.text }]}>{formatCurrency(txn.redeemedValue)}</Text>
+                                    <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Today's NAV ({txn.currentNavDate})</Text>
+                                    <Text style={[styles.txnValue, { color: theme.text }]}>{txn.currentNav.toFixed(4)}</Text>
+                                  </View>
+                                  <View style={[styles.txnCell, { alignItems: 'flex-end' }]}>
+                                    <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Current Value</Text>
+                                    <Text style={[styles.txnValue, { color: isGain ? '#00C896' : '#E53935', fontWeight: '600' }]}>{formatCurrency(txn.currentValue)}</Text>
+                                  </View>
+                                </View>
+                                <View style={[styles.txnRow, { marginTop: 4 }]}>
+                                  <View style={styles.txnCell}>
+                                    <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>Days</Text>
+                                    <Text style={[styles.txnValue, { color: theme.text }]}>{txn.days}</Text>
                                   </View>
                                   <View style={[styles.txnCell, { alignItems: 'flex-end' }]}>
                                     <Text style={[styles.txnLabel, { color: theme.textSecondary }]}>CAGR</Text>
