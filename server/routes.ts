@@ -5332,11 +5332,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Exclude Direct, Dividend, Div, IDCW, Distribution, Institutional
       const excludePatterns = [/Direct/i, /\bDir\b/i, /IDCW/i, /Dividend/i, /\bDiv\b/i, /Distribution/i, /Institutional/i];
-      const excludeFundHouses = [/^Birla Sun ?Life/i];
-      let filtered = mfapiSchemes.filter((s: any) =>
-        !excludePatterns.some(p => p.test(s.schemeName)) &&
-        !excludeFundHouses.some(p => p.test(s.fundHouse || ''))
-      );
+      const excludeSchemeNamePatterns = [/^Birla Sun ?Life/i];
+
+      const parseNavDate = (dateStr: string) => {
+        if (!dateStr) return null;
+        const [day, month, year] = dateStr.split("-").map(Number);
+        return new Date(year, month - 1, day);
+      };
+      const sevenDaysAgo = new Date();
+      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+      sevenDaysAgo.setHours(0, 0, 0, 0);
+
+      let filtered = mfapiSchemes.filter((s: any) => {
+        if (excludePatterns.some(p => p.test(s.schemeName))) return false;
+        if (excludeSchemeNamePatterns.some(p => p.test(s.schemeName))) return false;
+        const navDate = parseNavDate(s.date);
+        if (!navDate || navDate < sevenDaysAgo) return false;
+        return true;
+      });
 
       // Fund style filter (Active vs Passive)
       const passivePatterns = [/ETF/i, /Index/i, /Sensex/i, /Nifty/i, /\bNSE\b/i, /\bBSE\b/i];
@@ -5392,11 +5405,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const excludePatterns = [/Direct/i, /\bDir\b/i, /IDCW/i, /Dividend/i, /\bDiv\b/i, /Distribution/i, /Institutional/i];
-      const excludeFundHouses = [/^Birla Sun ?Life/i];
-      const filtered = mfapiSchemes.filter((s: any) =>
-        !excludePatterns.some(p => p.test(s.schemeName)) &&
-        !excludeFundHouses.some(p => p.test(s.fundHouse || ''))
-      );
+      const excludeSchemeNamePatterns = [/^Birla Sun ?Life/i];
+      const parseNavDateF = (dateStr: string) => {
+        if (!dateStr) return null;
+        const [day, month, year] = dateStr.split("-").map(Number);
+        return new Date(year, month - 1, day);
+      };
+      const sevenDaysAgoF = new Date();
+      sevenDaysAgoF.setDate(sevenDaysAgoF.getDate() - 7);
+      sevenDaysAgoF.setHours(0, 0, 0, 0);
+
+      const filtered = mfapiSchemes.filter((s: any) => {
+        if (excludePatterns.some(p => p.test(s.schemeName))) return false;
+        if (excludeSchemeNamePatterns.some(p => p.test(s.schemeName))) return false;
+        const navDate = parseNavDateF(s.date);
+        if (!navDate || navDate < sevenDaysAgoF) return false;
+        return true;
+      });
 
       const fundHouses = [...new Set(filtered.map((s: any) => s.fundHouse).filter(Boolean))].sort();
       const categories = [...new Set(filtered.map((s: any) => s.schemeCategory).filter(Boolean))].sort();
