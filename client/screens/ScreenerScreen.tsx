@@ -57,14 +57,13 @@ const FUND_STYLES: { id: FundStyle; label: string }[] = [
 
 interface Scheme {
   schmId: string;
-  amcName: string;
   schemeName: string;
-  assetTypeId: string;
-  schemeTypeId: string;
+  mappingCode: string;
+  fundHouse: string;
+  schemeCategory: string;
+  schemeType: string;
   nav: string;
   navDate: string;
-  mappingCode: string;
-  riskName: string;
   returnValue?: number | null;
 }
 
@@ -73,13 +72,13 @@ interface DropdownOption {
   label: string;
 }
 
-function getAmcAbbreviation(amcName: string): string {
-  if (!amcName) return "MF";
-  const words = amcName.replace(/Mutual Fund/gi, "").trim().split(/\s+/);
+function getAmcAbbreviation(fundHouse: string): string {
+  if (!fundHouse) return "MF";
+  const words = fundHouse.replace(/Mutual Fund/gi, "").trim().split(/\s+/);
   if (words.length >= 2) {
     return (words[0][0] + words[1][0]).toUpperCase();
   }
-  return amcName.substring(0, 2).toUpperCase();
+  return fundHouse.substring(0, 2).toUpperCase();
 }
 
 function getAmcColor(amcName: string): string {
@@ -279,8 +278,8 @@ function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredenti
   const [sipDay, setSipDay] = useState("1");
   const [sipAmount, setSipAmount] = useState("");
   
-  const amcAbbr = getAmcAbbreviation(scheme.amcName);
-  const amcColor = getAmcColor(scheme.amcName);
+  const amcAbbr = getAmcAbbreviation(scheme.fundHouse);
+  const amcColor = getAmcColor(scheme.fundHouse);
   
   const returnValue = scheme.returnValue;
   const hasReturn = returnValue !== undefined && returnValue !== null && !isNaN(returnValue);
@@ -432,7 +431,7 @@ function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredenti
           {toTitleCase(scheme.schemeName)}
         </ThemedText>
         <ThemedText style={[styles.amcNameLabel, { color: theme.textSecondary }]} numberOfLines={1}>
-          {toTitleCase(scheme.amcName)}
+          {toTitleCase(scheme.fundHouse)}
         </ThemedText>
       </View>
       <View style={styles.returnContainer}>
@@ -670,9 +669,8 @@ export default function ScreenerScreen() {
   const navigation = useNavigation<any>();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<ProductType>("mutual_funds");
-  const [selectedAmc, setSelectedAmc] = useState("all");
-  const [selectedAssetType, setSelectedAssetType] = useState("1");
-  const [selectedSubAssetType, setSelectedSubAssetType] = useState("trending");
+  const [selectedFundHouse, setSelectedFundHouse] = useState("all");
+  const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedFundStyle, setSelectedFundStyle] = useState<FundStyle>("active");
   const [selectedViewType, setSelectedViewType] = useState<ViewType>("short_term");
   const [selectedShortTermPeriod, setSelectedShortTermPeriod] = useState<ShortTermPeriod>("3M");
@@ -702,49 +700,23 @@ export default function ScreenerScreen() {
     ? (ytdIsOverOneYear ? "CAGR" : "Abs")
     : (isShortTerm ? "Abs" : "CAGR");
 
-  const { data: amcData } = useQuery<{ success: boolean; data: { id: number; amcName: string; finnsysAmcId: string }[] }>({
-    queryKey: ["/api/master/amc"],
+  const { data: filtersData } = useQuery<{ success: boolean; data: { fundHouses: string[]; categories: string[]; groupedCategories: { equity: string[]; debt: string[]; hybrid: string[]; solution: string[]; other: string[] } } }>({
+    queryKey: ["/api/screener/filters"],
     queryFn: async () => {
-      const url = new URL("/api/master/amc", getApiUrl());
+      const url = new URL("/api/screener/filters", getApiUrl());
       const response = await fetch(url.toString());
-      if (!response.ok) return { success: false, data: [] };
+      if (!response.ok) return { success: false, data: { fundHouses: [], categories: [], groupedCategories: { equity: [], debt: [], hybrid: [], solution: [], other: [] } } };
       return response.json();
     },
-    staleTime: 60 * 60 * 1000,
-  });
-
-  const { data: assetTypeData } = useQuery<{ success: boolean; data: { id: number; assetTypeId: string; assetTypeName: string }[] }>({
-    queryKey: ["/api/master/asset-types"],
-    queryFn: async () => {
-      const url = new URL("/api/master/asset-types", getApiUrl());
-      const response = await fetch(url.toString());
-      if (!response.ok) return { success: false, data: [] };
-      return response.json();
-    },
-    staleTime: 60 * 60 * 1000,
-  });
-
-  const { data: subAssetTypeData } = useQuery<{ success: boolean; data: { id: number; subAssetId: string; subAssetName: string; assetTypeId: string }[] }>({
-    queryKey: ["/api/master/sub-asset-types", selectedAssetType],
-    queryFn: async () => {
-      const url = new URL("/api/master/sub-asset-types", getApiUrl());
-      if (selectedAssetType !== "all") {
-        url.searchParams.set("assetTypeId", selectedAssetType);
-      }
-      const response = await fetch(url.toString());
-      if (!response.ok) return { success: false, data: [] };
-      return response.json();
-    },
-    staleTime: 60 * 60 * 1000,
+    staleTime: 6 * 60 * 60 * 1000,
   });
 
   const { data: schemesData, isLoading: schemesLoading } = useQuery<{ success: boolean; data: Scheme[] }>({
-    queryKey: ["/api/screener/schemes", selectedAmc, selectedAssetType, selectedSubAssetType, selectedFundStyle],
+    queryKey: ["/api/screener/schemes", selectedFundHouse, selectedCategory, selectedFundStyle],
     queryFn: async () => {
       const url = new URL("/api/screener/schemes", getApiUrl());
-      url.searchParams.set("amcId", selectedAmc);
-      url.searchParams.set("assetTypeId", selectedAssetType);
-      url.searchParams.set("subAssetTypeId", selectedSubAssetType);
+      url.searchParams.set("fundHouse", selectedFundHouse);
+      url.searchParams.set("schemeCategory", selectedCategory);
       url.searchParams.set("fundStyle", selectedFundStyle);
       const response = await fetch(url.toString());
       if (!response.ok) return { success: false, data: [] };
@@ -790,63 +762,48 @@ export default function ScreenerScreen() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const amcOptions: DropdownOption[] = useMemo(() => {
-    const options: DropdownOption[] = [{ id: "all", label: "All AMCs" }];
-    if (amcData?.data) {
-      amcData.data.forEach(amc => {
-        options.push({ id: amc.finnsysAmcId, label: amc.amcName });
+  const fundHouseOptions: DropdownOption[] = useMemo(() => {
+    const options: DropdownOption[] = [{ id: "all", label: "All Fund Houses" }];
+    if (filtersData?.data?.fundHouses) {
+      filtersData.data.fundHouses.forEach(fh => {
+        options.push({ id: fh, label: fh });
       });
     }
     return options;
-  }, [amcData]);
+  }, [filtersData]);
 
-  const assetTypeOptions: DropdownOption[] = useMemo(() => {
-    const options: DropdownOption[] = [];
-    const excludedAssetTypes = ["Others - Commodities", "Precious Metal", "Currency"];
-    if (assetTypeData?.data) {
-      assetTypeData.data.forEach(at => {
-        if (!excludedAssetTypes.includes(at.assetTypeName)) {
-          options.push({ id: at.assetTypeId, label: at.assetTypeName });
-        }
-      });
+  const categoryOptions: DropdownOption[] = useMemo(() => {
+    const options: DropdownOption[] = [{ id: "all", label: "All Categories" }];
+    if (filtersData?.data?.groupedCategories) {
+      const { equity, debt, hybrid, solution } = filtersData.data.groupedCategories;
+      if (equity.length > 0) {
+        equity.forEach(c => options.push({ id: c, label: c.replace('Equity Scheme - ', '') }));
+      }
+      if (debt.length > 0) {
+        debt.forEach(c => options.push({ id: c, label: c.replace('Debt Scheme - ', '') }));
+      }
+      if (hybrid.length > 0) {
+        hybrid.forEach(c => options.push({ id: c, label: c.replace('Hybrid Scheme - ', '') }));
+      }
+      if (solution.length > 0) {
+        solution.forEach(c => options.push({ id: c, label: c.replace('Solution Oriented Scheme - ', '') }));
+      }
     }
     return options;
-  }, [assetTypeData]);
-
-  const subAssetTypeOptions: DropdownOption[] = useMemo(() => {
-    const options: DropdownOption[] = [
-      { id: "trending", label: "Trending" },
-      { id: "all", label: "All Categories" },
-    ];
-    const excludedCategories = ["NPS Equity TI", "NPS Equity TII", "Stocks / Shares"];
-    if (subAssetTypeData?.data) {
-      subAssetTypeData.data.forEach(sat => {
-        if (!excludedCategories.includes(sat.subAssetName)) {
-          options.push({ id: sat.subAssetId, label: sat.subAssetName });
-        }
-      });
-    }
-    return options;
-  }, [subAssetTypeData]);
+  }, [filtersData]);
 
   const fundStyleOptions: DropdownOption[] = FUND_STYLES.map(fs => ({
     id: fs.id,
     label: fs.label,
   }));
 
-  const handleAssetTypeChange = (id: string) => {
-    setSelectedAssetType(id);
-    setSelectedSubAssetType("trending");
+  const handleFundHouseChange = (id: string) => {
+    setSelectedFundHouse(id);
     setCurrentPage(1);
   };
 
-  const handleSubAssetTypeChange = (id: string) => {
-    setSelectedSubAssetType(id);
-    setCurrentPage(1);
-  };
-
-  const handleAmcChange = (id: string) => {
-    setSelectedAmc(id);
+  const handleCategoryChange = (id: string) => {
+    setSelectedCategory(id);
     setCurrentPage(1);
   };
 
@@ -875,8 +832,8 @@ export default function ScreenerScreen() {
       const queryWords = searchQuery.toLowerCase().split(/\s+/).filter(w => w.length > 0);
       schemes = schemes.filter(s => {
         const schemeName = s.schemeName?.toLowerCase() || "";
-        const amcName = s.amcName?.toLowerCase() || "";
-        const combinedText = `${schemeName} ${amcName}`;
+        const fundHouse = s.fundHouse?.toLowerCase() || "";
+        const combinedText = `${schemeName} ${fundHouse}`;
         return queryWords.every(word => combinedText.includes(word));
       });
     }
@@ -897,14 +854,14 @@ export default function ScreenerScreen() {
   }, [filteredSchemes, currentPage]);
 
   const categoryAverage = useMemo(() => {
-    if (selectedSubAssetType === "trending") return null;
+    if (selectedCategory === "all") return null;
     const schemesWithValidReturns = filteredSchemes.filter(
       s => s.returnValue !== undefined && s.returnValue !== null && !isNaN(s.returnValue)
     );
     if (schemesWithValidReturns.length === 0) return null;
     const sum = schemesWithValidReturns.reduce((acc, s) => acc + (s.returnValue || 0), 0);
     return sum / schemesWithValidReturns.length;
-  }, [filteredSchemes, selectedSubAssetType]);
+  }, [filteredSchemes, selectedCategory]);
 
   const handleSchemePress = (schmId: string) => {
     navigation.navigate('SchemeDetails', { schmId });
@@ -987,28 +944,21 @@ export default function ScreenerScreen() {
           <View style={styles.filtersContainer}>
             <View style={styles.filterRow}>
               <FilterDropdown
-                label="AMC"
-                value={selectedAmc}
-                options={amcOptions}
-                onSelect={handleAmcChange}
-                testID="dropdown-amc"
+                label="Fund House"
+                value={selectedFundHouse}
+                options={fundHouseOptions}
+                onSelect={handleFundHouseChange}
+                testID="dropdown-fund-house"
               />
               <FilterDropdown
-                label="Asset Type"
-                value={selectedAssetType}
-                options={assetTypeOptions}
-                onSelect={handleAssetTypeChange}
-                testID="dropdown-asset-type"
+                label="Category"
+                value={selectedCategory}
+                options={categoryOptions}
+                onSelect={handleCategoryChange}
+                testID="dropdown-category"
               />
             </View>
             <View style={styles.filterRow}>
-              <FilterDropdown
-                label="Category"
-                value={selectedSubAssetType}
-                options={subAssetTypeOptions}
-                onSelect={handleSubAssetTypeChange}
-                testID="dropdown-sub-asset-type"
-              />
               <FilterDropdown
                 label="Fund Style"
                 value={selectedFundStyle}

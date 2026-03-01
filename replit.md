@@ -74,11 +74,17 @@ The app adheres to a professional financial aesthetic with a light theme, clean 
 - **URL**: `https://www.armfintech.com/mftools/json/master.scheme.php`
 - **Purpose**: Provides master data for mutual fund schemes.
 
-### MFAPI (NAV History)
+### MFAPI (NAV & Scheme Data)
 - **Base URL**: `https://api.mfapi.in`
 - **Services**:
-    - All schemes (`/mf`)
+    - All schemes with latest NAV (`/mf/latest`) — returns fundHouse, schemeCategory, schemeType, nav, date
+    - All schemes list (`/mf`) — schemeCode, schemeName
+    - Search schemes (`/mf/search?q=...`)
     - NAV history for specific schemes (`/mf/{schemeCode}`)
+    - NAV history with date range (`/mf/{schemeCode}?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`)
+    - Latest NAV for a scheme (`/mf/{schemeCode}/latest`)
+- **Screener uses `/mf/latest` as primary source** — no Finnsys scheme_master dependency for screener
+- **Scheme Details lookup**: Supports both Finnsys `schmId` (from portfolio) and MFAPI `schemeCode` (from screener)
 
 ### Internal Master Data
 - `amc_master` (55 records)
