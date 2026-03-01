@@ -8,6 +8,7 @@ import {
   Animated,
   Image,
   Platform,
+  Keyboard,
   ScrollView,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
