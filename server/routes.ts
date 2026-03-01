@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 import path from "node:path";
 import { getFromRedis, setInRedis, invalidateUserRedisCache } from "./redis";
-import { db } from "./db";
+import { db, pool } from "./db";
 import { schemeMaster, moneyMysteries } from "@shared/schema";
 import { sql, eq, desc, asc, inArray } from "drizzle-orm";
 
@@ -751,6 +751,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const portfolioData = data.data || data.results;
       
       if (data.code === 1 && portfolioData) {
+        let amcMap = new Map<string, string>();
+        try {
+          const amcResult = await pool.query('SELECT finnsys_amc_id, amc_name FROM amc_master');
+          amcResult.rows.forEach((r: any) => amcMap.set(String(r.finnsys_amc_id), r.amc_name));
+        } catch (e) { /* ignore */ }
+
         // Flatten subdata from all folios for holdings list
         const holdings: any[] = [];
         let totalCost = 0;           // sum of purcost
@@ -847,7 +853,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             schemename: item.schemename,
             schemeid: item.schemeid,
             amc_id: item.amc_id,
-            amc_name: item.amc_name,
+            amc_name: item.amc_name || item.amcname || item.amc || amcMap.get(String(item.amc_id || '')) || 'Other',
             pur: item.pur || item.purcost,
             sin: item.sin,
             days: daysVal,
