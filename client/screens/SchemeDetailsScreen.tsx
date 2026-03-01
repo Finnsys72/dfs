@@ -122,14 +122,18 @@ function formatDate(dateStr: string | null): string {
 
 function formatNavDate(dateStr: string | null): string {
   if (!dateStr) return "-";
-  // Handle formats like "2026/01/14 00:00:00.000" or "14-01-2026"
   const dateOnly = dateStr.split(" ")[0];
   if (dateOnly.includes("/")) {
     const [year, month, day] = dateOnly.split("/");
     return `${day}/${month}/${year}`;
   }
   if (dateOnly.includes("-")) {
-    const [day, month, year] = dateOnly.split("-");
+    const parts = dateOnly.split("-");
+    if (parts[0].length === 4) {
+      const [year, month, day] = parts;
+      return `${day}/${month}/${year}`;
+    }
+    const [day, month, year] = parts;
     return `${day}/${month}/${year}`;
   }
   return dateOnly;
@@ -1578,7 +1582,7 @@ export default function SchemeDetailsScreen() {
             </ThemedText>
             {scheme?.aumDate ? (
               <ThemedText style={[styles.snapshotSubValue, { color: theme.textTertiary }]}>
-                as on {scheme.aumDate}
+                as on {formatNavDate(scheme.aumDate)}
               </ThemedText>
             ) : null}
           </View>
