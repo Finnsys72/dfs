@@ -8,8 +8,7 @@ import {
   Animated,
   Image,
   Platform,
-  Keyboard,
-  TouchableWithoutFeedback,
+  ScrollView,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -119,8 +118,12 @@ export default function MPINLockScreen() {
   };
 
   return (
-    <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-    <View style={[styles.container, { paddingTop: insets.top + Spacing["2xl"], paddingBottom: insets.bottom + Spacing.xl, backgroundColor: '#FFFFFF' }]}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: "#FFFFFF" }}
+      contentContainerStyle={[styles.container, { paddingTop: insets.top + Spacing["2xl"], paddingBottom: insets.bottom + Spacing.xl }]}
+      keyboardShouldPersistTaps="handled"
+      bounces={false}
+    >
       <View style={styles.mainContent}>
         <Image
           source={require("../../assets/images/company-logo.png")}
@@ -179,18 +182,17 @@ export default function MPINLockScreen() {
           <ThemedText style={styles.logoutText}>Login with different account</ThemedText>
         </Pressable>
       </View>
-    </View>
-    </TouchableWithoutFeedback>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: Spacing.xl,
   },
   mainContent: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingBottom: 40,

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   StyleSheet,
@@ -8,7 +8,7 @@ import {
   Animated,
   Platform,
   Keyboard,
-  TouchableWithoutFeedback,
+  ScrollView,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -29,6 +29,10 @@ export default function MPINSetupScreen() {
   const inputRefs = useRef<(TextInput | null)[]>([]);
   const confirmInputRefs = useRef<(TextInput | null)[]>([]);
   const shakeAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    setTimeout(() => inputRefs.current[0]?.focus(), 500);
+  }, []);
 
   const triggerShake = () => {
     Animated.sequence([
@@ -179,8 +183,12 @@ export default function MPINSetupScreen() {
   };
 
   return (
-    <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-    <View style={[styles.container, { paddingTop: insets.top + Spacing["2xl"], paddingBottom: insets.bottom + Spacing.xl }]}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: "#FFFFFF" }}
+      contentContainerStyle={[styles.container, { paddingTop: insets.top + Spacing["2xl"], paddingBottom: insets.bottom + Spacing.xl }]}
+      keyboardShouldPersistTaps="handled"
+      bounces={false}
+    >
       <View style={styles.header}>
         {step === "confirm" ? (
           <Pressable onPress={handleBack} style={styles.backButton}>
@@ -239,15 +247,13 @@ export default function MPINSetupScreen() {
           </ThemedText>
         </View>
       </View>
-    </View>
-    </TouchableWithoutFeedback>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
+    flexGrow: 1,
     paddingHorizontal: Spacing.xl,
   },
   header: {
