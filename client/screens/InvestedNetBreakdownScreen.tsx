@@ -176,6 +176,12 @@ export default function InvestedNetBreakdownScreen() {
           </View>
         </View>
       )}
+
+      <View style={[styles.noteContainer, { backgroundColor: '#FFF9E6', borderColor: '#E5A525' }]}>
+        <ThemedText style={styles.noteText}>
+          {"\u{1F60A}"} Imp : Whenever you see Invested (Net) value as negative, that means you have already pulled out total principal value from your portfolio.
+        </ThemedText>
+      </View>
     </ScrollView>
   );
 }
@@ -279,5 +285,16 @@ const styles = StyleSheet.create({
   summaryValue: {
     ...Typography.body,
     fontWeight: "700",
+  },
+  noteContainer: {
+    marginTop: Spacing.lg,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+  },
+  noteText: {
+    ...Typography.caption,
+    lineHeight: 20,
+    color: '#6B5A00',
   },
 });
