@@ -390,9 +390,9 @@ export default function CapitalGainTaxScreen() {
     ].filter(group => group.schemes.length > 0);
   }, [schemeGroups, theme.success, theme.primary]);
 
-  const handleSchemePress = useCallback((schemeId: string, schemeName: string) => {
+  const handleSchemePress = useCallback((schemeId: string) => {
     if (schemeId) {
-      navigation.navigate('SchemeDetails', { schmId: schemeId, schemeName });
+      navigation.navigate('SchemeDetails', { schmId: schemeId });
     }
   }, [navigation]);
 
@@ -662,7 +662,7 @@ export default function CapitalGainTaxScreen() {
                       <View style={styles.schemeInfoFull}>
                         <View style={styles.schemeTopRow}>
                           <View style={styles.schemeNameRow}>
-                            <Pressable onPress={() => handleSchemePress(group.schemeId, group.schemeName)} style={styles.schemeNamePress}>
+                            <Pressable onPress={() => handleSchemePress(group.schemeId)} style={styles.schemeNamePress}>
                               <Text style={[styles.schemeName, { color: theme.primary }]} numberOfLines={2}>{group.schemeName}</Text>
                             </Pressable>
                           </View>

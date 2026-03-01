@@ -480,8 +480,7 @@ export default function FYLedgersScreen() {
                         onPress={() => {
                           if (entry.schemeId) {
                             navigation.navigate('SchemeDetails' as never, { 
-                              schmId: entry.schemeId, 
-                              schemeName: entry.schemeName 
+                              schmId: entry.schemeId 
                             } as never);
                           }
                         }}

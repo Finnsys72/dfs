@@ -169,7 +169,7 @@ export default function SchemeDetailsScreen() {
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const route = useRoute<any>();
-  const { schmId, schemeName: passedSchemeName } = route.params || {};
+  const { schmId } = route.params || {};
 
   const [selectedCategory, setSelectedCategory] = useState<ChartCategory>("short_term");
   const [selectedPeriod, setSelectedPeriod] = useState<ChartPeriod>("1M");
@@ -186,27 +186,22 @@ export default function SchemeDetailsScreen() {
   const [swpStartDate, setSwpStartDate] = useState("");
   const [swpEndDate, setSwpEndDate] = useState("");
   const [swpFrequency, setSwpFrequency] = useState<SWPFrequency>("monthly");
-  const [swpWithdrawalAmount, setSwpWithdrawalAmount] = useState("75000"); // Default: ₹750 per lakh of investment
+  const [swpWithdrawalAmount, setSwpWithdrawalAmount] = useState("75000");
   
   const [isCalculatorExpanded, setIsCalculatorExpanded] = useState(false);
   const [isRiskRewardExpanded, setIsRiskRewardExpanded] = useState(false);
   const [isSnapshotExpanded, setIsSnapshotExpanded] = useState(false);
 
   const { data, isLoading, isError } = useQuery<{ success: boolean; data: SchemeData }>({
-    queryKey: ["/api/screener/scheme-details", schmId, passedSchemeName],
+    queryKey: ["/api/screener/scheme-details", schmId],
     queryFn: async () => {
       const url = new URL("/api/screener/scheme-details", getApiUrl());
-      if (schmId) {
-        url.searchParams.set("schmId", schmId);
-      }
-      if (passedSchemeName) {
-        url.searchParams.set("schemeName", passedSchemeName);
-      }
+      url.searchParams.set("schmId", schmId);
       const response = await fetch(url.toString());
       if (!response.ok) throw new Error("Failed to fetch scheme details");
       return response.json();
     },
-    enabled: !!schmId || !!passedSchemeName,
+    enabled: !!schmId,
   });
 
   const scheme = data?.data;

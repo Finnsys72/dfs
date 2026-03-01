@@ -128,11 +128,8 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
   };
 
   const handleSchemePress = () => {
-    // Use schemeid from portfolio data if available, otherwise fall back to scheme name lookup
     if (holding.schemeid) {
       navigation.navigate('SchemeDetails', { schmId: holding.schemeid });
-    } else {
-      navigation.navigate('SchemeDetails', { schmId: '', schemeName: holding.schemename });
     }
   };
   
