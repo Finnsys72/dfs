@@ -522,27 +522,27 @@ export default function AssetwisePerformanceScreen() {
               <View style={[styles.statIcon, { backgroundColor: '#BBDEFB' }]}>
                 <Feather name="arrow-up-circle" size={18} color="#1976D2" />
               </View>
-              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Invested</Text>
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Current Cost</Text>
               <Text style={[styles.statValue, { color: '#1976D2' }]}>
                 {formatIndianNumber(totalInvested)}
               </Text>
             </View>
-            <View style={[styles.statCard, { backgroundColor: '#FFF3E0' }]}>
-              <View style={[styles.statIcon, { backgroundColor: '#FFE0B2' }]}>
-                <Feather name="arrow-down-circle" size={18} color="#E65100" />
+            <View style={[styles.statCard, { backgroundColor: totalGain >= 0 ? '#E8F5E9' : '#FFEBEE' }]}>
+              <View style={[styles.statIcon, { backgroundColor: totalGain >= 0 ? '#C8E6C9' : '#FFCDD2' }]}>
+                <Feather name={totalGain >= 0 ? "trending-up" : "trending-down"} size={18} color={totalGain >= 0 ? theme.success : theme.danger} />
               </View>
-              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Withdrawn</Text>
-              <Text style={[styles.statValue, { color: '#E65100' }]}>
-                {formatIndianNumber(totalWithdrawn)}
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Unrealised Gain</Text>
+              <Text style={[styles.statValue, { color: totalGain >= 0 ? theme.success : theme.danger }]}>
+                {totalGain >= 0 ? "+" : ""}{formatIndianNumber(totalGain)}
               </Text>
             </View>
             <View style={[styles.statCard, { backgroundColor: '#E0F7FA' }]}>
               <View style={[styles.statIcon, { backgroundColor: '#B2EBF2' }]}>
-                <Feather name="target" size={18} color={theme.primary} />
+                <Feather name="percent" size={18} color={theme.primary} />
               </View>
-              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Net Investment</Text>
-              <Text style={[styles.statValue, { color: theme.primary }]}>
-                {formatIndianNumber(totalNet)}
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Gain %</Text>
+              <Text style={[styles.statValue, { color: totalGainPercent >= 0 ? theme.success : theme.danger }]}>
+                {totalGainPercent >= 0 ? "+" : ""}{totalGainPercent.toFixed(2)}%
               </Text>
             </View>
           </View>
