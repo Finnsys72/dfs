@@ -45,6 +45,16 @@ interface PortfolioHolding {
 interface PortfolioResponse {
   success?: boolean;
   holdings?: PortfolioHolding[];
+  summary?: {
+    totalRedemption: number;
+    totalDivp: number;
+    totalPurchase: number;
+    totalSwitchIn: number;
+    totalSwitchOut: number;
+    totalDivr: number;
+    netInvestment: number;
+    investedNet: number;
+  };
 }
 
 interface HoldingItem {
@@ -443,9 +453,9 @@ export default function AssetwisePerformanceScreen() {
     );
   }
 
-  const totalNet = totalInvested - totalWithdrawn;
-  const totalGain = totalCurrentValue - totalNet;
-  const totalGainPercent = totalNet > 0 ? (totalGain / totalNet) * 100 : 0;
+  const totalWithdrawals = (portfolioData?.summary?.totalRedemption || 0) + (portfolioData?.summary?.totalDivp || 0);
+  const totalGain = totalCurrentValue - totalInvested;
+  const totalGainPercent = totalInvested > 0 ? (totalGain / totalInvested) * 100 : 0;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
@@ -527,6 +537,15 @@ export default function AssetwisePerformanceScreen() {
                 {formatIndianNumber(totalInvested)}
               </Text>
             </View>
+            <View style={[styles.statCard, { backgroundColor: '#FFF3E0' }]}>
+              <View style={[styles.statIcon, { backgroundColor: '#FFE0B2' }]}>
+                <Feather name="arrow-down-circle" size={18} color="#E65100" />
+              </View>
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Withdrawals</Text>
+              <Text style={[styles.statValue, { color: '#E65100' }]}>
+                {formatIndianNumber(totalWithdrawals)}
+              </Text>
+            </View>
             <View style={[styles.statCard, { backgroundColor: totalGain >= 0 ? '#E8F5E9' : '#FFEBEE' }]}>
               <View style={[styles.statIcon, { backgroundColor: totalGain >= 0 ? '#C8E6C9' : '#FFCDD2' }]}>
                 <Feather name={totalGain >= 0 ? "trending-up" : "trending-down"} size={18} color={totalGain >= 0 ? theme.success : theme.danger} />
@@ -534,15 +553,6 @@ export default function AssetwisePerformanceScreen() {
               <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Unrealised Gain</Text>
               <Text style={[styles.statValue, { color: totalGain >= 0 ? theme.success : theme.danger }]}>
                 {totalGain >= 0 ? "+" : ""}{formatIndianNumber(totalGain)}
-              </Text>
-            </View>
-            <View style={[styles.statCard, { backgroundColor: '#E0F7FA' }]}>
-              <View style={[styles.statIcon, { backgroundColor: '#B2EBF2' }]}>
-                <Feather name="percent" size={18} color={theme.primary} />
-              </View>
-              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Gain %</Text>
-              <Text style={[styles.statValue, { color: totalGainPercent >= 0 ? theme.success : theme.danger }]}>
-                {totalGainPercent >= 0 ? "+" : ""}{totalGainPercent.toFixed(2)}%
               </Text>
             </View>
           </View>
