@@ -9,6 +9,7 @@ import {
   Image,
   Platform,
   Keyboard,
+  TouchableWithoutFeedback,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -118,7 +119,7 @@ export default function MPINLockScreen() {
   };
 
   return (
-    <Pressable onPress={Keyboard.dismiss} style={{ flex: 1 }}>
+    <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
     <View style={[styles.container, { paddingTop: insets.top + Spacing["2xl"], paddingBottom: insets.bottom + Spacing.xl, backgroundColor: '#FFFFFF' }]}>
       <View style={styles.mainContent}>
         <Image
@@ -179,7 +180,7 @@ export default function MPINLockScreen() {
         </Pressable>
       </View>
     </View>
-    </Pressable>
+    </TouchableWithoutFeedback>
   );
 }
 
