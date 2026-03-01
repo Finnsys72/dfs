@@ -5944,13 +5944,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
+      const liveNav = navHistory.length > 0 ? navHistory[0].nav : scheme.nav;
+      const liveNavDate = navHistory.length > 0 ? navHistory[0].date : scheme.navDate;
+
       res.json({
         success: true,
         data: {
           ...scheme,
+          nav: liveNav,
+          navDate: liveNavDate,
           inceptionDate,
           schemeAge,
-          navHistory: navHistory.slice(0, 1000), // Limit to 1000 entries for performance
+          navHistory: navHistory.slice(0, 1000),
           navChange1D,
           navChangePercent1D,
           riskMetrics,
