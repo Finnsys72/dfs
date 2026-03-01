@@ -670,9 +670,9 @@ export default function ScreenerScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<ProductType>("mutual_funds");
   const [selectedFundHouse, setSelectedFundHouse] = useState("all");
-  const [selectedAssetType, setSelectedAssetType] = useState("all");
-  const [selectedCategory, setSelectedCategory] = useState("all");
-  const [selectedFundStyle, setSelectedFundStyle] = useState<FundStyle>("active");
+  const [selectedAssetType, setSelectedAssetType] = useState("equity");
+  const [selectedCategory, setSelectedCategory] = useState("Equity Scheme - Small Cap Fund");
+  const [selectedFundStyle, setSelectedFundStyle] = useState<FundStyle>("all");
   const [selectedViewType, setSelectedViewType] = useState<ViewType>("short_term");
   const [selectedShortTermPeriod, setSelectedShortTermPeriod] = useState<ShortTermPeriod>("3M");
   const [selectedLongTermPeriod, setSelectedLongTermPeriod] = useState<LongTermPeriod>("5Y");
