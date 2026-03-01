@@ -454,6 +454,7 @@ export default function AssetwisePerformanceScreen() {
   }
 
   const totalWithdrawals = (portfolioData?.summary?.totalRedemption || 0) + (portfolioData?.summary?.totalDivp || 0);
+  const totalNetInvestment = portfolioData?.summary?.investedNet ?? (totalInvested - totalWithdrawals);
   const totalGain = totalCurrentValue - totalInvested;
   const totalGainPercent = totalInvested > 0 ? (totalGain / totalInvested) * 100 : 0;
 
@@ -532,7 +533,7 @@ export default function AssetwisePerformanceScreen() {
               <View style={[styles.statIcon, { backgroundColor: '#BBDEFB' }]}>
                 <Feather name="arrow-up-circle" size={18} color="#1976D2" />
               </View>
-              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Current Cost</Text>
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Invested</Text>
               <Text style={[styles.statValue, { color: '#1976D2' }]}>
                 {formatIndianNumber(totalInvested)}
               </Text>
@@ -546,13 +547,13 @@ export default function AssetwisePerformanceScreen() {
                 {formatIndianNumber(totalWithdrawals)}
               </Text>
             </View>
-            <View style={[styles.statCard, { backgroundColor: totalGain >= 0 ? '#E8F5E9' : '#FFEBEE' }]}>
-              <View style={[styles.statIcon, { backgroundColor: totalGain >= 0 ? '#C8E6C9' : '#FFCDD2' }]}>
-                <Feather name={totalGain >= 0 ? "trending-up" : "trending-down"} size={18} color={totalGain >= 0 ? theme.success : theme.danger} />
+            <View style={[styles.statCard, { backgroundColor: '#E0F7FA' }]}>
+              <View style={[styles.statIcon, { backgroundColor: '#B2EBF2' }]}>
+                <Feather name="target" size={18} color={theme.primary} />
               </View>
-              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Unrealised Gain</Text>
-              <Text style={[styles.statValue, { color: totalGain >= 0 ? theme.success : theme.danger }]}>
-                {totalGain >= 0 ? "+" : ""}{formatIndianNumber(totalGain)}
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Net Investment</Text>
+              <Text style={[styles.statValue, { color: theme.primary }]}>
+                {formatIndianNumber(totalNetInvestment)}
               </Text>
             </View>
           </View>
