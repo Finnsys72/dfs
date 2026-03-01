@@ -248,7 +248,7 @@ export default function WhatIRedeemedScreen() {
                 >
                   <Pressable onPress={() => toggleExpand(key)} style={styles.schemeHeader}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.schemeName, { color: theme.text }]} numberOfLines={2}>
+                      <Text style={[styles.schemeName, { color: '#0A4D68' }]} numberOfLines={2}>
                         {scheme.schemeName}
                       </Text>
                       <Text style={[styles.folioText, { color: theme.textSecondary }]}>
@@ -449,7 +449,7 @@ const styles = StyleSheet.create({
   },
   schemeName: {
     fontSize: 14,
-    fontWeight: "500",
+    fontWeight: "700",
     lineHeight: 20,
   },
   folioText: {
