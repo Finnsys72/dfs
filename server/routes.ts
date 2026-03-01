@@ -5332,7 +5332,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Exclude Direct, Dividend, Div, IDCW, Distribution, Institutional
       const excludePatterns = [/Direct/i, /\bDir\b/i, /IDCW/i, /Dividend/i, /\bDiv\b/i, /Distribution/i, /Institutional/i];
-      let filtered = mfapiSchemes.filter((s: any) => !excludePatterns.some(p => p.test(s.schemeName)));
+      const excludeFundHouses = [/^Birla Sun ?Life/i];
+      let filtered = mfapiSchemes.filter((s: any) =>
+        !excludePatterns.some(p => p.test(s.schemeName)) &&
+        !excludeFundHouses.some(p => p.test(s.fundHouse || ''))
+      );
 
       // Fund style filter (Active vs Passive)
       const passivePatterns = [/ETF/i, /Index/i, /Sensex/i, /Nifty/i, /\bNSE\b/i, /\bBSE\b/i];
@@ -5388,7 +5392,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const excludePatterns = [/Direct/i, /\bDir\b/i, /IDCW/i, /Dividend/i, /\bDiv\b/i, /Distribution/i, /Institutional/i];
-      const filtered = mfapiSchemes.filter((s: any) => !excludePatterns.some(p => p.test(s.schemeName)));
+      const excludeFundHouses = [/^Birla Sun ?Life/i];
+      const filtered = mfapiSchemes.filter((s: any) =>
+        !excludePatterns.some(p => p.test(s.schemeName)) &&
+        !excludeFundHouses.some(p => p.test(s.fundHouse || ''))
+      );
 
       const fundHouses = [...new Set(filtered.map((s: any) => s.fundHouse).filter(Boolean))].sort();
       const categories = [...new Set(filtered.map((s: any) => s.schemeCategory).filter(Boolean))].sort();
