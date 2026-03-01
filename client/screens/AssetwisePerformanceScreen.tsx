@@ -533,7 +533,7 @@ export default function AssetwisePerformanceScreen() {
               <View style={[styles.statIcon, { backgroundColor: '#BBDEFB' }]}>
                 <Feather name="arrow-up-circle" size={18} color="#1976D2" />
               </View>
-              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Invested</Text>
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Current Cost</Text>
               <Text style={[styles.statValue, { color: '#1976D2' }]}>
                 {formatIndianNumber(totalInvested)}
               </Text>
