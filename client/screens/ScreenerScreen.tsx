@@ -670,6 +670,7 @@ export default function ScreenerScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<ProductType>("mutual_funds");
   const [selectedFundHouse, setSelectedFundHouse] = useState("all");
+  const [selectedAssetType, setSelectedAssetType] = useState("all");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedFundStyle, setSelectedFundStyle] = useState<FundStyle>("active");
   const [selectedViewType, setSelectedViewType] = useState<ViewType>("short_term");
@@ -727,6 +728,18 @@ export default function ScreenerScreen() {
 
   const filteredSchemesBase = useMemo(() => {
     let schemes = schemesData?.data || [];
+    if (selectedAssetType !== "all") {
+      const prefixMap: Record<string, string> = {
+        equity: "Equity Scheme",
+        debt: "Debt Scheme",
+        hybrid: "Hybrid Scheme",
+        solution: "Solution Oriented",
+      };
+      const prefix = prefixMap[selectedAssetType];
+      if (prefix) {
+        schemes = schemes.filter(s => s.schemeCategory?.startsWith(prefix));
+      }
+    }
     if (searchQuery.trim()) {
       const queryWords = searchQuery.toLowerCase().split(/\s+/).filter(w => w.length > 0);
       schemes = schemes.filter(s => {
@@ -736,7 +749,7 @@ export default function ScreenerScreen() {
       });
     }
     return schemes;
-  }, [schemesData?.data, searchQuery]);
+  }, [schemesData?.data, searchQuery, selectedAssetType]);
 
   const totalSchemes = filteredSchemesBase.length;
   const totalPages = Math.ceil(totalSchemes / ITEMS_PER_PAGE);
@@ -787,25 +800,41 @@ export default function ScreenerScreen() {
     return options;
   }, [filtersData]);
 
+  const assetTypeOptions: DropdownOption[] = useMemo(() => {
+    const options: DropdownOption[] = [{ id: "all", label: "All Asset Types" }];
+    if (filtersData?.data?.groupedCategories) {
+      const { equity, debt, hybrid, solution } = filtersData.data.groupedCategories;
+      if (equity.length > 0) options.push({ id: "equity", label: "Equity" });
+      if (debt.length > 0) options.push({ id: "debt", label: "Debt" });
+      if (hybrid.length > 0) options.push({ id: "hybrid", label: "Hybrid" });
+      if (solution.length > 0) options.push({ id: "solution", label: "Solution Oriented" });
+    }
+    return options;
+  }, [filtersData]);
+
   const categoryOptions: DropdownOption[] = useMemo(() => {
     const options: DropdownOption[] = [{ id: "all", label: "All Categories" }];
     if (filtersData?.data?.groupedCategories) {
       const { equity, debt, hybrid, solution } = filtersData.data.groupedCategories;
-      if (equity.length > 0) {
-        equity.forEach(c => options.push({ id: c, label: c.replace('Equity Scheme - ', '') }));
-      }
-      if (debt.length > 0) {
-        debt.forEach(c => options.push({ id: c, label: c.replace('Debt Scheme - ', '') }));
-      }
-      if (hybrid.length > 0) {
-        hybrid.forEach(c => options.push({ id: c, label: c.replace('Hybrid Scheme - ', '') }));
-      }
-      if (solution.length > 0) {
-        solution.forEach(c => options.push({ id: c, label: c.replace('Solution Oriented Scheme - ', '') }));
+      const prefixMap: Record<string, { cats: string[]; prefix: string }> = {
+        equity: { cats: equity, prefix: 'Equity Scheme - ' },
+        debt: { cats: debt, prefix: 'Debt Scheme - ' },
+        hybrid: { cats: hybrid, prefix: 'Hybrid Scheme - ' },
+        solution: { cats: solution, prefix: 'Solution Oriented Scheme - ' },
+      };
+      if (selectedAssetType === "all") {
+        Object.values(prefixMap).forEach(({ cats, prefix }) => {
+          cats.forEach(c => options.push({ id: c, label: c.replace(prefix, '') }));
+        });
+      } else {
+        const selected = prefixMap[selectedAssetType];
+        if (selected) {
+          selected.cats.forEach(c => options.push({ id: c, label: c.replace(selected.prefix, '') }));
+        }
       }
     }
     return options;
-  }, [filtersData]);
+  }, [filtersData, selectedAssetType]);
 
   const fundStyleOptions: DropdownOption[] = FUND_STYLES.map(fs => ({
     id: fs.id,
@@ -814,6 +843,12 @@ export default function ScreenerScreen() {
 
   const handleFundHouseChange = (id: string) => {
     setSelectedFundHouse(id);
+    setCurrentPage(1);
+  };
+
+  const handleAssetTypeChange = (id: string) => {
+    setSelectedAssetType(id);
+    setSelectedCategory("all");
     setCurrentPage(1);
   };
 
@@ -890,44 +925,6 @@ export default function ScreenerScreen() {
         </View>
       </View>
 
-      <View style={styles.productFilterContainer}>
-        <ScrollView 
-          horizontal 
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.productFilterContent}
-        >
-          {PRODUCT_TYPES.map((product) => {
-            const isSelected = selectedProduct === product.id;
-            return (
-              <Pressable
-                key={product.id}
-                onPress={() => setSelectedProduct(product.id)}
-                style={[
-                  styles.productChip,
-                  {
-                    backgroundColor: isSelected ? theme.primary : "transparent",
-                    borderColor: isSelected ? theme.primary : theme.border,
-                  },
-                ]}
-                testID={`chip-${product.id}`}
-              >
-                <ThemedText
-                  style={[
-                    styles.productChipText,
-                    {
-                      color: isSelected ? "#FFFFFF" : theme.textSecondary,
-                      fontWeight: isSelected ? "600" : "400",
-                    },
-                  ]}
-                >
-                  {product.label}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-
       {selectedProductInfo?.available ? (
         <>
           <View style={styles.filtersContainer}>
@@ -940,14 +937,21 @@ export default function ScreenerScreen() {
                 testID="dropdown-fund-house"
               />
               <FilterDropdown
+                label="Asset Type"
+                value={selectedAssetType}
+                options={assetTypeOptions}
+                onSelect={handleAssetTypeChange}
+                testID="dropdown-asset-type"
+              />
+            </View>
+            <View style={styles.filterRow}>
+              <FilterDropdown
                 label="Category"
                 value={selectedCategory}
                 options={categoryOptions}
                 onSelect={handleCategoryChange}
                 testID="dropdown-category"
               />
-            </View>
-            <View style={styles.filterRow}>
               <FilterDropdown
                 label="Fund Style"
                 value={selectedFundStyle}
