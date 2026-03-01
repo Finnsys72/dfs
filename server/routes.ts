@@ -5307,92 +5307,109 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Screener schemes endpoint
+  // Screener schemes endpoint - primary source is MFAPI, enriched with DB master data
+  let mfapiSchemesCache: { data: any[]; timestamp: number } | null = null;
+  const MFAPI_SCHEMES_CACHE_TTL = 24 * 60 * 60 * 1000; // 24 hours
+
   app.get("/api/screener/schemes", async (req, res) => {
     try {
       const { db } = await import("./db");
       const { schemeMaster } = await import("../shared/schema");
-      const { and, eq, like, or, not, desc, asc, sql } = await import("drizzle-orm");
-      
+      const { inArray } = await import("drizzle-orm");
+
       const { amcId, assetTypeId, subAssetTypeId, fundStyle } = req.query;
-      
-      // Build conditions array
-      const conditions: any[] = [];
-      
-      // Filter by AMC
-      if (amcId && amcId !== "all") {
-        conditions.push(eq(schemeMaster.amcId, amcId as string));
+
+      // Fetch all schemes from MFAPI (cached)
+      let mfapiSchemes: { schemeCode: number; schemeName: string }[];
+      if (mfapiSchemesCache && Date.now() - mfapiSchemesCache.timestamp < MFAPI_SCHEMES_CACHE_TTL) {
+        mfapiSchemes = mfapiSchemesCache.data;
+      } else {
+        console.log("Screener: Fetching all schemes from MFAPI...");
+        const mfapiResp = await fetch("https://api.mfapi.in/mf");
+        if (!mfapiResp.ok) {
+          return res.status(502).json({ success: false, message: "Failed to fetch schemes from MFAPI" });
+        }
+        mfapiSchemes = await mfapiResp.json();
+        mfapiSchemesCache = { data: mfapiSchemes, timestamp: Date.now() };
+        console.log(`Screener: Fetched ${mfapiSchemes.length} schemes from MFAPI`);
       }
-      
-      // Filter by Asset Type
-      if (assetTypeId && assetTypeId !== "all") {
-        conditions.push(eq(schemeMaster.assetTypeId, assetTypeId as string));
-      }
-      
-      // Filter by Sub Asset Type (scheme_type_id)
-      if (subAssetTypeId && subAssetTypeId !== "all" && subAssetTypeId !== "trending") {
-        conditions.push(eq(schemeMaster.schemeTypeId, subAssetTypeId as string));
-      }
-      
-      // Fund style filter - Passive if name contains ETF, Index, Sensex, Nifty, NSE, BSE
-      const passivePatterns = ['%ETF%', '%Index%', '%Sensex%', '%Nifty%', '%NSE%', '%BSE%'];
-      
+
+      // Exclude Direct, Dividend, Div, IDCW, Distribution, Institutional
+      const excludePatterns = [/Direct/i, /\bDir\b/i, /IDCW/i, /Dividend/i, /\bDiv\b/i, /Distribution/i, /Institutional/i];
+      let filtered = mfapiSchemes.filter(s => !excludePatterns.some(p => p.test(s.schemeName)));
+
+      // Fund style filter
+      const passivePatterns = [/ETF/i, /Index/i, /Sensex/i, /Nifty/i, /\bNSE\b/i, /\bBSE\b/i];
       if (fundStyle === "passive") {
-        conditions.push(
-          or(
-            like(schemeMaster.schemeName, '%ETF%'),
-            like(schemeMaster.schemeName, '%Index%'),
-            like(schemeMaster.schemeName, '%Sensex%'),
-            like(schemeMaster.schemeName, '%Nifty%'),
-            like(schemeMaster.schemeName, '%NSE %'),
-            like(schemeMaster.schemeName, '%BSE %')
-          )
-        );
+        filtered = filtered.filter(s => passivePatterns.some(p => p.test(s.schemeName)));
       } else if (fundStyle === "active") {
-        conditions.push(
-          and(
-            not(like(schemeMaster.schemeName, '%ETF%')),
-            not(like(schemeMaster.schemeName, '%Index%')),
-            not(like(schemeMaster.schemeName, '%Sensex%')),
-            not(like(schemeMaster.schemeName, '%Nifty%')),
-            not(like(schemeMaster.schemeName, '%NSE %')),
-            not(like(schemeMaster.schemeName, '%BSE %'))
-          )
-        );
+        filtered = filtered.filter(s => !passivePatterns.some(p => p.test(s.schemeName)));
       }
-      
-      // Exclude Direct, Dividend, IDCW, Distribution schemes (only show Regular Growth)
-      conditions.push(
-        and(
-          not(like(schemeMaster.schemeName, '%Direct%')),
-          not(like(schemeMaster.schemeName, '%-Dir-%')),
-          not(like(schemeMaster.schemeName, '%Dir %')),
-          not(like(schemeMaster.schemeName, '%IDCW%')),
-          not(like(schemeMaster.schemeName, '%Dividend%')),
-          not(like(schemeMaster.schemeName, '%Div %')),
-          not(like(schemeMaster.schemeName, '%-Div-%')),
-          not(like(schemeMaster.schemeName, '%Distribution%'))
-        )
-      );
-      
-      let query = db.select({
-        schmId: schemeMaster.schmId,
-        amcName: schemeMaster.amcName,
-        schemeName: schemeMaster.schemeName,
-        assetTypeId: schemeMaster.assetTypeId,
-        schemeTypeId: schemeMaster.schemeTypeId,
-        nav: schemeMaster.nav,
-        navDate: schemeMaster.navDate,
-        mappingCode: schemeMaster.mappingCode,
-        riskName: schemeMaster.riskName,
-      }).from(schemeMaster);
-      
-      if (conditions.length > 0) {
-        query = query.where(and(...conditions)) as any;
+
+      // Get mapping codes for enrichment from scheme_master
+      const mappingCodes = filtered.map(s => String(s.schemeCode));
+      const batchSize = 500;
+      const enrichmentMap = new Map<string, { amcId: string; amcName: string; assetTypeId: string; schemeTypeId: string; riskName: string; nav: string; navDate: string }>();
+
+      for (let i = 0; i < mappingCodes.length; i += batchSize) {
+        const batch = mappingCodes.slice(i, i + batchSize);
+        const rows = await db.select({
+          mappingCode: schemeMaster.mappingCode,
+          amcId: schemeMaster.amcId,
+          amcName: schemeMaster.amcName,
+          assetTypeId: schemeMaster.assetTypeId,
+          schemeTypeId: schemeMaster.schemeTypeId,
+          riskName: schemeMaster.riskName,
+          nav: schemeMaster.nav,
+          navDate: schemeMaster.navDate,
+        }).from(schemeMaster).where(inArray(schemeMaster.mappingCode, batch));
+        rows.forEach(r => {
+          enrichmentMap.set(r.mappingCode, {
+            amcId: r.amcId || '',
+            amcName: r.amcName || '',
+            assetTypeId: r.assetTypeId || '',
+            schemeTypeId: r.schemeTypeId || '',
+            riskName: r.riskName || '',
+            nav: r.nav || '',
+            navDate: r.navDate || '',
+          });
+        });
       }
-      
-      const schemes = await query;
-      
+
+      // Build response - enrich MFAPI data with DB master data
+      let schemes = filtered.map(s => {
+        const code = String(s.schemeCode);
+        const enrichment = enrichmentMap.get(code);
+        return {
+          schmId: code,
+          schemeName: s.schemeName,
+          mappingCode: code,
+          amcId: enrichment?.amcId || '',
+          amcName: enrichment?.amcName || '',
+          assetTypeId: enrichment?.assetTypeId || '',
+          schemeTypeId: enrichment?.schemeTypeId || '',
+          riskName: enrichment?.riskName || '',
+          nav: enrichment?.nav || '',
+          navDate: enrichment?.navDate || '',
+        };
+      });
+
+      // Apply AMC filter
+      if (amcId && amcId !== "all") {
+        schemes = schemes.filter(s => s.amcId === amcId);
+      }
+
+      // Apply Asset Type filter
+      if (assetTypeId && assetTypeId !== "all") {
+        schemes = schemes.filter(s => s.assetTypeId === assetTypeId);
+      }
+
+      // Apply Sub Asset Type filter
+      if (subAssetTypeId && subAssetTypeId !== "all" && subAssetTypeId !== "trending") {
+        schemes = schemes.filter(s => s.schemeTypeId === subAssetTypeId);
+      }
+
+      console.log(`Screener: Returning ${schemes.length} schemes (${enrichmentMap.size} enriched from DB)`);
       res.json({ success: true, data: schemes });
     } catch (error) {
       console.error("Error fetching screener schemes:", error);
@@ -5688,20 +5705,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log(`Scheme Details: Looking up schmId="${schmId}"`);
       
-      const { eq } = await import("drizzle-orm");
+      const { eq, or } = await import("drizzle-orm");
       const { db } = await import("./db");
       const { schemeMaster } = await import("@shared/schema");
       
+      // Try matching by schm_id (from portfolio/folio) or mapping_code (from screener/MFAPI)
       const schemeResult = await db
         .select()
         .from(schemeMaster)
-        .where(eq(schemeMaster.schmId, schmId as string))
+        .where(or(
+          eq(schemeMaster.schmId, schmId as string),
+          eq(schemeMaster.mappingCode, schmId as string)
+        ))
         .limit(1);
       console.log(`Scheme Details: schmId="${schmId}" match: ${schemeResult.length}`);
       
       if (schemeResult.length === 0) {
-        console.log(`Scheme Details: NOT FOUND - schmId="${schmId}"`);
-        return res.json({ success: false, message: "Scheme not found in database" });
+        // Not found in DB — still try fetching directly from MFAPI using schmId as MFAPI code
+        console.log(`Scheme Details: Not in DB, trying MFAPI directly with code="${schmId}"`);
+        try {
+          const mfapiUrl = `https://api.mfapi.in/mf/${schmId}`;
+          const mfResp = await fetch(mfapiUrl);
+          if (mfResp.ok) {
+            const mfData = await mfResp.json();
+            if (mfData.status === "SUCCESS" && mfData.data?.length > 0) {
+              const navHistory = mfData.data || [];
+              const latestNav = navHistory[0];
+              const oldestNav = navHistory[navHistory.length - 1];
+              const parseNavDate = (d: string) => { const [dd,mm,yyyy] = d.split('-'); return new Date(`${yyyy}-${mm}-${dd}`); };
+              const inceptionDate = oldestNav?.date || null;
+              let schemeAge: number | null = null;
+              if (inceptionDate) {
+                const diff = Date.now() - parseNavDate(inceptionDate).getTime();
+                schemeAge = Math.round(diff / (365.25 * 24 * 60 * 60 * 1000) * 10) / 10;
+              }
+              return res.json({
+                success: true,
+                data: {
+                  schmId: schmId as string,
+                  amcName: '',
+                  schemeName: mfData.meta?.scheme_name || '',
+                  assetType: mfData.meta?.scheme_category || '',
+                  schemeType: mfData.meta?.scheme_type || '',
+                  riskName: '',
+                  nav: latestNav?.nav || '',
+                  navDate: latestNav?.date || '',
+                  mappingCode: schmId as string,
+                  isin: '',
+                  navHistory,
+                  inceptionDate,
+                  schemeAge,
+                },
+              });
+            }
+          }
+        } catch (mfErr) {
+          console.error(`Scheme Details: MFAPI direct fetch failed:`, mfErr);
+        }
+        return res.json({ success: false, message: "Scheme not found" });
       }
       
       const scheme = schemeResult[0];
