@@ -785,10 +785,10 @@ export default function DashboardScreen() {
             <View style={styles.metricsGrid}>
               <View style={[styles.metricCard, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}>
                 <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                  Avg Yrs
+                  Avg Age
                 </ThemedText>
                 <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                  {wtAvgDays > 365 ? (wtAvgDays / 365).toFixed(2) : (wtAvgDays / 365).toFixed(2)}
+                  {(wtAvgDays / 365).toFixed(2)} Yrs
                 </ThemedText>
               </View>
               <Pressable 
@@ -813,42 +813,6 @@ export default function DashboardScreen() {
                   {portfolioCagr} p.a.
                 </ThemedText>
               </View>
-              <View style={[styles.metricCard, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}>
-                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                  Non-SIP Folios Value
-                </ThemedText>
-                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                  {formatCurrency(nonSipFoliosValue)}
-                </ThemedText>
-              </View>
-              <Pressable 
-                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}
-                onPress={() => navigation.navigate('SIPDetails')}
-              >
-                <View style={styles.metricCardContent}>
-                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    SIP Folios{'\n'}Value
-                  </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                    {formatCurrency(sipFoliosValue)}
-                  </ThemedText>
-                </View>
-                <Feather name="chevron-right" size={20} color={theme.primary} />
-              </Pressable>
-              <Pressable 
-                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}
-                onPress={() => navigation.navigate('SWPDetails')}
-              >
-                <View style={styles.metricCardContent}>
-                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    SWP Folios{'\n'}Value
-                  </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-                    {formatCurrency(swpFoliosValue)}
-                  </ThemedText>
-                </View>
-                <Feather name="chevron-right" size={20} color={theme.primary} />
-              </Pressable>
               <Pressable 
                 style={[styles.metricCard, styles.metricCardFull, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}
                 onPress={() => setShowConsolidated(!showConsolidated)}
