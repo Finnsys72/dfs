@@ -2614,7 +2614,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // FY Ledger API - Bank Passbook format with running balance
   app.get("/api/fy-ledger", async (req, res) => {
-    const { usr, pwd, invid, group_id, fy } = req.query;
+    const { usr, pwd, invid, group_id, fy, swp_only } = req.query;
 
     if (!usr || !pwd) {
       return res.status(400).json({ success: false, message: "User credentials required" });
@@ -2639,8 +2639,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json({ success: false, message: 'Failed to fetch transactions' });
       }
 
-      const transactions = txnData.results;
+      let transactions = txnData.results;
       console.log(`FY Ledger: Processing ${transactions.length} transactions`);
+
+      let swpFolios: Set<string> | null = null;
+      if (swp_only === '1' || swp_only === 'true') {
+        let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(String(usr))}&pwd=${encodeURIComponent(String(pwd))}&svc=pandl&tojson=1`;
+        if (invid && invid !== "0" && invid !== "") {
+          portfolioUrl += `&invid=${encodeURIComponent(String(invid))}`;
+        } else if (group_id && group_id !== "" && group_id !== "0") {
+          portfolioUrl += `&group_id=${encodeURIComponent(String(group_id))}`;
+        }
+        try {
+          const pfRes = await fetchWithTimeout(portfolioUrl);
+          const pfData = await pfRes.json();
+          if (pfData.code === 1 && pfData.results) {
+            swpFolios = new Set<string>();
+            pfData.results.forEach((item: any) => {
+              const swpVal = String(item.swp || '').toUpperCase();
+              if (swpVal === 'Y' || swpVal === 'YES' || swpVal === 'TRUE' || swpVal === '1') {
+                swpFolios!.add(String(item.folio || '').trim());
+              }
+            });
+            console.log(`SWP Ledger: Found ${swpFolios.size} SWP folios`);
+            transactions = transactions.filter((txn: any) => {
+              const folio = String(txn.folio || '').trim();
+              return swpFolios!.has(folio);
+            });
+            console.log(`SWP Ledger: ${transactions.length} transactions after filtering`);
+          }
+        } catch (pfErr) {
+          console.error('SWP Ledger: Failed to fetch portfolio for SWP folios', pfErr);
+        }
+      }
 
       const parseNum = (val: string | number | undefined): number => {
         if (val === undefined || val === null) return 0;

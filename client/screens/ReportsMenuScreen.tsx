@@ -27,6 +27,30 @@ interface MenuItem {
 
 const menuItems: MenuItem[] = [
   {
+    id: "sipReport",
+    title: "SIP Report",
+    icon: "repeat",
+    screen: "SIPReport",
+    description: "Systematic Investment Plan details",
+    color: "#4CAF50",
+  },
+  {
+    id: "stpReport",
+    title: "STP Report",
+    icon: "shuffle",
+    screen: "STPReport",
+    description: "Systematic Transfer Plan details",
+    color: "#1976D2",
+  },
+  {
+    id: "swpLedger",
+    title: "SWP Ledger",
+    icon: "download",
+    screen: "SWPLedger",
+    description: "Systematic Withdrawal Plan ledger",
+    color: "#E65100",
+  },
+  {
     id: "assetwise",
     title: "Assetwise Performance",
     icon: "pie-chart",

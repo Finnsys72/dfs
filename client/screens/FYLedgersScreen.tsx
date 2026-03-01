@@ -107,7 +107,7 @@ const generateFYOptions = (): { label: string; value: string }[] => {
   return options;
 };
 
-export default function FYLedgersScreen() {
+export default function FYLedgersScreen({ swpOnly = false }: { swpOnly?: boolean } = {}) {
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -157,6 +157,9 @@ export default function FYLedgersScreen() {
         params.invid = String(selectedMemberId);
       }
 
+      if (swpOnly) {
+        params.swp_only = '1';
+      }
       const queryString = new URLSearchParams(params).toString();
       const baseUrl = getApiUrl().replace(/\/$/, '');
       const response = await fetch(`${baseUrl}/api/fy-ledger?${queryString}`);
@@ -172,7 +175,7 @@ export default function FYLedgersScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, [user, selectedFY, selectedMemberId, groupId]);
+  }, [user, selectedFY, selectedMemberId, groupId, swpOnly]);
 
   useLayoutEffect(() => {
     fetchLedger();
@@ -182,6 +185,7 @@ export default function FYLedgersScreen() {
     if (!data || data.entries.length === 0) return;
 
     const fyLabel = selectedFY === 'all' ? 'All Years' : `FY ${selectedFY}`;
+    const reportTitle = swpOnly ? 'SWP Ledger' : 'Investment Ledger';
     
     let tableRows = data.entries.map((entry, index) => `
       <tr style="background-color: ${index % 2 === 0 ? '#fff' : '#f8f9fa'};">
@@ -199,7 +203,7 @@ export default function FYLedgersScreen() {
       <html>
       <head>
         <meta charset="utf-8">
-        <title>FY Ledger - ${fyLabel}</title>
+        <title>${reportTitle} - ${fyLabel}</title>
         <style>
           body { font-family: Arial, sans-serif; padding: 20px; color: #333; }
           .header { display: flex; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #0A4D68; padding-bottom: 15px; }
@@ -229,7 +233,7 @@ export default function FYLedgersScreen() {
           </div>
         </div>
 
-        <div class="report-title">Investment Ledger - ${fyLabel}</div>
+        <div class="report-title">${reportTitle} - ${fyLabel}</div>
         <div class="report-subtitle">Generated on ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
 
         <div class="summary-box">
@@ -288,11 +292,11 @@ export default function FYLedgersScreen() {
 
     try {
       const { uri } = await Print.printToFileAsync({ html, base64: false });
-      await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `FY Ledger - ${fyLabel}` });
+      await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `${reportTitle} - ${fyLabel}` });
     } catch (err) {
       console.error("PDF generation error:", err);
     }
-  }, [data, selectedFY]);
+  }, [data, selectedFY, swpOnly]);
 
   useLayoutEffect(() => {
     navigation.setOptions({

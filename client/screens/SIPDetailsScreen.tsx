@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
@@ -579,11 +579,13 @@ export default function SIPDetailsScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
   const { theme } = useTheme();
   const { user } = useAuth();
   const { selectedMemberId, groupId, isGroupHead, selectedMemberName } = useFamily();
 
-  const [activeTab, setActiveTab] = useState<'SIP' | 'STP'>('SIP');
+  const initialTab = route.params?.initialTab as 'SIP' | 'STP' | undefined;
+  const [activeTab, setActiveTab] = useState<'SIP' | 'STP'>(initialTab || 'SIP');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAMC, setSelectedAMC] = useState<string | null>(null);
   const [selectedName, setSelectedName] = useState<string | null>(null);

@@ -38,6 +38,13 @@ The app adheres to a professional financial aesthetic with a light theme, clean 
 - **Order Management**: Enables cart management for transactions (add, remove, checkout) and viewing order status with filtering capabilities.
 - **NSE Integration**: Facilitates transaction authorization via an embedded WebView for NSE gateway.
 
+### SIP/STP/SWP Reports
+- **SIP Report** and **STP Report** in Reports menu navigate to `SIPDetailsScreen` with `initialTab` route param ('SIP' or 'STP')
+- **SWP Ledger** is a filtered version of FY Ledgers showing only SWP-flagged folios
+- Backend `/api/fy-ledger?swp_only=1` fetches portfolio data to identify SWP folios, then filters transaction entries
+- `SWPLedgerScreen` is a thin wrapper passing `swpOnly={true}` to `FYLedgersScreen`
+- All three appear at the top of the Reports menu with consistent styling (green/blue/orange icons)
+
 ### Capital Gain Tax Report
 - **Individual member only** — disabled/blocked when "All Members" (group view) is selected
 - **Tax classification** driven by `sub_asset_type_master` table columns: `tax_treatment` (equity/debt), `ltcg_threshold_days`, `stcg_rate`, `ltcg_rate`

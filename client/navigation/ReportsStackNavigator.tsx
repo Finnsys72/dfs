@@ -14,9 +14,14 @@ import CapitalGainTaxScreen from "@/screens/CapitalGainTaxScreen";
 import SchemeDetailsScreen from "@/screens/SchemeDetailsScreen";
 import SOADetailsScreen from "@/screens/SOADetailsScreen";
 import PortfolioXRayScreen from "@/screens/PortfolioXRayScreen";
+import SIPDetailsScreen from "@/screens/SIPDetailsScreen";
+import SWPLedgerScreen from "@/screens/SWPLedgerScreen";
 
 export type ReportsStackParamList = {
   ReportsMenu: undefined;
+  SIPReport: { initialTab: 'SIP' };
+  STPReport: { initialTab: 'STP' };
+  SWPLedger: undefined;
   AssetwisePerformance: undefined;
   PointToPointReturns: undefined;
   WhatIRedeemed: undefined;
@@ -54,6 +59,32 @@ export default function ReportsStackNavigator() {
             </Pressable>
           ),
         })}
+      />
+      <Stack.Screen
+        name="SIPReport"
+        component={SIPDetailsScreen}
+        options={{
+          headerTitle: "SIP Report",
+          headerBackVisible: true,
+        }}
+        initialParams={{ initialTab: 'SIP' }}
+      />
+      <Stack.Screen
+        name="STPReport"
+        component={SIPDetailsScreen}
+        options={{
+          headerTitle: "STP Report",
+          headerBackVisible: true,
+        }}
+        initialParams={{ initialTab: 'STP' }}
+      />
+      <Stack.Screen
+        name="SWPLedger"
+        component={SWPLedgerScreen}
+        options={{
+          headerTitle: "SWP Ledger",
+          headerBackVisible: true,
+        }}
       />
       <Stack.Screen
         name="AssetwisePerformance"
