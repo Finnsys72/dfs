@@ -179,7 +179,7 @@ export default function InvestedNetBreakdownScreen() {
 
       <View style={[styles.noteContainer, { backgroundColor: '#FFF9E6', borderColor: '#E5A525' }]}>
         <ThemedText style={styles.noteText}>
-          {"\u{1F60A}"} Imp : Whenever you see Invested (Net) value as negative, that means you have already pulled out total principal value from your portfolio.
+          {"\u{1F60A}"} Imp : Whenever you see Invested (Net) value as negative, that means you have already pulled out total principal value from your portfolio.{"\n\n"}Happiest Moment for an Investor : NET INVESTED is negative and CURRENT VALUE is Positive {"\u{1F389}"}
         </ThemedText>
       </View>
     </ScrollView>
