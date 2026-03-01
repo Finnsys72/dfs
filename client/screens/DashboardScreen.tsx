@@ -1,10 +1,12 @@
-import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Dimensions, Pressable, Modal, Text } from "react-native";
+import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Dimensions, Pressable, Modal, Text, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Svg, { Circle, G, Path, Line, Text as SvgText } from "react-native-svg";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
 
 import { useTheme } from "@/hooks/useTheme";
 import { ThemedText } from "@/components/ThemedText";
@@ -606,6 +608,77 @@ export default function DashboardScreen() {
     };
   }, [chartPeriod]);
 
+  const generateSavingsPatternPDF = useCallback(async () => {
+    const chartData = wealthChartData?.chartData || [];
+    const startTs = getChartDates.startDate.getTime();
+    const endTs = getChartDates.endDate.getTime();
+    const filtered = chartData.filter(d => d.dateTimestamp >= startTs && d.dateTimestamp <= endTs);
+    if (filtered.length === 0) return;
+
+    const fmtCurr = (n: number) => {
+      const abs = Math.abs(n);
+      const sign = n < 0 ? '-' : '';
+      if (abs >= 10000000) return sign + '\u20B9' + (abs / 10000000).toFixed(2) + ' Cr';
+      if (abs >= 100000) return sign + '\u20B9' + (abs / 100000).toFixed(2) + ' L';
+      if (abs >= 1000) return sign + '\u20B9' + (abs / 1000).toFixed(2) + ' K';
+      return sign + '\u20B9' + abs.toFixed(2);
+    };
+
+    const totalAdded = filtered.reduce((s, d) => s + (d.amountAdded || 0), 0);
+    const totalWithdrawn = filtered.reduce((s, d) => s + (d.amountWithdrawn || 0), 0);
+    const netInvested = filtered.reduce((s, d) => s + (d.netChange || 0), 0);
+
+    const rows = filtered.filter(d => (d.amountAdded || 0) > 0 || (d.amountWithdrawn || 0) > 0).map((d, i) => `
+      <tr style="background:${i % 2 === 0 ? '#fff' : '#f8f9fa'}">
+        <td style="padding:6px 8px;font-size:11px;">${d.date}</td>
+        <td style="padding:6px 8px;font-size:11px;text-align:right;color:#00C896;">${(d.amountAdded || 0) > 0 ? fmtCurr(d.amountAdded!) : '-'}</td>
+        <td style="padding:6px 8px;font-size:11px;text-align:right;color:#E53935;">${(d.amountWithdrawn || 0) > 0 ? fmtCurr(d.amountWithdrawn!) : '-'}</td>
+        <td style="padding:6px 8px;font-size:11px;text-align:right;">${fmtCurr(d.netChange || 0)}</td>
+        <td style="padding:6px 8px;font-size:11px;text-align:right;font-weight:500;">${fmtCurr(d.cumulativeInvested)}</td>
+      </tr>
+    `).join('');
+
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
+      <title>Savings Pattern - ${currentChartPeriodLabel}</title>
+      <style>body{font-family:Arial,sans-serif;padding:20px;color:#333}
+      .header{border-bottom:2px solid #0A4D68;padding-bottom:15px;margin-bottom:20px}
+      .title{font-size:18px;font-weight:bold;color:#0A4D68}
+      .subtitle{font-size:11px;color:#666;margin-top:4px}
+      .summary{display:flex;gap:20px;margin-bottom:20px}
+      .sbox{flex:1;background:#f8f9fa;border-radius:8px;padding:12px;text-align:center}
+      .sbox .label{font-size:10px;color:#666;text-transform:uppercase}
+      .sbox .val{font-size:16px;font-weight:bold;margin-top:4px}
+      table{width:100%;border-collapse:collapse;margin-top:10px}
+      th{background:#0A4D68;color:#fff;padding:8px;font-size:10px;text-transform:uppercase}
+      </style></head><body>
+      <div class="header">
+        <div class="title">Durga Financial Services</div>
+        <div class="subtitle">AMFI Registered Mutual Fund Distributor</div>
+      </div>
+      <div style="font-size:16px;font-weight:bold;color:#0A4D68;margin-bottom:5px">Savings Pattern Report - ${currentChartPeriodLabel}</div>
+      <div style="font-size:11px;color:#666;margin-bottom:15px">${getChartDates.startDateFormatted} to ${getChartDates.endDateFormatted} | Generated on ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
+      <div class="summary">
+        <div class="sbox"><div class="label">Total Invested</div><div class="val" style="color:#00C896">${fmtCurr(totalAdded)}</div></div>
+        <div class="sbox"><div class="label">Total Withdrawn</div><div class="val" style="color:#E53935">${fmtCurr(totalWithdrawn)}</div></div>
+        <div class="sbox"><div class="label">Net Invested</div><div class="val" style="color:${netInvested >= 0 ? '#00C896' : '#E53935'}">${fmtCurr(netInvested)}</div></div>
+      </div>
+      <table><thead><tr>
+        <th style="text-align:left">Date</th>
+        <th style="text-align:right">Invested</th>
+        <th style="text-align:right">Withdrawn</th>
+        <th style="text-align:right">Net Change</th>
+        <th style="text-align:right">Cumulative</th>
+      </tr></thead><tbody>${rows}</tbody></table>
+      </body></html>`;
+
+    try {
+      const { uri } = await Print.printToFileAsync({ html, base64: false });
+      await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `Savings Pattern - ${currentChartPeriodLabel}` });
+    } catch (err) {
+      console.error('PDF generation error:', err);
+    }
+  }, [wealthChartData, getChartDates, currentChartPeriodLabel]);
+
   const holdings = data?.holdings || [];
   const summary = data?.summary;
   const portfolioCagr = data?.cagr || "0%";
@@ -947,15 +1020,20 @@ export default function DashboardScreen() {
           </Modal>
 
           <View style={[styles.chartCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-            <Pressable 
-              style={styles.dropdownHeader}
-              onPress={() => setShowChartPeriodPicker(true)}
-            >
-              <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
-                Your Savings Pattern ({currentChartPeriodLabel})
-              </ThemedText>
-              <Feather name="chevron-down" size={20} color={theme.textSecondary} />
-            </Pressable>
+            <View style={styles.chartTitleRow}>
+              <Pressable 
+                style={[styles.dropdownHeader, { flex: 1 }]}
+                onPress={() => setShowChartPeriodPicker(true)}
+              >
+                <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
+                  Your Savings Pattern ({currentChartPeriodLabel})
+                </ThemedText>
+                <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+              </Pressable>
+              <Pressable onPress={generateSavingsPatternPDF} style={styles.pdfIconButton}>
+                <Feather name="download" size={18} color={theme.primary} />
+              </Pressable>
+            </View>
             <PerformanceLineChart 
               theme={theme} 
               chartData={wealthChartData?.chartData || []}
@@ -1288,6 +1366,14 @@ const styles = StyleSheet.create({
   emptySubtitle: {
     ...Typography.body,
     textAlign: "center",
+  },
+  chartTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  pdfIconButton: {
+    padding: 8,
+    marginLeft: 4,
   },
   dropdownHeader: {
     flexDirection: "row",
