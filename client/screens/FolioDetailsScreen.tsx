@@ -277,9 +277,20 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
               <Feather name="chevron-right" size={16} color={theme.primary} style={{ marginLeft: 4 }} />
             </View>
             {getFolioTags(holding).length > 0 ? (
-              <ThemedText style={[styles.schemeTagsDescription, { color: theme.textSecondary }]}>
-                ({getFolioTags(holding).join(', ')})
-              </ThemedText>
+              <View style={styles.tagsRow}>
+                {getFolioTags(holding).map((tag) => (
+                  <View key={tag} style={[styles.tagBadge, { 
+                    backgroundColor: tag === 'SIP' ? '#E8F5E9' : tag === 'STP' ? '#E3F2FD' : '#FFF3E0',
+                    borderColor: tag === 'SIP' ? '#4CAF50' : tag === 'STP' ? '#1976D2' : '#E65100',
+                  }]}>
+                    <ThemedText style={[styles.tagBadgeText, { 
+                      color: tag === 'SIP' ? '#2E7D32' : tag === 'STP' ? '#1565C0' : '#BF360C',
+                    }]}>
+                      {tag}
+                    </ThemedText>
+                  </View>
+                ))}
+              </View>
             ) : null}
           </Pressable>
           <Pressable onPress={handleCartPress} style={styles.cartIconButton}>
@@ -685,6 +696,21 @@ const styles = StyleSheet.create({
   schemeTagsDescription: {
     ...Typography.caption,
     marginTop: 2,
+  },
+  tagsRow: {
+    flexDirection: 'row' as const,
+    gap: 6,
+    marginTop: 4,
+  },
+  tagBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  tagBadgeText: {
+    fontSize: 10,
+    fontWeight: '700' as const,
   },
   schemeNamePressable: {
     flex: 1,
