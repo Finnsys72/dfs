@@ -8,7 +8,6 @@ import {
   Animated,
   Platform,
   Keyboard,
-  TouchableWithoutFeedback,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -179,7 +178,7 @@ export default function MPINSetupScreen() {
   };
 
   return (
-    <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+    <Pressable onPress={Keyboard.dismiss} style={{ flex: 1 }}>
     <View style={[styles.container, { paddingTop: insets.top + Spacing["2xl"], paddingBottom: insets.bottom + Spacing.xl }]}>
       <View style={styles.header}>
         {step === "confirm" ? (
@@ -240,7 +239,7 @@ export default function MPINSetupScreen() {
         </View>
       </View>
     </View>
-    </TouchableWithoutFeedback>
+    </Pressable>
   );
 }
 
