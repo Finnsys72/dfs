@@ -16,8 +16,8 @@ import { useAuth } from "@/contexts/AuthContext";
 type ProductType = "mutual_funds" | "sif" | "aif" | "pms" | "fds";
 type FundStyle = "all" | "active" | "passive";
 type ViewType = "short_term" | "long_term" | "ytd" | "risk_reward" | "expense_ratio";
-type ShortTermPeriod = "1D" | "3M" | "6M" | "1Y";
-type LongTermPeriod = "1Y" | "3Y" | "5Y" | "10Y" | "15Y" | "20Y";
+type ShortTermPeriod = "1D" | "1W" | "1M" | "3M" | "6M" | "1Y";
+type LongTermPeriod = "3Y" | "5Y" | "10Y" | "15Y" | "20Y";
 
 const VIEW_TYPES: { id: ViewType; label: string }[] = [
   { id: "short_term", label: "Short Term Returns" },
@@ -38,8 +38,8 @@ function isYTDOverOneYear(): boolean {
   return getYTDDays() >= 365;
 }
 
-const SHORT_TERM_PERIODS: ShortTermPeriod[] = ["1D", "3M", "6M", "1Y"];
-const LONG_TERM_PERIODS: LongTermPeriod[] = ["1Y", "3Y", "5Y", "10Y", "15Y", "20Y"];
+const SHORT_TERM_PERIODS: ShortTermPeriod[] = ["1D", "1W", "1M", "3M", "6M", "1Y"];
+const LONG_TERM_PERIODS: LongTermPeriod[] = ["3Y", "5Y", "10Y", "15Y", "20Y"];
 
 const PRODUCT_TYPES: { id: ProductType; label: string; available: boolean }[] = [
   { id: "mutual_funds", label: "Mutual Funds", available: true },

@@ -5570,130 +5570,151 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Batch calculate returns for multiple schemes
+  const batchReturnsCache = new Map<string, { data: Record<string, number | null>; timestamp: number }>();
+  const BATCH_RETURNS_CACHE_TTL = 6 * 60 * 60 * 1000;
+
   app.post("/api/screener/batch-returns", async (req, res) => {
     try {
       const { mappingCodes, period, viewType } = req.body;
-      
+
       if (!mappingCodes || !Array.isArray(mappingCodes)) {
         return res.status(400).json({ success: false, message: "mappingCodes array required" });
       }
-      
+
+      const fmtD = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const parseNavDate = (dateStr: string) => {
+        const [day, month, year] = dateStr.split("-").map(Number);
+        return new Date(year, month - 1, day);
+      };
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const getPeriodStartDate = (p: string, vt: string): { startDate: Date; years: number } => {
+        const d = new Date(today);
+        let years = 0;
+        if (vt === "ytd") {
+          return { startDate: new Date(today.getFullYear(), 0, 1), years: 0 };
+        }
+        switch (p) {
+          case "1D": d.setDate(d.getDate() - 10); break;
+          case "1W": d.setDate(d.getDate() - 14); break;
+          case "1M": d.setMonth(d.getMonth() - 1); d.setDate(d.getDate() - 7); break;
+          case "3M": d.setMonth(d.getMonth() - 3); d.setDate(d.getDate() - 7); break;
+          case "6M": d.setMonth(d.getMonth() - 6); d.setDate(d.getDate() - 7); break;
+          case "1Y": d.setFullYear(d.getFullYear() - 1); d.setDate(d.getDate() - 7); years = 1; break;
+          case "3Y": d.setFullYear(d.getFullYear() - 3); d.setDate(d.getDate() - 7); years = 3; break;
+          case "5Y": d.setFullYear(d.getFullYear() - 5); d.setDate(d.getDate() - 7); years = 5; break;
+          case "10Y": d.setFullYear(d.getFullYear() - 10); d.setDate(d.getDate() - 7); years = 10; break;
+          case "15Y": d.setFullYear(d.getFullYear() - 15); d.setDate(d.getDate() - 7); years = 15; break;
+          case "20Y": d.setFullYear(d.getFullYear() - 20); d.setDate(d.getDate() - 7); years = 20; break;
+          default: d.setMonth(d.getMonth() - 3); d.setDate(d.getDate() - 7);
+        }
+        return { startDate: d, years };
+      };
+
+      const { startDate: fetchStartDate, years } = getPeriodStartDate(period, viewType);
+      const isCAGR = viewType === "long_term";
+
       const results: Record<string, number | null> = {};
-      
-      // Process in parallel with concurrency limit
-      const batchSize = 10;
-      for (let i = 0; i < mappingCodes.length; i += batchSize) {
-        const batch = mappingCodes.slice(i, i + batchSize);
-        const promises = batch.map(async (code: string) => {
-          try {
-            const sixYAgo = new Date();
-            sixYAgo.setFullYear(sixYAgo.getFullYear() - 6);
-            const fmtD = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-            const mfapiUrl = `https://api.mfapi.in/mf/${code}?startDate=${fmtD(sixYAgo)}&endDate=${fmtD(new Date())}`;
-            const response = await fetch(mfapiUrl);
-            if (!response.ok) {
-              return { code, returnValue: null };
-            }
-            
-            const data = await response.json();
-            const navHistory = data.data || [];
-            
-            if (navHistory.length === 0) {
-              return { code, returnValue: null };
-            }
-            
-            const parseDate = (dateStr: string) => {
-              const [day, month, year] = dateStr.split("-").map(Number);
-              return new Date(year, month - 1, day);
-            };
-            
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            const yesterday = new Date(today);
-            yesterday.setDate(yesterday.getDate() - 1);
-            const sevenDaysAgo = new Date(today);
-            sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-            
-            let endNav: number | null = null;
-            let endNavDate: Date | null = null;
-            
-            for (const entry of navHistory) {
-              const entryDate = parseDate(entry.date);
-              if (entryDate <= yesterday && entryDate >= sevenDaysAgo) {
-                endNav = parseFloat(entry.nav);
-                endNavDate = entryDate;
-                break;
-              }
-            }
-            
-            if (endNav === null || endNavDate === null) {
-              return { code, returnValue: null };
-            }
-            
-            let startDate = new Date(endNavDate);
-            let years = 0;
-            const isCAGR = viewType === "long_term" || (viewType === "ytd" && period === "CAGR");
-            
-            let beginNav: number | null = null;
-            
-            // For 1D, get the previous trading day's NAV (second entry in navHistory)
-            if (period === "1D") {
-              if (navHistory.length >= 2) {
-                beginNav = parseFloat(navHistory[1].nav);
-              }
-            } else {
-              if (viewType === "ytd") {
-                startDate = new Date(today.getFullYear(), 0, 1);
-              } else {
-                switch (period) {
-                  case "3M": startDate.setMonth(startDate.getMonth() - 3); break;
-                  case "6M": startDate.setMonth(startDate.getMonth() - 6); break;
-                  case "1Y": startDate.setFullYear(startDate.getFullYear() - 1); years = 1; break;
-                  case "3Y": startDate.setFullYear(startDate.getFullYear() - 3); years = 3; break;
-                  case "5Y": startDate.setFullYear(startDate.getFullYear() - 5); years = 5; break;
-                  case "10Y": startDate.setFullYear(startDate.getFullYear() - 10); years = 10; break;
-                  case "15Y": startDate.setFullYear(startDate.getFullYear() - 15); years = 15; break;
-                  case "20Y": startDate.setFullYear(startDate.getFullYear() - 20); years = 20; break;
-                  default: startDate.setMonth(startDate.getMonth() - 3);
-                }
-              }
-              
-              const maxSearchDate = new Date(startDate);
-              maxSearchDate.setDate(maxSearchDate.getDate() + 7);
-              
-              for (let j = navHistory.length - 1; j >= 0; j--) {
-                const entry = navHistory[j];
-                const entryDate = parseDate(entry.date);
-                if (entryDate >= startDate && entryDate <= maxSearchDate) {
-                  beginNav = parseFloat(entry.nav);
-                  break;
-                }
-              }
-            }
-            
-            if (beginNav === null || beginNav === 0) {
-              return { code, returnValue: null };
-            }
-            
-            let returnValue: number;
-            if (isCAGR && years > 0) {
-              returnValue = (Math.pow(endNav / beginNav, 1 / years) - 1) * 100;
-            } else {
-              returnValue = ((endNav - beginNav) / beginNav) * 100;
-            }
-            
-            return { code, returnValue: Math.round(returnValue * 100) / 100 };
-          } catch (err) {
-            return { code, returnValue: null };
-          }
-        });
-        
-        const batchResults = await Promise.all(promises);
-        batchResults.forEach(({ code, returnValue }) => {
-          results[code] = returnValue;
-        });
+      const uncachedCodes: string[] = [];
+
+      for (const code of mappingCodes) {
+        const cacheKey = `${code}:${period}:${viewType}`;
+        const cached = batchReturnsCache.get(cacheKey);
+        if (cached && Date.now() - cached.timestamp < BATCH_RETURNS_CACHE_TTL) {
+          results[code] = cached.data[code] ?? null;
+        } else {
+          uncachedCodes.push(code);
+        }
       }
-      
+
+      if (uncachedCodes.length > 0) {
+        const batchSize = 15;
+        for (let i = 0; i < uncachedCodes.length; i += batchSize) {
+          const batch = uncachedCodes.slice(i, i + batchSize);
+          const promises = batch.map(async (code: string) => {
+            try {
+              const mfapiUrl = `https://api.mfapi.in/mf/${code}?startDate=${fmtD(fetchStartDate)}&endDate=${fmtD(today)}`;
+              const response = await fetch(mfapiUrl);
+              if (!response.ok) return { code, returnValue: null };
+
+              const data = await response.json();
+              const navHistory: { date: string; nav: string }[] = data.data || [];
+              if (navHistory.length < 2) return { code, returnValue: null };
+
+              const endNav = parseFloat(navHistory[0].nav);
+              if (!endNav || isNaN(endNav)) return { code, returnValue: null };
+
+              let beginNav: number | null = null;
+
+              if (period === "1D") {
+                beginNav = parseFloat(navHistory[1].nav);
+              } else if (period === "1W") {
+                const endNavDate = parseNavDate(navHistory[0].date);
+                const targetDate = new Date(endNavDate);
+                targetDate.setDate(targetDate.getDate() - 7);
+                for (const entry of navHistory) {
+                  const entryDate = parseNavDate(entry.date);
+                  if (entryDate <= targetDate) {
+                    beginNav = parseFloat(entry.nav);
+                    break;
+                  }
+                }
+              } else {
+                let targetDate: Date;
+                if (viewType === "ytd") {
+                  targetDate = new Date(today.getFullYear(), 0, 1);
+                } else {
+                  const endNavDate = parseNavDate(navHistory[0].date);
+                  targetDate = new Date(endNavDate);
+                  switch (period) {
+                    case "1M": targetDate.setMonth(targetDate.getMonth() - 1); break;
+                    case "3M": targetDate.setMonth(targetDate.getMonth() - 3); break;
+                    case "6M": targetDate.setMonth(targetDate.getMonth() - 6); break;
+                    case "1Y": targetDate.setFullYear(targetDate.getFullYear() - 1); break;
+                    case "3Y": targetDate.setFullYear(targetDate.getFullYear() - 3); break;
+                    case "5Y": targetDate.setFullYear(targetDate.getFullYear() - 5); break;
+                    case "10Y": targetDate.setFullYear(targetDate.getFullYear() - 10); break;
+                    case "15Y": targetDate.setFullYear(targetDate.getFullYear() - 15); break;
+                    case "20Y": targetDate.setFullYear(targetDate.getFullYear() - 20); break;
+                  }
+                }
+                for (const entry of navHistory) {
+                  const entryDate = parseNavDate(entry.date);
+                  if (entryDate <= targetDate) {
+                    beginNav = parseFloat(entry.nav);
+                    break;
+                  }
+                }
+              }
+
+              if (beginNav === null || beginNav === 0 || isNaN(beginNav)) {
+                return { code, returnValue: null };
+              }
+
+              let returnValue: number;
+              if (isCAGR && years > 0) {
+                returnValue = (Math.pow(endNav / beginNav, 1 / years) - 1) * 100;
+              } else {
+                returnValue = ((endNav - beginNav) / beginNav) * 100;
+              }
+
+              return { code, returnValue: Math.round(returnValue * 100) / 100 };
+            } catch {
+              return { code, returnValue: null };
+            }
+          });
+
+          const batchResults = await Promise.all(promises);
+          batchResults.forEach(({ code, returnValue }) => {
+            results[code] = returnValue;
+            const cacheKey = `${code}:${period}:${viewType}`;
+            batchReturnsCache.set(cacheKey, { data: { [code]: returnValue }, timestamp: Date.now() });
+          });
+        }
+      }
+
       res.json({ success: true, returns: results });
     } catch (error) {
       console.error("Error calculating batch returns:", error);
