@@ -819,7 +819,7 @@ export default function DashboardScreen() {
               >
                 <View style={styles.metricCardContent}>
                   <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                    Consolidated{'\n'}Portfolio
+                    Consolidated{'\n'}XIRR
                   </ThemedText>
                 </View>
                 <Feather name={showConsolidated ? "chevron-up" : "chevron-down"} size={20} color={theme.primary} />
