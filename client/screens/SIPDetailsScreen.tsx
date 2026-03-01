@@ -718,30 +718,32 @@ export default function SIPDetailsScreen() {
         </ThemedText>
       </View>
 
-      <View style={[styles.tabToggle, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
-        <Pressable
-          style={[
-            styles.tabButton,
-            activeTab === 'SIP' ? { backgroundColor: theme.primary } : null,
-          ]}
-          onPress={() => handleTabChange('SIP')}
-        >
-          <ThemedText style={[styles.tabButtonText, { color: activeTab === 'SIP' ? '#FFFFFF' : theme.text }]}>
-            SIP ({sipData.length})
-          </ThemedText>
-        </Pressable>
-        <Pressable
-          style={[
-            styles.tabButton,
-            activeTab === 'STP' ? { backgroundColor: theme.primary } : null,
-          ]}
-          onPress={() => handleTabChange('STP')}
-        >
-          <ThemedText style={[styles.tabButtonText, { color: activeTab === 'STP' ? '#FFFFFF' : theme.text }]}>
-            STP ({stpData.length})
-          </ThemedText>
-        </Pressable>
-      </View>
+      {!initialTab ? (
+        <View style={[styles.tabToggle, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+          <Pressable
+            style={[
+              styles.tabButton,
+              activeTab === 'SIP' ? { backgroundColor: theme.primary } : null,
+            ]}
+            onPress={() => handleTabChange('SIP')}
+          >
+            <ThemedText style={[styles.tabButtonText, { color: activeTab === 'SIP' ? '#FFFFFF' : theme.text }]}>
+              SIP ({sipData.length})
+            </ThemedText>
+          </Pressable>
+          <Pressable
+            style={[
+              styles.tabButton,
+              activeTab === 'STP' ? { backgroundColor: theme.primary } : null,
+            ]}
+            onPress={() => handleTabChange('STP')}
+          >
+            <ThemedText style={[styles.tabButtonText, { color: activeTab === 'STP' ? '#FFFFFF' : theme.text }]}>
+              STP ({stpData.length})
+            </ThemedText>
+          </Pressable>
+        </View>
+      ) : null}
 
       <View style={[styles.searchContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
         <Feather name="search" size={18} color={theme.textSecondary} />
