@@ -86,7 +86,8 @@ The app adheres to a professional financial aesthetic with a light theme, clean 
 - **GoalMappedSchemesScreen**: Shows all folios/schemes mapped to a goal with folio, scheme name, units, NAV, current value, and percentage allocation
 - **Map Scheme Flow**: FAB button opens modal with portfolio holdings picker (multi-select with search). Submits via `POST /api/goals/map-scheme` which calls Finnsys `goalmapping` API. After submission, cache is invalidated and mapped schemes list refreshes
 - **GoalCard Icons**: Link icon (green) in header navigates to GoalMappedSchemesScreen; Eye icons next to "Actual Mapped SIP" and "Actual Mapped Corpus" values also navigate there
-- **Backend endpoints**: `GET /api/goals/mapped-schemes` (fetch mapped schemes), `POST /api/goals/map-scheme` (map new scheme)
+- **Unmap Scheme**: Each mapped scheme card has an X button; tapping shows confirmation "Are you sure you want to unmap this scheme from your Goal?" with Cancel/Yes, Unmap buttons. Calls `POST /api/goals/unmap-scheme` (Finnsys `goalmapping` with `todo=2`)
+- **Backend endpoints**: `GET /api/goals/mapped-schemes` (fetch mapped schemes), `POST /api/goals/map-scheme` (map new scheme, `todo=1`), `POST /api/goals/unmap-scheme` (unmap scheme, `todo=2`)
 
 ### NSE Transaction Gateway
 - **Base URL**: `http://api.finnsysonline.com:81`

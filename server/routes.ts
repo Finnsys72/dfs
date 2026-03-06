@@ -7070,6 +7070,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/goals/unmap-scheme", async (req, res) => {
+    try {
+      const { usr, pwd, gid, folio, scheme_id, invid } = req.body;
+      if (!usr || !pwd || !gid || !folio || !scheme_id) {
+        return res.status(400).json({ success: false, message: "usr, pwd, gid, folio, and scheme_id are required" });
+      }
+
+      let url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalmapping&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&todo=2&gid=${encodeURIComponent(gid)}&folio=${encodeURIComponent(folio)}&scheme_id=${encodeURIComponent(scheme_id)}&tojson=1`;
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        url += `&invid=${encodeURIComponent(invid)}`;
+      }
+
+      console.log(`Goal unmapping: gid=${gid}, folio=${folio}, scheme_id=${scheme_id}`);
+      const response = await fetchWithTimeout(url);
+      if (!response.ok) {
+        console.error(`Goal unmapping HTTP error: ${response.status}`);
+        return res.json({ success: false, message: `API returned status ${response.status}` });
+      }
+
+      let data: any;
+      try {
+        const text = await response.text();
+        data = JSON.parse(text);
+      } catch (parseErr) {
+        console.error("Goal unmapping: non-JSON response");
+        return res.json({ success: false, message: "Invalid response from API" });
+      }
+      console.log("Goal unmapping response:", JSON.stringify(data));
+
+      if (data.code === 1 || data.status === 1 || data.success) {
+        const cacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
+        await setCache(cacheKey, null, 1);
+
+        return res.json({ success: true, message: "Scheme unmapped from goal successfully" });
+      }
+
+      res.json({ success: false, message: data.message || data.msg || "Failed to unmap scheme" });
+    } catch (error) {
+      console.error("Goal unmap scheme error:", error);
+      res.status(500).json({ success: false, message: "Failed to unmap scheme from goal" });
+    }
+  });
+
   app.post("/api/goals/create", async (req, res) => {
     try {
       const {

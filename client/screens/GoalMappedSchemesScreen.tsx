@@ -95,6 +95,8 @@ export default function GoalMappedSchemesScreen() {
   const [searchText, setSearchText] = useState("");
   const [selectedHoldings, setSelectedHoldings] = useState<Set<string>>(new Set());
   const [mappingStatus, setMappingStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [unmapConfirm, setUnmapConfirm] = useState<MappedFolio | null>(null);
+  const [unmapping, setUnmapping] = useState(false);
 
   const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; folios: MappedFolio[] }>({
     queryKey: ["/api/goals/mapped-schemes", user?.usr, gid, selectedMemberId],
@@ -220,7 +222,37 @@ export default function GoalMappedSchemesScreen() {
       setMappingStatus({ type: "error", message: `${successCount} mapped, ${failCount} failed${lastError ? `: ${lastError}` : ""}` });
     }
     setTimeout(() => setMappingStatus(null), 4000);
-  }, [selectedHoldings, portfolioData, mapSchemeMutation, queryClient, user?.usr, gid]);
+  }, [selectedHoldings, portfolioData, mapSchemeMutation, queryClient, user?.usr, gid, selectedMemberId]);
+
+  const handleUnmapScheme = useCallback(async () => {
+    if (!unmapConfirm || !user?.usr || !user?.pwd || !gid) return;
+    setUnmapping(true);
+    try {
+      const res = await apiRequest("POST", "/api/goals/unmap-scheme", {
+        usr: user.usr,
+        pwd: user.pwd,
+        gid,
+        folio: unmapConfirm.folio,
+        scheme_id: unmapConfirm.scheme_id,
+        invid: selectedMemberId && String(selectedMemberId) !== "0" ? String(selectedMemberId) : undefined,
+      });
+      const result = await res.json();
+      setUnmapConfirm(null);
+      if (result.success) {
+        setMappingStatus({ type: "success", message: "Scheme unmapped successfully" });
+        queryClient.invalidateQueries({ queryKey: ["/api/goals/mapped-schemes", user.usr, gid, selectedMemberId] });
+        queryClient.invalidateQueries({ queryKey: ["/api/goals/mapped-investments"] });
+      } else {
+        setMappingStatus({ type: "error", message: result.message || "Failed to unmap scheme" });
+      }
+    } catch (err: any) {
+      setUnmapConfirm(null);
+      setMappingStatus({ type: "error", message: err?.message || "Network error" });
+    } finally {
+      setUnmapping(false);
+      setTimeout(() => setMappingStatus(null), 4000);
+    }
+  }, [unmapConfirm, user, gid, selectedMemberId, queryClient]);
 
   const renderHoldingItem = useCallback(({ item }: { item: PortfolioHolding }) => {
     const actualFolio = item.actualfolio || item.folio;
@@ -310,7 +342,16 @@ export default function GoalMappedSchemesScreen() {
                 key={`${folio.folio}-${folio.scheme_id}-${idx}`}
                 style={[styles.schemeCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
               >
-                <Text style={[styles.schemeName, { color: theme.text }]} numberOfLines={2}>{folio.scheme_name}</Text>
+                <View style={styles.schemeHeader}>
+                  <Text style={[styles.schemeName, { color: theme.text, flex: 1 }]} numberOfLines={2}>{folio.scheme_name}</Text>
+                  <Pressable
+                    onPress={() => setUnmapConfirm(folio)}
+                    style={styles.unmapBtn}
+                    testID={`button-unmap-${folio.scheme_id}-${idx}`}
+                  >
+                    <Feather name="x-circle" size={18} color="#EF4444" />
+                  </Pressable>
+                </View>
                 <View style={styles.schemeRow}>
                   <View style={styles.schemeField}>
                     <Text style={[styles.schemeLabel, { color: theme.textSecondary }]}>Folio</Text>
@@ -430,6 +471,47 @@ export default function GoalMappedSchemesScreen() {
           ) : null}
         </View>
       </Modal>
+
+      <Modal visible={unmapConfirm !== null} transparent animationType="fade" onRequestClose={() => setUnmapConfirm(null)}>
+        <View style={styles.confirmOverlay}>
+          <View style={[styles.confirmCard, { backgroundColor: theme.cardBackground }]}>
+            <View style={styles.confirmIconWrap}>
+              <Feather name="alert-triangle" size={28} color="#E5A525" />
+            </View>
+            <Text style={[styles.confirmTitle, { color: theme.text }]}>Unmap Scheme</Text>
+            <Text style={[styles.confirmMessage, { color: theme.textSecondary }]}>
+              Are you sure you want to unmap this scheme from your Goal?
+            </Text>
+            {unmapConfirm ? (
+              <View style={[styles.confirmSchemeInfo, { borderColor: theme.border }]}>
+                <Text style={[styles.confirmSchemeName, { color: theme.text }]} numberOfLines={2}>{unmapConfirm.scheme_name}</Text>
+                <Text style={[styles.confirmFolio, { color: theme.textSecondary }]}>Folio: {unmapConfirm.folio}</Text>
+              </View>
+            ) : null}
+            <View style={styles.confirmActions}>
+              <Pressable
+                onPress={() => setUnmapConfirm(null)}
+                style={[styles.confirmCancelBtn, { borderColor: theme.border }]}
+                testID="button-cancel-unmap"
+              >
+                <Text style={[styles.confirmCancelText, { color: theme.text }]}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={handleUnmapScheme}
+                style={[styles.confirmDeleteBtn, unmapping ? { opacity: 0.6 } : null]}
+                disabled={unmapping}
+                testID="button-confirm-unmap"
+              >
+                {unmapping ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <Text style={styles.confirmDeleteText}>Yes, Unmap</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -493,7 +575,17 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 12,
   },
-  schemeName: { fontSize: 14, fontWeight: "600", marginBottom: 10 },
+  schemeHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    marginBottom: 10,
+    gap: 8,
+  },
+  schemeName: { fontSize: 14, fontWeight: "600" },
+  unmapBtn: {
+    padding: 4,
+    marginTop: -2,
+  },
   schemeRow: { flexDirection: "row", marginBottom: 8 },
   schemeField: { flex: 1 },
   schemeLabel: { fontSize: 11, marginBottom: 2 },
@@ -601,4 +693,60 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
   },
   submitBtnText: { color: "#fff", fontSize: 16, fontWeight: "700" },
+  confirmOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
+  confirmCard: {
+    width: "100%",
+    maxWidth: 340,
+    borderRadius: BorderRadius.lg,
+    padding: 24,
+    alignItems: "center",
+  },
+  confirmIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#FEF3C7",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  confirmTitle: { fontSize: 18, fontWeight: "700", marginBottom: 8 },
+  confirmMessage: { fontSize: 14, textAlign: "center", lineHeight: 20, marginBottom: 16 },
+  confirmSchemeInfo: {
+    width: "100%",
+    borderWidth: 1,
+    borderRadius: BorderRadius.md,
+    padding: 12,
+    marginBottom: 20,
+  },
+  confirmSchemeName: { fontSize: 13, fontWeight: "600", marginBottom: 4 },
+  confirmFolio: { fontSize: 12 },
+  confirmActions: {
+    flexDirection: "row",
+    gap: 12,
+    width: "100%",
+  },
+  confirmCancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    alignItems: "center",
+  },
+  confirmCancelText: { fontSize: 14, fontWeight: "600" },
+  confirmDeleteBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: BorderRadius.md,
+    backgroundColor: "#EF4444",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  confirmDeleteText: { color: "#fff", fontSize: 14, fontWeight: "600" },
 });
