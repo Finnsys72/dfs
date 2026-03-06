@@ -660,7 +660,7 @@ export default function TargetsScreen() {
     navigation.navigate("CreateGoal");
   };
 
-  const totalTargetInLakhs = useMemo(() => {
+  const totalTargetRaw = useMemo(() => {
     return goals.reduce((sum, g) => {
       const val = g.future_value_cost || g.net_future_value || g.goalamt || g.goal_amount || g.goal_cost || g.amount || g.target_amount || 0;
       const num = typeof val === "string" ? parseFloat(val.replace(/,/g, "")) : val;
@@ -745,7 +745,7 @@ export default function TargetsScreen() {
                   Total Target
                 </ThemedText>
                 <ThemedText style={[styles.summaryValue, { color: "#00C896" }]}>
-                  {formatLakhsCr(totalTargetInLakhs)}
+                  {`\u20B9${formatIndianNumber(Math.round(totalTargetRaw))}`}
                 </ThemedText>
               </View>
             </View>
