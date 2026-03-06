@@ -148,10 +148,10 @@ function FilterDropdown({
         testID={testID}
       >
         <ThemedText 
-          style={[styles.filterDropdownText, { color: theme.text }]}
+          style={[styles.filterDropdownText, { color: selectedOption ? theme.text : theme.textTertiary }]}
           numberOfLines={1}
         >
-          {selectedOption?.label || "Select"}
+          {selectedOption?.label || (value && value !== "all" ? value.replace(/^(Equity Scheme - |Debt Scheme - |Hybrid Scheme - |Solution Oriented Scheme - )/, '') : "Select")}
         </ThemedText>
         <Feather name="chevron-down" size={16} color={theme.textSecondary} />
       </Pressable>
