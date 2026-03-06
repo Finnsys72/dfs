@@ -44,6 +44,17 @@
     ],
     "experiments": {
       "reactCompiler": true
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/f7373d4b-db54-4194-84d6-8972cc2a41dd"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "f7373d4b-db54-4194-84d6-8972cc2a41dd"
+      }
     }
   }
 }
