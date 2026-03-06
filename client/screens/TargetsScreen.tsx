@@ -534,7 +534,7 @@ function GoalCard({
           {sipRequired > 0 ? (
             <View style={styles.goalDetailRow}>
               <ThemedText style={[styles.goalDetailLabel, { color: theme.textSecondary }]}>
-                Monthly SIP
+                Req Monthly SIP
               </ThemedText>
               <ThemedText style={[styles.goalDetailValue, { color: "#E5A525" }]}>
                 {formatLakhsCr(displayGoal.monthly_invest)}
