@@ -29,7 +29,7 @@ import { getApiUrl } from "@/lib/query-client";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 
 const SCREEN_WIDTH = Dimensions.get("window").width;
-const CHART_PADDING_LEFT = 60;
+const CHART_PADDING_LEFT = 100;
 const CHART_PADDING_RIGHT = 20;
 const CHART_PADDING_TOP = 20;
 const CHART_PADDING_BOTTOM = 50;
@@ -82,7 +82,7 @@ function parseGoalAmount(goal: GoalData): number {
   const val = goal.future_value_cost || goal.net_future_value || goal.goalamt || goal.goal_amount || goal.goal_cost || goal.amount || goal.target_amount || 0;
   const num = typeof val === "string" ? parseFloat(val.replace(/,/g, "")) : val;
   if (isNaN(num)) return 0;
-  return num * 100000;
+  return num;
 }
 
 function parseGoalCostInLakhs(goal: GoalData): number {
@@ -112,36 +112,31 @@ function parseCurrentValue(goal: GoalData): number {
   const val = goal.current_value || goal.currentvalue || goal.savings || 0;
   const num = typeof val === "string" ? parseFloat(val.replace(/,/g, "")) : val;
   if (isNaN(num)) return 0;
-  return num * 100000;
+  return num;
 }
 
 function parseSipRequired(goal: GoalData): number {
   const val = goal.monthly_invest || goal.sip_required || goal.sipreq || goal.monthly_sip || 0;
   const num = typeof val === "string" ? parseFloat(val.replace(/,/g, "")) : val;
   if (isNaN(num)) return 0;
-  return num * 100000;
+  return num;
 }
 
 function formatAmount(value: number): string {
-  if (value >= 10000000) {
-    return `${(value / 10000000).toFixed(2)} Cr`;
-  } else if (value >= 100000) {
-    return `${(value / 100000).toFixed(2)} L`;
-  } else if (value >= 1000) {
-    return `${(value / 1000).toFixed(1)} K`;
-  }
-  return value.toFixed(0);
+  return `${formatIndianNumber(Math.round(value))} L`;
 }
 
 function formatAmountFull(value: number): string {
-  if (value >= 10000000) {
-    return `\u20B9${(value / 10000000).toFixed(2)} Cr`;
-  } else if (value >= 100000) {
-    return `\u20B9${(value / 100000).toFixed(2)} L`;
-  } else if (value >= 1000) {
-    return `\u20B9${(value / 1000).toFixed(1)} K`;
-  }
-  return `\u20B9${value.toFixed(0)}`;
+  return `\u20B9${formatIndianNumber(Math.round(value))} L`;
+}
+
+function formatIndianNumber(num: number): string {
+  const str = Math.abs(Math.round(num)).toString();
+  if (str.length <= 3) return (num < 0 ? "-" : "") + str;
+  const lastThree = str.substring(str.length - 3);
+  const remaining = str.substring(0, str.length - 3);
+  const formatted = remaining.replace(/\B(?=(\d{2})+(?!\d))/g, ",");
+  return (num < 0 ? "-" : "") + formatted + "," + lastThree;
 }
 
 const GOAL_COLORS = [
@@ -289,23 +284,7 @@ function formatLakhsCr(val: string | number | undefined): string {
   if (!val) return "-";
   const num = typeof val === "string" ? parseFloat(String(val).replace(/,/g, "")) : val;
   if (isNaN(num) || num === 0) return "-";
-  if (num >= 100) {
-    const crValue = num / 100;
-    if (crValue >= 100) {
-      return `\u20B9${formatIndianNumber(Math.round(crValue))} Cr`;
-    }
-    return `\u20B9${crValue.toFixed(2)} Cr`;
-  }
-  return `\u20B9${num.toFixed(2)} L`;
-}
-
-function formatIndianNumber(num: number): string {
-  const str = Math.abs(num).toString();
-  if (str.length <= 3) return (num < 0 ? "-" : "") + str;
-  let lastThree = str.substring(str.length - 3);
-  const remaining = str.substring(0, str.length - 3);
-  const formatted = remaining.replace(/\B(?=(\d{2})+(?!\d))/g, ",");
-  return (num < 0 ? "-" : "") + formatted + "," + lastThree;
+  return `\u20B9${formatIndianNumber(Math.round(num))} L`;
 }
 
 function getGoalTypeLabel(gtp: string | number | undefined): string {
@@ -745,7 +724,7 @@ export default function TargetsScreen() {
                   Total Target
                 </ThemedText>
                 <ThemedText style={[styles.summaryValue, { color: "#00C896" }]}>
-                  {`\u20B9${formatIndianNumber(Math.round(totalTargetRaw))}`}
+                  {`\u20B9${formatIndianNumber(Math.round(totalTargetRaw))} L`}
                 </ThemedText>
               </View>
             </View>
