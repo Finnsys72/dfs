@@ -754,19 +754,14 @@ export default function ScreenerScreen() {
   const totalSchemes = filteredSchemesBase.length;
   const totalPages = Math.ceil(totalSchemes / ITEMS_PER_PAGE);
 
-  const paginatedSchemesBase = useMemo(() => {
-    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
-    return filteredSchemesBase.slice(startIndex, startIndex + ITEMS_PER_PAGE);
-  }, [filteredSchemesBase, currentPage]);
-
-  const paginatedMappingCodesKey = useMemo(() => {
-    return paginatedSchemesBase.map(s => s.mappingCode).filter(Boolean).sort().join(",");
-  }, [paginatedSchemesBase]);
+  const allMappingCodesKey = useMemo(() => {
+    return filteredSchemesBase.map(s => s.mappingCode).filter(Boolean).sort().join(",");
+  }, [filteredSchemesBase]);
 
   const { data: returnsData, isLoading: returnsLoading } = useQuery<{ success: boolean; returns: Record<string, number | null> }>({
-    queryKey: ["/api/screener/batch-returns", paginatedMappingCodesKey, currentPeriod, selectedViewType],
+    queryKey: ["/api/screener/batch-returns", allMappingCodesKey, currentPeriod, selectedViewType],
     queryFn: async () => {
-      const mappingCodes = paginatedSchemesBase
+      const mappingCodes = filteredSchemesBase
         .filter(s => s.mappingCode)
         .map(s => s.mappingCode);
 
@@ -786,9 +781,26 @@ export default function ScreenerScreen() {
       if (!response.ok) return { success: false, returns: {} };
       return response.json();
     },
-    enabled: paginatedMappingCodesKey.length > 0,
+    enabled: allMappingCodesKey.length > 0,
     staleTime: 5 * 60 * 1000,
   });
+
+  const sortedFilteredSchemes = useMemo(() => {
+    const returns = returnsData?.returns || {};
+    return [...filteredSchemesBase].sort((a, b) => {
+      const retA = a.mappingCode ? returns[a.mappingCode] : null;
+      const retB = b.mappingCode ? returns[b.mappingCode] : null;
+      if (retA == null && retB == null) return 0;
+      if (retA == null) return 1;
+      if (retB == null) return -1;
+      return retB - retA;
+    });
+  }, [filteredSchemesBase, returnsData]);
+
+  const paginatedSchemesBase = useMemo(() => {
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    return sortedFilteredSchemes.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  }, [sortedFilteredSchemes, currentPage]);
 
   const fundHouseOptions: DropdownOption[] = useMemo(() => {
     const options: DropdownOption[] = [{ id: "all", label: "All Fund Houses" }];
@@ -879,13 +891,14 @@ export default function ScreenerScreen() {
 
   const categoryAverage = useMemo(() => {
     if (selectedCategory === "all") return null;
-    const schemesWithValidReturns = paginatedSchemes.filter(
-      s => s.returnValue !== undefined && s.returnValue !== null && !isNaN(s.returnValue)
-    );
-    if (schemesWithValidReturns.length === 0) return null;
-    const sum = schemesWithValidReturns.reduce((acc, s) => acc + (s.returnValue || 0), 0);
-    return sum / schemesWithValidReturns.length;
-  }, [paginatedSchemes, selectedCategory]);
+    const returns = returnsData?.returns || {};
+    const allSchemesWithReturns = filteredSchemesBase
+      .map(s => s.mappingCode ? returns[s.mappingCode] : null)
+      .filter((r): r is number => r !== null && r !== undefined && !isNaN(r));
+    if (allSchemesWithReturns.length === 0) return null;
+    const sum = allSchemesWithReturns.reduce((acc, r) => acc + r, 0);
+    return sum / allSchemesWithReturns.length;
+  }, [filteredSchemesBase, returnsData, selectedCategory]);
 
   const handleSchemePress = (schmId: string) => {
     navigation.navigate('SchemeDetails', { schmId });
