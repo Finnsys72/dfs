@@ -771,10 +771,6 @@ export default function DashboardScreen() {
           >
             <ThemedText style={styles.noPortfolioPrimaryText}>Explore</ThemedText>
           </Pressable>
-          <Pressable style={styles.noPortfolioSecondaryButton} testID="button-contact-advisor">
-            <Feather name="phone" size={18} color="#0A4D68" style={{ marginRight: Spacing.sm }} />
-            <ThemedText style={styles.noPortfolioSecondaryText}>Contact Your Advisor</ThemedText>
-          </Pressable>
           <View style={{ marginTop: 'auto', paddingBottom: Spacing.xl }}>
             <ThemedText style={styles.noPortfolioCompliance}>
               AMFI Registered Mutual Fund Distributor
