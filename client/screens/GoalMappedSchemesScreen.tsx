@@ -159,7 +159,8 @@ export default function GoalMappedSchemesScreen() {
   const availableHoldings = useMemo(() => {
     if (!portfolioData?.holdings) return [];
     return portfolioData.holdings.filter(h => {
-      const key = `${h.folio}__${h.schemeid}`;
+      const actualFolio = h.actualfolio || h.folio;
+      const key = `${actualFolio}__${h.schemeid}`;
       if (alreadyMappedKeys.has(key)) return false;
       if (!searchText.trim()) return true;
       const q = searchText.toLowerCase();
@@ -222,7 +223,8 @@ export default function GoalMappedSchemesScreen() {
   }, [selectedHoldings, portfolioData, mapSchemeMutation, queryClient, user?.usr, gid]);
 
   const renderHoldingItem = useCallback(({ item }: { item: PortfolioHolding }) => {
-    const key = `${item.folio}__${item.schemeid}`;
+    const actualFolio = item.actualfolio || item.folio;
+    const key = `${actualFolio}__${item.schemeid}`;
     const isSelected = selectedHoldings.has(key);
     const val = parseNum(item.cval);
 
@@ -401,7 +403,7 @@ export default function GoalMappedSchemesScreen() {
             <FlatList
               data={availableHoldings}
               renderItem={renderHoldingItem}
-              keyExtractor={(item, idx) => `${item.folio}__${item.schemeid}__${idx}`}
+              keyExtractor={(item, idx) => `${item.actualfolio || item.folio}__${item.schemeid}__${idx}`}
               contentContainerStyle={{ paddingHorizontal: Spacing.md, paddingBottom: 100 }}
               ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
             />
