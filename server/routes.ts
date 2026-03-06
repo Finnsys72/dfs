@@ -7027,6 +7027,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/goals/map-scheme", async (req, res) => {
+    try {
+      const { usr, pwd, gid, folio, scheme_id, invid } = req.body;
+      if (!usr || !pwd || !gid || !folio || !scheme_id) {
+        return res.status(400).json({ success: false, message: "usr, pwd, gid, folio, and scheme_id are required" });
+      }
+
+      let url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalmapping&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&todo=1&gid=${encodeURIComponent(gid)}&folio=${encodeURIComponent(folio)}&scheme_id=${encodeURIComponent(scheme_id)}&tojson=1`;
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        url += `&invid=${encodeURIComponent(invid)}`;
+      }
+
+      console.log(`Goal mapping: gid=${gid}, folio=${folio}, scheme_id=${scheme_id}`);
+      const response = await fetchWithTimeout(url);
+      if (!response.ok) {
+        console.error(`Goal mapping HTTP error: ${response.status}`);
+        return res.json({ success: false, message: `API returned status ${response.status}` });
+      }
+
+      let data: any;
+      try {
+        const text = await response.text();
+        data = JSON.parse(text);
+      } catch (parseErr) {
+        console.error("Goal mapping: non-JSON response");
+        return res.json({ success: false, message: "Invalid response from API" });
+      }
+      console.log("Goal mapping response:", JSON.stringify(data));
+
+      if (data.code === 1 || data.status === 1 || data.success) {
+        const cacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
+        await setCache(cacheKey, null, 1);
+
+        return res.json({ success: true, message: "Scheme mapped to goal successfully" });
+      }
+
+      res.json({ success: false, message: data.message || data.msg || "Failed to map scheme" });
+    } catch (error) {
+      console.error("Goal map scheme error:", error);
+      res.status(500).json({ success: false, message: "Failed to map scheme to goal" });
+    }
+  });
+
   app.post("/api/goals/create", async (req, res) => {
     try {
       const {
