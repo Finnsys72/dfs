@@ -320,17 +320,28 @@ function DetailRow({ label, value, valueColor }: { label: string; value: string;
 function GoalCard({
   goal,
   index,
+  usr,
+  pwd,
+  invid,
 }: {
   goal: GoalData;
   index: number;
+  usr?: string;
+  pwd?: string;
+  invid?: string;
 }) {
   const { theme } = useTheme();
   const [expanded, setExpanded] = useState(false);
-  const name = parseGoalName(goal);
-  const amount = parseGoalAmount(goal);
-  const year = parseGoalYear(goal);
-  const currentValue = parseCurrentValue(goal);
-  const sipRequired = parseSipRequired(goal);
+  const [detailGoal, setDetailGoal] = useState<GoalData | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [detailError, setDetailError] = useState(false);
+
+  const displayGoal = detailGoal || goal;
+  const name = parseGoalName(displayGoal);
+  const amount = parseGoalAmount(displayGoal);
+  const year = parseGoalYear(displayGoal);
+  const currentValue = parseCurrentValue(displayGoal);
+  const sipRequired = parseSipRequired(displayGoal);
   const color = GOAL_COLORS[index % GOAL_COLORS.length];
 
   const currentYear = new Date().getFullYear();
@@ -342,7 +353,33 @@ function GoalCard({
     setExpanded((prev) => !prev);
   }, []);
 
-  const goalTypeLabel = getGoalTypeLabel(goal.goal_type);
+  useEffect(() => {
+    if (expanded && !detailGoal && !detailError && goal.gid && usr && pwd) {
+      let cancelled = false;
+      setLoadingDetail(true);
+      const fetchDetail = async () => {
+        try {
+          const url = new URL(`/api/goals/${goal.gid}`, getApiUrl());
+          url.searchParams.set("usr", usr);
+          url.searchParams.set("pwd", pwd);
+          if (invid && invid !== "0") url.searchParams.set("invid", invid);
+          const response = await fetch(url.toString());
+          const data = await response.json();
+          if (!cancelled && data.success && data.goal) {
+            setDetailGoal({ ...goal, ...data.goal });
+          }
+        } catch (e) {
+          if (!cancelled) setDetailError(true);
+        } finally {
+          if (!cancelled) setLoadingDetail(false);
+        }
+      };
+      fetchDetail();
+      return () => { cancelled = true; };
+    }
+  }, [expanded, detailGoal, detailError, goal.gid, usr, pwd, invid]);
+
+  const goalTypeLabel = getGoalTypeLabel(displayGoal.goal_type);
 
   return (
     <View
@@ -387,13 +424,18 @@ function GoalCard({
 
       {expanded ? (
         <View style={styles.goalCardDetails}>
+          {loadingDetail ? (
+            <View style={{ paddingVertical: 12, alignItems: "center" }}>
+              <ActivityIndicator size="small" color="#0A4D68" />
+            </View>
+          ) : null}
           <View style={[styles.investHighlightRow, { borderColor: theme.border }]}>
             <View style={styles.investHighlightBox}>
               <ThemedText style={[styles.investHighlightLabel, { color: theme.textSecondary }]}>
                 Save & Invest Monthly
               </ThemedText>
               <ThemedText style={[styles.investHighlightAmount, { color: "#E5A525" }]}>
-                {formatLakhsCr(goal.monthly_invest)}
+                {formatLakhsCr(displayGoal.monthly_invest)}
               </ThemedText>
             </View>
             <View style={[styles.investHighlightDivider, { backgroundColor: theme.border }]} />
@@ -402,7 +444,7 @@ function GoalCard({
                 Save or Invest Annually
               </ThemedText>
               <ThemedText style={[styles.investHighlightAmount, { color: "#00C896" }]}>
-                {formatLakhsCr(goal.annual_invest)}
+                {formatLakhsCr(displayGoal.annual_invest)}
               </ThemedText>
             </View>
             <View style={[styles.investHighlightDivider, { backgroundColor: theme.border }]} />
@@ -411,7 +453,7 @@ function GoalCard({
                 Invest at a Go (Lumpsum)
               </ThemedText>
               <ThemedText style={[styles.investHighlightAmount, { color: "#0A4D68" }]}>
-                {formatLakhsCr(goal.lumpsum_invest)}
+                {formatLakhsCr(displayGoal.lumpsum_invest)}
               </ThemedText>
             </View>
           </View>
@@ -420,28 +462,28 @@ function GoalCard({
             <ThemedText style={[styles.detailSectionTitle, { color: "#0A4D68" }]}>
               Goal Summary
             </ThemedText>
-            <DetailRow label="Start Date" value={goal.start_date || "-"} />
-            <DetailRow label="Target Date" value={goal.target_date || "-"} />
-            <DetailRow label="Current Cost" value={formatLakhsCr(goal.goal_cost)} />
-            <DetailRow label="Years to Goal" value={goal.goal_years ? `${goal.goal_years} years` : "-"} />
-            {goal.child_name ? <DetailRow label="Child's Name" value={String(goal.child_name)} /> : null}
-            {goal.child_age ? <DetailRow label="Child's Age" value={`${goal.child_age} years`} /> : null}
-            <DetailRow label="Inflation Rate" value={goal.inflation_rate ? `${goal.inflation_rate}%` : "-"} />
-            <DetailRow label="Expected Return (ROI)" value={goal.roi ? `${goal.roi}%` : "-"} />
+            <DetailRow label="Start Date" value={displayGoal.start_date || "-"} />
+            <DetailRow label="Target Date" value={displayGoal.target_date || "-"} />
+            <DetailRow label="Current Cost" value={formatLakhsCr(displayGoal.goal_cost)} />
+            <DetailRow label="Years to Goal" value={displayGoal.goal_years ? `${displayGoal.goal_years} years` : "-"} />
+            {displayGoal.child_name ? <DetailRow label="Child's Name" value={String(displayGoal.child_name)} /> : null}
+            {displayGoal.child_age ? <DetailRow label="Child's Age" value={`${displayGoal.child_age} years`} /> : null}
+            <DetailRow label="Inflation Rate" value={displayGoal.inflation_rate ? `${displayGoal.inflation_rate}%` : "-"} />
+            <DetailRow label="Expected Return (ROI)" value={displayGoal.roi ? `${displayGoal.roi}%` : "-"} />
           </View>
 
           <View style={[styles.detailSection, { borderTopColor: theme.border }]}>
             <ThemedText style={[styles.detailSectionTitle, { color: "#E5A525" }]}>
               Investment Details
             </ThemedText>
-            <DetailRow label="Future Value of Goal" value={formatLakhsCr(goal.future_value_cost)} valueColor="#EF4444" />
-            {goal.savings && parseFloat(String(goal.savings)) > 0 ? (
-              <DetailRow label="Current Savings" value={formatLakhsCr(goal.savings)} valueColor="#00C896" />
+            <DetailRow label="Future Value of Goal" value={formatLakhsCr(displayGoal.future_value_cost)} valueColor="#EF4444" />
+            {displayGoal.savings && parseFloat(String(displayGoal.savings)) > 0 ? (
+              <DetailRow label="Current Savings" value={formatLakhsCr(displayGoal.savings)} valueColor="#00C896" />
             ) : null}
-            {goal.future_value_savings && parseFloat(String(goal.future_value_savings)) > 0 ? (
-              <DetailRow label="Future Value of Savings" value={formatLakhsCr(goal.future_value_savings)} valueColor="#00C896" />
+            {displayGoal.future_value_savings && parseFloat(String(displayGoal.future_value_savings)) > 0 ? (
+              <DetailRow label="Future Value of Savings" value={formatLakhsCr(displayGoal.future_value_savings)} valueColor="#00C896" />
             ) : null}
-            <DetailRow label="Net Amount Needed" value={formatLakhsCr(goal.net_future_value)} valueColor="#0A4D68" />
+            <DetailRow label="Net Amount Needed" value={formatLakhsCr(displayGoal.net_future_value)} valueColor="#0A4D68" />
           </View>
 
           {progress > 0 ? (
@@ -473,7 +515,7 @@ function GoalCard({
                 Monthly SIP
               </ThemedText>
               <ThemedText style={[styles.goalDetailValue, { color: "#E5A525" }]}>
-                {formatLakhsCr(goal.monthly_invest)}
+                {formatLakhsCr(displayGoal.monthly_invest)}
               </ThemedText>
             </View>
           ) : null}
@@ -699,7 +741,7 @@ export default function TargetsScreen() {
               Your Goals
             </ThemedText>
             {goals.map((goal, index) => (
-              <GoalCard key={parseGoalId(goal) || index} goal={goal} index={index} />
+              <GoalCard key={parseGoalId(goal) || index} goal={goal} index={index} usr={user?.usr} pwd={user?.pwd} invid={selectedMemberId !== null && selectedMemberId !== 0 ? String(selectedMemberId) : undefined} />
             ))}
 
             <Pressable

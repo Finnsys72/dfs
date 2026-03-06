@@ -70,11 +70,13 @@ The app adheres to a professional financial aesthetic with a light theme, clean 
     - Cart Management (`svc=getcart`, `svc=addcart`, `svc=delcart`, `svc=submitcart`)
     - Investor Update (`svc=updateinvestor`)
     - Family Group (`svc=family`)
-    - Goals: Get (`svc=getgoal` with `gid` + `investor_id`), Set (`svc=setgoal`)
-      - **`gid` (goal ID)** comes from pandl response — each holding item has a `gid` field
+    - Goals List (`svc=mygoals`): Returns all goals as summary array — no gid parameter needed
+    - Goal Detail (`svc=getgoal` with `gid`): Returns full detail for a single goal when user clicks on it
+    - Goal Set (`svc=setgoal`): Create/update a goal
+      - **`gid` (goal ID)** is returned in `mygoals` response for each goal
       - **`gid` is NOT the same as `groupId`** from the family API
-      - One investor can have multiple goals (multiple gids)
-      - Backend `/api/goals` fetches portfolio first to extract unique gids, then calls getgoal per gid
+      - Backend `/api/goals` uses `mygoals` for listing; `/api/goals/:gid` uses `getgoal` for detail
+      - Only pass `invid` for family group members, NOT for the main logged-in user
 
 ### NSE Transaction Gateway
 - **Base URL**: `http://api.finnsysonline.com:81`

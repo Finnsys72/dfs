@@ -6730,71 +6730,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(cachedData);
       }
 
-      let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=`;
+      let goalsUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=mygoals&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
       if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
-        portfolioUrl += `&invid=${encodeURIComponent(invid as string)}`;
+        goalsUrl += `&invid=${encodeURIComponent(invid as string)}`;
       }
 
-      console.log("Goals: Fetching portfolio to extract gids...");
-      const portfolioResponse = await fetchWithTimeout(portfolioUrl);
-      const portfolioData = await portfolioResponse.json();
+      console.log("Goals: Fetching via svc=mygoals...");
+      const goalsResponse = await fetchWithTimeout(goalsUrl);
+      const goalsData = await goalsResponse.json();
+      console.log(`Goals: mygoals response code=${goalsData.code}, results count=${Array.isArray(goalsData.results) ? goalsData.results.length : 'N/A'}`);
 
-      if (portfolioData.code === -1) {
+      if (goalsData.code === -1) {
         return res.status(401).json({
           success: false,
           message: "Authentication failed",
         });
       }
 
-      const hasPortfolio = portfolioData.code === 1 && (portfolioData.results || portfolioData.data);
-      const holdings = hasPortfolio ? (portfolioData.results || portfolioData.data || []) : [];
-      const investorId = invid || (holdings.length > 0 ? holdings[0].inv_id : null);
-
-      const uniqueGids = new Set<string>();
-      if (hasPortfolio) {
-        holdings.forEach((item: any) => {
-          const gidVal = String(item.gid || "").trim();
-          if (gidVal && gidVal !== "0") {
-            uniqueGids.add(gidVal);
-          }
-        });
-        console.log(`Goals: Found ${uniqueGids.size} unique gid(s) from portfolio:`, Array.from(uniqueGids));
-      } else {
-        console.log("Goals: No portfolio data, scanning gid range 1-10 for goals...");
-        for (let i = 1; i <= 10; i++) {
-          uniqueGids.add(String(i));
-        }
-      }
-
       const allGoals: any[] = [];
-      const seenGoalIds = new Set<string>();
 
-      for (const gidVal of uniqueGids) {
-        try {
-          let goalUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=getgoal&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&gid=${encodeURIComponent(gidVal)}`;
-          if (investorId) {
-            goalUrl += `&investor_id=${encodeURIComponent(String(investorId))}`;
-          }
-
-          console.log("Goals: Fetching goal gid=" + gidVal);
-          const goalResponse = await fetchWithTimeout(goalUrl);
-          const goalData = await goalResponse.json();
-          console.log(`Goals: gid=${gidVal} response code=${goalData.code}`, JSON.stringify(goalData).substring(0, 500));
-
-          if (goalData.code === 1) {
-            const results = goalData.results || goalData.goals || goalData.goal || goalData.data || [];
-            const goalArray = Array.isArray(results) ? results : [results];
-            goalArray.forEach((g: any) => {
-              const goalId = String(g.gid || gidVal);
-              if (!seenGoalIds.has(goalId)) {
-                seenGoalIds.add(goalId);
-                allGoals.push(g);
-              }
-            });
-          }
-        } catch (e) {
-          console.error(`Goals: Error fetching gid=${gidVal}:`, e);
-        }
+      if (goalsData.code === 1 && Array.isArray(goalsData.results)) {
+        goalsData.results.forEach((g: any) => {
+          allGoals.push(g);
+        });
       }
 
       console.log(`Goals: Total ${allGoals.length} goals fetched`);
