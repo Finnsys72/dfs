@@ -16,6 +16,7 @@ import SOADetailsScreen from "@/screens/SOADetailsScreen";
 import PortfolioXRayScreen from "@/screens/PortfolioXRayScreen";
 import SIPDetailsScreen from "@/screens/SIPDetailsScreen";
 import SWPLedgerScreen from "@/screens/SWPLedgerScreen";
+import GoalMappedSchemesScreen from "@/screens/GoalMappedSchemesScreen";
 
 export type ReportsStackParamList = {
   ReportsMenu: undefined;
@@ -31,6 +32,7 @@ export type ReportsStackParamList = {
   PortfolioXRay: undefined;
   SchemeDetails: { schmId: string };
   SOADetails: { folio: string; schemeName?: string; costValue?: string; currentValue?: string };
+  GoalMappedSchemes: { gid: string; goalName?: string };
 };
 
 const Stack = createNativeStackNavigator<ReportsStackParamList>();
@@ -155,6 +157,14 @@ export default function ReportsStackNavigator() {
         component={SOADetailsScreen}
         options={{
           headerTitle: "Statement of Account",
+          headerBackVisible: true,
+        }}
+      />
+      <Stack.Screen
+        name="GoalMappedSchemes"
+        component={GoalMappedSchemesScreen}
+        options={{
+          headerTitle: "Schemes Mapped to Goals",
           headerBackVisible: true,
         }}
       />

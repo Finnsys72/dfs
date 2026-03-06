@@ -368,6 +368,7 @@ function GoalCard({
   onAddSIP,
   onAddLumpsum,
   mappedInvestment,
+  onViewMappedSchemes,
 }: {
   goal: GoalData;
   index: number;
@@ -379,6 +380,7 @@ function GoalCard({
   onAddSIP?: () => void;
   onAddLumpsum?: () => void;
   mappedInvestment?: { sipTotal: number; corpusTotal: number; holdings: number; reqCorpus?: number };
+  onViewMappedSchemes?: (gid: string, goalName: string) => void;
 }) {
   const { theme } = useTheme();
   const [expanded, setExpanded] = useState(false);
@@ -473,6 +475,13 @@ function GoalCard({
         <View style={styles.goalActionIcons}>
           {goal.gid ? (
             <>
+              <Pressable
+                onPress={() => onViewMappedSchemes?.(goal.gid!, name)}
+                style={styles.goalIconBtn}
+                testID={`button-map-schemes-${index}`}
+              >
+                <Feather name="link" size={15} color="#00C896" />
+              </Pressable>
               <Pressable
                 onPress={() => onEdit?.(goal.gid!)}
                 style={styles.goalIconBtn}
@@ -620,9 +629,16 @@ function GoalCard({
               <ThemedText style={[styles.collapsedGridLabel, { color: theme.textSecondary }]}>
                 Actual Mapped SIP
               </ThemedText>
-              <ThemedText style={[styles.collapsedGridValue, { color: "#00C896" }]}>
-                {actualSip > 0 ? formatRupeesCompact(actualSip) : "-"}
-              </ThemedText>
+              <View style={styles.mappedValueRow}>
+                <ThemedText style={[styles.collapsedGridValue, { color: "#00C896" }]}>
+                  {actualSip > 0 ? formatRupeesCompact(actualSip) : "-"}
+                </ThemedText>
+                {goal.gid ? (
+                  <Pressable onPress={() => onViewMappedSchemes?.(goal.gid!, name)} testID={`button-view-sip-schemes-${index}`}>
+                    <Feather name="eye" size={14} color="#0A4D68" />
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
             <View style={styles.collapsedGridActionCol}>
               {sipDeficitVal > 0 ? (
@@ -656,9 +672,16 @@ function GoalCard({
               <ThemedText style={[styles.collapsedGridLabel, { color: theme.textSecondary }]}>
                 Actual Mapped Corpus
               </ThemedText>
-              <ThemedText style={[styles.collapsedGridValue, { color: "#00C896" }]}>
-                {actualCorpus > 0 ? formatRupeesCompact(actualCorpus) : "-"}
-              </ThemedText>
+              <View style={styles.mappedValueRow}>
+                <ThemedText style={[styles.collapsedGridValue, { color: "#00C896" }]}>
+                  {actualCorpus > 0 ? formatRupeesCompact(actualCorpus) : "-"}
+                </ThemedText>
+                {goal.gid ? (
+                  <Pressable onPress={() => onViewMappedSchemes?.(goal.gid!, name)} testID={`button-view-corpus-schemes-${index}`}>
+                    <Feather name="eye" size={14} color="#0A4D68" />
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
             <View style={styles.collapsedGridActionCol}>
               {corpusDeficitVal > 0 ? (
@@ -909,6 +932,10 @@ export default function TargetsScreen() {
     navigation.getParent()?.navigate("ScreenerTab");
   }, [navigation]);
 
+  const handleViewMappedSchemes = useCallback((gid: string, goalName: string) => {
+    navigation.navigate("GoalMappedSchemes", { gid, goalName });
+  }, [navigation]);
+
   const totalTargetRaw = useMemo(() => {
     return goals.reduce((sum, g) => {
       const val = g.future_value_cost || g.net_future_value || g.goalamt || g.goal_amount || g.goal_cost || g.amount || g.target_amount || 0;
@@ -1017,7 +1044,7 @@ export default function TargetsScreen() {
             ) : null}
 
             {goals.map((goal, index) => (
-              <GoalCard key={parseGoalId(goal) || index} goal={goal} index={index} usr={user?.usr} pwd={user?.pwd} invid={selectedMemberId !== null && selectedMemberId !== 0 ? String(selectedMemberId) : undefined} onDelete={handleDeleteGoal} onEdit={handleEditGoal} onAddSIP={handleAddSIP} onAddLumpsum={handleAddLumpsum} mappedInvestment={goal.gid ? mappedByGoal[goal.gid] : undefined} />
+              <GoalCard key={parseGoalId(goal) || index} goal={goal} index={index} usr={user?.usr} pwd={user?.pwd} invid={selectedMemberId !== null && selectedMemberId !== 0 ? String(selectedMemberId) : undefined} onDelete={handleDeleteGoal} onEdit={handleEditGoal} onAddSIP={handleAddSIP} onAddLumpsum={handleAddLumpsum} mappedInvestment={goal.gid ? mappedByGoal[goal.gid] : undefined} onViewMappedSchemes={handleViewMappedSchemes} />
             ))}
 
             <Pressable
@@ -1196,6 +1223,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "700",
     textAlign: "center",
+  },
+  mappedValueRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
   },
   collapsedGridDivider: {
     width: 1,

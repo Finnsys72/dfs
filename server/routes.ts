@@ -6995,6 +6995,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/goals/mapped-schemes", async (req, res) => {
+    try {
+      const { usr, pwd, gid, invid } = req.query;
+      if (!usr || !pwd || !gid) {
+        return res.status(400).json({ success: false, message: "Credentials and gid required" });
+      }
+
+      const cacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
+      const cached = await getFromCache(cacheKey);
+      if (cached) {
+        return res.json({ success: true, folios: cached });
+      }
+
+      let url = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&svc=goalInvestments&gid=${encodeURIComponent(gid as string)}&tojson=1`;
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        url += `&invid=${encodeURIComponent(invid as string)}`;
+      }
+
+      const response = await fetchWithTimeout(url);
+      const data = await response.json();
+      if (data.code === 1 && Array.isArray(data.results)) {
+        await setCache(cacheKey, data.results, CACHE_TTL.PORTFOLIO);
+        return res.json({ success: true, folios: data.results });
+      }
+
+      res.json({ success: true, folios: [] });
+    } catch (error) {
+      console.error("Goal mapped schemes error:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch mapped schemes" });
+    }
+  });
+
   app.post("/api/goals/create", async (req, res) => {
     try {
       const {

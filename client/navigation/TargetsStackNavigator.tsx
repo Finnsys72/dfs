@@ -5,11 +5,13 @@ import { Feather } from "@expo/vector-icons";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import TargetsScreen from "@/screens/TargetsScreen";
 import CreateGoalScreen from "@/screens/CreateGoalScreen";
+import GoalMappedSchemesScreen from "@/screens/GoalMappedSchemesScreen";
 
 export type TargetsStackParamList = {
   Targets: undefined;
   CreateGoal: undefined;
   EditGoal: { gid: string };
+  GoalMappedSchemes: { gid: string; goalName?: string };
 };
 
 const Stack = createNativeStackNavigator<TargetsStackParamList>();
@@ -53,6 +55,14 @@ export default function TargetsStackNavigator() {
               <Text style={styles.headerTitleText}>Edit Goal</Text>
             </View>
           ),
+        }}
+      />
+      <Stack.Screen
+        name="GoalMappedSchemes"
+        component={GoalMappedSchemesScreen}
+        options={{
+          headerTitle: "Schemes Mapped to Goal",
+          headerBackVisible: true,
         }}
       />
     </Stack.Navigator>
