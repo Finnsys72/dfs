@@ -85,7 +85,7 @@ export default function CreateGoalScreen({ navigation }: any) {
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { selectedMemberId } = useFamily();
+  const { selectedMemberId, groupId } = useFamily();
   const queryClient = useQueryClient();
 
   const [goalType, setGoalType] = useState<number | null>(null);
@@ -137,6 +137,9 @@ export default function CreateGoalScreen({ navigation }: any) {
         c_saving: parseFloat(currentSaving) || 0,
       };
 
+      if (groupId) {
+        body.gid = String(groupId);
+      }
       if (selectedMemberId !== null && selectedMemberId !== undefined && selectedMemberId !== 0 && selectedMemberId !== "0") {
         body.invid = String(selectedMemberId);
       }

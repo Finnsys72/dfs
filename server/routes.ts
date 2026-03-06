@@ -6683,7 +6683,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/goals", async (req, res) => {
     try {
-      const { usr, pwd, invid, group_id } = req.query;
+      const { usr, pwd, invid, gid } = req.query;
 
       if (!usr || !pwd) {
         return res.status(400).json({
@@ -6692,7 +6692,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const cacheKey = getCacheKey('goals', { usr, invid, group_id });
+      const cacheKey = getCacheKey('goals', { usr, invid, gid });
       const cachedData = await getFromCache(cacheKey);
       if (cachedData) {
         res.set('X-Cache', 'HIT');
@@ -6701,10 +6701,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=getgoal&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
 
+      if (gid && String(gid) !== "0" && String(gid) !== "") {
+        apiUrl += `&gid=${encodeURIComponent(gid as string)}`;
+      }
+
       if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
-        apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
-      } else if (group_id && String(group_id) !== "0" && String(group_id) !== "") {
-        apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+        apiUrl += `&investor_id=${encodeURIComponent(invid as string)}`;
       }
 
       console.log("Goals API URL:", apiUrl.replace(pwd as string, "***"));
@@ -6786,12 +6788,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=setgoal&gtp=${encodeURIComponent(String(gtp))}`;
 
-      if (invid && String(invid) !== "0" && String(invid) !== "") {
-        apiUrl += `&invid=${encodeURIComponent(String(invid))}`;
-      }
-
       if (gid) {
         apiUrl += `&gid=${encodeURIComponent(String(gid))}`;
+      }
+
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&investor_id=${encodeURIComponent(String(invid))}`;
       }
 
       const gtpNum = parseInt(String(gtp));
