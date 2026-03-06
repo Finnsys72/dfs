@@ -6897,6 +6897,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
+      const allMappedFolios = new Set<string>();
+      goalInvestments.forEach(({ folios }) => {
+        folios.forEach((f: any) => {
+          const folio = String(f.folio || "").trim();
+          if (folio) allMappedFolios.add(folio);
+        });
+      });
+
+      let transactions: any[] = [];
+      try {
+        transactions = await getAllTransactions(
+          usr as string,
+          pwd as string,
+          invid && String(invid) !== "0" && String(invid) !== "" ? String(invid) : undefined
+        );
+      } catch (e) {
+        console.error("Failed to fetch transactions for goal corpus:", e);
+      }
+
+      const folioNonSipCost: Record<string, number> = {};
+      transactions.forEach((txn: any) => {
+        const folio = String(txn.folio || "").trim();
+        if (!folio || !allMappedFolios.has(folio)) return;
+        const nature = (txn.txnnature || txn.type || "").toUpperCase();
+        const isSipTxn = nature.includes("SIP") || nature.includes("SYSTEMATIC INVESTMENT");
+        const isPurchaseTxn = nature.includes("PURCHASE") || nature.includes("SWITCH IN") || nature.includes("NEW") || nature.includes("DIV_REINVEST");
+        if (isPurchaseTxn && !isSipTxn) {
+          const amount = Math.abs(parseNum(txn.amount));
+          if (amount > 0) {
+            folioNonSipCost[folio] = (folioNonSipCost[folio] || 0) + amount;
+          }
+        }
+      });
+
       const mappedByGoal: Record<string, { sipTotal: number; corpusTotal: number; holdings: number }> = {};
 
       goalInvestments.forEach(({ gid, folios }) => {
@@ -6906,21 +6940,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         folios.forEach((f: any) => {
           const folio = String(f.folio || "").trim();
-          const currVal = parseNum(f.curr_val);
           const isSipFolio = folioSipFlag[folio] === true;
 
           if (isSipFolio) {
             const installment = folioSipInstallment[folio] || 0;
             sipTotal += installment;
           } else {
-            corpusTotal += currVal;
+            corpusTotal += folioNonSipCost[folio] || 0;
           }
         });
 
         mappedByGoal[gid] = { sipTotal, corpusTotal, holdings: holdingCount };
       });
 
-      console.log("Goal mapped investments (goalInvestments API, gids:", gidList.length, "portfolio holdings:", portfolioHoldings.length, "SIP items:", sipItems.length, "folioSipFlags:", Object.keys(folioSipFlag).length, "):", JSON.stringify(mappedByGoal));
+      console.log("Goal mapped investments (goalInvestments API, gids:", gidList.length, "portfolio holdings:", portfolioHoldings.length, "SIP items:", sipItems.length, "txns:", transactions.length, "folioSipFlags:", Object.keys(folioSipFlag).length, "folioNonSipCosts:", Object.keys(folioNonSipCost).length, "):", JSON.stringify(mappedByGoal));
       res.json({ success: true, mappedByGoal });
     } catch (error) {
       console.error("Goal mapped investments error:", error);
