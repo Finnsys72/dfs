@@ -416,7 +416,7 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate,
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
-  const { user } = useAuth();
+  const { user, hasPortfolio } = useAuth();
   const navigation = useNavigation<any>();
   const { 
     isGroupHead, 
@@ -749,6 +749,37 @@ export default function DashboardScreen() {
     if (equityPercentage >= 20) return 'Conservative';
     return 'Very Low';
   };
+
+  if (!hasPortfolio) {
+    return (
+      <View style={[styles.container, { backgroundColor: '#FFFFFF' }]}>
+        <View style={[styles.noPortfolioContent]}>
+          <View style={styles.noPortfolioIconContainer}>
+            <Feather name="pie-chart" size={80} color="#0A4D68" />
+          </View>
+          <ThemedText style={styles.noPortfolioWelcome}>
+            Welcome, {user?.invname || user?.invemail || "Investor"}
+          </ThemedText>
+          <ThemedText style={styles.noPortfolioTitle}>No Portfolio Found</ThemedText>
+          <ThemedText style={styles.noPortfolioDescription}>
+            You don't have any investments yet. Start your investment journey with us to build your portfolio and achieve your financial goals.
+          </ThemedText>
+          <Pressable style={styles.noPortfolioPrimaryButton} testID="button-start-investing">
+            <ThemedText style={styles.noPortfolioPrimaryText}>Start Investing</ThemedText>
+          </Pressable>
+          <Pressable style={styles.noPortfolioSecondaryButton} testID="button-contact-advisor">
+            <Feather name="phone" size={18} color="#0A4D68" style={{ marginRight: Spacing.sm }} />
+            <ThemedText style={styles.noPortfolioSecondaryText}>Contact Your Advisor</ThemedText>
+          </Pressable>
+          <View style={{ marginTop: 'auto', paddingBottom: Spacing.xl }}>
+            <ThemedText style={styles.noPortfolioCompliance}>
+              AMFI Registered Mutual Fund Distributor
+            </ThemedText>
+          </View>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View
@@ -1507,5 +1538,75 @@ const styles = StyleSheet.create({
   metricValue: {
     ...Typography.body,
     fontWeight: "700",
+  },
+  noPortfolioContent: {
+    flex: 1,
+    paddingHorizontal: Spacing.xl,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  noPortfolioIconContainer: {
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: "#F8F9FA",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: Spacing["2xl"],
+  },
+  noPortfolioWelcome: {
+    fontSize: 14,
+    color: "#848E9C",
+    marginBottom: Spacing.sm,
+  },
+  noPortfolioTitle: {
+    fontSize: 28,
+    fontWeight: "700",
+    color: "#1E2329",
+    marginBottom: Spacing.lg,
+    textAlign: "center",
+  },
+  noPortfolioDescription: {
+    fontSize: 15,
+    color: "#848E9C",
+    textAlign: "center",
+    lineHeight: 22,
+    marginBottom: Spacing["3xl"],
+    paddingHorizontal: Spacing.lg,
+  },
+  noPortfolioPrimaryButton: {
+    backgroundColor: "#0A4D68",
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing["3xl"],
+    borderRadius: BorderRadius.xs,
+    marginBottom: Spacing.lg,
+    width: "100%",
+    alignItems: "center",
+  },
+  noPortfolioPrimaryText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  noPortfolioSecondaryButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing["2xl"],
+    borderRadius: BorderRadius.xs,
+    borderWidth: 1,
+    borderColor: "#0A4D68",
+    width: "100%",
+  },
+  noPortfolioSecondaryText: {
+    fontSize: 16,
+    fontWeight: "500",
+    color: "#0A4D68",
+  },
+  noPortfolioCompliance: {
+    fontSize: 12,
+    color: "#848E9C",
+    textAlign: "center",
   },
 });

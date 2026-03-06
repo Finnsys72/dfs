@@ -5,7 +5,7 @@ import AuthStackNavigator from "@/navigation/AuthStackNavigator";
 import ModalScreen from "@/screens/ModalScreen";
 import NSEAuthorizationScreen from "@/screens/NSEAuthorizationScreen";
 import ClientDetailsLandingScreen from "@/screens/ClientDetailsLandingScreen";
-import NoAUMDashboardScreen from "@/screens/NoAUMDashboardScreen";
+
 import MPINSetupScreen from "@/screens/MPINSetupScreen";
 import MPINLockScreen from "@/screens/MPINLockScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
@@ -28,7 +28,7 @@ export type RootStackParamList = {
     };
   };
   MainTabs: undefined;
-  NoAUMDashboard: undefined;
+
   Modal: undefined;
   MPINSetup: undefined;
   MPINLock: undefined;
@@ -104,20 +104,10 @@ export default function RootStackNavigator() {
       );
     }
 
-    if (hasPortfolio) {
-      return (
-        <Stack.Screen
-          name="MainTabs"
-          component={MainTabNavigator}
-          options={{ headerShown: false }}
-        />
-      );
-    }
-
     return (
       <Stack.Screen
-        name="NoAUMDashboard"
-        component={NoAUMDashboardScreen}
+        name="MainTabs"
+        component={MainTabNavigator}
         options={{ headerShown: false }}
       />
     );
