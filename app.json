@@ -49,11 +49,11 @@
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://u.expo.dev/f7373d4b-db54-4194-84d6-8972cc2a41dd"
+      "url": "https://u.expo.dev/UPDATE_AFTER_EAS_INIT"
     },
     "extra": {
       "eas": {
-        "projectId": "f7373d4b-db54-4194-84d6-8972cc2a41dd"
+        "projectId": "UPDATE_AFTER_EAS_INIT"
       }
     }
   }
