@@ -6716,37 +6716,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      if (portfolioData.code !== 1 || (!portfolioData.results && !portfolioData.data)) {
-        console.log("Goals: Portfolio fetch returned code:", portfolioData.code, "- no portfolio data available");
-        return res.json({
-          success: true,
-          goals: [],
-          message: "No portfolio data available for goals",
-        });
-      }
-
-      const holdings = portfolioData.results || portfolioData.data || [];
+      const hasPortfolio = portfolioData.code === 1 && (portfolioData.results || portfolioData.data);
+      const holdings = hasPortfolio ? (portfolioData.results || portfolioData.data || []) : [];
       const investorId = invid || (holdings.length > 0 ? holdings[0].inv_id : null);
 
       const uniqueGids = new Set<string>();
-      holdings.forEach((item: any) => {
-        const gidVal = String(item.gid || "").trim();
-        if (gidVal && gidVal !== "0") {
-          uniqueGids.add(gidVal);
+      if (hasPortfolio) {
+        holdings.forEach((item: any) => {
+          const gidVal = String(item.gid || "").trim();
+          if (gidVal && gidVal !== "0") {
+            uniqueGids.add(gidVal);
+          }
+        });
+        console.log(`Goals: Found ${uniqueGids.size} unique gid(s) from portfolio:`, Array.from(uniqueGids));
+      } else {
+        console.log("Goals: No portfolio data, scanning gid range 1-10 for goals...");
+        for (let i = 1; i <= 10; i++) {
+          uniqueGids.add(String(i));
         }
-      });
-
-      console.log(`Goals: Found ${uniqueGids.size} unique gid(s) from portfolio:`, Array.from(uniqueGids));
-
-      if (uniqueGids.size === 0) {
-        const result = {
-          success: true,
-          code: 0,
-          goals: [],
-          message: "No goals set yet",
-        };
-        await setCache(cacheKey, result, CACHE_TTL.FAMILY);
-        return res.json(result);
       }
 
       const allGoals: any[] = [];
