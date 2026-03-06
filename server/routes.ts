@@ -297,6 +297,12 @@ async function getAllTransactions(
   const response = await fetchWithTimeout(apiUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
   const data = await response.json();
 
+  if (data.code === 0) {
+    console.log(`getAllTransactions: No transaction data for ${usr} (code: 0)`);
+    await setCache(cacheKey, [], CACHE_TTL.TRANSACTIONS);
+    return [];
+  }
+
   if (data.code !== 1 || !data.results) {
     throw new Error("Failed to fetch transactions");
   }
@@ -588,6 +594,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             invmob: m.invmob,
           })),
           isGroupHead,
+        });
+      } else if (data.code === 0) {
+        res.json({
+          success: true,
+          groupId: null,
+          groupName: null,
+          members: [],
+          isGroupHead: false,
         });
       } else {
         res.status(400).json({
@@ -955,6 +969,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
         res.set('X-Cache', 'MISS');
         res.json(responseData);
+      } else if (data.code === 0) {
+        const emptyResponse = {
+          success: true,
+          holdings: [],
+          summary: {
+            cost: 0, value: 0, unrealisedGainLoss: 0,
+            sipFoliosValue: 0, nonSipFoliosValue: 0, swpFoliosValue: 0,
+            totalPurchase: 0, totalSwitchIn: 0, totalRedemption: 0, totalSwitchOut: 0,
+            totalDivr: 0, totalDivp: 0, netInvestment: 0, investedNet: 0,
+            absoluteReturn: 0, wtAvgDays: 0, holdingsCount: 0,
+          },
+          cagr: null,
+          xirr: null,
+        };
+        await setCache(cacheKey, emptyResponse, CACHE_TTL.PORTFOLIO);
+        res.json(emptyResponse);
       } else {
         res.status(400).json({
           success: false,
