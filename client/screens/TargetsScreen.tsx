@@ -994,21 +994,28 @@ export default function TargetsScreen() {
         {goals.length > 0 ? (
           <>
             <View style={styles.summaryRow}>
-              <View
+              <Pressable
                 style={[
                   styles.summaryCard,
                   { backgroundColor: theme.cardBackground, borderColor: theme.border },
                 ]}
+                onPress={handleCreateGoal}
+                testID="button-create-goal-summary"
               >
                 <ThemedText
                   style={[styles.summaryLabel, { color: theme.textSecondary }]}
                 >
                   Total Goals
                 </ThemedText>
-                <ThemedText style={[styles.summaryValue, { color: "#0A4D68" }]}>
-                  {goals.length}
-                </ThemedText>
-              </View>
+                <View style={styles.summaryValueRow}>
+                  <ThemedText style={[styles.summaryValue, { color: "#0A4D68" }]}>
+                    {goals.length}
+                  </ThemedText>
+                  <View style={styles.addGoalBtn}>
+                    <Feather name="plus" size={16} color="#fff" />
+                  </View>
+                </View>
+              </Pressable>
               <View
                 style={[
                   styles.summaryCard,
@@ -1120,6 +1127,20 @@ const styles = StyleSheet.create({
   summaryValue: {
     fontSize: 20,
     fontWeight: "700",
+  },
+  summaryValueRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  addGoalBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: "#00C896",
+    alignItems: "center",
+    justifyContent: "center",
   },
   chartContainer: {
     borderRadius: BorderRadius.sm,
