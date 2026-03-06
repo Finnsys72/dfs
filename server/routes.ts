@@ -6717,10 +6717,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       if (portfolioData.code !== 1 || (!portfolioData.results && !portfolioData.data)) {
-        console.log("Goals: Portfolio fetch failed, code:", portfolioData.code);
-        return res.status(500).json({
-          success: false,
-          message: "Unable to load portfolio data for goals",
+        console.log("Goals: Portfolio fetch returned code:", portfolioData.code, "- no portfolio data available");
+        return res.json({
+          success: true,
+          goals: [],
+          message: "No portfolio data available for goals",
         });
       }
 
