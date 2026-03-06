@@ -6824,7 +6824,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return { gid, folios: [] };
       });
 
-      const goalInvestments = await Promise.all(goalInvestmentPromises);
+      const goalDetailPromises = gidList.map(async (gid) => {
+        const detailCacheKey = `goal-detail:${usr}:${gid}${invid ? ':' + invid : ''}`;
+        const cached = await getFromCache(detailCacheKey);
+        if (cached) return { gid, savings: cached.savings };
+
+        let detailUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=getgoal&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&gid=${encodeURIComponent(gid)}&tojson=1`;
+        if (invid && String(invid) !== "0" && String(invid) !== "") {
+          detailUrl += `&invid=${encodeURIComponent(invid as string)}`;
+        }
+        try {
+          const response = await fetchWithTimeout(detailUrl);
+          const data = await response.json();
+          if (data.code === 1 && data.results && data.results.length > 0) {
+            const goalDetail = data.results[0];
+            await setCache(detailCacheKey, goalDetail, CACHE_TTL.PORTFOLIO);
+            return { gid, savings: goalDetail.savings };
+          }
+        } catch (e) {
+          console.error(`Failed to fetch goal detail for gid=${gid}:`, e);
+        }
+        return { gid, savings: undefined };
+      });
+
+      const [goalInvestments, goalDetails] = await Promise.all([
+        Promise.all(goalInvestmentPromises),
+        Promise.all(goalDetailPromises),
+      ]);
+
+      const goalSavingsMap: Record<string, any> = {};
+      goalDetails.forEach(({ gid, savings }) => {
+        if (savings !== undefined) goalSavingsMap[gid] = savings;
+      });
 
       const isTruthy = (v: any) => v === true || v === "true" || v === "1" || v === 1 || v === "Y" || v === "Yes";
 
@@ -6931,7 +6962,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
-      const mappedByGoal: Record<string, { sipTotal: number; corpusTotal: number; holdings: number }> = {};
+      const mappedByGoal: Record<string, { sipTotal: number; corpusTotal: number; holdings: number; reqCorpus?: number }> = {};
 
       goalInvestments.forEach(({ gid, folios }) => {
         let sipTotal = 0;
@@ -6950,7 +6981,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         });
 
-        mappedByGoal[gid] = { sipTotal, corpusTotal, holdings: holdingCount };
+        const savingsRaw = goalSavingsMap[gid];
+        const reqCorpusVal = savingsRaw !== undefined ? parseNum(savingsRaw) : undefined;
+
+        mappedByGoal[gid] = { sipTotal, corpusTotal, holdings: holdingCount, reqCorpus: reqCorpusVal };
       });
 
       console.log("Goal mapped investments (goalInvestments API, gids:", gidList.length, "portfolio holdings:", portfolioHoldings.length, "SIP items:", sipItems.length, "txns:", transactions.length, "folioSipFlags:", Object.keys(folioSipFlag).length, "folioNonSipCosts:", Object.keys(folioNonSipCost).length, "):", JSON.stringify(mappedByGoal));

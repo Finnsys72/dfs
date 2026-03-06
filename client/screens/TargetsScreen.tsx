@@ -378,7 +378,7 @@ function GoalCard({
   onEdit?: (gid: string) => void;
   onAddSIP?: () => void;
   onAddLumpsum?: () => void;
-  mappedInvestment?: { sipTotal: number; corpusTotal: number; holdings: number };
+  mappedInvestment?: { sipTotal: number; corpusTotal: number; holdings: number; reqCorpus?: number };
 }) {
   const { theme } = useTheme();
   const [expanded, setExpanded] = useState(false);
@@ -395,14 +395,16 @@ function GoalCard({
   const sipRequired = parseSipRequired(displayGoal);
   const color = GOAL_COLORS[index % GOAL_COLORS.length];
 
-  const lumpsumVal = displayGoal.lumpsum_invest;
-  const lumpsumRequired = typeof lumpsumVal === "string" ? parseFloat(lumpsumVal.replace(/,/g, "")) : (lumpsumVal || 0);
+  const reqCorpusFromApi = mappedInvestment?.reqCorpus;
+  const savingsVal = displayGoal.savings;
+  const savingsParsed = typeof savingsVal === "string" ? parseFloat(savingsVal.replace(/,/g, "")) : (savingsVal || 0);
+  const reqCorpus = reqCorpusFromApi !== undefined && reqCorpusFromApi !== null ? reqCorpusFromApi : (isNaN(savingsParsed as number) ? 0 : savingsParsed);
   const actualSip = mappedInvestment?.sipTotal || 0;
   const actualCorpus = mappedInvestment?.corpusTotal || 0;
   const sipReqInRupees = sipRequired * 100000;
-  const lumpsumReqInRupees = (isNaN(lumpsumRequired as number) ? 0 : (lumpsumRequired as number)) * 100000;
+  const reqCorpusInRupees = (isNaN(reqCorpus as number) ? 0 : (reqCorpus as number)) * 100000;
   const sipDeficitVal = Math.max(0, sipReqInRupees - actualSip);
-  const corpusDeficitVal = Math.max(0, lumpsumReqInRupees - actualCorpus);
+  const corpusDeficitVal = Math.max(0, reqCorpusInRupees - actualCorpus);
 
   const currentYear = new Date().getFullYear();
   const yearsRemaining = year > 0 ? year - currentYear : 0;
@@ -646,7 +648,7 @@ function GoalCard({
                 Req Starting Corpus
               </ThemedText>
               <ThemedText style={[styles.collapsedGridValue, { color: "#E5A525" }]}>
-                {formatLakhsCr(lumpsumRequired)}
+                {formatLakhsCr(reqCorpus)}
               </ThemedText>
             </View>
             <View style={[styles.collapsedGridDivider, { backgroundColor: theme.border }]} />
@@ -835,7 +837,7 @@ export default function TargetsScreen() {
     staleTime: 30 * 60 * 1000,
   });
 
-  const mappedByGoal: Record<string, { sipTotal: number; corpusTotal: number; holdings: number }> = mappedData?.mappedByGoal || {};
+  const mappedByGoal: Record<string, { sipTotal: number; corpusTotal: number; holdings: number; reqCorpus?: number }> = mappedData?.mappedByGoal || {};
 
   const displayName = useMemo(() => {
     if (!selectedMemberName) return user?.invname || "Client";
