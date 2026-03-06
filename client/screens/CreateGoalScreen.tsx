@@ -48,6 +48,7 @@ type GoalResult = {
   goal_years?: string;
   inflation_rate?: string;
   roi?: string;
+  roi_post_retirement?: string;
   future_value_cost?: string;
   savings?: string;
   future_value_savings?: string;
@@ -55,6 +56,12 @@ type GoalResult = {
   lumpsum_invest?: string;
   annual_invest?: string;
   monthly_invest?: string;
+  curr_age?: string;
+  ret_age?: string;
+  life_exp?: string;
+  monthly_spending?: string;
+  goal_item?: string;
+  [key: string]: any;
 };
 
 function formatCurrency(val: string | number | undefined): string {
@@ -107,6 +114,7 @@ export default function CreateGoalScreen({ navigation }: any) {
   const [postRetirementROI, setPostRetirementROI] = useState("8");
   const [errors, setErrors] = useState<string[]>([]);
   const [result, setResult] = useState<GoalResult | null>(null);
+  const [resultTotalGoals, setResultTotalGoals] = useState<number | null>(null);
   const [loadingGoal, setLoadingGoal] = useState(false);
 
   useEffect(() => {
@@ -221,22 +229,7 @@ export default function CreateGoalScreen({ navigation }: any) {
       const createData = await response.json();
 
       if (createData.success && createData.results && createData.results.length > 0) {
-        const createdGoal = createData.results[0];
-        const gid = createdGoal.gid;
-
-        if (gid) {
-          const baseUrl = getApiUrl();
-          let fetchUrl = `${baseUrl}/api/goals/${gid}?usr=${encodeURIComponent(user?.usr || "")}&pwd=${encodeURIComponent(user?.pwd || "")}`;
-          if (selectedMemberId !== null && selectedMemberId !== undefined && String(selectedMemberId) !== "0" && String(selectedMemberId) !== "") {
-            fetchUrl += `&invid=${encodeURIComponent(String(selectedMemberId))}`;
-          }
-          const detailRes = await fetch(fetchUrl);
-          const detailData = await detailRes.json();
-          if (detailData.success && detailData.goal) {
-            return { success: true, goal: detailData.goal };
-          }
-        }
-        return { success: true, goal: createdGoal };
+        return { success: true, goal: createData.results[0], totalGoals: createData.totalGoals };
       }
 
       return createData;
@@ -244,6 +237,7 @@ export default function CreateGoalScreen({ navigation }: any) {
     onSuccess: (data) => {
       if (data.success && data.goal) {
         setResult(data.goal);
+        setResultTotalGoals(data.totalGoals ?? null);
         setErrors([]);
         queryClient.invalidateQueries({ queryKey: ["/api/goals"] });
       } else if (data.code === 0 && data.errors) {
@@ -319,7 +313,21 @@ export default function CreateGoalScreen({ navigation }: any) {
     setErrors([]);
   };
 
+  const goalTypeLabel = (gt: string | undefined) => {
+    switch (gt) {
+      case "1": return "Child's Education";
+      case "2": return "Child's Marriage";
+      case "3": return "Retirement";
+      case "4": return "Wealth Building";
+      default: return gt || "-";
+    }
+  };
+
   if (result) {
+    const gtNum = result.goal_type;
+    const isChildResult = gtNum === "1" || gtNum === "2";
+    const isRetResult = gtNum === "3";
+
     return (
       <ThemedView style={styles.container}>
         <KeyboardAwareScrollViewCompat
@@ -339,19 +347,40 @@ export default function CreateGoalScreen({ navigation }: any) {
             <ThemedText style={[styles.successGoalName, { color: "#0A4D68" }]}>
               {result.goal_name || name}
             </ThemedText>
+            {resultTotalGoals !== null ? (
+              <ThemedText style={[styles.successTotalGoals, { color: theme.textSecondary }]}>
+                Total Goals: {resultTotalGoals}
+              </ThemedText>
+            ) : null}
           </View>
 
           <View style={[styles.resultCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <ThemedText style={[styles.resultSectionTitle, { color: "#0A4D68" }]}>
-              Goal Summary
+              Goal Details
             </ThemedText>
 
-            {result.goal_type ? (
+            <View style={styles.resultRow}>
+              <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Goal ID</ThemedText>
+              <ThemedText style={[styles.resultValue, { color: theme.text }]}>{result.gid || "-"}</ThemedText>
+            </View>
+            <View style={styles.resultRow}>
+              <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Goal Type</ThemedText>
+              <ThemedText style={[styles.resultValue, { color: theme.text }]}>{goalTypeLabel(result.goal_type)}</ThemedText>
+            </View>
+            <View style={styles.resultRow}>
+              <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Goal Name</ThemedText>
+              <ThemedText style={[styles.resultValue, { color: theme.text }]}>{result.goal_name || "-"}</ThemedText>
+            </View>
+            {isChildResult && result.child_name ? (
               <View style={styles.resultRow}>
-                <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Goal Type</ThemedText>
-                <ThemedText style={[styles.resultValue, { color: theme.text }]}>
-                  {result.goal_type === "1" ? "Child's Education" : result.goal_type === "2" ? "Child's Marriage" : result.goal_type === "3" ? "Retirement" : result.goal_type === "4" ? "Wealth Building" : result.goal_type}
-                </ThemedText>
+                <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Child's Name</ThemedText>
+                <ThemedText style={[styles.resultValue, { color: theme.text }]}>{result.child_name}</ThemedText>
+              </View>
+            ) : null}
+            {isChildResult && result.child_age ? (
+              <View style={styles.resultRow}>
+                <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Child's Age</ThemedText>
+                <ThemedText style={[styles.resultValue, { color: theme.text }]}>{result.child_age} Years</ThemedText>
               </View>
             ) : null}
             <View style={styles.resultRow}>
@@ -364,7 +393,7 @@ export default function CreateGoalScreen({ navigation }: any) {
             </View>
             {result.goal_years ? (
               <View style={styles.resultRow}>
-                <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Goal Duration</ThemedText>
+                <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Years to Goal</ThemedText>
                 <ThemedText style={[styles.resultValue, { color: theme.text }]}>{result.goal_years} Years</ThemedText>
               </View>
             ) : null}
@@ -374,38 +403,24 @@ export default function CreateGoalScreen({ navigation }: any) {
                 <ThemedText style={[styles.resultValue, { color: theme.text }]}>{formatCurrency(result.goal_cost)}</ThemedText>
               </View>
             ) : null}
-            {result.monthly_spending ? (
-              <View style={styles.resultRow}>
-                <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Monthly Spending</ThemedText>
-                <ThemedText style={[styles.resultValue, { color: theme.text }]}>{formatCurrency(result.monthly_spending)}</ThemedText>
-              </View>
-            ) : null}
-            {result.ret_age ? (
-              <View style={styles.resultRow}>
-                <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Retirement Age</ThemedText>
-                <ThemedText style={[styles.resultValue, { color: theme.text }]}>{result.ret_age} Years</ThemedText>
-              </View>
-            ) : null}
-            {result.life_exp ? (
-              <View style={styles.resultRow}>
-                <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Life Expectancy</ThemedText>
-                <ThemedText style={[styles.resultValue, { color: theme.text }]}>{result.life_exp} Years</ThemedText>
-              </View>
-            ) : null}
             <View style={styles.resultRow}>
               <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Inflation Rate</ThemedText>
               <ThemedText style={[styles.resultValue, { color: theme.text }]}>{result.inflation_rate || inflation}%</ThemedText>
             </View>
             <View style={styles.resultRow}>
-              <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Expected Return (ROI)</ThemedText>
+              <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>ROI</ThemedText>
               <ThemedText style={[styles.resultValue, { color: theme.text }]}>{result.roi || expectedReturn}%</ThemedText>
             </View>
-            {result.roi_post_retirement ? (
+            {isRetResult && result.roi_post_retirement ? (
               <View style={styles.resultRow}>
                 <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Post-Retirement ROI</ThemedText>
                 <ThemedText style={[styles.resultValue, { color: theme.text }]}>{String(result.roi_post_retirement).trim()}%</ThemedText>
               </View>
             ) : null}
+            <View style={styles.resultRow}>
+              <ThemedText style={[styles.resultLabel, { color: theme.textSecondary }]}>Current Savings</ThemedText>
+              <ThemedText style={[styles.resultValue, { color: theme.text }]}>{formatCurrency(result.savings)}</ThemedText>
+            </View>
           </View>
 
           <View style={[styles.resultCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
@@ -430,42 +445,29 @@ export default function CreateGoalScreen({ navigation }: any) {
 
             <View style={[styles.investmentHighlights, { borderTopColor: theme.border }]}>
               <View style={styles.investHighlightItem}>
-                <ThemedText style={[styles.investLabel, { color: theme.textSecondary }]}>Save & Invest Monthly</ThemedText>
+                <ThemedText style={[styles.investLabel, { color: theme.textSecondary }]}>Monthly Investment</ThemedText>
                 <ThemedText style={[styles.investValue, { color: "#E5A525" }]}>{formatCurrency(result.monthly_invest)}</ThemedText>
               </View>
               <View style={[styles.investDivider, { backgroundColor: theme.border }]} />
               <View style={styles.investHighlightItem}>
-                <ThemedText style={[styles.investLabel, { color: theme.textSecondary }]}>Save or Invest Annually</ThemedText>
+                <ThemedText style={[styles.investLabel, { color: theme.textSecondary }]}>Annual Investment</ThemedText>
                 <ThemedText style={[styles.investValue, { color: "#00C896" }]}>{formatCurrency(result.annual_invest)}</ThemedText>
               </View>
               <View style={[styles.investDivider, { backgroundColor: theme.border }]} />
               <View style={styles.investHighlightItem}>
-                <ThemedText style={[styles.investLabel, { color: theme.textSecondary }]}>Invest at a Go (Lumpsum)</ThemedText>
+                <ThemedText style={[styles.investLabel, { color: theme.textSecondary }]}>Lumpsum Investment</ThemedText>
                 <ThemedText style={[styles.investValue, { color: "#0A4D68" }]}>{formatCurrency(result.lumpsum_invest)}</ThemedText>
               </View>
             </View>
           </View>
 
-          <View style={styles.resultButtons}>
-            <Pressable
-              style={[styles.primaryButton, { backgroundColor: "#0A4D68" }]}
-              onPress={handleCreateAnother}
-              testID="button-create-another-goal"
-            >
-              <Feather name={isEditMode ? "arrow-left" : "plus"} size={18} color="#FFFFFF" />
-              <ThemedText style={styles.primaryButtonText}>{isEditMode ? "Back to Targets" : "Create Another Goal"}</ThemedText>
-            </Pressable>
-            <Pressable
-              style={[styles.secondaryButton, { borderColor: "#0A4D68" }]}
-              onPress={() => navigation.goBack()}
-              testID="button-back-to-targets"
-            >
-              <Feather name="arrow-left" size={18} color="#0A4D68" />
-              <ThemedText style={[styles.secondaryButtonText, { color: "#0A4D68" }]}>
-                Back to Targets
-              </ThemedText>
-            </Pressable>
-          </View>
+          <Pressable
+            style={[styles.okButton, { backgroundColor: "#0A4D68" }]}
+            onPress={() => navigation.goBack()}
+            testID="button-ok-back-to-goals"
+          >
+            <ThemedText style={styles.okButtonText}>OK</ThemedText>
+          </Pressable>
         </KeyboardAwareScrollViewCompat>
       </ThemedView>
     );
@@ -995,6 +997,10 @@ const styles = StyleSheet.create({
   successGoalName: {
     ...Typography.h2,
   },
+  successTotalGoals: {
+    fontSize: 13,
+    marginTop: 6,
+  },
   resultCard: {
     padding: Spacing.lg,
     borderRadius: BorderRadius.sm,
@@ -1041,34 +1047,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "700",
   },
-  resultButtons: {
-    gap: Spacing.md,
-    marginTop: Spacing.md,
-  },
-  primaryButton: {
-    flexDirection: "row",
+  okButton: {
     alignItems: "center",
     justifyContent: "center",
-    gap: Spacing.sm,
-    paddingVertical: Spacing.md,
+    paddingVertical: 14,
     borderRadius: BorderRadius.sm,
+    marginTop: Spacing.lg,
   },
-  primaryButtonText: {
+  okButtonText: {
     color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "600",
-  },
-  secondaryButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.sm,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1.5,
-  },
-  secondaryButtonText: {
-    fontSize: 15,
-    fontWeight: "600",
+    fontSize: 16,
+    fontWeight: "700",
   },
 });
