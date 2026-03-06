@@ -2,7 +2,7 @@
   "expo": {
     "name": "Durga Financial Services",
     "slug": "dfs-mutual-fund-app",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "myapp",
@@ -10,10 +10,10 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "buildNumber": "3"
+      "buildNumber": "15"
     },
     "android": {
-      "versionCode": 6,
+      "versionCode": 15,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
