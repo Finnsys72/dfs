@@ -6887,6 +6887,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/goals/delete", async (req, res) => {
+    try {
+      const { usr, pwd, gid, invid } = req.body;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "User credentials required" });
+      }
+      if (!gid) {
+        return res.status(400).json({ success: false, message: "Goal ID is required" });
+      }
+
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=deletegoal&tojson=1&deletegoal=1&gid=${encodeURIComponent(String(gid))}`;
+
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(String(invid))}`;
+      }
+
+      console.log("Delete Goal API URL:", apiUrl.replace(pwd, "***"));
+
+      const response = await fetchWithTimeout(apiUrl);
+      const data = await response.json();
+      console.log("Delete Goal response:", JSON.stringify(data).substring(0, 500));
+
+      const cacheKey = getCacheKey('goals', { usr, invid });
+      apiCache.delete(cacheKey);
+      const cacheKeyAll = getCacheKey('goals', { usr });
+      apiCache.delete(cacheKeyAll);
+      await invalidateUserCache(usr);
+
+      if (data.code === 1) {
+        res.json({
+          success: true,
+          code: 1,
+          message: "Deleted Successfully",
+          totalGoals: data.gtot || 0,
+        });
+      } else {
+        res.json({
+          success: false,
+          code: data.code,
+          message: data.results?.[0] || "Failed to delete goal",
+        });
+      }
+    } catch (error) {
+      console.error("Delete Goal error:", error);
+      res.status(500).json({ success: false, message: "Failed to delete goal" });
+    }
+  });
+
   // ===== MPIN ENDPOINTS =====
 
   app.post("/api/mpin/set", async (req, res) => {

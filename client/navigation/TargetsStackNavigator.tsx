@@ -9,6 +9,7 @@ import CreateGoalScreen from "@/screens/CreateGoalScreen";
 export type TargetsStackParamList = {
   Targets: undefined;
   CreateGoal: undefined;
+  EditGoal: { gid: string };
 };
 
 const Stack = createNativeStackNavigator<TargetsStackParamList>();
@@ -38,6 +39,18 @@ export default function TargetsStackNavigator() {
             <View style={styles.headerTitleRow}>
               <Feather name="plus-circle" size={20} color="#0A4D68" />
               <Text style={styles.headerTitleText}>Create Goal</Text>
+            </View>
+          ),
+        }}
+      />
+      <Stack.Screen
+        name="EditGoal"
+        component={CreateGoalScreen}
+        options={{
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="edit-2" size={20} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Edit Goal</Text>
             </View>
           ),
         }}

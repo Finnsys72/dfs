@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   View,
   StyleSheet,
@@ -10,6 +10,7 @@ import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRoute } from "@react-navigation/native";
 
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
@@ -87,6 +88,9 @@ export default function CreateGoalScreen({ navigation }: any) {
   const { user } = useAuth();
   const { selectedMemberId, groupId } = useFamily();
   const queryClient = useQueryClient();
+  const route = useRoute();
+  const editGid = (route.params as any)?.gid as string | undefined;
+  const isEditMode = !!editGid;
 
   const [goalType, setGoalType] = useState<number | null>(null);
   const [goalItem, setGoalItem] = useState<number | null>(5);
@@ -103,6 +107,56 @@ export default function CreateGoalScreen({ navigation }: any) {
   const [postRetirementROI, setPostRetirementROI] = useState("8");
   const [errors, setErrors] = useState<string[]>([]);
   const [result, setResult] = useState<GoalResult | null>(null);
+  const [loadingGoal, setLoadingGoal] = useState(false);
+
+  useEffect(() => {
+    if (isEditMode && editGid && user?.usr && user?.pwd) {
+      setLoadingGoal(true);
+      const fetchGoal = async () => {
+        try {
+          const url = new URL(`/api/goals/${editGid}`, getApiUrl());
+          url.searchParams.set("usr", user.usr);
+          url.searchParams.set("pwd", user.pwd);
+          if (selectedMemberId && String(selectedMemberId) !== "0") {
+            url.searchParams.set("invid", String(selectedMemberId));
+          }
+          const res = await fetch(url.toString());
+          const data = await res.json();
+          if (data.success && data.goal) {
+            const g = data.goal;
+            const gtp = parseInt(String(g.goal_type || 0));
+            setGoalType(gtp);
+            setInflation(String(g.inflation_rate || "7"));
+            setExpectedReturn(String(g.roi || "12"));
+            setCurrentSaving(String(g.savings || "0"));
+
+            if (gtp === 1 || gtp === 2) {
+              setName(g.child_name || g.goal_name || "");
+              setAge(String(g.child_age || ""));
+              setYears(String(g.goal_years || ""));
+              setCost(String(g.goal_cost || ""));
+            } else if (gtp === 3) {
+              setAge(String(g.curr_age || ""));
+              setRetirementAge(String(g.ret_age || ""));
+              setLifeExpectancy(String(g.life_exp || ""));
+              setMonthlySpending(String(g.monthly_spending || ""));
+              setPostRetirementROI(String(g.roi_post_retirement || "8"));
+            } else if (gtp === 4) {
+              setName(g.goal_name || "");
+              setGoalItem(parseInt(String(g.goal_item || 5)));
+              setYears(String(g.goal_years || ""));
+              setCost(String(g.goal_cost || ""));
+            }
+          }
+        } catch (e) {
+          setErrors(["Failed to load goal details"]);
+        } finally {
+          setLoadingGoal(false);
+        }
+      };
+      fetchGoal();
+    }
+  }, [editGid, isEditMode]);
 
   const selectedGoalType = GOAL_TYPES.find((g) => g.id === goalType);
 
@@ -136,6 +190,10 @@ export default function CreateGoalScreen({ navigation }: any) {
         c_ret: parseFloat(expectedReturn) || 12,
         c_saving: parseFloat(currentSaving) || 0,
       };
+
+      if (isEditMode && editGid) {
+        body.gid = editGid;
+      }
 
       if (selectedMemberId !== null && selectedMemberId !== undefined && selectedMemberId !== 0 && selectedMemberId !== "0") {
         body.invid = String(selectedMemberId);
@@ -240,6 +298,10 @@ export default function CreateGoalScreen({ navigation }: any) {
   };
 
   const handleCreateAnother = () => {
+    if (isEditMode) {
+      navigation.goBack();
+      return;
+    }
     setResult(null);
     setGoalType(null);
     setGoalItem(null);
@@ -272,7 +334,7 @@ export default function CreateGoalScreen({ navigation }: any) {
               <Feather name="check" size={28} color="#FFFFFF" />
             </View>
             <ThemedText style={[styles.successTitle, { color: "#065F46" }]}>
-              Goal Created Successfully!
+              {isEditMode ? "Goal Updated Successfully!" : "Goal Created Successfully!"}
             </ThemedText>
             <ThemedText style={[styles.successGoalName, { color: "#0A4D68" }]}>
               {result.goal_name || name}
@@ -390,8 +452,8 @@ export default function CreateGoalScreen({ navigation }: any) {
               onPress={handleCreateAnother}
               testID="button-create-another-goal"
             >
-              <Feather name="plus" size={18} color="#FFFFFF" />
-              <ThemedText style={styles.primaryButtonText}>Create Another Goal</ThemedText>
+              <Feather name={isEditMode ? "arrow-left" : "plus"} size={18} color="#FFFFFF" />
+              <ThemedText style={styles.primaryButtonText}>{isEditMode ? "Back to Targets" : "Create Another Goal"}</ThemedText>
             </Pressable>
             <Pressable
               style={[styles.secondaryButton, { borderColor: "#0A4D68" }]}
@@ -418,8 +480,15 @@ export default function CreateGoalScreen({ navigation }: any) {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        {loadingGoal ? (
+          <View style={{ alignItems: "center", paddingVertical: 40 }}>
+            <ActivityIndicator size="large" color="#0A4D68" />
+            <ThemedText style={{ color: theme.textSecondary, marginTop: 12, fontSize: 14 }}>Loading goal details...</ThemedText>
+          </View>
+        ) : null}
+
         <ThemedText style={[styles.formTitle, { color: "#0A4D68" }]}>
-          Create a New Financial Goal
+          {isEditMode ? "Edit Financial Goal" : "Create a New Financial Goal"}
         </ThemedText>
 
         {errors.length > 0 ? (
@@ -775,7 +844,7 @@ export default function CreateGoalScreen({ navigation }: any) {
               <Feather name="check-circle" size={18} color="#FFFFFF" />
             )}
             <ThemedText style={styles.submitButtonText}>
-              {createGoalMutation.isPending ? "Creating Goal..." : "Create Goal"}
+              {createGoalMutation.isPending ? (isEditMode ? "Updating Goal..." : "Creating Goal...") : (isEditMode ? "Update Goal" : "Create Goal")}
             </ThemedText>
           </Pressable>
         </View>
