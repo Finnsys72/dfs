@@ -578,16 +578,45 @@ function GoalCard({
         </View>
       ) : (
         <View style={[styles.collapsedSummary, { borderTopColor: theme.border }]}>
-          {sipRequired > 0 ? (
-            <View style={styles.goalDetailRow}>
-              <ThemedText style={[styles.goalDetailLabel, { color: theme.textSecondary }]}>
+          <View style={styles.collapsedGridRow}>
+            <View style={styles.collapsedGridCell}>
+              <ThemedText style={[styles.collapsedGridLabel, { color: theme.textSecondary }]}>
                 Req Monthly SIP
               </ThemedText>
-              <ThemedText style={[styles.goalDetailValue, { color: "#E5A525" }]}>
+              <ThemedText style={[styles.collapsedGridValue, { color: "#E5A525" }]}>
                 {formatLakhsCr(sipRequired)}
               </ThemedText>
             </View>
-          ) : null}
+            <View style={[styles.collapsedGridDivider, { backgroundColor: theme.border }]} />
+            <View style={styles.collapsedGridCell}>
+              <ThemedText style={[styles.collapsedGridLabel, { color: theme.textSecondary }]}>
+                Actual Mapped SIP
+              </ThemedText>
+              <ThemedText style={[styles.collapsedGridValue, { color: "#00C896" }]}>
+                {displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1 ? formatLakhsCr(sipRequired) : "-"}
+              </ThemedText>
+            </View>
+          </View>
+          <View style={[styles.collapsedGridRowDivider, { backgroundColor: theme.border }]} />
+          <View style={styles.collapsedGridRow}>
+            <View style={styles.collapsedGridCell}>
+              <ThemedText style={[styles.collapsedGridLabel, { color: theme.textSecondary }]}>
+                Req Starting Corpus
+              </ThemedText>
+              <ThemedText style={[styles.collapsedGridValue, { color: "#E5A525" }]}>
+                {formatLakhsCr(displayGoal.lumpsum_invest)}
+              </ThemedText>
+            </View>
+            <View style={[styles.collapsedGridDivider, { backgroundColor: theme.border }]} />
+            <View style={styles.collapsedGridCell}>
+              <ThemedText style={[styles.collapsedGridLabel, { color: theme.textSecondary }]}>
+                Actual Mapped Corpus
+              </ThemedText>
+              <ThemedText style={[styles.collapsedGridValue, { color: "#00C896" }]}>
+                {displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1 ? formatLakhsCr(displayGoal.lumpsum_invest) : "-"}
+              </ThemedText>
+            </View>
+          </View>
         </View>
       )}
 
@@ -1053,6 +1082,35 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
     paddingTop: Spacing.sm,
     borderTopWidth: 1,
+  },
+  collapsedGridRow: {
+    flexDirection: "row",
+    alignItems: "stretch",
+  },
+  collapsedGridCell: {
+    flex: 1,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
+    alignItems: "center",
+  },
+  collapsedGridLabel: {
+    fontSize: 11,
+    fontWeight: "500",
+    textAlign: "center",
+    marginBottom: 4,
+  },
+  collapsedGridValue: {
+    fontSize: 14,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  collapsedGridDivider: {
+    width: 1,
+    alignSelf: "stretch",
+  },
+  collapsedGridRowDivider: {
+    height: 1,
+    marginHorizontal: Spacing.sm,
   },
   investHighlightRow: {
     flexDirection: "row",
