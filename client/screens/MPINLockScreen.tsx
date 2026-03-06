@@ -133,7 +133,7 @@ export default function MPINLockScreen() {
         />
 
         <ThemedText style={styles.welcomeText}>Welcome back</ThemedText>
-        {(user?.invname) ? (
+        {(user?.invname && !user.invname.includes('@')) ? (
           <ThemedText style={styles.userName}>{user.invname}</ThemedText>
         ) : null}
 
