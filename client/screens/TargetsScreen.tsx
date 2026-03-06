@@ -548,8 +548,6 @@ export default function TargetsScreen() {
     if (user?.usr) params.usr = user.usr;
     if (user?.pwd) params.pwd = user.pwd;
 
-    if (groupId) params.gid = String(groupId);
-
     if (selectedMemberId !== null && selectedMemberId !== undefined &&
         selectedMemberId !== 0 && selectedMemberId !== "0") {
       params.invid = String(selectedMemberId);

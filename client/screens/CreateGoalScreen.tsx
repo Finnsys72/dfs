@@ -137,9 +137,6 @@ export default function CreateGoalScreen({ navigation }: any) {
         c_saving: parseFloat(currentSaving) || 0,
       };
 
-      if (groupId) {
-        body.gid = String(groupId);
-      }
       if (selectedMemberId !== null && selectedMemberId !== undefined && selectedMemberId !== 0 && selectedMemberId !== "0") {
         body.invid = String(selectedMemberId);
       }
