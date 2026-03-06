@@ -7070,11 +7070,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
-      console.log("Get Goal by GID response:", JSON.stringify(data).substring(0, 3000));
-      if (data.code === 1 && data.results && data.results.length > 0) {
-        console.log("Goal detail fields:", Object.keys(data.results[0]).join(", "));
-        console.log("Goal detail values:", JSON.stringify(data.results[0]));
-      }
+      console.log("Get Goal by GID response:", JSON.stringify(data).substring(0, 1000));
 
       if (data.code === 1 && data.results && data.results.length > 0) {
         res.json({

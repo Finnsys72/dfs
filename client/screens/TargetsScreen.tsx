@@ -72,6 +72,10 @@ type GoalData = {
   child_name?: string;
   child_age?: string | number;
   goal_type?: string | number;
+  goal_item?: string | number;
+  goal_mapped?: string | number;
+  roi_post_retirement?: string | number;
+  life_exp?: string | number;
   [key: string]: any;
 };
 
@@ -128,7 +132,15 @@ function formatAmount(value: number): string {
 }
 
 function formatAmountFull(value: number): string {
-  return `\u20B9${formatIndianNumber(Math.round(value))} L`;
+  if (value === 0) return "₹0";
+  if (Math.abs(value) >= 100) {
+    const cr = value / 100;
+    return cr >= 1 ? `₹${cr.toFixed(2)} Cr` : `₹${formatIndianNumber(Math.round(value))} L`;
+  }
+  if (Math.abs(value) >= 1) {
+    return `₹${(Math.round(value * 100) / 100).toFixed(2)} L`;
+  }
+  return `₹${formatIndianNumber(Math.round(value * 100000))}`;
 }
 
 function formatIndianNumber(num: number): string {
@@ -282,10 +294,22 @@ function BarChart({ goals }: { goals: GoalData[] }) {
 }
 
 function formatLakhsCr(val: string | number | undefined): string {
-  if (!val) return "-";
+  if (val === undefined || val === null || val === "") return "-";
   const num = typeof val === "string" ? parseFloat(String(val).replace(/,/g, "")) : val;
-  if (isNaN(num) || num === 0) return "-";
-  return `\u20B9${formatIndianNumber(Math.round(num))} L`;
+  if (isNaN(num)) return "-";
+  if (num === 0) return "₹0";
+  if (Math.abs(num) >= 100) {
+    const cr = num / 100;
+    return cr >= 1 && Number.isInteger(Math.round(cr * 100) / 100)
+      ? `₹${cr.toFixed(2)} Cr`
+      : `₹${formatIndianNumber(Math.round(num))} L`;
+  }
+  if (Math.abs(num) >= 1) {
+    const rounded = Math.round(num * 100) / 100;
+    return `₹${rounded.toFixed(2)} L`;
+  }
+  const inRupees = Math.round(num * 100000);
+  return `₹${formatIndianNumber(inRupees)}`;
 }
 
 function getGoalTypeLabel(gtp: string | number | undefined): string {
@@ -299,9 +323,21 @@ function getGoalTypeLabel(gtp: string | number | undefined): string {
   }
 }
 
+function getGoalItemLabel(item: string | number | undefined): string {
+  const i = parseInt(String(item || 0));
+  switch (i) {
+    case 1: return "Car";
+    case 2: return "Home";
+    case 3: return "Vacation";
+    case 4: return "Celebration";
+    case 5: return "Other";
+    default: return "";
+  }
+}
+
 function DetailRow({ label, value, valueColor }: { label: string; value: string; valueColor?: string }) {
   const { theme } = useTheme();
-  if (!value || value === "-" || value === "\u20B90" || value === "\u20B90.00 L") return null;
+  if (!value || value === "-") return null;
   return (
     <View style={styles.goalDetailRow}>
       <ThemedText style={[styles.goalDetailLabel, { color: theme.textSecondary }]}>{label}</ThemedText>
@@ -486,26 +522,37 @@ function GoalCard({
             </ThemedText>
             <DetailRow label="Start Date" value={displayGoal.start_date || "-"} />
             <DetailRow label="Target Date" value={displayGoal.target_date || "-"} />
-            <DetailRow label="Current Cost" value={formatLakhsCr(displayGoal.goal_cost)} />
-            <DetailRow label="Years to Goal" value={displayGoal.goal_years ? `${displayGoal.goal_years} years` : "-"} />
+            {getGoalItemLabel(displayGoal.goal_item) ? (
+              <DetailRow label="Goal Item" value={getGoalItemLabel(displayGoal.goal_item)} />
+            ) : null}
             {displayGoal.child_name ? <DetailRow label="Child's Name" value={String(displayGoal.child_name)} /> : null}
             {displayGoal.child_age ? <DetailRow label="Child's Age" value={`${displayGoal.child_age} years`} /> : null}
             <DetailRow label="Inflation Rate" value={displayGoal.inflation_rate ? `${displayGoal.inflation_rate}%` : "-"} />
             <DetailRow label="Expected Return (ROI)" value={displayGoal.roi ? `${displayGoal.roi}%` : "-"} />
+            {displayGoal.roi_post_retirement ? (
+              <DetailRow label="Post-Retirement ROI" value={`${displayGoal.roi_post_retirement}%`} />
+            ) : null}
+            {displayGoal.life_exp ? (
+              <DetailRow label="Life Expectancy" value={`${displayGoal.life_exp} years`} />
+            ) : null}
+            <DetailRow
+              label="Goal Status"
+              value={displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1 ? "Mapped" : "Not Mapped"}
+              valueColor={displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1 ? "#00C896" : "#E5A525"}
+            />
           </View>
 
           <View style={[styles.detailSection, { borderTopColor: theme.border }]}>
             <ThemedText style={[styles.detailSectionTitle, { color: "#E5A525" }]}>
               Investment Details
             </ThemedText>
-            <DetailRow label="Future Value of Goal" value={formatLakhsCr(displayGoal.future_value_cost)} valueColor="#EF4444" />
+            <DetailRow label="Net Future Value" value={formatLakhsCr(displayGoal.net_future_value)} valueColor="#0A4D68" />
             {displayGoal.savings && parseFloat(String(displayGoal.savings)) > 0 ? (
               <DetailRow label="Current Savings" value={formatLakhsCr(displayGoal.savings)} valueColor="#00C896" />
             ) : null}
             {displayGoal.future_value_savings && parseFloat(String(displayGoal.future_value_savings)) > 0 ? (
               <DetailRow label="Future Value of Savings" value={formatLakhsCr(displayGoal.future_value_savings)} valueColor="#00C896" />
             ) : null}
-            <DetailRow label="Net Amount Needed" value={formatLakhsCr(displayGoal.net_future_value)} valueColor="#0A4D68" />
           </View>
 
           {progress > 0 ? (
@@ -537,7 +584,7 @@ function GoalCard({
                 Req Monthly SIP
               </ThemedText>
               <ThemedText style={[styles.goalDetailValue, { color: "#E5A525" }]}>
-                {formatLakhsCr(displayGoal.monthly_invest)}
+                {formatLakhsCr(sipRequired)}
               </ThemedText>
             </View>
           ) : null}

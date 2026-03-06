@@ -73,10 +73,12 @@ The app adheres to a professional financial aesthetic with a light theme, clean 
     - Goals List (`svc=mygoals`): Returns all goals as summary array — no gid parameter needed
     - Goal Detail (`svc=getgoal` with `gid`): Returns full detail for a single goal when user clicks on it
     - Goal Set (`svc=setgoal`): Create/update a goal
+    - Goal Delete (`svc=deletegoal&deletegoal=1&gid=xxx`): Delete a goal, returns `code:1` on success with `gtot`
       - **`gid` (goal ID)** is returned in `mygoals` response for each goal
       - **`gid` is NOT the same as `groupId`** from the family API
       - Backend `/api/goals` uses `mygoals` for listing; `/api/goals/:gid` uses `getgoal` for detail
       - Only pass `invid` for family group members, NOT for the main logged-in user
+    - **Goal API response fields**: `gid`, `goal_name`, `goal_type` (1=Child's Education, 2=Child's Marriage, 3=Retirement, 4=Wealth Building), `goal_item` (1=Car, 2=Home, 3=Vacation, 4=Celebration, 5=Other — only for goal_type 4), `start_date` (dd-mmm-yyyy), `target_date`, `roi`, `roi_post_retirement`, `inflation_rate`, `life_exp`, `net_future_value` (Float, in lakhs), `annual_invest` (Float, in lakhs), `monthly_invest` (Float, in lakhs), `lumpsum_invest` (Float, in lakhs), `goal_mapped` (1=Mapped, 0=Not Mapped)
 
 ### NSE Transaction Gateway
 - **Base URL**: `http://api.finnsysonline.com:81`
