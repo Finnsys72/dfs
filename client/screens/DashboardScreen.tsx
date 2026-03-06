@@ -764,8 +764,12 @@ export default function DashboardScreen() {
           <ThemedText style={styles.noPortfolioDescription}>
             You don't have any investments yet. Start your investment journey with us to build your portfolio and achieve your financial goals.
           </ThemedText>
-          <Pressable style={styles.noPortfolioPrimaryButton} testID="button-start-investing">
-            <ThemedText style={styles.noPortfolioPrimaryText}>Start Investing</ThemedText>
+          <Pressable
+            style={styles.noPortfolioPrimaryButton}
+            testID="button-explore-funds"
+            onPress={() => navigation.getParent()?.navigate("ScreenerTab")}
+          >
+            <ThemedText style={styles.noPortfolioPrimaryText}>Explore</ThemedText>
           </Pressable>
           <Pressable style={styles.noPortfolioSecondaryButton} testID="button-contact-advisor">
             <Feather name="phone" size={18} color="#0A4D68" style={{ marginRight: Spacing.sm }} />

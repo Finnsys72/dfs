@@ -5071,6 +5071,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       if (responseCode === 0) {
+        const noPortfolioName = data.group_name || data.invname || data.investor_name || data.name || "";
         const loginResponse = {
           success: true,
           code: 0,
@@ -5078,11 +5079,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           message: "Login successful - No portfolio found",
           user: {
             invid: 0,
-            invname: username,
+            invname: noPortfolioName || username,
             usr: username,
             pwd: password,
           },
         };
+        console.log("No portfolio login - family response keys:", Object.keys(data), "group_name:", data.group_name, "resolved name:", noPortfolioName || username);
         await setCache(loginCacheKey, loginResponse, CACHE_TTL.PORTFOLIO);
         return res.json(loginResponse);
       }
