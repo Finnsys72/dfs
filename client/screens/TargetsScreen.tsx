@@ -564,7 +564,7 @@ export default function TargetsScreen() {
     isLoading,
     error,
   } = useQuery({
-    queryKey: ["/api/goals", user?.usr, selectedMemberId],
+    queryKey: ["/api/goals", user?.usr, selectedMemberId, groupId],
     queryFn: async () => {
       if (!user?.usr || !user?.pwd) return null;
       const params = buildQueryParams();

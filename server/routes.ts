@@ -6683,7 +6683,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/goals", async (req, res) => {
     try {
-      const { usr, pwd, invid } = req.query;
+      const { usr, pwd, invid, group_id } = req.query;
 
       if (!usr || !pwd) {
         return res.status(400).json({
@@ -6692,7 +6692,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const cacheKey = getCacheKey('goals', { usr, invid });
+      const cacheKey = getCacheKey('goals', { usr, invid, group_id });
       const cachedData = await getFromCache(cacheKey);
       if (cachedData) {
         res.set('X-Cache', 'HIT');
@@ -6703,18 +6703,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
         apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      } else if (group_id && String(group_id) !== "0" && String(group_id) !== "") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
       }
 
       console.log("Goals API URL:", apiUrl.replace(pwd as string, "***"));
 
       const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
-      console.log("Goals API response:", JSON.stringify(data).substring(0, 500));
+      console.log("Goals API response keys:", Object.keys(data));
+      console.log("Goals API response code:", data.code, "gtot:", data.gtot);
+      console.log("Goals API raw response:", JSON.stringify(data).substring(0, 2000));
+
+      let goals: any[] = [];
+      if (data.code === 1) {
+        if (data.results && Array.isArray(data.results)) {
+          goals = data.results;
+        } else if (data.goals && Array.isArray(data.goals)) {
+          goals = data.goals;
+        } else if (data.goal && Array.isArray(data.goal)) {
+          goals = data.goal;
+        } else if (data.data && Array.isArray(data.data)) {
+          goals = data.data;
+        } else {
+          const arrayKey = Object.keys(data).find(
+            (k) => k !== "code" && k !== "gtot" && Array.isArray(data[k]) && data[k].length > 0
+          );
+          if (arrayKey) {
+            console.log("Goals API: Found goals in key:", arrayKey);
+            goals = data[arrayKey];
+          }
+        }
+      }
+
+      console.log(`Goals API: Found ${goals.length} goals`);
+      if (goals.length > 0) {
+        console.log("Goals API: First goal keys:", Object.keys(goals[0]));
+        console.log("Goals API: First goal sample:", JSON.stringify(goals[0]).substring(0, 500));
+      }
 
       const result = {
         success: true,
         code: data.code,
-        goals: data.code === 1 ? (data.results || data.goals || data.goal || data.data || []) : [],
+        goals,
         rawData: data,
       };
 
