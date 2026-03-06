@@ -746,9 +746,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log("Portfolio API response code:", data.code);
       console.log("Portfolio API response keys:", Object.keys(data));
+      if (data.gid) console.log("Portfolio API gid:", data.gid);
 
       // API may return "data" or "results" depending on rep parameter
       const portfolioData = data.data || data.results;
+
+      if (portfolioData && portfolioData.length > 0) {
+        const firstItem = portfolioData[0];
+        console.log("Portfolio first item keys:", Object.keys(firstItem));
+        if (firstItem.gid) console.log("Portfolio first item gid:", firstItem.gid);
+      }
       
       if (data.code === 1 && portfolioData) {
         let amcMap = new Map<string, string>();
@@ -950,6 +957,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           },
           cagr: data.cagr || null,
           xirr: data.xirr || null,
+          gid: data.gid || (portfolioData.length > 0 ? portfolioData[0].gid : null) || null,
         };
         
         // Cache the response (6 hours - NAV updates once daily)
