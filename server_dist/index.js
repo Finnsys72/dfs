@@ -1,5 +1,11 @@
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
+var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require : typeof Proxy !== "undefined" ? new Proxy(x, {
+  get: (a, b) => (typeof require !== "undefined" ? require : a)[b]
+}) : x)(function(x) {
+  if (typeof require !== "undefined") return require.apply(this, arguments);
+  throw Error('Dynamic require of "' + x + '" is not supported');
+});
 var __esm = (fn, res) => function __init() {
   return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
 };
@@ -15,19 +21,21 @@ __export(schema_exports, {
   assetTypeMaster: () => assetTypeMaster,
   insertAmcMasterSchema: () => insertAmcMasterSchema,
   insertAssetTypeMasterSchema: () => insertAssetTypeMasterSchema,
+  insertMoneyMysterySchema: () => insertMoneyMysterySchema,
   insertSchemeMasterSchema: () => insertSchemeMasterSchema,
   insertSubAssetTypeMasterSchema: () => insertSubAssetTypeMasterSchema,
   insertTransactionTypeMasterSchema: () => insertTransactionTypeMasterSchema,
   insertUserSchema: () => insertUserSchema,
+  moneyMysteries: () => moneyMysteries,
   schemeMaster: () => schemeMaster,
   subAssetTypeMaster: () => subAssetTypeMaster,
   transactionTypeMaster: () => transactionTypeMaster,
   users: () => users
 });
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, serial, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, serial, integer, timestamp, boolean as pgBoolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
-var amcMaster, insertAmcMasterSchema, assetTypeMaster, insertAssetTypeMasterSchema, subAssetTypeMaster, insertSubAssetTypeMasterSchema, transactionTypeMaster, insertTransactionTypeMasterSchema, schemeMaster, insertSchemeMasterSchema, users, insertUserSchema;
+var amcMaster, insertAmcMasterSchema, assetTypeMaster, insertAssetTypeMasterSchema, subAssetTypeMaster, insertSubAssetTypeMasterSchema, transactionTypeMaster, insertTransactionTypeMasterSchema, schemeMaster, insertSchemeMasterSchema, moneyMysteries, insertMoneyMysterySchema, users, insertUserSchema;
 var init_schema = __esm({
   "shared/schema.ts"() {
     "use strict";
@@ -61,6 +69,10 @@ var init_schema = __esm({
       subAssetId: text("sub_asset_id").notNull().unique(),
       subAssetName: text("sub_asset_name").notNull(),
       assetTypeId: text("asset_type_id").notNull(),
+      taxTreatment: text("tax_treatment").default("debt"),
+      ltcgThresholdDays: integer("ltcg_threshold_days").default(730),
+      stcgRate: text("stcg_rate").default("Slab Rate"),
+      ltcgRate: text("ltcg_rate").default("12.5%"),
       createdAt: timestamp("created_at").defaultNow(),
       updatedAt: timestamp("updated_at").defaultNow()
     });
@@ -116,6 +128,23 @@ var init_schema = __esm({
       createdAt: true,
       updatedAt: true
     });
+    moneyMysteries = pgTable("money_mysteries", {
+      id: serial("id").primaryKey(),
+      title: text("title").notNull(),
+      description: text("description"),
+      blogUrl: text("blog_url").notNull(),
+      imageUrl: text("image_url"),
+      category: text("category").default("General"),
+      isActive: pgBoolean("is_active").default(true),
+      sortOrder: integer("sort_order").default(0),
+      createdAt: timestamp("created_at").defaultNow(),
+      updatedAt: timestamp("updated_at").defaultNow()
+    });
+    insertMoneyMysterySchema = createInsertSchema(moneyMysteries).omit({
+      id: true,
+      createdAt: true,
+      updatedAt: true
+    });
     users = pgTable("users", {
       id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
       username: text("username").notNull().unique(),
@@ -157,6 +186,7 @@ import express from "express";
 
 // server/routes.ts
 import { createServer } from "node:http";
+import path from "node:path";
 
 // server/redis.ts
 import { Redis } from "@upstash/redis";
@@ -218,9 +248,15 @@ async function invalidateUserRedisCache(usr, appPrefix = "durga-mobile") {
 // server/routes.ts
 init_db();
 init_schema();
-import { sql as sql2 } from "drizzle-orm";
+import { sql as sql2, eq, desc, asc, inArray } from "drizzle-orm";
 var NSE_API_BASE = "http://api.finnsysonline.com:81";
 var PORTFOLIO_API_BASE = "https://portfolio.honeymoneydhani.com/finnsys/app";
+var DEVICE_INFO = {
+  dtyp: "I",
+  dver: "2.0",
+  dbn: "17",
+  did: "01b277014fcca255be037b353b4bbbe396da6faae7704f69ccbb5962133g567"
+};
 var apiCache = /* @__PURE__ */ new Map();
 var CACHE_TTL = {
   // Portfolio data - 6 hours (NAV updates once daily after market close)
@@ -246,6 +282,79 @@ var CACHE_TTL = {
   DEFAULT_MS: 5 * 60 * 1e3
 };
 var APP_PREFIX = "durga-mobile";
+var FINNSYS_TIMEOUT = 45e3;
+var FINNSYS_BACKGROUND_TIMEOUT = 9e4;
+var FINNSYS_LOGIN_TIMEOUT = 1e4;
+function createFinnsysPool(maxConcurrent) {
+  let active = 0;
+  const queue = [];
+  return {
+    async acquire() {
+      if (active < maxConcurrent) {
+        active++;
+        return;
+      }
+      return new Promise((resolve2) => {
+        queue.push({ resolve: resolve2 });
+      });
+    },
+    release() {
+      active--;
+      if (queue.length > 0 && active < maxConcurrent) {
+        active++;
+        queue.shift()?.resolve();
+      }
+    },
+    get active() {
+      return active;
+    },
+    get queued() {
+      return queue.length;
+    }
+  };
+}
+var primaryPool = createFinnsysPool(6);
+var backgroundPool = createFinnsysPool(2);
+async function fetchWithTimeout(url, options = {}, timeoutMs = FINNSYS_TIMEOUT) {
+  const maxRetries = 1;
+  let lastError;
+  await primaryPool.acquire();
+  try {
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        const response = await fetch(url, {
+          ...options,
+          signal: AbortSignal.timeout(timeoutMs)
+        });
+        return response;
+      } catch (error) {
+        lastError = error;
+        const isTimeout = error?.code === "UND_ERR_HEADERS_TIMEOUT" || error?.name === "TimeoutError" || error?.message?.includes("timeout");
+        if (attempt < maxRetries && isTimeout) {
+          console.log(`Fetch retry ${attempt + 1}/${maxRetries} for: ${url.replace(/pwd=[^&]+/, "pwd=***").substring(0, 120)}`);
+          await new Promise((r) => setTimeout(r, 1e3));
+          continue;
+        }
+        throw error;
+      }
+    }
+    throw lastError;
+  } finally {
+    primaryPool.release();
+  }
+}
+async function fetchBackground(url, options = {}, timeoutMs = FINNSYS_BACKGROUND_TIMEOUT) {
+  await backgroundPool.acquire();
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    return response;
+  } finally {
+    backgroundPool.release();
+  }
+}
 function getCacheKey(prefix, params) {
   const sortedParams = Object.keys(params).filter((k) => params[k] !== void 0 && params[k] !== null).sort().map((k) => `${k}=${params[k]}`).join("&");
   return `${APP_PREFIX}:${prefix}:${sortedParams}`;
@@ -294,12 +403,12 @@ async function backgroundPreloadUserData(usr, pwd, invid, group_id) {
     if (!portfolioCached) {
       const portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsr}&pwd=${encodedPwd}&invid=${encodedInvid}&tojson=1`;
       preloadTasks.push(
-        fetch(portfolioUrl).then(async (res) => {
+        fetchWithTimeout(portfolioUrl).then(async (res) => {
           if (res.ok) {
             const data = await res.json();
             if (data.code === 1) {
               await setCache(portfolioCacheKey, { success: true, results: data.results }, CACHE_TTL.PORTFOLIO);
-              console.log(`[Pre-load] Portfolio cached for ${usr}`);
+              console.log(`[Pre-load] Portfolio cached for ${usr} (${Date.now() - startTime}ms)`);
             }
           }
         }).catch((err) => console.error(`[Pre-load] Portfolio error: ${err.message}`))
@@ -312,12 +421,12 @@ async function backgroundPreloadUserData(usr, pwd, invid, group_id) {
     if (!sipCached) {
       const sipUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=sip&log=${encodedUsr}&pwd=${encodedPwd}&invid=${encodedInvid}&tojson=1`;
       preloadTasks.push(
-        fetch(sipUrl).then(async (res) => {
+        fetchWithTimeout(sipUrl).then(async (res) => {
           if (res.ok) {
             const data = await res.json();
             if (data.code === 1) {
               await setCache(sipCacheKey, { success: true, sipData: data.sipdata || [], stpData: data.stpdata || [] }, CACHE_TTL.PORTFOLIO);
-              console.log(`[Pre-load] SIP data cached for ${usr}`);
+              console.log(`[Pre-load] SIP data cached for ${usr} (${Date.now() - startTime}ms)`);
             }
           }
         }).catch((err) => console.error(`[Pre-load] SIP error: ${err.message}`))
@@ -328,12 +437,12 @@ async function backgroundPreloadUserData(usr, pwd, invid, group_id) {
     if (!familyCached) {
       const familyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1`;
       preloadTasks.push(
-        fetch(familyUrl).then(async (res) => {
+        fetchWithTimeout(familyUrl).then(async (res) => {
           if (res.ok) {
             const data = await res.json();
             if (data.code === 1) {
               await setCache(familyCacheKey, data, CACHE_TTL.FAMILY);
-              console.log(`[Pre-load] Family data cached for ${usr}`);
+              console.log(`[Pre-load] Family data cached for ${usr} (${Date.now() - startTime}ms)`);
             }
           }
         }).catch((err) => console.error(`[Pre-load] Family error: ${err.message}`))
@@ -343,22 +452,10 @@ async function backgroundPreloadUserData(usr, pwd, invid, group_id) {
       await Promise.allSettled(preloadTasks);
     }
     const elapsed = Date.now() - startTime;
-    console.log(`[Pre-load] Completed background pre-load for ${usr} in ${elapsed}ms`);
+    console.log(`[Pre-load] Completed for ${usr} in ${elapsed}ms (${preloadTasks.length} tasks)`);
   } catch (error) {
     console.error(`[Pre-load] Error during background pre-load:`, error);
   }
-}
-async function batchedRequests(items, processor, batchSize = 5, delayMs = 100) {
-  const results = [];
-  for (let i = 0; i < items.length; i += batchSize) {
-    const batch = items.slice(i, i + batchSize);
-    const batchResults = await Promise.all(batch.map(processor));
-    results.push(...batchResults);
-    if (i + batchSize < items.length) {
-      await new Promise((resolve2) => setTimeout(resolve2, delayMs));
-    }
-  }
-  return results;
 }
 function getNseHeaders() {
   return {
@@ -381,74 +478,44 @@ function getDateRange() {
     to_date: formatDate(today)
   };
 }
-async function getAllFolioSoaData(usr, pwd, invid, group_id) {
-  const cacheKey = getCacheKey("all-folio-soa", { usr, invid, group_id });
+async function getAllTransactions(usr, pwd, invid, group_id) {
+  const cacheKey = getCacheKey("all-txns", { usr, invid, group_id });
   const cachedData = await getFromCache(cacheKey);
   if (cachedData) {
-    console.log(`All-folio-soa: Cache HIT for ${usr}`);
+    console.log(`getAllTransactions: Cache HIT for ${usr} (${cachedData.length} txns)`);
     return cachedData;
   }
-  console.log(`All-folio-soa: Cache MISS, fetching all folios for ${usr}`);
-  let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=0`;
-  if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
-    ledgerUrl += `&invid=${encodeURIComponent(invid)}`;
-  } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
-    ledgerUrl += `&group_id=${encodeURIComponent(group_id)}`;
+  console.log(`getAllTransactions: Cache MISS, fetching via gettxns for ${usr}`);
+  let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=gettxns&tojson=1&sort=D`;
+  if (invid && String(invid) !== "0" && String(invid) !== "") {
+    apiUrl += `&invid=${encodeURIComponent(invid)}`;
+  } else if (group_id && String(group_id) !== "" && String(group_id) !== "0") {
+    apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
   }
-  const ledgerResponse = await fetch(ledgerUrl);
-  const ledgerData = await ledgerResponse.json();
-  if (ledgerData.code !== 1 || !ledgerData.results) {
-    throw new Error("Failed to fetch folio list");
+  const response = await fetchWithTimeout(apiUrl, { headers: { "Connection": "close", "Accept": "application/json" } });
+  const data = await response.json();
+  if (data.code === 0) {
+    console.log(`getAllTransactions: No transaction data for ${usr} (code: 0)`);
+    await setCache(cacheKey, [], CACHE_TTL.TRANSACTIONS);
+    return [];
   }
-  const folioSet = /* @__PURE__ */ new Set();
-  ledgerData.results.forEach((result2) => {
-    if (result2.data && Array.isArray(result2.data)) {
-      result2.data.forEach((folioItem) => {
-        if (folioItem.folio) {
-          folioSet.add(folioItem.folio);
-        }
-      });
-    }
-  });
-  const folios = Array.from(folioSet);
-  console.log(`All-folio-soa: Found ${folios.length} folios for ${usr}`);
-  if (folios.length === 0) {
-    const result2 = {
-      folios: [],
-      soaData: [],
-      timestamp: Date.now()
-    };
-    await setCache(cacheKey, result2, CACHE_TTL.TRANSACTIONS);
-    return result2;
+  if (data.code !== 1 || !data.results) {
+    throw new Error("Failed to fetch transactions");
   }
-  const soaResults = await batchedRequests(
-    folios,
-    async (folio) => {
-      try {
-        const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
-        const soaResponse = await fetch(soaUrl);
-        const soaData = await soaResponse.json();
-        return { folio, data: soaData };
-      } catch (err) {
-        console.error(`SOA fetch error for folio ${folio}:`, err);
-        return { folio, data: null };
-      }
-    },
-    10,
-    // Process 10 folios at a time
-    50
-    // 50ms delay between batches
-  );
-  const result = {
-    folios,
-    soaData: soaResults,
-    timestamp: Date.now()
-  };
-  console.log(`All-folio-soa: Cached ${folios.length} folios with SOA data for ${usr}`);
-  await setCache(cacheKey, result, CACHE_TTL.TRANSACTIONS);
-  return result;
+  const transactions = data.results;
+  console.log(`getAllTransactions: Fetched ${transactions.length} transactions for ${usr}`);
+  await setCache(cacheKey, transactions, CACHE_TTL.TRANSACTIONS);
+  return transactions;
 }
 async function registerRoutes(app2) {
+  app2.use("/api", (req, res, next) => {
+    res.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.set("Pragma", "no-cache");
+    res.set("Expires", "0");
+    res.set("ETag", "false");
+    app2.set("etag", false);
+    next();
+  });
   app2.post("/api/cache/invalidate", async (req, res) => {
     const { usr } = req.body;
     if (usr) {
@@ -547,13 +614,15 @@ async function registerRoutes(app2) {
         });
       }
       const params = new URLSearchParams({
+        ...DEVICE_INFO,
         mob: mobile
       });
       const apiUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${params.toString()}`;
       console.log("Sending OTP request to:", apiUrl);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
-      if (data.code === 1) {
+      console.log("OTP API response:", JSON.stringify(data));
+      if (data.code === 1 || data.code === "1") {
         res.json({
           success: true,
           message: "OTP sent successfully"
@@ -561,7 +630,7 @@ async function registerRoutes(app2) {
       } else {
         res.status(400).json({
           success: false,
-          message: "Failed to send OTP. Please check your mobile number."
+          message: data.message || data.msg || "Failed to send OTP. Please check your mobile number."
         });
       }
     } catch (error) {
@@ -582,6 +651,7 @@ async function registerRoutes(app2) {
         });
       }
       const params = new URLSearchParams({
+        ...DEVICE_INFO,
         mob: mobile,
         otp
       });
@@ -590,7 +660,7 @@ async function registerRoutes(app2) {
       }
       const apiUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${params.toString()}`;
       console.log("Verifying OTP request to:", apiUrl);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       if (data.code === 0) {
         return res.status(401).json({
@@ -653,7 +723,7 @@ async function registerRoutes(app2) {
         });
       }
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}`;
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       if (data.code === 1) {
         const members = data.results || [];
@@ -671,6 +741,14 @@ async function registerRoutes(app2) {
             invmob: m.invmob
           })),
           isGroupHead
+        });
+      } else if (data.code === 0) {
+        res.json({
+          success: true,
+          groupId: null,
+          groupName: null,
+          members: [],
+          isGroupHead: false
         });
       } else {
         res.status(400).json({
@@ -692,7 +770,7 @@ async function registerRoutes(app2) {
       const masterType = type === "schemetype" ? "3" : "2";
       const apiUrl = `https://www.armfintech.com/mftools/json/api.master.php?master_typ=${masterType}`;
       console.log("Masters API URL:", apiUrl);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       if (data && Array.isArray(data)) {
         res.json({
@@ -729,14 +807,14 @@ async function registerRoutes(app2) {
         res.set("X-Cache", "HIT");
         return res.json(cachedData);
       }
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=sipstp&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=1`;
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=sipstp&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=`;
       if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
         apiUrl += `&invid=${encodeURIComponent(invid)}`;
       } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
         apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
       }
       console.log("SIP API URL:", apiUrl);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       if (data.code === 1) {
         const result = {
@@ -771,11 +849,14 @@ async function registerRoutes(app2) {
         });
       }
       const cacheKey = getCacheKey("portfolio", { usr, invid, group_id });
-      const cachedData = await getFromCache(cacheKey);
-      if (cachedData) {
-        console.log("Portfolio API: Returning cached data");
-        res.set("X-Cache", "HIT");
-        return res.json(cachedData);
+      const forceRefresh = req.query.refresh === "1";
+      if (!forceRefresh) {
+        const cachedData = await getFromCache(cacheKey);
+        if (cachedData) {
+          console.log("Portfolio API: Returning cached data");
+          res.set("X-Cache", "HIT");
+          return res.json(cachedData);
+        }
       }
       let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=`;
       if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
@@ -784,12 +865,18 @@ async function registerRoutes(app2) {
         apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
       }
       console.log("Portfolio API URL:", apiUrl);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       console.log("Portfolio API response code:", data.code);
       console.log("Portfolio API response keys:", Object.keys(data));
       const portfolioData = data.data || data.results;
       if (data.code === 1 && portfolioData) {
+        let amcMap = /* @__PURE__ */ new Map();
+        try {
+          const amcResult = await pool.query("SELECT finnsys_amc_id, amc_name FROM amc_master");
+          amcResult.rows.forEach((r) => amcMap.set(String(r.finnsys_amc_id), r.amc_name));
+        } catch (e) {
+        }
         const holdings = [];
         let totalCost = 0;
         let totalValue = 0;
@@ -858,7 +945,13 @@ async function registerRoutes(app2) {
           }
           return 0;
         };
+        let loggedFirstItem = false;
         const processHolding = (item) => {
+          if (!loggedFirstItem) {
+            console.log("Portfolio first holding keys:", Object.keys(item).join(", "));
+            console.log("Portfolio first holding gid/goal fields:", JSON.stringify({ gid: item.gid, goalid: item.goalid, goal_id: item.goal_id, mapped_gid: item.mapped_gid }));
+            loggedFirstItem = true;
+          }
           const cvalVal = parseNum(item.cval || item.currval);
           const purVal = parseNum(item.pur || item.purcost);
           const plVal = parseNum(item.pl);
@@ -879,7 +972,7 @@ async function registerRoutes(app2) {
             schemename: item.schemename,
             schemeid: item.schemeid,
             amc_id: item.amc_id,
-            amc_name: item.amc_name,
+            amc_name: item.amc_name || item.amcname || item.amc || amcMap.get(String(item.amc_id || "")) || "Other",
             pur: item.pur || item.purcost,
             sin: item.sin,
             days: daysVal,
@@ -897,7 +990,8 @@ async function registerRoutes(app2) {
             pl: item.pl,
             cagr: item.cagr,
             balunits: item.balunits,
-            currnav: item.currnav
+            currnav: item.currnav,
+            gid: item.gid || ""
           });
           totalCost += purVal;
           totalValue += cvalVal;
@@ -969,6 +1063,34 @@ async function registerRoutes(app2) {
         await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
         res.set("X-Cache", "MISS");
         res.json(responseData);
+      } else if (data.code === 0) {
+        const emptyResponse = {
+          success: true,
+          holdings: [],
+          summary: {
+            cost: 0,
+            value: 0,
+            unrealisedGainLoss: 0,
+            sipFoliosValue: 0,
+            nonSipFoliosValue: 0,
+            swpFoliosValue: 0,
+            totalPurchase: 0,
+            totalSwitchIn: 0,
+            totalRedemption: 0,
+            totalSwitchOut: 0,
+            totalDivr: 0,
+            totalDivp: 0,
+            netInvestment: 0,
+            investedNet: 0,
+            absoluteReturn: 0,
+            wtAvgDays: 0,
+            holdingsCount: 0
+          },
+          cagr: null,
+          xirr: null
+        };
+        await setCache(cacheKey, emptyResponse, CACHE_TTL.PORTFOLIO);
+        res.json(emptyResponse);
       } else {
         res.status(400).json({
           success: false,
@@ -993,7 +1115,7 @@ async function registerRoutes(app2) {
         });
       }
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandlbyfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       if (data.code === 1 && data.results) {
         res.json({
@@ -1037,7 +1159,7 @@ async function registerRoutes(app2) {
         apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
       }
       console.log("Ledger API URL:", apiUrl);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       console.log("Ledger API response code:", data.code);
       const parseNum = (val) => {
@@ -1048,7 +1170,7 @@ async function registerRoutes(app2) {
         return isNaN(num) ? 0 : num;
       };
       if (data.code === 1 && data.results) {
-        const folios = [];
+        const folios2 = [];
         let grandTotalPurchase = 0;
         let grandTotalCval = 0;
         let grandTotalDivr = 0;
@@ -1091,7 +1213,7 @@ async function registerRoutes(app2) {
                 investedNet: folioInvestedNet,
                 schemes
               };
-              folios.push(folioData);
+              folios2.push(folioData);
             });
           }
         });
@@ -1105,7 +1227,7 @@ async function registerRoutes(app2) {
         }
         const responseData = {
           success: true,
-          folios,
+          folios: folios2,
           summary: {
             totalPurchase: grandTotalPurchase,
             totalCurrentValue: grandTotalCval,
@@ -1115,7 +1237,7 @@ async function registerRoutes(app2) {
             totalDtpIn: grandTotalDtpIn,
             totalDtpOut: grandTotalDtpOut,
             investedNet: grandInvestedNet,
-            folioCount: folios.length
+            folioCount: folios2.length
           },
           sinceInceptionCagr
         };
@@ -1159,7 +1281,7 @@ async function registerRoutes(app2) {
         apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
       }
       console.log("XIRR API URL:", apiUrl);
-      const response = await fetch(apiUrl, {
+      const response = await fetchWithTimeout(apiUrl, {
         headers: {
           "Connection": "close",
           "Accept": "application/json"
@@ -1185,6 +1307,72 @@ async function registerRoutes(app2) {
         success: false,
         message: "Unable to fetch XIRR",
         sinceInceptionCagr: "0%"
+      });
+    }
+  });
+  app2.get("/api/portfolio-summary", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required"
+        });
+      }
+      const cacheKey = getCacheKey("portfolio-summary", { usr, invid, group_id });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        console.log("Portfolio Summary API: Returning cached data");
+        res.set("X-Cache", "HIT");
+        return res.json(cachedData);
+      }
+      let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f`;
+      if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
+        portfolioUrl += `&invid=${encodeURIComponent(invid)}`;
+      } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
+        portfolioUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      }
+      console.log("Portfolio Summary URL:", portfolioUrl);
+      const portfolioResponse = await fetchWithTimeout(portfolioUrl, { headers: { "Connection": "close", "Accept": "application/json" } });
+      const portfolioData = await portfolioResponse.json();
+      console.log("Portfolio Summary response - totinvest:", portfolioData.totinvest, "totxirr:", portfolioData.totxirr);
+      const parseNum = (val) => {
+        if (val === void 0 || val === null) return 0;
+        if (typeof val === "number") return val;
+        const cleaned = val.replace(/,/g, "").replace(/%/g, "").trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+      const netInvestment = parseNum(portfolioData.totinvest);
+      const overallXirr = portfolioData.totxirr ? String(portfolioData.totxirr).replace(/%/g, "").trim() : "0";
+      let totalCurrentValue = 0;
+      if (portfolioData.code === 1 && portfolioData.results) {
+        portfolioData.results.forEach((result) => {
+          if (result.data && Array.isArray(result.data)) {
+            result.data.forEach((folioItem) => {
+              (folioItem.subdata || []).forEach((scheme) => {
+                totalCurrentValue += parseNum(scheme.cval);
+              });
+            });
+          }
+        });
+      }
+      const absoluteReturn = totalCurrentValue > 0 ? netInvestment / totalCurrentValue * 100 : 0;
+      const responseData = {
+        success: true,
+        netInvestment,
+        totalCurrentValue,
+        absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
+        overallXirr: parseFloat(overallXirr).toFixed(2) + "%"
+      };
+      await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
+      res.set("X-Cache", "MISS");
+      res.json(responseData);
+    } catch (error) {
+      console.error("Portfolio Summary fetch error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch portfolio summary"
       });
     }
   });
@@ -1346,30 +1534,10 @@ async function registerRoutes(app2) {
       }
     };
     try {
-      let ledgerUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=0`;
-      if (invid && invid !== "0" && invid !== "") {
-        ledgerUrl += `&invid=${encodeURIComponent(invid)}`;
-      } else if (group_id && group_id !== "" && group_id !== "0") {
-        ledgerUrl += `&group_id=${encodeURIComponent(group_id)}`;
-      }
-      const ledgerResponse = await fetch(ledgerUrl);
-      const ledgerData = await ledgerResponse.json();
-      if (ledgerData.code !== 1 || !ledgerData.results) {
-        updateProgress({ status: "error", message: "Failed to fetch folio list" });
-        return;
-      }
-      const folioSet = /* @__PURE__ */ new Set();
-      ledgerData.results.forEach((result) => {
-        if (result.data && Array.isArray(result.data)) {
-          result.data.forEach((folioItem) => {
-            if (folioItem.folio) folioSet.add(folioItem.folio);
-          });
-        }
-      });
-      const folios = Array.from(folioSet);
-      const totalFolios = folios.length;
-      const completedFolios = [];
-      updateProgress({ total: totalFolios, completed: 0, message: `Processing ${totalFolios} folios...` });
+      updateProgress({ total: 1, completed: 0, message: "Fetching all transactions..." });
+      const transactions = await getAllTransactions(usr, pwd, invid, group_id);
+      console.log(`Capital Gains: Processing ${transactions.length} transactions`);
+      updateProgress({ total: 1, completed: 1, message: `Processing ${transactions.length} transactions...` });
       const parseNum = (val) => {
         if (val === void 0 || val === null) return 0;
         if (typeof val === "number") return val;
@@ -1383,97 +1551,82 @@ async function registerRoutes(app2) {
         return new Date(dateStr);
       };
       const redemptionMap = /* @__PURE__ */ new Map();
-      for (let i = 0; i < folios.length; i++) {
-        const folio = folios[i];
-        updateProgress({ completed: i, current: folio, completedList: completedFolios.slice(-5) });
-        try {
-          const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
-          const soaResponse = await fetch(soaUrl);
-          const soaData = await soaResponse.json();
-          if (soaData?.code === 1 && soaData.results) {
-            const schemesWithRedemptions = /* @__PURE__ */ new Set();
-            soaData.results.forEach((schemeData) => {
-              const schemeName = schemeData.sname || "Unknown";
-              const key = `${schemeName}__${folio}`;
-              (schemeData.sdata || []).forEach((txn) => {
-                const nature = (txn.txnnature || "").toUpperCase();
-                if (nature.includes("REDEMPTION") || nature.includes("SWITCH OUT") || nature.includes("REDEEM")) {
-                  schemesWithRedemptions.add(key);
-                }
-              });
-            });
-            soaData.results.forEach((schemeData) => {
-              const schemeName = schemeData.sname || "Unknown";
-              const assetType = schemeData.assettype || schemeData.asset_type || "";
-              const schemeId = schemeData.sid || "";
-              const currentNav = parseNum(schemeData.latestnav);
-              const currentNavDate = schemeData.latestnavdate || "";
-              const key = `${schemeName}__${folio}`;
-              if (!schemesWithRedemptions.has(key)) return;
-              const sortedTxns = [...schemeData.sdata || []].sort((a, b) => parseDate(a.txndate).getTime() - parseDate(b.txndate).getTime());
-              sortedTxns.forEach((txn) => {
-                const nature = (txn.txnnature || "").toUpperCase();
-                const units = Math.abs(parseNum(txn.units));
-                const amount = Math.abs(parseNum(txn.amount));
-                const rate = parseNum(txn.rate);
-                const txnDate = parseDate(txn.txndate || "");
-                const isRedemption = nature.includes("REDEMPTION") || nature.includes("SWITCH OUT") || nature.includes("REDEEM");
-                const isPurchase = nature.includes("PURCHASE") || nature.includes("SIP") || nature.includes("SWITCH IN") || nature.includes("NEW") || nature.includes("DIV_REINVEST");
-                if (!redemptionMap.has(key)) {
-                  redemptionMap.set(key, {
-                    schemeName,
-                    folio,
-                    assetType,
-                    schemeId,
-                    totalRedeemedUnits: 0,
-                    totalRedeemedAmount: 0,
-                    totalCostValue: 0,
-                    currentNav: currentNav || rate,
-                    currentNavDate,
-                    firstRedemptionDate: null,
-                    lastRedemptionDate: null,
-                    transactions: [],
-                    cashFlows: [],
-                    purchaseLots: []
-                  });
-                }
-                const entry = redemptionMap.get(key);
-                if (isPurchase && units > 0) {
-                  entry.purchaseLots.push({ date: txnDate, units, rate: rate > 0 ? rate : amount / units, amount });
-                  if (amount > 0) entry.cashFlows.push({ amount: -amount, date: txnDate });
-                }
-                if (isRedemption && units > 0) {
-                  let unitsToRedeem = units;
-                  let costForThis = 0;
-                  while (unitsToRedeem > 0 && entry.purchaseLots.length > 0) {
-                    const lot = entry.purchaseLots[0];
-                    if (lot.units <= unitsToRedeem) {
-                      costForThis += lot.units * lot.rate;
-                      unitsToRedeem -= lot.units;
-                      entry.purchaseLots.shift();
-                    } else {
-                      costForThis += unitsToRedeem * lot.rate;
-                      lot.units -= unitsToRedeem;
-                      unitsToRedeem = 0;
-                    }
-                  }
-                  if (unitsToRedeem > 0) costForThis += unitsToRedeem * rate;
-                  entry.totalRedeemedUnits += units;
-                  entry.totalRedeemedAmount += amount;
-                  entry.totalCostValue += costForThis;
-                  if (amount > 0) entry.cashFlows.push({ amount, date: txnDate });
-                  if (!entry.firstRedemptionDate || txnDate < entry.firstRedemptionDate) entry.firstRedemptionDate = txnDate;
-                  if (!entry.lastRedemptionDate || txnDate > entry.lastRedemptionDate) entry.lastRedemptionDate = txnDate;
-                  entry.transactions.push({ date: txn.txndate, type: txn.txntype, nature: txn.txnnature, units, rate, amount, costValue: costForThis });
-                }
-              });
-            });
-          }
-        } catch (err) {
-          console.error(`SOA fetch error for folio ${folio}:`, err);
+      const schemesWithRedemptions = /* @__PURE__ */ new Set();
+      transactions.forEach((txn) => {
+        const nature = (txn.txnnature || txn.type || "").toUpperCase();
+        if (nature.includes("REDEMPTION") || nature.includes("SWITCH OUT") || nature.includes("REDEEM")) {
+          const schemeName = txn.schemename || txn.scheme || "Unknown";
+          const folio = txn.folio || "";
+          schemesWithRedemptions.add(`${schemeName}__${folio}`);
         }
-        completedFolios.push(folio);
-      }
+      });
+      const sortedTxns = [...transactions].sort((a, b) => {
+        const dateA = parseDate(a.txndate || a.date || "");
+        const dateB = parseDate(b.txndate || b.date || "");
+        return dateA.getTime() - dateB.getTime();
+      });
+      sortedTxns.forEach((txn) => {
+        const schemeName = txn.schemename || txn.scheme || "Unknown";
+        const folio = txn.folio || "";
+        const key = `${schemeName}__${folio}`;
+        if (!schemesWithRedemptions.has(key)) return;
+        const nature = (txn.txnnature || txn.type || "").toUpperCase();
+        const units = Math.abs(parseNum(txn.units));
+        const amount = Math.abs(parseNum(txn.amount));
+        const rate = parseNum(txn.rate || txn.nav);
+        const txnDate = parseDate(txn.txndate || txn.date || "");
+        const assetType = txn.asset || txn.assettype || "";
+        const schemeId = txn.schemeid || txn.schmid || "";
+        const isRedemption = nature.includes("REDEMPTION") || nature.includes("SWITCH OUT") || nature.includes("REDEEM");
+        const isPurchase = nature.includes("PURCHASE") || nature.includes("SIP") || nature.includes("SWITCH IN") || nature.includes("NEW") || nature.includes("DIV_REINVEST") || nature.includes("SYSTEMATIC INVESTMENT");
+        if (!redemptionMap.has(key)) {
+          redemptionMap.set(key, {
+            schemeName,
+            folio,
+            assetType,
+            schemeId,
+            totalRedeemedUnits: 0,
+            totalRedeemedAmount: 0,
+            totalCostValue: 0,
+            currentNav: rate,
+            currentNavDate: "",
+            firstRedemptionDate: null,
+            lastRedemptionDate: null,
+            transactions: [],
+            cashFlows: [],
+            purchaseLots: []
+          });
+        }
+        const entry = redemptionMap.get(key);
+        if (isPurchase && units > 0) {
+          entry.purchaseLots.push({ date: txnDate, units, rate: rate > 0 ? rate : units > 0 ? amount / units : 0, amount });
+          if (amount > 0) entry.cashFlows.push({ amount: -amount, date: txnDate });
+        }
+        if (isRedemption && units > 0) {
+          let unitsToRedeem = units;
+          let costForThis = 0;
+          while (unitsToRedeem > 0 && entry.purchaseLots.length > 0) {
+            const lot = entry.purchaseLots[0];
+            if (lot.units <= unitsToRedeem) {
+              costForThis += lot.units * lot.rate;
+              unitsToRedeem -= lot.units;
+              entry.purchaseLots.shift();
+            } else {
+              costForThis += unitsToRedeem * lot.rate;
+              lot.units -= unitsToRedeem;
+              unitsToRedeem = 0;
+            }
+          }
+          if (unitsToRedeem > 0) costForThis += unitsToRedeem * rate;
+          entry.totalRedeemedUnits += units;
+          entry.totalRedeemedAmount += amount;
+          entry.totalCostValue += costForThis;
+          if (amount > 0) entry.cashFlows.push({ amount, date: txnDate });
+          if (!entry.firstRedemptionDate || txnDate < entry.firstRedemptionDate) entry.firstRedemptionDate = txnDate;
+          if (!entry.lastRedemptionDate || txnDate > entry.lastRedemptionDate) entry.lastRedemptionDate = txnDate;
+          entry.transactions.push({ date: txn.txndate || txn.date, type: txn.txntype || txn.type, nature: txn.txnnature || txn.type, units, rate, amount, costValue: costForThis });
+        }
+      });
       updateProgress({ message: "Processing results..." });
       const daysBetween = (d1, d2) => Math.ceil(Math.abs(d2.getTime() - d1.getTime()) / (1e3 * 60 * 60 * 24));
       const calculateCAGR = (bv, ev, days) => bv <= 0 || days <= 0 ? 0 : (Math.pow(ev / bv, 1 / (days / 365)) - 1) * 100;
@@ -1562,7 +1715,7 @@ async function registerRoutes(app2) {
       const weightedAvgDays = totalRedeemedValue > 0 ? Math.round(weightedDaysSum / totalRedeemedValue) : 0;
       updateProgress({
         status: "complete",
-        completed: totalFolios,
+        completed: 1,
         data: {
           success: true,
           totalRedeemedValue,
@@ -1619,45 +1772,15 @@ async function registerRoutes(app2) {
       }
     };
     try {
-      updateProgress({ message: "Fetching current portfolio values..." });
-      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=pandl&tojson=1`;
-      if (invid && invid !== "0" && invid !== "") {
-        pandlUrl += `&invid=${encodeURIComponent(invid)}`;
-      } else if (group_id && group_id !== "" && group_id !== "0") {
-        pandlUrl += `&group_id=${encodeURIComponent(group_id)}`;
-      }
-      const pandlResponse = await fetch(pandlUrl);
-      const pandlData = await pandlResponse.json();
-      const currentNavMap = /* @__PURE__ */ new Map();
-      if (pandlData.code === 1 && pandlData.results) {
-        pandlData.results.forEach((holding) => {
-          const schemeName = holding.schemename || holding.scheme || "";
-          const folio = holding.folio || "";
-          const units = parseFloat(String(holding.units || 0).replace(/,/g, "")) || 0;
-          const currentValue = parseFloat(String(holding.currentvalue || holding.current || 0).replace(/,/g, "")) || 0;
-          if (units > 0) {
-            const nav = currentValue / units;
-            currentNavMap.set(`${schemeName}_${folio}`, nav);
-          }
-        });
-      }
-      console.log(`Aging Report: Loaded current NAVs for ${currentNavMap.size} holdings`);
       updateProgress({ message: "Fetching all transactions..." });
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=gettxns&tojson=1&sort=D`;
-      if (invid && invid !== "0" && invid !== "") {
-        apiUrl += `&invid=${encodeURIComponent(invid)}`;
-      } else if (group_id && group_id !== "" && group_id !== "0") {
-        apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
-      }
-      console.log(`Aging Report using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, "pwd=***")}`);
-      const txnResponse = await fetch(apiUrl);
-      const txnData = await txnResponse.json();
-      if (txnData.code !== 1 || !txnData.results) {
+      let transactions;
+      try {
+        transactions = await getAllTransactions(usr, pwd, invid, group_id);
+      } catch (err) {
         updateProgress({ status: "error", message: "Failed to fetch transactions" });
         return;
       }
-      const transactions = txnData.results;
-      console.log(`Aging Report: Processing ${transactions.length} transactions`);
+      console.log(`Aging Report: Processing ${transactions.length} transactions (from getAllTransactions cache)`);
       updateProgress({ total: 1, completed: 1, message: `Processing ${transactions.length} transactions...` });
       const parseNum = (val) => {
         if (val === void 0 || val === null) return 0;
@@ -1677,7 +1800,12 @@ async function registerRoutes(app2) {
         return Math.floor(diffTime / (1e3 * 60 * 60 * 24));
       };
       const schemeAgingMap = /* @__PURE__ */ new Map();
-      transactions.forEach((txn) => {
+      const sortedTxns = [...transactions].sort((a, b) => {
+        const dateA = parseDate(a.txndate || a.date || "");
+        const dateB = parseDate(b.txndate || b.date || "");
+        return dateA.getTime() - dateB.getTime();
+      });
+      sortedTxns.forEach((txn) => {
         const schemeName = txn.schemename || txn.scheme || "";
         const folioNum = txn.folio || "";
         const assetType = txn.asset || txn.assettype || "";
@@ -1715,12 +1843,6 @@ async function registerRoutes(app2) {
         const nav = parseNum(txn.rate || txn.nav);
         const dateStr = txn.txndate || txn.date || "";
         const txnDate = parseDate(dateStr);
-        const currentNav = currentNavMap.get(schemeKey);
-        if (currentNav && currentNav > 0) {
-          schemeData.currentNav = currentNav;
-        } else if (nav > 0 && schemeData.currentNav === 0) {
-          schemeData.currentNav = nav;
-        }
         const isPurchase = txnNature.includes("purchase") || txnNature.includes("sip") || txnNature.includes("switch in") || txnNature.includes("div reinvest") || txnNature === "nfo" || txnNature.includes("bonus") || txnNature.includes("systematic investment");
         const isRedemption = txnNature.includes("redemption") || txnNature.includes("switch out") || txnNature.includes("sell") || txnNature.includes("switchout") || txnNature.includes("systematic withdrawal");
         if (isPurchase && units > 0 && nav > 0) {
@@ -1738,13 +1860,85 @@ async function registerRoutes(app2) {
           }
         }
       });
+      updateProgress({ message: "Fetching latest NAVs from MFAPI..." });
+      const activeSchemeNames = /* @__PURE__ */ new Set();
+      schemeAgingMap.forEach((scheme) => {
+        const hasActiveUnits = scheme.purchaseLots.some((lot) => lot.units > 1e-3);
+        if (hasActiveUnits) activeSchemeNames.add(scheme.schemeName);
+      });
+      console.log(`Aging Report: ${activeSchemeNames.size} active schemes need MFAPI NAVs`);
+      const schemeNameToMfapiNav = /* @__PURE__ */ new Map();
+      if (activeSchemeNames.size > 0) {
+        try {
+          const namesArray = Array.from(activeSchemeNames);
+          const schemeMasterResults = await db.select({
+            schemeName: schemeMaster.schemeName,
+            mappingCode: schemeMaster.mappingCode
+          }).from(schemeMaster).where(inArray(schemeMaster.schemeName, namesArray));
+          const schemeToCode = /* @__PURE__ */ new Map();
+          schemeMasterResults.forEach((row) => {
+            if (row.schemeName && row.mappingCode) {
+              schemeToCode.set(row.schemeName, row.mappingCode);
+            }
+          });
+          console.log(`Aging Report: Found ${schemeToCode.size}/${activeSchemeNames.size} MFAPI mapping codes`);
+          const yesterday = /* @__PURE__ */ new Date();
+          yesterday.setDate(yesterday.getDate() - 1);
+          const startDate = /* @__PURE__ */ new Date();
+          startDate.setDate(startDate.getDate() - 7);
+          const formatMfapiDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          const startDateStr = formatMfapiDate(startDate);
+          const endDateStr = formatMfapiDate(yesterday);
+          console.log(`Aging Report: Fetching MFAPI NAVs for date range ${startDateStr} to ${endDateStr}`);
+          const batchSize = 5;
+          const entries = Array.from(schemeToCode.entries());
+          for (let i = 0; i < entries.length; i += batchSize) {
+            const batch = entries.slice(i, i + batchSize);
+            await Promise.all(batch.map(async ([name, code]) => {
+              try {
+                const navUrl = `https://api.mfapi.in/mf/${code}?startDate=${startDateStr}&endDate=${endDateStr}`;
+                const navRes = await fetch(navUrl);
+                if (!navRes.ok) {
+                  console.log(`Aging Report: MFAPI ${code} returned ${navRes.status}`);
+                  return;
+                }
+                const navData = await navRes.json();
+                if (navData.data && Array.isArray(navData.data) && navData.data.length > 0) {
+                  const latestNav = parseFloat(navData.data[0].nav);
+                  if (latestNav > 0) {
+                    schemeNameToMfapiNav.set(name, latestNav);
+                  }
+                } else {
+                  console.log(`Aging Report: No MFAPI data for ${name} (code ${code})`);
+                }
+              } catch (e) {
+                console.error(`Aging Report: Failed to fetch MFAPI NAV for ${name}:`, e);
+              }
+            }));
+          }
+          console.log(`Aging Report: Fetched MFAPI NAVs for ${schemeNameToMfapiNav.size}/${entries.length} schemes`);
+        } catch (e) {
+          console.error("Aging Report: Failed to lookup scheme mapping codes:", e);
+        }
+      }
+      schemeAgingMap.forEach((scheme) => {
+        const mfapiNav = schemeNameToMfapiNav.get(scheme.schemeName);
+        if (mfapiNav && mfapiNav > 0) {
+          scheme.currentNav = mfapiNav;
+        } else {
+          const activeLots = scheme.purchaseLots.filter((lot) => lot.units > 1e-3);
+          if (activeLots.length > 0) {
+            scheme.currentNav = activeLots[activeLots.length - 1].nav;
+          }
+        }
+      });
       const schemes = [];
       let total3M = 0, total6M = 0, total1Y = 0, total3Y = 0;
       let totalValue3M = 0, totalValue6M = 0, totalValue1Y = 0, totalValue3Y = 0;
       let totalCost3M = 0, totalCost6M = 0, totalCost1Y = 0, totalCost3Y = 0;
       let totalUnits = 0, totalValue = 0;
       schemeAgingMap.forEach((scheme) => {
-        const nav = scheme.currentNav || 1;
+        const nav = scheme.currentNav;
         let schemeUnits = 0;
         let u3M = 0, u6M = 0, u1Y = 0, u3Y = 0;
         let cost3M = 0, cost6M = 0, cost1Y = 0, cost3Y = 0;
@@ -1778,7 +1972,7 @@ async function registerRoutes(app2) {
             cost3M += lot.units * lot.nav;
           }
         });
-        if (schemeUnits > 0) {
+        if (schemeUnits > 0 && nav > 0) {
           const currentValue = schemeUnits * nav;
           const v3M = u3M * nav;
           const v6M = u6M * nav;
@@ -1937,7 +2131,7 @@ async function registerRoutes(app2) {
         apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
       }
       console.log(`P2P Returns using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, "pwd=***")}`);
-      const txnResponse = await fetch(apiUrl);
+      const txnResponse = await fetchWithTimeout(apiUrl);
       const txnData = await txnResponse.json();
       if (txnData.code !== 1 || !txnData.results) {
         updateProgress({ status: "error", message: "Failed to fetch transactions" });
@@ -2068,7 +2262,7 @@ async function registerRoutes(app2) {
           portfolioUrl += `&group_id=${encodeURIComponent(group_id)}`;
         }
         try {
-          const portfolioResponse = await fetch(portfolioUrl);
+          const portfolioResponse = await fetchWithTimeout(portfolioUrl);
           const portfolioData = await portfolioResponse.json();
           if (portfolioData.code === 1 && portfolioData.results) {
             portfolioData.results.forEach((item) => {
@@ -2238,7 +2432,7 @@ async function registerRoutes(app2) {
     }
   }
   app2.get("/api/fy-ledger", async (req, res) => {
-    const { usr, pwd, invid, group_id, fy } = req.query;
+    const { usr, pwd, invid, group_id, fy, swp_only } = req.query;
     if (!usr || !pwd) {
       return res.status(400).json({ success: false, message: "User credentials required" });
     }
@@ -2250,13 +2444,43 @@ async function registerRoutes(app2) {
         apiUrl += `&group_id=${encodeURIComponent(String(group_id))}`;
       }
       console.log(`FY Ledger using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, "pwd=***")}`);
-      const txnResponse = await fetch(apiUrl);
+      const txnResponse = await fetchWithTimeout(apiUrl);
       const txnData = await txnResponse.json();
       if (txnData.code !== 1 || !txnData.results) {
         return res.json({ success: false, message: "Failed to fetch transactions" });
       }
-      const transactions = txnData.results;
+      let transactions = txnData.results;
       console.log(`FY Ledger: Processing ${transactions.length} transactions`);
+      let swpFolios = null;
+      if (swp_only === "1" || swp_only === "true") {
+        let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(String(usr))}&pwd=${encodeURIComponent(String(pwd))}&svc=pandl&tojson=1`;
+        if (invid && invid !== "0" && invid !== "") {
+          portfolioUrl += `&invid=${encodeURIComponent(String(invid))}`;
+        } else if (group_id && group_id !== "" && group_id !== "0") {
+          portfolioUrl += `&group_id=${encodeURIComponent(String(group_id))}`;
+        }
+        try {
+          const pfRes = await fetchWithTimeout(portfolioUrl);
+          const pfData = await pfRes.json();
+          if (pfData.code === 1 && pfData.results) {
+            swpFolios = /* @__PURE__ */ new Set();
+            pfData.results.forEach((item) => {
+              const swpVal = String(item.swp || "").toUpperCase();
+              if (swpVal === "Y" || swpVal === "YES" || swpVal === "TRUE" || swpVal === "1") {
+                swpFolios.add(String(item.folio || "").trim());
+              }
+            });
+            console.log(`SWP Ledger: Found ${swpFolios.size} SWP folios`);
+            transactions = transactions.filter((txn) => {
+              const folio = String(txn.folio || "").trim();
+              return swpFolios.has(folio);
+            });
+            console.log(`SWP Ledger: ${transactions.length} transactions after filtering`);
+          }
+        } catch (pfErr) {
+          console.error("SWP Ledger: Failed to fetch portfolio for SWP folios", pfErr);
+        }
+      }
       const parseNum = (val) => {
         if (val === void 0 || val === null) return 0;
         if (typeof val === "number") return val;
@@ -2445,7 +2669,10 @@ async function registerRoutes(app2) {
       if (!usr || !pwd) {
         return res.status(400).json({ success: false, message: "User credentials required" });
       }
-      const cacheKey = getCacheKey("capital-gains", { usr, invid, group_id, fy });
+      if (!invid || String(invid) === "0" || String(invid) === "") {
+        return res.status(400).json({ success: false, message: "Capital Gain report is available only for individual members. Please select a specific member." });
+      }
+      const cacheKey = getCacheKey("capital-gains-v2", { usr, invid, fy });
       if (!req.query.nocache) {
         const cachedData = await getFromCache(cacheKey);
         if (cachedData) {
@@ -2454,41 +2681,82 @@ async function registerRoutes(app2) {
           return res.json(cachedData);
         }
       }
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(String(usr))}&pwd=${encodeURIComponent(String(pwd))}&svc=gettxns&tojson=1&sort=A`;
-      if (invid && String(invid) !== "0" && String(invid) !== "") {
-        apiUrl += `&invid=${encodeURIComponent(String(invid))}`;
-      } else if (group_id) {
-        apiUrl += `&group_id=${encodeURIComponent(String(group_id))}`;
+      const startTime = Date.now();
+      const transactions = await getAllTransactions(usr, pwd, invid);
+      console.log(`Capital Gains: Fetched ${transactions.length} transactions in ${Date.now() - startTime}ms for FY ${fy}`);
+      if (!transactions.length) {
+        return res.json({ success: true, fy: fy || "all", investorName: "", entries: [], summary: { equitySTCG: { count: 0, saleValue: 0, costValue: 0, actualCostValue: 0, gain: 0, taxRate: "20%" }, equityLTCG: { count: 0, saleValue: 0, costValue: 0, actualCostValue: 0, gain: 0, exemption: 125e3, taxableGain: 0, taxRate: "12.5%" }, debtGains: { count: 0, saleValue: 0, costValue: 0, actualCostValue: 0, gain: 0, taxRate: "Slab Rate" }, totalGain: 0, totalSaleValue: 0, totalCostValue: 0, totalActualCostValue: 0 }, transactionCount: 0 });
       }
-      console.log(`Capital Gains using gettxns API: ${apiUrl.replace(/pwd=[^&]+/, "pwd=***")}`);
-      const txnResponse = await fetch(apiUrl);
-      const txnData = await txnResponse.json();
-      if (txnData.code !== 1 || !txnData.results) {
-        return res.json({ success: false, message: "Failed to fetch transactions" });
-      }
-      const transactions = txnData.results;
-      console.log(`Capital Gains: Processing ${transactions.length} transactions for FY ${fy}`);
+      const investorName = transactions[0]?.investor_name || "";
+      const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
+      const { sql: sql3, inArray: inArray2 } = await import("drizzle-orm");
+      const { schemeMaster: schemeMaster2, subAssetTypeMaster: subAssetTypeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
       const schemeIds = [...new Set(transactions.map((t) => t.schemeid).filter(Boolean))];
-      const isinMap = {};
+      const schemeMetaMap = {};
       if (schemeIds.length > 0) {
         try {
-          const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
-          const { sql: sql3, inArray } = await import("drizzle-orm");
-          const { schemeMaster: schemeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
-          const isinResult = await db2.select({
-            schm_id: schemeMaster2.schmId,
-            isin: schemeMaster2.isin
-          }).from(schemeMaster2).where(
-            inArray(schemeMaster2.schmId, schemeIds.map((id) => parseInt(id)))
-          );
-          isinResult.forEach((row) => {
-            isinMap[String(row.schm_id)] = row.isin || "";
+          const metaResult = await db2.select({
+            schmId: schemeMaster2.schmId,
+            isin: schemeMaster2.isin,
+            mappingCode: schemeMaster2.mappingCode
+          }).from(schemeMaster2).where(inArray2(schemeMaster2.schmId, schemeIds));
+          metaResult.forEach((row) => {
+            schemeMetaMap[String(row.schmId)] = { isin: row.isin || "", mappingCode: row.mappingCode || "" };
           });
-          console.log(`Fetched ISINs for ${isinResult.length} schemes`);
         } catch (e) {
-          console.log("Could not fetch ISINs from scheme_master:", e);
+          console.log("Could not fetch scheme metadata:", e);
         }
       }
+      const taxRulesMap = {};
+      try {
+        const taxRules = await db2.select({
+          subAssetId: subAssetTypeMaster2.subAssetId,
+          taxTreatment: subAssetTypeMaster2.taxTreatment,
+          ltcgThresholdDays: subAssetTypeMaster2.ltcgThresholdDays,
+          stcgRate: subAssetTypeMaster2.stcgRate,
+          ltcgRate: subAssetTypeMaster2.ltcgRate
+        }).from(subAssetTypeMaster2);
+        taxRules.forEach((r) => {
+          taxRulesMap[String(r.subAssetId)] = { taxTreatment: r.taxTreatment || "debt", ltcgThresholdDays: r.ltcgThresholdDays || 730, stcgRate: r.stcgRate || "Slab Rate", ltcgRate: r.ltcgRate || "12.5%" };
+        });
+      } catch (e) {
+        console.log("Could not fetch tax rules:", e);
+      }
+      const FMV_DATE = new Date(2018, 0, 31);
+      const fmvNavCache = {};
+      const fetchFmvNav = async (mappingCode) => {
+        if (fmvNavCache[mappingCode] !== void 0) return fmvNavCache[mappingCode];
+        try {
+          const navRes = await fetch(`https://api.mfapi.in/mf/${mappingCode}?startDate=2018-01-25&endDate=2018-02-05`);
+          if (!navRes.ok) {
+            fmvNavCache[mappingCode] = null;
+            return null;
+          }
+          const navData = await navRes.json();
+          if (!navData.data || !Array.isArray(navData.data)) {
+            fmvNavCache[mappingCode] = null;
+            return null;
+          }
+          let closestNav = null;
+          let closestDiff = Infinity;
+          const targetTime = FMV_DATE.getTime();
+          for (const item of navData.data) {
+            const parts = item.date.split("-");
+            if (parts.length !== 3) continue;
+            const navDate = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
+            const diff = Math.abs(navDate.getTime() - targetTime);
+            if (diff < closestDiff && navDate.getTime() <= targetTime) {
+              closestDiff = diff;
+              closestNav = parseFloat(item.nav);
+            }
+          }
+          fmvNavCache[mappingCode] = closestNav;
+          return closestNav;
+        } catch {
+          fmvNavCache[mappingCode] = null;
+          return null;
+        }
+      };
       const parseNum = (val) => {
         if (val === void 0 || val === null) return 0;
         if (typeof val === "number") return val;
@@ -2498,133 +2766,126 @@ async function registerRoutes(app2) {
       const months = { "Jan": 0, "Feb": 1, "Mar": 2, "Apr": 3, "May": 4, "Jun": 5, "Jul": 6, "Aug": 7, "Sep": 8, "Oct": 9, "Nov": 10, "Dec": 11 };
       const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
       const formatDateShort = (date) => {
-        const day = String(date.getDate()).padStart(2, "0");
-        const month = monthNames[date.getMonth()];
-        const year = String(date.getFullYear()).slice(-2);
-        return `${day}-${month}-${year}`;
+        return `${String(date.getDate()).padStart(2, "0")}-${monthNames[date.getMonth()]}-${date.getFullYear()}`;
       };
       const parseDate = (dateStr) => {
         if (!dateStr) return /* @__PURE__ */ new Date(0);
         const parts = dateStr.split("-");
         if (parts.length === 3) {
-          if (months[parts[1]] !== void 0) {
-            return new Date(parseInt(parts[2]), months[parts[1]], parseInt(parts[0]));
-          }
-          if (parts[0].length === 4) {
-            return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-          }
+          if (months[parts[1]] !== void 0) return new Date(parseInt(parts[2]), months[parts[1]], parseInt(parts[0]));
+          if (parts[0].length === 4) return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
         }
         return new Date(dateStr);
       };
       let fyStart = null;
       let fyEnd = null;
       if (fy && fy !== "all") {
-        const fyStr = String(fy);
-        const fyParts = fyStr.split("-");
+        const fyParts = String(fy).split("-");
         if (fyParts.length === 2) {
           const startYear = parseInt(fyParts[0]);
           fyStart = new Date(startYear, 3, 1);
           fyEnd = new Date(startYear + 1, 2, 31);
         }
       }
-      const equityHybridSubAssets = ["58", "20", "18", "21", "14", "69", "76", "77"];
-      const hybridSubAssets = ["36", "57"];
-      const getFundTaxCategory = (assetType, subAssetId) => {
-        const assetTypeLower = (assetType || "").toLowerCase();
-        if (assetTypeLower === "equity" || assetTypeLower === "1") {
-          return "equity";
-        }
-        if (assetTypeLower === "hybrid" || assetTypeLower === "3") {
-          if (equityHybridSubAssets.includes(subAssetId)) {
-            return "equity";
-          }
-          if (hybridSubAssets.includes(subAssetId)) {
-            return "hybrid";
-          }
-          return "equity";
-        }
-        return "debt";
-      };
-      const getGainType = (category, holdingDays) => {
-        if (category === "equity") {
-          return holdingDays > 365 ? "LTCG" : "STCG";
-        } else if (category === "hybrid") {
-          return holdingDays > 730 ? "LTCG" : "STCG";
-        } else {
-          return "STCG";
-        }
-      };
-      const getTaxRate = (category, gainType) => {
-        if (category === "equity") {
-          return gainType === "STCG" ? "20%" : "12.5%";
-        } else if (category === "hybrid") {
-          return gainType === "STCG" ? "Slab Rate" : "12.5%";
-        } else {
-          return "Slab Rate";
-        }
-      };
-      const folioData = /* @__PURE__ */ new Map();
-      const allTxnsSorted = [...transactions].sort((a, b) => {
-        const dateA = parseDate(a.txndate || a.date || "");
-        const dateB = parseDate(b.txndate || b.date || "");
-        return dateA.getTime() - dateB.getTime();
-      });
+      const folioSchemeKey = (folio, schemeId) => `${folio}__${schemeId}`;
+      const purchaseLotsMap = /* @__PURE__ */ new Map();
+      const schemeInfoMap = /* @__PURE__ */ new Map();
+      const getTxnDate = (txn) => txn.txndate || txn.date || "";
+      const allTxnsSorted = [...transactions].sort(
+        (a, b) => parseDate(getTxnDate(a)).getTime() - parseDate(getTxnDate(b)).getTime()
+      );
       allTxnsSorted.forEach((txn) => {
         const nature = (txn.txnnature || txn.nature || "").toUpperCase();
         const folio = txn.folio || "";
-        if (!folio) return;
-        const isPurchase = nature.includes("PURCHASE") || nature.includes("SWITCH IN") || nature.includes("SIP") || nature.includes("NEW") || nature.includes("ADDITIONAL") || nature.includes("REINVEST") || nature.includes("DIV PAYOUT REINV");
+        const schemeId = txn.schemeid || "";
+        if (!folio || !schemeId) return;
+        const key = folioSchemeKey(folio, schemeId);
+        if (!schemeInfoMap.has(key)) {
+          schemeInfoMap.set(key, { schemeName: txn.schemename || txn.scheme || txn.sname || "", schemeId, schemetypeid: txn.schemetypeid || txn.subassetid || "", assettype: txn.assettype || txn.assettypeid || "" });
+        }
+        const isPurchase = nature === "PURCHASE" || nature === "SWITCH IN" || nature.includes("REINVEST") || nature.includes("SIP") || nature.includes("NEW") || nature.includes("ADDITIONAL") || nature.includes("DIV PAYOUT REINV");
         if (isPurchase) {
-          const txnDate = parseDate(txn.txndate || txn.date || "");
+          const txnDate = parseDate(getTxnDate(txn));
           const units = Math.abs(parseNum(txn.units));
           const amount = Math.abs(parseNum(txn.amount));
-          const nav = units > 0 ? amount / units : parseNum(txn.rate || txn.nav);
+          const rateVal = parseNum(txn.rate);
+          const nav = rateVal > 0 ? rateVal : units > 0 ? amount / units : 0;
           if (units <= 0) return;
-          if (!folioData.has(folio)) {
-            const schemeId = txn.schemeid || "";
-            folioData.set(folio, {
-              schemeName: txn.schemename || txn.scheme || txn.sname || "",
-              schemeId,
-              isin: isinMap[schemeId] || txn.isin || txn.ISIN || "",
-              assetType: txn.assettype || txn.assettypeid || txn.asset_type || "",
-              subAssetId: txn.subassetid || txn.schemetypeid || txn.sub_asset_id || "",
-              purchaseLots: []
-            });
-          }
-          folioData.get(folio).purchaseLots.push({
+          if (!purchaseLotsMap.has(key)) purchaseLotsMap.set(key, []);
+          purchaseLotsMap.get(key).push({
             date: txnDate,
             dateStr: formatDateShort(txnDate),
             units,
             nav,
-            amount: amount > 0 ? amount : units * nav
+            amount: amount > 0 ? amount : units * nav,
+            schemeId,
+            txnType: txn.txntype || ""
           });
         }
       });
       const capitalGains = [];
+      const fmvFetchPromises = /* @__PURE__ */ new Map();
+      const isRedemptionNature = (nature, txntype) => {
+        const isDividend = txntype && (txntype.toLowerCase().includes("dividend") || txntype.toLowerCase().includes("idcw"));
+        if (isDividend) return false;
+        return nature === "REDEMPTION" || nature.includes("SWITCH OUT") || nature.includes("REDEEM") || nature.includes("SWP") || nature.includes("WITHDRAWAL");
+      };
+      const equitySchemeIdsNeedingFmv = /* @__PURE__ */ new Set();
       allTxnsSorted.forEach((txn) => {
         const nature = (txn.txnnature || txn.nature || "").toUpperCase();
-        const isRedemption = nature.includes("REDEMPTION") || nature.includes("SWITCH OUT") || nature.includes("REDEEM") || nature.includes("WITHDRAWAL") || nature.includes("SWP");
-        if (!isRedemption) return;
-        const txnDateStr = txn.txndate || txn.date || "";
-        const txnDate = parseDate(txnDateStr);
-        if (fyStart && fyEnd) {
-          if (txnDate < fyStart || txnDate > fyEnd) return;
-        }
+        if (!isRedemptionNature(nature, txn.txntype)) return;
         const folio = txn.folio || "";
-        if (!folio) return;
+        const schemeId = txn.schemeid || "";
+        const key = folioSchemeKey(folio, schemeId);
+        const lots = purchaseLotsMap.get(key);
+        if (!lots) return;
+        const schemetypeid = txn.schemetypeid || "";
+        const taxRule = taxRulesMap[schemetypeid];
+        if (taxRule?.taxTreatment === "equity") {
+          for (const lot of lots) {
+            if (lot.date < FMV_DATE) {
+              const meta = schemeMetaMap[schemeId];
+              if (meta?.mappingCode) equitySchemeIdsNeedingFmv.add(meta.mappingCode);
+              break;
+            }
+          }
+        }
+      });
+      if (equitySchemeIdsNeedingFmv.size > 0) {
+        console.log(`Capital Gains: Fetching FMV NAVs for ${equitySchemeIdsNeedingFmv.size} equity schemes...`);
+        const fmvPromises = Array.from(equitySchemeIdsNeedingFmv).map(async (code) => {
+          fmvNavCache[code] = await fetchFmvNav(code);
+        });
+        await Promise.all(fmvPromises);
+        console.log(`Capital Gains: FMV NAVs fetched`);
+      }
+      allTxnsSorted.forEach((txn) => {
+        const nature = (txn.txnnature || txn.nature || "").toUpperCase();
+        if (!isRedemptionNature(nature, txn.txntype)) return;
+        const txnDate = parseDate(getTxnDate(txn));
+        if (fyStart && fyEnd && (txnDate < fyStart || txnDate > fyEnd)) return;
+        const folio = txn.folio || "";
+        const schemeId = txn.schemeid || "";
+        if (!folio || !schemeId) return;
+        const key = folioSchemeKey(folio, schemeId);
+        const lots = purchaseLotsMap.get(key);
         let redemptionUnits = Math.abs(parseNum(txn.units));
         const saleValue = Math.abs(parseNum(txn.amount));
-        const saleNav = redemptionUnits > 0 ? saleValue / redemptionUnits : parseNum(txn.rate || txn.nav);
-        const folioInfo = folioData.get(folio);
-        if (!folioInfo) {
-          const fundCategory = getFundTaxCategory(txn.assettype || "", txn.subassetid || "");
+        const rateVal = parseNum(txn.rate);
+        const saleNav = rateVal > 0 ? rateVal : redemptionUnits > 0 ? saleValue / redemptionUnits : 0;
+        const schemetypeid = txn.schemetypeid || "";
+        const meta = schemeMetaMap[schemeId] || { isin: "", mappingCode: "" };
+        const taxRule = taxRulesMap[schemetypeid] || { taxTreatment: "debt", ltcgThresholdDays: 730, stcgRate: "Slab Rate", ltcgRate: "12.5%" };
+        if (!lots || lots.length === 0) {
+          const holdingDays = 0;
+          const gainType = "STCG";
           capitalGains.push({
             saleDate: formatDateShort(txnDate),
             saleDateObj: txnDate,
             purchaseDate: "N/A",
-            schemeName: txn.schemename || txn.scheme || "",
-            schemeId: txn.schemeid || "",
-            isin: txn.isin || "",
+            schemeName: txn.schemename || "",
+            schemeId,
+            isin: meta.isin,
             folio,
             units: redemptionUnits,
             purchaseNav: 0,
@@ -2632,112 +2893,116 @@ async function registerRoutes(app2) {
             costValue: 0,
             saleValue,
             gain: saleValue,
-            holdingDays: 0,
+            holdingDays,
             holdingPeriod: "0M",
-            fundCategory,
-            gainType: "STCG",
-            taxRate: getTaxRate(fundCategory, "STCG")
+            fundCategory: taxRule.taxTreatment,
+            gainType,
+            taxRate: taxRule.stcgRate,
+            txnType: txn.txntype || "",
+            grandfathered: false,
+            fmvNav: null,
+            originalCostValue: 0
           });
           return;
         }
-        while (redemptionUnits > 0 && folioInfo.purchaseLots.length > 0) {
-          const oldestLot = folioInfo.purchaseLots[0];
-          if (oldestLot.date > txnDate) break;
-          const unitsToUse = Math.min(redemptionUnits, oldestLot.units);
-          const costPerUnit = oldestLot.amount / oldestLot.units;
+        while (redemptionUnits > 1e-3 && lots.length > 0) {
+          const lot = lots[0];
+          if (lot.date > txnDate) break;
+          const unitsToUse = Math.min(redemptionUnits, lot.units);
+          const purchaseNav = lot.nav;
+          let costPerUnit = purchaseNav;
+          let grandfathered = false;
+          let fmvNav = null;
+          const originalCostPerUnit = purchaseNav;
+          if (taxRule.taxTreatment === "equity" && lot.date < FMV_DATE) {
+            const mappingCode = meta.mappingCode;
+            if (mappingCode && fmvNavCache[mappingCode] !== void 0 && fmvNavCache[mappingCode] !== null) {
+              fmvNav = fmvNavCache[mappingCode];
+              const grandfatheredCost = Math.max(purchaseNav, fmvNav);
+              if (saleNav >= grandfatheredCost) {
+                costPerUnit = grandfatheredCost;
+              } else if (saleNav >= purchaseNav) {
+                costPerUnit = saleNav;
+              } else {
+                costPerUnit = purchaseNav;
+              }
+              if (costPerUnit > purchaseNav) grandfathered = true;
+            }
+          }
           const costValue = unitsToUse * costPerUnit;
           const redemptionValue = unitsToUse * saleNav;
-          const holdingDays = Math.floor((txnDate.getTime() - oldestLot.date.getTime()) / (1e3 * 60 * 60 * 24));
+          const holdingDays = Math.max(0, Math.floor((txnDate.getTime() - lot.date.getTime()) / (1e3 * 60 * 60 * 24)));
           const holdingYears = Math.floor(holdingDays / 365);
           const holdingMonths = Math.floor(holdingDays % 365 / 30);
           const holdingPeriod = holdingYears > 0 ? `${holdingYears}Y ${holdingMonths}M` : `${Math.max(0, holdingMonths)}M`;
-          const fundCategory = getFundTaxCategory(folioInfo.assetType, folioInfo.subAssetId);
-          const gainType = getGainType(fundCategory, holdingDays);
-          const taxRate = getTaxRate(fundCategory, gainType);
+          const gainType = holdingDays >= taxRule.ltcgThresholdDays ? "LTCG" : "STCG";
+          const taxRate = gainType === "LTCG" ? taxRule.ltcgRate : taxRule.stcgRate;
           capitalGains.push({
             saleDate: formatDateShort(txnDate),
             saleDateObj: txnDate,
-            purchaseDate: oldestLot.dateStr,
-            schemeName: folioInfo.schemeName,
-            schemeId: folioInfo.schemeId,
-            isin: folioInfo.isin,
+            purchaseDate: lot.dateStr,
+            schemeName: txn.schemename || "",
+            schemeId,
+            isin: meta.isin,
             folio,
             units: unitsToUse,
-            purchaseNav: oldestLot.nav,
+            purchaseNav,
             saleNav,
             costValue,
             saleValue: redemptionValue,
             gain: redemptionValue - costValue,
-            holdingDays: Math.max(0, holdingDays),
+            holdingDays,
             holdingPeriod,
-            fundCategory,
+            fundCategory: taxRule.taxTreatment,
             gainType,
-            taxRate
+            taxRate,
+            txnType: txn.txntype || lot.txnType || "",
+            grandfathered,
+            fmvNav,
+            originalCostValue: unitsToUse * originalCostPerUnit
           });
           redemptionUnits -= unitsToUse;
-          oldestLot.units -= unitsToUse;
-          oldestLot.amount -= costValue;
-          if (oldestLot.units <= 1e-3) {
-            folioInfo.purchaseLots.shift();
-          }
+          lot.units -= unitsToUse;
+          lot.amount -= unitsToUse * purchaseNav;
+          if (lot.units <= 1e-3) lots.shift();
         }
       });
-      console.log(`Capital Gains: FIFO processed ${capitalGains.length} entries`);
+      console.log(`Capital Gains: FIFO processed ${capitalGains.length} entries in ${Date.now() - startTime}ms`);
+      const dividendPayouts = [];
+      allTxnsSorted.forEach((txn) => {
+        const nature = (txn.txnnature || txn.nature || "").toUpperCase();
+        const txntype = (txn.txntype || "").toLowerCase();
+        if (nature !== "REDEMPTION" || !txntype.includes("dividend") && !txntype.includes("idcw")) return;
+        const txnDate = parseDate(getTxnDate(txn));
+        if (fyStart && fyEnd && (txnDate < fyStart || txnDate > fyEnd)) return;
+        dividendPayouts.push({
+          date: formatDateShort(txnDate),
+          schemeName: txn.schemename || "",
+          folio: txn.folio || "",
+          amount: Math.abs(parseNum(txn.amount))
+        });
+      });
       capitalGains.sort((a, b) => b.saleDateObj.getTime() - a.saleDateObj.getTime());
       const equitySTCG = capitalGains.filter((e) => e.fundCategory === "equity" && e.gainType === "STCG");
       const equityLTCG = capitalGains.filter((e) => e.fundCategory === "equity" && e.gainType === "LTCG");
-      const hybridSTCG = capitalGains.filter((e) => e.fundCategory === "hybrid" && e.gainType === "STCG");
-      const hybridLTCG = capitalGains.filter((e) => e.fundCategory === "hybrid" && e.gainType === "LTCG");
       const debtGains = capitalGains.filter((e) => e.fundCategory === "debt");
       const sumGains = (entries) => entries.reduce((sum, e) => sum + e.gain, 0);
       const sumSaleValue = (entries) => entries.reduce((sum, e) => sum + e.saleValue, 0);
       const sumCostValue = (entries) => entries.reduce((sum, e) => sum + e.costValue, 0);
+      const sumActualCost = (entries) => entries.reduce((sum, e) => sum + e.originalCostValue, 0);
       const summary = {
-        equitySTCG: {
-          count: equitySTCG.length,
-          saleValue: sumSaleValue(equitySTCG),
-          costValue: sumCostValue(equitySTCG),
-          gain: sumGains(equitySTCG),
-          taxRate: "20%"
-        },
-        equityLTCG: {
-          count: equityLTCG.length,
-          saleValue: sumSaleValue(equityLTCG),
-          costValue: sumCostValue(equityLTCG),
-          gain: sumGains(equityLTCG),
-          exemption: 125e3,
-          // ₹1.25 lakh exemption
-          taxableGain: Math.max(0, sumGains(equityLTCG) - 125e3),
-          taxRate: "12.5%"
-        },
-        hybridSTCG: {
-          count: hybridSTCG.length,
-          saleValue: sumSaleValue(hybridSTCG),
-          costValue: sumCostValue(hybridSTCG),
-          gain: sumGains(hybridSTCG),
-          taxRate: "Slab Rate"
-        },
-        hybridLTCG: {
-          count: hybridLTCG.length,
-          saleValue: sumSaleValue(hybridLTCG),
-          costValue: sumCostValue(hybridLTCG),
-          gain: sumGains(hybridLTCG),
-          taxRate: "12.5%"
-        },
-        debtGains: {
-          count: debtGains.length,
-          saleValue: sumSaleValue(debtGains),
-          costValue: sumCostValue(debtGains),
-          gain: sumGains(debtGains),
-          taxRate: "Slab Rate"
-        },
+        equitySTCG: { count: equitySTCG.length, saleValue: sumSaleValue(equitySTCG), costValue: sumCostValue(equitySTCG), actualCostValue: sumActualCost(equitySTCG), gain: sumGains(equitySTCG), taxRate: "20%" },
+        equityLTCG: { count: equityLTCG.length, saleValue: sumSaleValue(equityLTCG), costValue: sumCostValue(equityLTCG), actualCostValue: sumActualCost(equityLTCG), gain: sumGains(equityLTCG), exemption: 125e3, taxableGain: Math.max(0, sumGains(equityLTCG) - 125e3), taxRate: "12.5%" },
+        debtGains: { count: debtGains.length, saleValue: sumSaleValue(debtGains), costValue: sumCostValue(debtGains), actualCostValue: sumActualCost(debtGains), gain: sumGains(debtGains), taxRate: "Slab Rate" },
         totalGain: sumGains(capitalGains),
         totalSaleValue: sumSaleValue(capitalGains),
-        totalCostValue: sumCostValue(capitalGains)
+        totalCostValue: sumCostValue(capitalGains),
+        totalActualCostValue: sumActualCost(capitalGains)
       };
       const response = {
         success: true,
         fy: fy || "all",
+        investorName,
         entries: capitalGains.map((e) => ({
           saleDate: e.saleDate,
           purchaseDate: e.purchaseDate,
@@ -2745,20 +3010,27 @@ async function registerRoutes(app2) {
           schemeId: e.schemeId,
           isin: e.isin,
           folio: e.folio,
-          units: e.units,
-          purchaseNav: e.purchaseNav,
-          saleNav: e.saleNav,
-          costValue: e.costValue,
-          saleValue: e.saleValue,
-          gain: e.gain,
+          units: parseFloat(e.units.toFixed(3)),
+          purchaseNav: parseFloat(e.purchaseNav.toFixed(4)),
+          saleNav: parseFloat(e.saleNav.toFixed(4)),
+          costValue: parseFloat(e.costValue.toFixed(2)),
+          saleValue: parseFloat(e.saleValue.toFixed(2)),
+          gain: parseFloat(e.gain.toFixed(2)),
           holdingDays: e.holdingDays,
           holdingPeriod: e.holdingPeriod,
           fundCategory: e.fundCategory,
           gainType: e.gainType,
-          taxRate: e.taxRate
+          taxRate: e.taxRate,
+          txnType: e.txnType,
+          grandfathered: e.grandfathered,
+          fmvNav: e.fmvNav ? parseFloat(e.fmvNav.toFixed(4)) : null,
+          originalCostValue: e.grandfathered ? parseFloat(e.originalCostValue.toFixed(2)) : null
         })),
         summary,
-        transactionCount: capitalGains.length
+        transactionCount: capitalGains.length,
+        grandfatheredCount: capitalGains.filter((e) => e.grandfathered).length,
+        dividendIncome: dividendPayouts,
+        totalDividendIncome: dividendPayouts.reduce((sum, d) => sum + d.amount, 0)
       };
       await setCache(cacheKey, response, CACHE_TTL.PORTFOLIO);
       res.set("X-Cache", "MISS");
@@ -2766,6 +3038,135 @@ async function registerRoutes(app2) {
     } catch (error) {
       console.error("Capital Gains error:", error);
       res.status(500).json({ success: false, message: "Failed to generate Capital Gains report" });
+    }
+  });
+  app2.get("/api/capital-gains-excel", async (req, res) => {
+    try {
+      const { usr, pwd, fy, invid, category } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "Credentials required" });
+      }
+      const cgParams = new URLSearchParams({ usr: String(usr), pwd: String(pwd), fy: String(fy || ""), invid: String(invid || "") });
+      const cgUrl = `http://localhost:5000/api/capital-gains?${cgParams}`;
+      const cgRes = await fetch(cgUrl);
+      const cgData = await cgRes.json();
+      if (!cgData.success) {
+        return res.status(400).json({ success: false, message: cgData.message || "Failed to fetch data" });
+      }
+      const XLSX = __require("xlsx");
+      const wb = XLSX.utils.book_new();
+      const cat = String(category || "all").toLowerCase();
+      const ltcgEntries = (cgData.entries || []).filter((e) => e.fundCategory === "equity" && e.gainType === "LTCG");
+      const stcgEntries = (cgData.entries || []).filter((e) => e.fundCategory === "equity" && e.gainType === "STCG");
+      const debtEntries = (cgData.entries || []).filter((e) => e.fundCategory === "debt");
+      const dividends = cgData.dividendIncome || [];
+      const colWidths = [{ wch: 14 }, { wch: 35 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 18 }];
+      const formatEntryRows = (entries) => {
+        const rows = entries.map((e) => ({
+          "ISIN": e.isin || "",
+          "Scheme Name": e.schemeName || "",
+          "Folio": e.folio || "",
+          "Units": e.units,
+          "Purchase Date": e.purchaseDate || "",
+          "Purchase NAV": e.purchaseNav,
+          "Purchase Cost (\u20B9)": e.costValue,
+          "Sale Date": e.saleDate || "",
+          "Sale NAV": e.saleNav,
+          "Sale Value (\u20B9)": e.saleValue,
+          "Holding Period": e.holdingPeriod || "",
+          "Holding Days": e.holdingDays,
+          "Gain/Loss (\u20B9)": e.gain,
+          "Grandfathered": e.grandfathered ? "Yes" : "No",
+          "FMV NAV (31-Jan-2018)": e.fmvNav || ""
+        }));
+        if (entries.length > 0) {
+          const totalCost = entries.reduce((s, e) => s + (e.costValue || 0), 0);
+          const totalSale = entries.reduce((s, e) => s + (e.saleValue || 0), 0);
+          const totalGain = entries.reduce((s, e) => s + (e.gain || 0), 0);
+          const totalUnits = entries.reduce((s, e) => s + (e.units || 0), 0);
+          rows.push({
+            "ISIN": "",
+            "Scheme Name": "TOTAL",
+            "Folio": "",
+            "Units": totalUnits,
+            "Purchase Date": "",
+            "Purchase NAV": "",
+            "Purchase Cost (\u20B9)": totalCost,
+            "Sale Date": "",
+            "Sale NAV": "",
+            "Sale Value (\u20B9)": totalSale,
+            "Holding Period": "",
+            "Holding Days": "",
+            "Gain/Loss (\u20B9)": totalGain,
+            "Grandfathered": "",
+            "FMV NAV (31-Jan-2018)": ""
+          });
+        }
+        return rows;
+      };
+      const categoryLabels = { ltcg: "Equity_LTCG", stcg: "Equity_STCG", debt: "Debt_Gains", dividend: "Dividend_Income", all: "Capital_Gains" };
+      if (cat === "all" || cat === "ltcg") {
+        if (ltcgEntries.length > 0) {
+          const ws = XLSX.utils.json_to_sheet(formatEntryRows(ltcgEntries));
+          ws["!cols"] = colWidths;
+          XLSX.utils.book_append_sheet(wb, ws, "Equity LTCG");
+        }
+      }
+      if (cat === "all" || cat === "stcg") {
+        if (stcgEntries.length > 0) {
+          const ws = XLSX.utils.json_to_sheet(formatEntryRows(stcgEntries));
+          ws["!cols"] = colWidths;
+          XLSX.utils.book_append_sheet(wb, ws, "Equity STCG");
+        }
+      }
+      if (cat === "all" || cat === "debt") {
+        if (debtEntries.length > 0) {
+          const ws = XLSX.utils.json_to_sheet(formatEntryRows(debtEntries));
+          ws["!cols"] = colWidths;
+          XLSX.utils.book_append_sheet(wb, ws, "Debt Gains");
+        }
+      }
+      if (cat === "all" || cat === "dividend") {
+        if (dividends.length > 0) {
+          const divRows = dividends.map((d) => ({
+            "Date": d.date || "",
+            "Scheme Name": d.schemeName || "",
+            "Folio": d.folio || "",
+            "Amount (\u20B9)": d.amount
+          }));
+          const totalDiv = dividends.reduce((s, d) => s + (d.amount || 0), 0);
+          divRows.push({ "Date": "", "Scheme Name": "TOTAL", "Folio": "", "Amount (\u20B9)": totalDiv });
+          const ws = XLSX.utils.json_to_sheet(divRows);
+          ws["!cols"] = [{ wch: 14 }, { wch: 40 }, { wch: 16 }, { wch: 14 }];
+          XLSX.utils.book_append_sheet(wb, ws, "Dividend Income");
+        }
+      }
+      if (cat === "all") {
+        const summaryRows = [
+          { "Category": "Equity LTCG", "Transactions": cgData.summary?.equityLTCG?.count || 0, "Cost of Acquisition (\u20B9)": cgData.summary?.equityLTCG?.costValue || 0, "Sale Value (\u20B9)": cgData.summary?.equityLTCG?.saleValue || 0, "Gain/Loss (\u20B9)": cgData.summary?.equityLTCG?.gain || 0 },
+          { "Category": "Equity STCG", "Transactions": cgData.summary?.equitySTCG?.count || 0, "Cost of Acquisition (\u20B9)": cgData.summary?.equitySTCG?.costValue || 0, "Sale Value (\u20B9)": cgData.summary?.equitySTCG?.saleValue || 0, "Gain/Loss (\u20B9)": cgData.summary?.equitySTCG?.gain || 0 },
+          { "Category": "Debt at Slab Rate", "Transactions": cgData.summary?.debtGains?.count || 0, "Cost of Acquisition (\u20B9)": cgData.summary?.debtGains?.costValue || 0, "Sale Value (\u20B9)": cgData.summary?.debtGains?.saleValue || 0, "Gain/Loss (\u20B9)": cgData.summary?.debtGains?.gain || 0 },
+          { "Category": "Dividend Income", "Transactions": dividends.length, "Cost of Acquisition (\u20B9)": "", "Sale Value (\u20B9)": "", "Gain/Loss (\u20B9)": cgData.totalDividendIncome || 0 },
+          { "Category": "TOTAL", "Transactions": (cgData.summary?.equityLTCG?.count || 0) + (cgData.summary?.equitySTCG?.count || 0) + (cgData.summary?.debtGains?.count || 0), "Cost of Acquisition (\u20B9)": cgData.summary?.totalCostValue || 0, "Sale Value (\u20B9)": cgData.summary?.totalSaleValue || 0, "Gain/Loss (\u20B9)": cgData.summary?.totalGain || 0 }
+        ];
+        const summaryWs = XLSX.utils.json_to_sheet(summaryRows);
+        summaryWs["!cols"] = [{ wch: 20 }, { wch: 14 }, { wch: 22 }, { wch: 16 }, { wch: 16 }];
+        XLSX.utils.book_append_sheet(wb, summaryWs, "Summary");
+      }
+      if (wb.SheetNames.length === 0) {
+        const emptyWs = XLSX.utils.json_to_sheet([{ "Info": `No ${categoryLabels[cat] || ""} transactions found for this period` }]);
+        XLSX.utils.book_append_sheet(wb, emptyWs, "No Data");
+      }
+      const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+      const investorName = (cgData.investorName || "Investor").replace(/[^a-zA-Z0-9 ]/g, "").trim();
+      const label = categoryLabels[cat] || "Capital_Gains";
+      const filename = `${label}_${investorName}_FY${fy || "All"}.xlsx`;
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      res.send(Buffer.from(buffer));
+    } catch (error) {
+      console.error("Capital Gains Excel error:", error);
+      res.status(500).json({ success: false, message: "Failed to generate Excel report" });
     }
   });
   app2.get("/api/redemptions", async (req, res) => {
@@ -2777,7 +3178,7 @@ async function registerRoutes(app2) {
           message: "User credentials required"
         });
       }
-      const cacheKey = getCacheKey("redemptions", { usr, invid, group_id });
+      const cacheKey = getCacheKey("redemptions-v3", { usr, invid, group_id });
       if (!req.query.nocache) {
         const cachedData = await getFromCache(cacheKey);
         if (cachedData) {
@@ -2855,18 +3256,16 @@ async function registerRoutes(app2) {
         }
         return rate * 100;
       };
-      console.log("Redemptions - Starting to fetch SOA data...");
+      console.log("Redemptions - Fetching transactions via gettxns...");
       const startTime = Date.now();
-      const allSoaData = await getAllFolioSoaData(
+      const transactions = await getAllTransactions(
         usr,
         pwd,
         invid,
         group_id
       );
-      const { folios, soaData: soaResults } = allSoaData;
-      console.log(`Redemptions - Got ${folios.length} folios in ${Date.now() - startTime}ms`);
-      console.log(`Redemptions - Processing ${soaResults.length} SOA results...`);
-      if (folios.length === 0) {
+      console.log(`Redemptions - Got ${transactions.length} transactions in ${Date.now() - startTime}ms`);
+      if (transactions.length === 0) {
         const emptyResult = {
           success: true,
           totalRedeemedValue: 0,
@@ -2884,199 +3283,196 @@ async function registerRoutes(app2) {
         return res.json(emptyResult);
       }
       const redemptionMap = /* @__PURE__ */ new Map();
-      soaResults.forEach(({ folio: folioNum, data: soaData }) => {
-        if (soaData && soaData.code === 1 && soaData.results) {
-          const schemesWithRedemptions = /* @__PURE__ */ new Set();
-          soaData.results.forEach((schemeData) => {
-            const schemeName = schemeData.sname || "Unknown Scheme";
-            const key = `${schemeName}__${folioNum}`;
-            if (schemeData.sdata && Array.isArray(schemeData.sdata)) {
-              schemeData.sdata.forEach((txn) => {
-                const txnNature = (txn.txnnature || "").toUpperCase();
-                if (txnNature.includes("REDEMPTION") || txnNature.includes("SWITCH OUT") || txnNature.includes("REDEEM")) {
-                  schemesWithRedemptions.add(key);
-                }
-              });
-            }
+      const schemesWithRedemptions = /* @__PURE__ */ new Set();
+      transactions.forEach((txn) => {
+        const nature = (txn.txnnature || txn.type || "").toUpperCase();
+        if (nature.includes("REDEMPTION") || nature.includes("SWITCH OUT") || nature.includes("REDEEM")) {
+          const schemeName = txn.schemename || txn.scheme || "Unknown";
+          const folio = txn.folio || "";
+          schemesWithRedemptions.add(`${schemeName}__${folio}`);
+        }
+      });
+      const sortedTxns = [...transactions].sort(
+        (a, b) => parseDate(a.txndate || a.date || "").getTime() - parseDate(b.txndate || b.date || "").getTime()
+      );
+      sortedTxns.forEach((txn) => {
+        const schemeName = txn.schemename || txn.scheme || "Unknown";
+        const folio = txn.folio || "";
+        const key = `${schemeName}__${folio}`;
+        if (!schemesWithRedemptions.has(key)) return;
+        const nature = (txn.txnnature || txn.type || "").toUpperCase();
+        const units = Math.abs(parseNum(txn.units));
+        const amount = Math.abs(parseNum(txn.amount));
+        const rate = parseNum(txn.rate || txn.nav);
+        const txnDate = parseDate(txn.txndate || txn.date || "");
+        const assetType = txn.asset || txn.assettype || "";
+        const isRedemption = nature.includes("REDEMPTION") || nature.includes("SWITCH OUT") || nature.includes("REDEEM");
+        const isPurchase = nature.includes("PURCHASE") || nature.includes("SIP") || nature.includes("SWITCH IN") || nature.includes("NEW") || nature.includes("DIV_REINVEST") || nature.includes("SYSTEMATIC INVESTMENT");
+        if (!redemptionMap.has(key)) {
+          redemptionMap.set(key, {
+            schemeName,
+            folio,
+            assetType,
+            totalRedeemedUnits: 0,
+            totalRedeemedAmount: 0,
+            totalCostValue: 0,
+            currentNav: rate,
+            currentNavDate: "",
+            firstRedemptionDate: null,
+            lastRedemptionDate: null,
+            transactions: [],
+            cashFlows: [],
+            purchaseLots: []
           });
-          soaData.results.forEach((schemeData) => {
-            const schemeId = schemeData.sid || "";
-            const schemeName = schemeData.sname || "Unknown Scheme";
-            const assetType = schemeData.assettype || schemeData.asset_type || "";
-            const currentNav = parseNum(schemeData.latestnav);
-            const currentNavDate = schemeData.latestnavdate || "";
-            const key = `${schemeName}__${folioNum}`;
-            if (!schemesWithRedemptions.has(key)) return;
-            if (schemeData.sdata && Array.isArray(schemeData.sdata)) {
-              const sortedTxns = [...schemeData.sdata].sort((a, b) => {
-                return parseDate(a.txndate).getTime() - parseDate(b.txndate).getTime();
-              });
-              sortedTxns.forEach((txn) => {
-                const txnNature = (txn.txnnature || "").toUpperCase();
-                const units = Math.abs(parseNum(txn.units));
-                const amount = Math.abs(parseNum(txn.amount));
-                const rate = parseNum(txn.rate);
-                const txnDate = parseDate(txn.txndate || "");
-                const isRedemption = txnNature.includes("REDEMPTION") || txnNature.includes("SWITCH OUT") || txnNature.includes("REDEEM");
-                const isPurchase = txnNature.includes("PURCHASE") || txnNature.includes("SIP") || txnNature.includes("SWITCH IN") || txnNature.includes("NEW") || txnNature.includes("DIV_REINVEST");
-                if (!redemptionMap.has(key)) {
-                  redemptionMap.set(key, {
-                    schemeName,
-                    folio: folioNum,
-                    assetType,
-                    totalRedeemedUnits: 0,
-                    totalRedeemedAmount: 0,
-                    totalCostValue: 0,
-                    currentNav: currentNav || rate,
-                    currentNavDate,
-                    firstRedemptionDate: null,
-                    lastRedemptionDate: null,
-                    transactions: [],
-                    cashFlows: [],
-                    purchaseLots: []
-                  });
-                }
-                const entry = redemptionMap.get(key);
-                if (isPurchase && units > 0) {
-                  entry.purchaseLots.push({
-                    date: txnDate,
-                    units,
-                    rate: rate > 0 ? rate : amount / units,
-                    amount
-                  });
-                  if (amount > 0 && txnDate.getTime() > 0) {
-                    entry.cashFlows.push({ amount: -amount, date: txnDate });
-                  }
-                }
-                if (isRedemption && units > 0) {
-                  let unitsToRedeem = units;
-                  let costForThisRedemption = 0;
-                  while (unitsToRedeem > 0 && entry.purchaseLots.length > 0) {
-                    const lot = entry.purchaseLots[0];
-                    if (lot.units <= unitsToRedeem) {
-                      costForThisRedemption += lot.units * lot.rate;
-                      unitsToRedeem -= lot.units;
-                      entry.purchaseLots.shift();
-                    } else {
-                      costForThisRedemption += unitsToRedeem * lot.rate;
-                      lot.units -= unitsToRedeem;
-                      unitsToRedeem = 0;
-                    }
-                  }
-                  if (unitsToRedeem > 0) {
-                    costForThisRedemption += unitsToRedeem * rate;
-                  }
-                  entry.totalRedeemedUnits += units;
-                  entry.totalRedeemedAmount += amount;
-                  entry.totalCostValue += costForThisRedemption;
-                  if (amount > 0 && txnDate.getTime() > 0) {
-                    entry.cashFlows.push({ amount, date: txnDate });
-                  }
-                  if (!entry.firstRedemptionDate || txnDate < entry.firstRedemptionDate) {
-                    entry.firstRedemptionDate = txnDate;
-                  }
-                  if (!entry.lastRedemptionDate || txnDate > entry.lastRedemptionDate) {
-                    entry.lastRedemptionDate = txnDate;
-                  }
-                  entry.transactions.push({
-                    date: txn.txndate,
-                    type: txn.txntype,
-                    nature: txn.txnnature,
-                    units,
-                    rate,
-                    amount,
-                    costValue: costForThisRedemption
-                  });
-                }
-              });
+        }
+        const entry = redemptionMap.get(key);
+        if (isPurchase && units > 0) {
+          entry.purchaseLots.push({ date: txnDate, units, rate: rate > 0 ? rate : units > 0 ? amount / units : 0, amount });
+          if (amount > 0 && txnDate.getTime() > 0) entry.cashFlows.push({ amount: -amount, date: txnDate });
+        }
+        if (isRedemption && units > 0) {
+          let unitsToRedeem = units;
+          let costForThisRedemption = 0;
+          while (unitsToRedeem > 0 && entry.purchaseLots.length > 0) {
+            const lot = entry.purchaseLots[0];
+            if (lot.units <= unitsToRedeem) {
+              costForThisRedemption += lot.units * lot.rate;
+              unitsToRedeem -= lot.units;
+              entry.purchaseLots.shift();
+            } else {
+              costForThisRedemption += unitsToRedeem * lot.rate;
+              lot.units -= unitsToRedeem;
+              unitsToRedeem = 0;
             }
+          }
+          if (unitsToRedeem > 0) costForThisRedemption += unitsToRedeem * rate;
+          entry.totalRedeemedUnits += units;
+          entry.totalRedeemedAmount += amount;
+          entry.totalCostValue += costForThisRedemption;
+          if (amount > 0 && txnDate.getTime() > 0) entry.cashFlows.push({ amount, date: txnDate });
+          if (!entry.firstRedemptionDate || txnDate < entry.firstRedemptionDate) entry.firstRedemptionDate = txnDate;
+          if (!entry.lastRedemptionDate || txnDate > entry.lastRedemptionDate) entry.lastRedemptionDate = txnDate;
+          entry.transactions.push({
+            date: txn.txndate || txn.date,
+            type: txn.txntype || txn.type,
+            nature: txn.txnnature || txn.type,
+            units,
+            rate,
+            amount,
+            costValue: costForThisRedemption
           });
         }
       });
-      const redemptions = [];
-      let totalRedeemedValue = 0;
-      let totalCostValue = 0;
-      let totalOpportunityLoss = 0;
-      let totalCurrentValueIfHeld = 0;
-      let weightedDaysSum = 0;
-      const today = /* @__PURE__ */ new Date();
-      redemptionMap.forEach((entry, key) => {
-        const units = entry.totalRedeemedUnits;
-        const redeemedValue = entry.totalRedeemedAmount;
-        const costValue = entry.totalCostValue;
-        const profitLoss = redeemedValue - costValue;
-        const absoluteReturn = costValue > 0 ? (redeemedValue - costValue) / costValue * 100 : 0;
-        const currentValueIfHeld = units * entry.currentNav;
-        const opportunityLoss = currentValueIfHeld - redeemedValue;
-        const days = entry.firstRedemptionDate ? daysBetween(entry.firstRedemptionDate, today) : 0;
-        let opportunityReturnValue = 0;
-        let opportunityReturnType = "Abs";
-        if (redeemedValue > 0 && days > 0) {
-          if (days >= 365) {
-            opportunityReturnType = "CAGR";
-            opportunityReturnValue = calculateCAGR(redeemedValue, currentValueIfHeld, days);
-          } else {
-            opportunityReturnType = "Abs";
-            opportunityReturnValue = (currentValueIfHeld - redeemedValue) / redeemedValue * 100;
-          }
-        }
-        let xirrValue = 0;
-        if (entry.cashFlows.length >= 2) {
-          try {
-            xirrValue = calculateXIRR(entry.cashFlows);
-            if (!isFinite(xirrValue) || isNaN(xirrValue)) {
-              xirrValue = 0;
+      const uniqueSchemeNames = /* @__PURE__ */ new Set();
+      redemptionMap.forEach((entry) => uniqueSchemeNames.add(entry.schemeName));
+      const schemeNameToCurrentNav = /* @__PURE__ */ new Map();
+      if (uniqueSchemeNames.size > 0) {
+        try {
+          const namesArray = Array.from(uniqueSchemeNames);
+          const schemeToCode = /* @__PURE__ */ new Map();
+          for (const name of namesArray) {
+            const coreName = name.split(/\s*-\s*/)[0].trim();
+            const searchTerm = coreName.length >= 8 ? coreName : name.substring(0, 30);
+            const isGrowth = /growth/i.test(name);
+            const isIDCW = /idcw|dividend/i.test(name);
+            const isDirect = /direct/i.test(name);
+            let planFilter = "";
+            if (isGrowth) planFilter = "%GROWTH%";
+            else if (isIDCW) planFilter = "%IDCW%";
+            let results;
+            if (planFilter) {
+              results = await db.execute(
+                sql2`SELECT scheme_name, mapping_code FROM scheme_master WHERE LOWER(scheme_name) LIKE LOWER(${"%" + searchTerm + "%"}) AND LOWER(scheme_name) LIKE LOWER(${planFilter}) AND mapping_code IS NOT NULL LIMIT 1`
+              );
+            } else {
+              results = await db.execute(
+                sql2`SELECT scheme_name, mapping_code FROM scheme_master WHERE LOWER(scheme_name) LIKE LOWER(${"%" + searchTerm + "%"}) AND mapping_code IS NOT NULL LIMIT 1`
+              );
             }
-          } catch (e) {
-            xirrValue = 0;
+            if (results.rows && results.rows.length > 0) {
+              const row = results.rows[0];
+              if (row.mapping_code) {
+                schemeToCode.set(name, row.mapping_code);
+              }
+            }
           }
+          console.log(`Redemptions: Found ${schemeToCode.size}/${uniqueSchemeNames.size} MFAPI mapping codes`);
+          const yesterday = /* @__PURE__ */ new Date();
+          yesterday.setDate(yesterday.getDate() - 1);
+          const navStartDate = /* @__PURE__ */ new Date();
+          navStartDate.setDate(navStartDate.getDate() - 7);
+          const fmtNavDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          const navBatchSize = 5;
+          const codeEntries = Array.from(schemeToCode.entries());
+          for (let i = 0; i < codeEntries.length; i += navBatchSize) {
+            const batch = codeEntries.slice(i, i + navBatchSize);
+            await Promise.all(batch.map(async ([name, code]) => {
+              try {
+                const navUrl = `https://api.mfapi.in/mf/${code}?startDate=${fmtNavDate(navStartDate)}&endDate=${fmtNavDate(yesterday)}`;
+                const navRes = await fetch(navUrl);
+                if (!navRes.ok) return;
+                const navData = await navRes.json();
+                if (navData.data && Array.isArray(navData.data) && navData.data.length > 0) {
+                  const latestNav = parseFloat(navData.data[0].nav);
+                  if (latestNav > 0) {
+                    schemeNameToCurrentNav.set(name, { nav: latestNav, date: navData.data[0].date });
+                  }
+                }
+              } catch (e) {
+                console.error(`Redemptions: Failed to fetch MFAPI NAV for ${name}:`, e);
+              }
+            }));
+          }
+          console.log(`Redemptions: Fetched current NAVs for ${schemeNameToCurrentNav.size}/${codeEntries.length} schemes`);
+        } catch (e) {
+          console.error("Redemptions: Failed to lookup scheme mapping codes:", e);
         }
+      }
+      const redemptions = [];
+      const today = /* @__PURE__ */ new Date();
+      const todayStr = `${today.getDate().toString().padStart(2, "0")}-${(today.getMonth() + 1).toString().padStart(2, "0")}-${today.getFullYear()}`;
+      redemptionMap.forEach((entry) => {
+        const currentNavInfo = schemeNameToCurrentNav.get(entry.schemeName);
+        const currentNav = currentNavInfo?.nav || 0;
+        const currentNavDate = currentNavInfo?.date || "";
+        const txns = entry.transactions.map((txn) => {
+          const txnDate = parseDate(txn.date);
+          const days = daysBetween(txnDate, today);
+          const currentValue = txn.units * currentNav;
+          let cagr = 0;
+          if (txn.amount > 0 && days > 0 && currentNav > 0) {
+            cagr = calculateCAGR(txn.amount, currentValue, days);
+          }
+          return {
+            date: txn.date,
+            units: txn.units,
+            nav: txn.rate,
+            costValue: txn.costValue,
+            redeemedValue: txn.amount,
+            days,
+            currentDate: todayStr,
+            currentNav,
+            currentNavDate,
+            currentValue,
+            cagr
+          };
+        });
         redemptions.push({
           schemeName: entry.schemeName,
           folio: entry.folio,
-          units,
-          costValue,
-          currentValue: redeemedValue,
-          // For consistency with holdings format
-          redeemedValue,
-          profitLoss,
-          absoluteReturn,
-          xirr: xirrValue,
-          latestNav: entry.currentNav,
-          latestNavDate: entry.currentNavDate,
-          currentValueIfHeld,
-          opportunityLoss,
-          days,
-          opportunityReturnType,
-          opportunityReturnValue,
           assetType: entry.assetType,
-          transactionCount: entry.transactions.length,
-          firstRedemptionDate: entry.firstRedemptionDate?.toISOString().split("T")[0] || "",
-          lastRedemptionDate: entry.lastRedemptionDate?.toISOString().split("T")[0] || ""
+          transactions: txns
         });
-        totalRedeemedValue += redeemedValue;
-        totalCostValue += costValue;
-        totalOpportunityLoss += opportunityLoss;
-        totalCurrentValueIfHeld += currentValueIfHeld;
-        weightedDaysSum += redeemedValue * days;
       });
-      redemptions.sort((a, b) => b.redeemedValue - a.redeemedValue);
-      const totalProfitLoss = totalRedeemedValue - totalCostValue;
-      const overallAbsoluteReturn = totalCostValue > 0 ? (totalRedeemedValue - totalCostValue) / totalCostValue * 100 : 0;
-      const weightedAvgDays = totalRedeemedValue > 0 ? Math.round(weightedDaysSum / totalRedeemedValue) : 0;
+      redemptions.sort((a, b) => {
+        const aTotal = a.transactions.reduce((s, t) => s + t.redeemedValue, 0);
+        const bTotal = b.transactions.reduce((s, t) => s + t.redeemedValue, 0);
+        return bTotal - aTotal;
+      });
       const totalTime = Date.now() - startTime;
-      console.log(`Redemptions - Complete! Found ${redemptions.length} schemes, total value: \u20B9${totalRedeemedValue.toFixed(0)}, took ${totalTime}ms`);
+      console.log(`Redemptions - Complete! Found ${redemptions.length} schemes, took ${totalTime}ms`);
       const responseData = {
         success: true,
-        totalRedeemedValue,
-        totalCurrentValue: totalRedeemedValue,
-        // For consistency
-        totalCostValue,
-        totalProfitLoss,
-        overallAbsoluteReturn,
-        totalOpportunityLoss,
-        totalCurrentValueIfHeld,
-        weightedAvgDays,
         schemeCount: redemptions.length,
         redemptions
       };
@@ -3102,7 +3498,7 @@ async function registerRoutes(app2) {
       }
       const soaUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=soa&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&folio=${encodeURIComponent(folio)}&tojson=1&detrep=1`;
       console.log("SOA API URL:", soaUrl);
-      const response = await fetch(soaUrl);
+      const response = await fetchWithTimeout(soaUrl);
       const data = await response.json();
       console.log("SOA API response code:", data.code);
       console.log("SOA API full response:", JSON.stringify(data, null, 2));
@@ -3178,7 +3574,7 @@ async function registerRoutes(app2) {
         apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
       }
       console.log(`Testing gettxns API: ${apiUrl}`);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const text2 = await response.text();
       console.log(`gettxns response (first 2000 chars): ${text2.substring(0, 2e3)}`);
       let data;
@@ -3254,7 +3650,7 @@ async function registerRoutes(app2) {
       const startTime = Date.now();
       console.log(`Wealth Chart API: Calling gettxns at ${(/* @__PURE__ */ new Date()).toISOString()}`);
       console.log(`Wealth Chart API URL: ${apiUrl.replace(/pwd=[^&]+/, "pwd=***")}`);
-      const response = await fetch(apiUrl);
+      const response = await fetchBackground(apiUrl);
       const data = await response.json();
       const apiTime = Date.now() - startTime;
       console.log(`Wealth Chart API: gettxns responded in ${apiTime}ms`);
@@ -3363,22 +3759,6 @@ async function registerRoutes(app2) {
           message: "User credentials required"
         });
       }
-      const allSoaData = await getAllFolioSoaData(
-        usr,
-        pwd,
-        invid,
-        group_id
-      );
-      const { folios, soaData: soaResults } = allSoaData;
-      console.log(`Wealth chart: Using ${folios.length} folios from shared cache`);
-      if (folios.length === 0) {
-        return res.json({
-          success: true,
-          chartData: [],
-          message: "No folios found"
-        });
-      }
-      const transactionsByDate = /* @__PURE__ */ new Map();
       const parseDate = (dateStr) => {
         const months = {
           "Jan": 0,
@@ -3396,62 +3776,54 @@ async function registerRoutes(app2) {
         };
         const parts = dateStr.split("-");
         if (parts.length === 3) {
-          const day = parseInt(parts[0]);
-          const month = months[parts[1]] || 0;
-          const year = parseInt(parts[2]);
-          return new Date(year, month, day);
+          return new Date(parseInt(parts[2]), months[parts[1]] || 0, parseInt(parts[0]));
         }
         return new Date(dateStr);
       };
       const parseNum = (val) => {
         if (val === void 0 || val === null) return 0;
         if (typeof val === "number") return val;
-        const cleaned = val.replace(/,/g, "").trim();
+        const cleaned = String(val).replace(/,/g, "").trim();
         const num = parseFloat(cleaned);
         return isNaN(num) ? 0 : num;
       };
-      const schemeData = /* @__PURE__ */ new Map();
-      soaResults.forEach(({ folio, data }) => {
-        if (data && data.code === 1 && data.results) {
-          data.results.forEach((scheme) => {
-            const sid = scheme.sid || folio;
-            const latestNav = parseNum(scheme.latestnav);
-            schemeData.set(sid, {
-              cumulativeUnits: parseNum(scheme.balunits),
-              latestNav,
-              latestNavDate: scheme.latestnavdate || ""
-            });
-            if (scheme.sdata && Array.isArray(scheme.sdata)) {
-              scheme.sdata.forEach((txn) => {
-                const dateKey = txn.txndate;
-                const amount = parseNum(txn.amount);
-                const units = parseNum(txn.units);
-                const rate = parseNum(txn.rate);
-                const nature = (txn.txnnature || "").toUpperCase();
-                const existing = transactionsByDate.get(dateKey) || {
-                  amountAdded: 0,
-                  amountWithdrawn: 0,
-                  unitsIncreased: 0,
-                  unitsDecreased: 0,
-                  navSum: 0,
-                  navCount: 0
-                };
-                if (nature === "PURCHASE" || nature === "SWITCH_IN" || nature === "DIV_REINVEST") {
-                  existing.amountAdded += amount;
-                  existing.unitsIncreased += units;
-                } else if (nature === "REDEMPTION" || nature === "SWITCH_OUT") {
-                  existing.amountWithdrawn += amount;
-                  existing.unitsDecreased += units;
-                }
-                if (rate > 0) {
-                  existing.navSum += rate;
-                  existing.navCount += 1;
-                }
-                transactionsByDate.set(dateKey, existing);
-              });
-            }
-          });
+      const transactions = await getAllTransactions(
+        usr,
+        pwd,
+        invid,
+        group_id
+      );
+      console.log(`Wealth chart: Using ${transactions.length} transactions from gettxns`);
+      if (transactions.length === 0) {
+        return res.json({ success: true, chartData: [], message: "No transactions found" });
+      }
+      const transactionsByDate = /* @__PURE__ */ new Map();
+      transactions.forEach((txn) => {
+        const dateKey = txn.txndate || txn.date || "";
+        const amount = parseNum(txn.amount);
+        const units = parseNum(txn.units);
+        const rate = parseNum(txn.rate || txn.nav);
+        const nature = (txn.txnnature || txn.type || "").toUpperCase();
+        const existing = transactionsByDate.get(dateKey) || {
+          amountAdded: 0,
+          amountWithdrawn: 0,
+          unitsIncreased: 0,
+          unitsDecreased: 0,
+          navSum: 0,
+          navCount: 0
+        };
+        if (nature.includes("PURCHASE") || nature.includes("SIP") || nature.includes("SWITCH IN") || nature.includes("SWITCH_IN") || nature.includes("DIV_REINVEST") || nature.includes("SYSTEMATIC INVESTMENT")) {
+          existing.amountAdded += amount;
+          existing.unitsIncreased += units;
+        } else if (nature.includes("REDEMPTION") || nature.includes("SWITCH OUT") || nature.includes("SWITCH_OUT") || nature.includes("REDEEM")) {
+          existing.amountWithdrawn += amount;
+          existing.unitsDecreased += units;
         }
+        if (rate > 0) {
+          existing.navSum += rate;
+          existing.navCount += 1;
+        }
+        transactionsByDate.set(dateKey, existing);
       });
       const sortedDates = Array.from(transactionsByDate.keys()).sort((a, b) => {
         return parseDate(a).getTime() - parseDate(b).getTime();
@@ -3472,9 +3844,6 @@ async function registerRoutes(app2) {
         });
       });
       let totalCurrentValue = 0;
-      schemeData.forEach((scheme) => {
-        totalCurrentValue += scheme.cumulativeUnits * scheme.latestNav;
-      });
       let investedNetFromPortfolio = cumulativeInvested;
       try {
         let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f`;
@@ -3483,7 +3852,7 @@ async function registerRoutes(app2) {
         } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
           portfolioUrl += `&group_id=${encodeURIComponent(group_id)}`;
         }
-        const portfolioResp = await fetch(portfolioUrl);
+        const portfolioResp = await fetchWithTimeout(portfolioUrl);
         const portfolioData = await portfolioResp.json();
         if (portfolioData.code === 1 && portfolioData.results) {
           let totalPurchase = 0, totalDivr = 0, totalRed = 0, totalDivp = 0;
@@ -3508,7 +3877,6 @@ async function registerRoutes(app2) {
         success: true,
         chartData,
         summary: {
-          totalFolios: folios.length,
           totalTransactions: chartData.length,
           totalCurrentValue,
           totalInvested: cumulativeInvested,
@@ -3545,30 +3913,10 @@ async function registerRoutes(app2) {
       };
       const openDate = parseInputDate(openingDate);
       const closeDate = parseInputDate(closingDate);
-      const allSoaData = await getAllFolioSoaData(
-        usr,
-        pwd,
-        invid,
-        group_id
-      );
-      const { folios, soaData: soaResults } = allSoaData;
-      console.log(`Point-to-point: Using ${folios.length} folios from shared cache`);
-      if (folios.length === 0) {
-        return res.json({
-          success: true,
-          openingBalance: 0,
-          closingBalance: 0,
-          additions: 0,
-          redemptions: 0,
-          xirr: 0,
-          daysDiff: 0,
-          chartData: []
-        });
-      }
       const parseNum = (val) => {
         if (val === void 0 || val === null) return 0;
         if (typeof val === "number") return val;
-        const cleaned = val.replace(/,/g, "").trim();
+        const cleaned = String(val).replace(/,/g, "").trim();
         const num = parseFloat(cleaned);
         return isNaN(num) ? 0 : num;
       };
@@ -3589,10 +3937,7 @@ async function registerRoutes(app2) {
         };
         const parts = dateStr.split("-");
         if (parts.length === 3) {
-          const day = parseInt(parts[0]);
-          const month = months[parts[1]] || 0;
-          const year = parseInt(parts[2]);
-          return new Date(year, month, day);
+          return new Date(parseInt(parts[2]), months[parts[1]] || 0, parseInt(parts[0]));
         }
         return new Date(dateStr);
       };
@@ -3606,20 +3951,16 @@ async function registerRoutes(app2) {
         }));
         let rate = 0.1;
         for (let i = 0; i < 100; i++) {
-          let npv = 0;
-          let dnpv = 0;
+          let npv = 0, dnpv = 0;
           for (const flow of flows) {
             const factor = Math.pow(1 + rate, flow.years);
             npv += flow.amount / factor;
             dnpv -= flow.years * flow.amount / (factor * (1 + rate));
           }
-          if (Math.abs(npv) < 1e-4) break;
-          if (Math.abs(dnpv) < 1e-4) break;
+          if (Math.abs(npv) < 1e-4 || Math.abs(dnpv) < 1e-4) break;
           const newRate = rate - npv / dnpv;
           if (Math.abs(newRate - rate) < 1e-4) break;
-          rate = newRate;
-          if (rate < -0.99) rate = -0.99;
-          if (rate > 10) rate = 10;
+          rate = Math.max(-0.99, Math.min(10, newRate));
         }
         return rate * 100;
       };
@@ -3635,91 +3976,91 @@ async function registerRoutes(app2) {
             mfapiCode = String(schemeResult.rows[0].mapping_code);
           }
           if (!mfapiCode) return null;
-          const navRes = await fetch(`https://api.mfapi.in/mf/${mfapiCode}`);
+          const rangeStart = new Date(targetDate);
+          rangeStart.setDate(rangeStart.getDate() - 10);
+          const fmtDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          const navRes = await fetch(`https://api.mfapi.in/mf/${mfapiCode}?startDate=${fmtDate(rangeStart)}&endDate=${fmtDate(targetDate)}`);
           if (!navRes.ok) return null;
           const navData = await navRes.json();
-          if (!navData.data || !Array.isArray(navData.data)) return null;
-          const targetTime = targetDate.getTime();
-          let closestNav = null;
-          for (const item of navData.data) {
-            const parts = item.date.split("-");
-            if (parts.length !== 3) continue;
-            const navDate = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
-            if (navDate.getTime() <= targetTime) {
-              if (!closestNav || navDate.getTime() > closestNav.date.getTime()) {
-                closestNav = { date: navDate, nav: parseFloat(item.nav) };
-              }
-            }
-          }
-          return closestNav?.nav || null;
+          if (!navData.data || !Array.isArray(navData.data) || navData.data.length === 0) return null;
+          return parseFloat(navData.data[0].nav) || null;
         } catch (e) {
           return null;
         }
       };
+      const transactions = await getAllTransactions(
+        usr,
+        pwd,
+        invid,
+        group_id
+      );
+      console.log(`Point-to-point: Using ${transactions.length} transactions from gettxns`);
+      if (transactions.length === 0) {
+        return res.json({
+          success: true,
+          openingBalance: 0,
+          closingBalance: 0,
+          additions: 0,
+          redemptions: 0,
+          xirr: 0,
+          daysDiff: 0,
+          chartData: []
+        });
+      }
       const schemeTrackers = /* @__PURE__ */ new Map();
       const monthlyData = /* @__PURE__ */ new Map();
-      soaResults.forEach(({ folio, data }) => {
-        if (data && data.code === 1 && data.results) {
-          data.results.forEach((scheme) => {
-            const schemeKey = `${folio}_${scheme.sid || scheme.sname}`;
-            const currentNav = parseNum(scheme.latestnav);
-            if (!schemeTrackers.has(schemeKey)) {
-              schemeTrackers.set(schemeKey, {
-                schemeCode: scheme.sid || "",
-                schemeName: scheme.sname || "",
-                unitsAtOpening: 0,
-                unitsAtClosing: 0,
-                navAtOpening: currentNav,
-                navAtClosing: currentNav,
-                additions: 0,
-                redemptions: 0,
-                transactions: []
-              });
-            }
-            const tracker = schemeTrackers.get(schemeKey);
-            if (scheme.sdata && Array.isArray(scheme.sdata)) {
-              const sortedTxns = [...scheme.sdata].sort((a, b) => {
-                return parseDate(a.txndate).getTime() - parseDate(b.txndate).getTime();
-              });
-              let runningUnits = 0;
-              sortedTxns.forEach((txn) => {
-                const txnDate = parseDate(txn.txndate);
-                const amount = parseNum(txn.amount);
-                const units = parseNum(txn.units);
-                const nature = (txn.txnnature || "").toUpperCase();
-                const isPurchase = nature.includes("PURCHASE") || nature.includes("SWITCH_IN") || nature.includes("DIV_REINVEST") || nature.includes("SWITCH IN");
-                const isRedemption = nature.includes("REDEMPTION") || nature.includes("SWITCH_OUT") || nature.includes("REDEEM") || nature.includes("SWITCH OUT");
-                if (isPurchase) {
-                  runningUnits += units;
-                } else if (isRedemption) {
-                  runningUnits -= units;
-                }
-                if (txnDate.getTime() < openDate.getTime()) {
-                  tracker.unitsAtOpening = runningUnits;
-                }
-                if (txnDate.getTime() <= closeDate.getTime()) {
-                  tracker.unitsAtClosing = runningUnits;
-                }
-                if (txnDate.getTime() >= openDate.getTime() && txnDate.getTime() <= closeDate.getTime()) {
-                  if (isPurchase && amount > 0) {
-                    tracker.additions += amount;
-                    tracker.transactions.push({ date: txnDate, amount: -amount, type: "purchase" });
-                  } else if (isRedemption && amount > 0) {
-                    tracker.redemptions += amount;
-                    tracker.transactions.push({ date: txnDate, amount, type: "redemption" });
-                  }
-                  const monthKey = `${txnDate.getFullYear()}-${String(txnDate.getMonth() + 1).padStart(2, "0")}`;
-                  const existing = monthlyData.get(monthKey) || { purchases: 0, redemptions: 0 };
-                  if (isPurchase) {
-                    existing.purchases += amount;
-                  } else if (isRedemption) {
-                    existing.redemptions += amount;
-                  }
-                  monthlyData.set(monthKey, existing);
-                }
-              });
-            }
+      const sortedTxns = [...transactions].sort(
+        (a, b) => parseDate(a.txndate || a.date || "").getTime() - parseDate(b.txndate || b.date || "").getTime()
+      );
+      const runningUnitsMap = /* @__PURE__ */ new Map();
+      sortedTxns.forEach((txn) => {
+        const schemeName = txn.schemename || txn.scheme || "Unknown";
+        const folio = txn.folio || "";
+        const schemeKey = `${folio}_${txn.schemeid || txn.schmid || schemeName}`;
+        const rate = parseNum(txn.rate || txn.nav);
+        if (!schemeTrackers.has(schemeKey)) {
+          schemeTrackers.set(schemeKey, {
+            schemeCode: txn.schemeid || txn.schmid || "",
+            schemeName,
+            unitsAtOpening: 0,
+            unitsAtClosing: 0,
+            navAtOpening: rate,
+            navAtClosing: rate,
+            additions: 0,
+            redemptions: 0,
+            transactions: []
           });
+        }
+        const tracker = schemeTrackers.get(schemeKey);
+        const txnDate = parseDate(txn.txndate || txn.date || "");
+        const amount = parseNum(txn.amount);
+        const units = parseNum(txn.units);
+        const nature = (txn.txnnature || txn.type || "").toUpperCase();
+        const isPurchase = nature.includes("PURCHASE") || nature.includes("SIP") || nature.includes("SWITCH IN") || nature.includes("SWITCH_IN") || nature.includes("DIV_REINVEST") || nature.includes("SYSTEMATIC INVESTMENT");
+        const isRedemption = nature.includes("REDEMPTION") || nature.includes("SWITCH OUT") || nature.includes("SWITCH_OUT") || nature.includes("REDEEM");
+        let runningUnits = runningUnitsMap.get(schemeKey) || 0;
+        if (isPurchase) runningUnits += units;
+        else if (isRedemption) runningUnits -= units;
+        runningUnitsMap.set(schemeKey, runningUnits);
+        if (txnDate.getTime() < openDate.getTime()) {
+          tracker.unitsAtOpening = runningUnits;
+        }
+        if (txnDate.getTime() <= closeDate.getTime()) {
+          tracker.unitsAtClosing = runningUnits;
+        }
+        if (txnDate.getTime() >= openDate.getTime() && txnDate.getTime() <= closeDate.getTime()) {
+          if (isPurchase && amount > 0) {
+            tracker.additions += amount;
+            tracker.transactions.push({ date: txnDate, amount: -amount, type: "purchase" });
+          } else if (isRedemption && amount > 0) {
+            tracker.redemptions += amount;
+            tracker.transactions.push({ date: txnDate, amount, type: "redemption" });
+          }
+          const monthKey = `${txnDate.getFullYear()}-${String(txnDate.getMonth() + 1).padStart(2, "0")}`;
+          const existing = monthlyData.get(monthKey) || { purchases: 0, redemptions: 0 };
+          if (isPurchase) existing.purchases += amount;
+          else if (isRedemption) existing.redemptions += amount;
+          monthlyData.set(monthKey, existing);
         }
       });
       const schemeNamesNeedingNav = /* @__PURE__ */ new Set();
@@ -3823,7 +4164,7 @@ async function registerRoutes(app2) {
       }
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
       console.log("Fetching cart from:", apiUrl);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       console.log("Cart API response:", JSON.stringify(data).substring(0, 500));
       if (data.code === 1) {
@@ -3873,7 +4214,7 @@ async function registerRoutes(app2) {
         reinv_flag: reinv_flag || "Z"
       });
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       if (data.code === 1) {
         res.json({
@@ -3915,7 +4256,7 @@ async function registerRoutes(app2) {
       });
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
       console.log("Deleting cart item(s):", apiUrl);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       console.log("Delete cart response:", JSON.stringify(data).substring(0, 500));
       if (data.code === 1 || data.code === 0) {
@@ -3955,7 +4296,7 @@ async function registerRoutes(app2) {
       });
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
       console.log("Fetching notifications from:", apiUrl);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       console.log("Notifications API response:", JSON.stringify(data).substring(0, 500));
       if (data.code === 1) {
@@ -3992,7 +4333,7 @@ async function registerRoutes(app2) {
         cartids: cartIds.join(",")
       });
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       if (data.code === 1) {
         res.json({
@@ -4057,7 +4398,7 @@ async function registerRoutes(app2) {
       if (pincode) params.append("pincode", pincode);
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
       console.log("Updating investor:", apiUrl);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       if (data.code === 1) {
         if (usr) {
@@ -4098,7 +4439,7 @@ async function registerRoutes(app2) {
       });
       const apiUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${params.toString()}`;
       console.log("Investor home API URL:", apiUrl);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       if (data.code === 1 || data.success) {
         res.json({
@@ -4143,7 +4484,7 @@ async function registerRoutes(app2) {
       });
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?${params.toString()}`;
       console.log("Investor details API URL:", apiUrl);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       if (data.code === 1 && data.results && data.results.length > 0) {
         const details = data.results[0];
@@ -4192,13 +4533,23 @@ async function registerRoutes(app2) {
           message: "Username and password are required"
         });
       }
+      const loginCacheKey = getCacheKey("auth-login", { usr: username, pwd: password });
+      const cachedLogin = await getFromCache(loginCacheKey);
+      if (cachedLogin) {
+        console.log(`Login cache HIT for ${username}`);
+        backgroundPreloadUserData(username, password, cachedLogin.user?.invid).catch((err) => {
+          console.error("Background pre-load error:", err);
+        });
+        res.set("X-Cache", "HIT");
+        return res.json(cachedLogin);
+      }
       const encodedUsername = encodeURIComponent(username);
       const encodedPassword = encodeURIComponent(password);
-      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
-      console.log("Login attempt:", { username, apiUrl });
-      const response = await fetch(apiUrl);
+      const familyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
+      console.log("Login attempt (cache MISS) via family API:", { username });
+      const response = await fetchWithTimeout(familyUrl, { headers: { "Connection": "close", "Accept": "application/json" } }, FINNSYS_LOGIN_TIMEOUT);
       if (!response.ok) {
-        console.error("Portfolio API error:", response.status);
+        console.error("Family API error:", response.status);
         return res.status(401).json({
           success: false,
           code: -1,
@@ -4215,43 +4566,57 @@ async function registerRoutes(app2) {
         });
       }
       if (responseCode === 0) {
-        return res.json({
+        const noPortfolioName = data.group_name || data.invname || data.investor_name || data.name || "";
+        const loginResponse2 = {
           success: true,
           code: 0,
           hasPortfolio: false,
           message: "Login successful - No portfolio found",
           user: {
             invid: 0,
-            invname: username,
+            invname: noPortfolioName || username,
             usr: username,
             pwd: password
           }
-        });
+        };
+        console.log("No portfolio login - family response keys:", Object.keys(data), "group_name:", data.group_name, "resolved name:", noPortfolioName || username);
+        await setCache(loginCacheKey, loginResponse2, CACHE_TTL.PORTFOLIO);
+        return res.json(loginResponse2);
       }
-      const firstResult = Array.isArray(data.results) && data.results.length > 0 ? data.results[0] : null;
-      const userInvid = firstResult?.inv_id || 0;
-      backgroundPreloadUserData(username, password, userInvid).catch((err) => {
-        console.error("Background pre-load error:", err);
-      });
-      res.json({
+      const familyResults = data.results || [];
+      const firstMember = familyResults.length > 0 ? familyResults[0] : null;
+      const userInvid = firstMember?.invid || 0;
+      const userName = firstMember?.invname || username;
+      const loginResponse = {
         success: true,
         code: 1,
         hasPortfolio: true,
         message: "Login successful",
         user: {
           invid: userInvid,
-          invname: firstResult?.inv_name || username,
+          invname: userName,
           usr: username,
-          pwd: password
+          pwd: password,
+          group_id: data.group_id,
+          group_name: data.group_name
         },
-        portfolioData: data.results
+        familyMembers: familyResults
+      };
+      await setCache(loginCacheKey, loginResponse, CACHE_TTL.PORTFOLIO);
+      const familyCacheKey = getCacheKey("family", { usr: username });
+      await setCache(familyCacheKey, data, CACHE_TTL.FAMILY);
+      backgroundPreloadUserData(username, password, userInvid).catch((err) => {
+        console.error("Background pre-load error:", err);
       });
+      res.set("X-Cache", "MISS");
+      res.json(loginResponse);
     } catch (error) {
-      console.error("Login error:", error);
+      console.error("Login error:", error?.message || error);
+      const isTimeout = error?.code === "UND_ERR_HEADERS_TIMEOUT" || error?.name === "TimeoutError" || error?.message?.includes("timeout");
       res.status(500).json({
         success: false,
         code: -1,
-        message: "Unable to connect to server"
+        message: isTimeout ? "Server is busy, please try again" : "Unable to connect to server"
       });
     }
   });
@@ -4269,7 +4634,7 @@ async function registerRoutes(app2) {
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=passremind&getpass=1&tojson=1&loginas=1&email=${encodedEmail}`;
       console.log(`Forgot password request for: ${email}`);
       console.log(`API URL: ${apiUrl}`);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const text2 = await response.text();
       console.log(`Forgot password API response: ${text2}`);
       let data;
@@ -4344,7 +4709,7 @@ async function registerRoutes(app2) {
       const changeUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodedUsername}&pwd=${encodedCurrentPassword}&svc=changepass&change_pass=1&tojson=1&new_pass=${encodedNewPassword}`;
       console.log(`Change password request for: ${username}`);
       console.log(`API URL: ${changeUrl}`);
-      const changeResponse = await fetch(changeUrl);
+      const changeResponse = await fetchWithTimeout(changeUrl);
       const changeText = await changeResponse.text();
       console.log(`Change password API response: ${changeText}`);
       let changeData;
@@ -4426,8 +4791,8 @@ async function registerRoutes(app2) {
         assetTypeId: subAssetTypeMaster2.assetTypeId
       }).from(subAssetTypeMaster2);
       if (assetTypeId) {
-        const { eq } = await import("drizzle-orm");
-        query = query.where(eq(subAssetTypeMaster2.assetTypeId, assetTypeId));
+        const { eq: eq2 } = await import("drizzle-orm");
+        query = query.where(eq2(subAssetTypeMaster2.assetTypeId, assetTypeId));
       }
       const subAssetTypes = await query.orderBy(subAssetTypeMaster2.subAssetName);
       res.json({ success: true, data: subAssetTypes });
@@ -4436,77 +4801,126 @@ async function registerRoutes(app2) {
       res.status(500).json({ success: false, message: "Failed to fetch Sub Asset Type data" });
     }
   });
+  let mfapiLatestCache = null;
+  const MFAPI_LATEST_CACHE_TTL = 6 * 60 * 60 * 1e3;
   app2.get("/api/screener/schemes", async (req, res) => {
     try {
-      const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
-      const { schemeMaster: schemeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
-      const { and, eq, like, or, not, desc, asc, sql: sql3 } = await import("drizzle-orm");
-      const { amcId, assetTypeId, subAssetTypeId, fundStyle } = req.query;
-      const conditions = [];
-      if (amcId && amcId !== "all") {
-        conditions.push(eq(schemeMaster2.amcId, amcId));
+      const { fundHouse, schemeCategory, fundStyle } = req.query;
+      let mfapiSchemes;
+      if (mfapiLatestCache && Date.now() - mfapiLatestCache.timestamp < MFAPI_LATEST_CACHE_TTL) {
+        mfapiSchemes = mfapiLatestCache.data;
+      } else {
+        console.log("Screener: Fetching all schemes from MFAPI /mf/latest...");
+        const mfapiResp = await fetch("https://api.mfapi.in/mf/latest");
+        if (!mfapiResp.ok) {
+          return res.status(502).json({ success: false, message: "Failed to fetch schemes from MFAPI" });
+        }
+        mfapiSchemes = await mfapiResp.json();
+        mfapiLatestCache = { data: mfapiSchemes, timestamp: Date.now() };
+        console.log(`Screener: Fetched ${mfapiSchemes.length} schemes from MFAPI /mf/latest`);
       }
-      if (assetTypeId && assetTypeId !== "all") {
-        conditions.push(eq(schemeMaster2.assetTypeId, assetTypeId));
-      }
-      if (subAssetTypeId && subAssetTypeId !== "all" && subAssetTypeId !== "trending") {
-        conditions.push(eq(schemeMaster2.schemeTypeId, subAssetTypeId));
-      }
-      const passivePatterns = ["%ETF%", "%Index%", "%Sensex%", "%Nifty%", "%NSE%", "%BSE%"];
+      const excludePatterns = [/Direct/i, /\bDir\b/i, /IDCW/i, /Dividend/i, /\bDiv\b/i, /Distribution/i, /Institutional/i];
+      const excludeSchemeNamePatterns = [/^Birla Sun ?Life/i];
+      const parseNavDate = (dateStr) => {
+        if (!dateStr) return null;
+        const [day, month, year] = dateStr.split("-").map(Number);
+        return new Date(year, month - 1, day);
+      };
+      const sevenDaysAgo = /* @__PURE__ */ new Date();
+      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+      sevenDaysAgo.setHours(0, 0, 0, 0);
+      let filtered = mfapiSchemes.filter((s) => {
+        if (excludePatterns.some((p) => p.test(s.schemeName))) return false;
+        if (excludeSchemeNamePatterns.some((p) => p.test(s.schemeName))) return false;
+        const navDate = parseNavDate(s.date);
+        if (!navDate || navDate < sevenDaysAgo) return false;
+        return true;
+      });
+      const passivePatterns = [/ETF/i, /Index/i, /Sensex/i, /Nifty/i, /\bNSE\b/i, /\bBSE\b/i];
       if (fundStyle === "passive") {
-        conditions.push(
-          or(
-            like(schemeMaster2.schemeName, "%ETF%"),
-            like(schemeMaster2.schemeName, "%Index%"),
-            like(schemeMaster2.schemeName, "%Sensex%"),
-            like(schemeMaster2.schemeName, "%Nifty%"),
-            like(schemeMaster2.schemeName, "%NSE %"),
-            like(schemeMaster2.schemeName, "%BSE %")
-          )
-        );
+        filtered = filtered.filter((s) => passivePatterns.some((p) => p.test(s.schemeName)));
       } else if (fundStyle === "active") {
-        conditions.push(
-          and(
-            not(like(schemeMaster2.schemeName, "%ETF%")),
-            not(like(schemeMaster2.schemeName, "%Index%")),
-            not(like(schemeMaster2.schemeName, "%Sensex%")),
-            not(like(schemeMaster2.schemeName, "%Nifty%")),
-            not(like(schemeMaster2.schemeName, "%NSE %")),
-            not(like(schemeMaster2.schemeName, "%BSE %"))
-          )
-        );
+        filtered = filtered.filter((s) => !passivePatterns.some((p) => p.test(s.schemeName)));
       }
-      conditions.push(
-        and(
-          not(like(schemeMaster2.schemeName, "%Direct%")),
-          not(like(schemeMaster2.schemeName, "%-Dir-%")),
-          not(like(schemeMaster2.schemeName, "%Dir %")),
-          not(like(schemeMaster2.schemeName, "%IDCW%")),
-          not(like(schemeMaster2.schemeName, "%Dividend%")),
-          not(like(schemeMaster2.schemeName, "%Div %")),
-          not(like(schemeMaster2.schemeName, "%-Div-%")),
-          not(like(schemeMaster2.schemeName, "%Distribution%"))
-        )
-      );
-      let query = db2.select({
-        schmId: schemeMaster2.schmId,
-        amcName: schemeMaster2.amcName,
-        schemeName: schemeMaster2.schemeName,
-        assetTypeId: schemeMaster2.assetTypeId,
-        schemeTypeId: schemeMaster2.schemeTypeId,
-        nav: schemeMaster2.nav,
-        navDate: schemeMaster2.navDate,
-        mappingCode: schemeMaster2.mappingCode,
-        riskName: schemeMaster2.riskName
-      }).from(schemeMaster2);
-      if (conditions.length > 0) {
-        query = query.where(and(...conditions));
+      if (fundHouse && fundHouse !== "all") {
+        filtered = filtered.filter((s) => s.fundHouse === fundHouse);
       }
-      const schemes = await query;
+      if (schemeCategory && schemeCategory !== "all") {
+        filtered = filtered.filter((s) => s.schemeCategory === schemeCategory);
+      }
+      const schemes = filtered.map((s) => ({
+        schmId: String(s.schemeCode),
+        schemeName: s.schemeName,
+        mappingCode: String(s.schemeCode),
+        fundHouse: s.fundHouse || "",
+        schemeCategory: s.schemeCategory || "",
+        schemeType: s.schemeType || "",
+        nav: s.nav || "",
+        navDate: s.date || ""
+      }));
+      console.log(`Screener: Returning ${schemes.length} schemes`);
       res.json({ success: true, data: schemes });
     } catch (error) {
       console.error("Error fetching screener schemes:", error);
       res.status(500).json({ success: false, message: "Failed to fetch schemes" });
+    }
+  });
+  app2.get("/api/screener/filters", async (req, res) => {
+    try {
+      let mfapiSchemes;
+      if (mfapiLatestCache && Date.now() - mfapiLatestCache.timestamp < MFAPI_LATEST_CACHE_TTL) {
+        mfapiSchemes = mfapiLatestCache.data;
+      } else {
+        const mfapiResp = await fetch("https://api.mfapi.in/mf/latest");
+        if (!mfapiResp.ok) {
+          return res.status(502).json({ success: false, message: "Failed to fetch from MFAPI" });
+        }
+        mfapiSchemes = await mfapiResp.json();
+        mfapiLatestCache = { data: mfapiSchemes, timestamp: Date.now() };
+      }
+      const excludePatterns = [/Direct/i, /\bDir\b/i, /IDCW/i, /Dividend/i, /\bDiv\b/i, /Distribution/i, /Institutional/i];
+      const excludeSchemeNamePatterns = [/^Birla Sun ?Life/i];
+      const parseNavDateF = (dateStr) => {
+        if (!dateStr) return null;
+        const [day, month, year] = dateStr.split("-").map(Number);
+        return new Date(year, month - 1, day);
+      };
+      const sevenDaysAgoF = /* @__PURE__ */ new Date();
+      sevenDaysAgoF.setDate(sevenDaysAgoF.getDate() - 7);
+      sevenDaysAgoF.setHours(0, 0, 0, 0);
+      const filtered = mfapiSchemes.filter((s) => {
+        if (excludePatterns.some((p) => p.test(s.schemeName))) return false;
+        if (excludeSchemeNamePatterns.some((p) => p.test(s.schemeName))) return false;
+        const navDate = parseNavDateF(s.date);
+        if (!navDate || navDate < sevenDaysAgoF) return false;
+        return true;
+      });
+      const fundHouses = [...new Set(filtered.map((s) => s.fundHouse).filter(Boolean))].sort();
+      const categories = [...new Set(filtered.map((s) => s.schemeCategory).filter(Boolean))].sort();
+      const equityCategories = categories.filter((c) => c.startsWith("Equity Scheme"));
+      const debtCategories = categories.filter((c) => c.startsWith("Debt Scheme"));
+      const hybridCategories = categories.filter((c) => c.startsWith("Hybrid Scheme"));
+      const solutionCategories = categories.filter((c) => c.startsWith("Solution Oriented"));
+      const otherCategories = categories.filter(
+        (c) => !c.startsWith("Equity Scheme") && !c.startsWith("Debt Scheme") && !c.startsWith("Hybrid Scheme") && !c.startsWith("Solution Oriented") && !c.startsWith("Other Scheme")
+      );
+      res.json({
+        success: true,
+        data: {
+          fundHouses,
+          categories,
+          groupedCategories: {
+            equity: equityCategories,
+            debt: debtCategories,
+            hybrid: hybridCategories,
+            solution: solutionCategories,
+            other: otherCategories
+          }
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching screener filters:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch filters" });
     }
   });
   app2.get("/api/screener/scheme-returns", async (req, res) => {
@@ -4515,7 +4929,10 @@ async function registerRoutes(app2) {
       if (!mappingCode) {
         return res.status(400).json({ success: false, message: "mappingCode required" });
       }
-      const mfapiUrl = `https://api.mfapi.in/mf/${mappingCode}`;
+      const sixYearsAgo = /* @__PURE__ */ new Date();
+      sixYearsAgo.setFullYear(sixYearsAgo.getFullYear() - 6);
+      const fmtScreenerDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const mfapiUrl = `https://api.mfapi.in/mf/${mappingCode}?startDate=${fmtScreenerDate(sixYearsAgo)}&endDate=${fmtScreenerDate(/* @__PURE__ */ new Date())}`;
       const response = await fetch(mfapiUrl);
       if (!response.ok) {
         return res.json({ success: false, returnValue: null });
@@ -4621,127 +5038,189 @@ async function registerRoutes(app2) {
       res.json({ success: false, returnValue: null });
     }
   });
+  const batchReturnsCache = /* @__PURE__ */ new Map();
+  const BATCH_RETURNS_CACHE_TTL = 6 * 60 * 60 * 1e3;
   app2.post("/api/screener/batch-returns", async (req, res) => {
     try {
       const { mappingCodes, period, viewType } = req.body;
       if (!mappingCodes || !Array.isArray(mappingCodes)) {
         return res.status(400).json({ success: false, message: "mappingCodes array required" });
       }
+      const fmtD = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const parseNavDate = (dateStr) => {
+        const [day, month, year] = dateStr.split("-").map(Number);
+        return new Date(year, month - 1, day);
+      };
+      const today = /* @__PURE__ */ new Date();
+      today.setHours(0, 0, 0, 0);
+      const getPeriodStartDate = (p, vt) => {
+        const d = new Date(today);
+        let years2 = 0;
+        if (vt === "ytd") {
+          return { startDate: new Date(today.getFullYear(), 0, 1), years: 0 };
+        }
+        switch (p) {
+          case "1D":
+            d.setDate(d.getDate() - 10);
+            break;
+          case "1W":
+            d.setDate(d.getDate() - 14);
+            break;
+          case "1M":
+            d.setMonth(d.getMonth() - 1);
+            d.setDate(d.getDate() - 7);
+            break;
+          case "3M":
+            d.setMonth(d.getMonth() - 3);
+            d.setDate(d.getDate() - 7);
+            break;
+          case "6M":
+            d.setMonth(d.getMonth() - 6);
+            d.setDate(d.getDate() - 7);
+            break;
+          case "1Y":
+            d.setFullYear(d.getFullYear() - 1);
+            d.setDate(d.getDate() - 7);
+            years2 = 1;
+            break;
+          case "3Y":
+            d.setFullYear(d.getFullYear() - 3);
+            d.setDate(d.getDate() - 7);
+            years2 = 3;
+            break;
+          case "5Y":
+            d.setFullYear(d.getFullYear() - 5);
+            d.setDate(d.getDate() - 7);
+            years2 = 5;
+            break;
+          case "10Y":
+            d.setFullYear(d.getFullYear() - 10);
+            d.setDate(d.getDate() - 7);
+            years2 = 10;
+            break;
+          case "15Y":
+            d.setFullYear(d.getFullYear() - 15);
+            d.setDate(d.getDate() - 7);
+            years2 = 15;
+            break;
+          case "20Y":
+            d.setFullYear(d.getFullYear() - 20);
+            d.setDate(d.getDate() - 7);
+            years2 = 20;
+            break;
+          default:
+            d.setMonth(d.getMonth() - 3);
+            d.setDate(d.getDate() - 7);
+        }
+        return { startDate: d, years: years2 };
+      };
+      const { startDate: fetchStartDate, years } = getPeriodStartDate(period, viewType);
+      const isCAGR = viewType === "long_term";
       const results = {};
-      const batchSize = 10;
-      for (let i = 0; i < mappingCodes.length; i += batchSize) {
-        const batch = mappingCodes.slice(i, i + batchSize);
-        const promises = batch.map(async (code) => {
-          try {
-            const mfapiUrl = `https://api.mfapi.in/mf/${code}`;
-            const response = await fetch(mfapiUrl);
-            if (!response.ok) {
-              return { code, returnValue: null };
-            }
-            const data = await response.json();
-            const navHistory = data.data || [];
-            if (navHistory.length === 0) {
-              return { code, returnValue: null };
-            }
-            const parseDate = (dateStr) => {
-              const [day, month, year] = dateStr.split("-").map(Number);
-              return new Date(year, month - 1, day);
-            };
-            const today = /* @__PURE__ */ new Date();
-            today.setHours(0, 0, 0, 0);
-            const yesterday = new Date(today);
-            yesterday.setDate(yesterday.getDate() - 1);
-            const sevenDaysAgo = new Date(today);
-            sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-            let endNav = null;
-            let endNavDate = null;
-            for (const entry of navHistory) {
-              const entryDate = parseDate(entry.date);
-              if (entryDate <= yesterday && entryDate >= sevenDaysAgo) {
-                endNav = parseFloat(entry.nav);
-                endNavDate = entryDate;
-                break;
-              }
-            }
-            if (endNav === null || endNavDate === null) {
-              return { code, returnValue: null };
-            }
-            let startDate = new Date(endNavDate);
-            let years = 0;
-            const isCAGR = viewType === "long_term" || viewType === "ytd" && period === "CAGR";
-            let beginNav = null;
-            if (period === "1D") {
-              if (navHistory.length >= 2) {
+      const uncachedCodes = [];
+      for (const code of mappingCodes) {
+        const cacheKey = `${code}:${period}:${viewType}`;
+        const cached = batchReturnsCache.get(cacheKey);
+        if (cached && Date.now() - cached.timestamp < BATCH_RETURNS_CACHE_TTL) {
+          results[code] = cached.data[code] ?? null;
+        } else {
+          uncachedCodes.push(code);
+        }
+      }
+      if (uncachedCodes.length > 0) {
+        const batchSize = 15;
+        for (let i = 0; i < uncachedCodes.length; i += batchSize) {
+          const batch = uncachedCodes.slice(i, i + batchSize);
+          const promises = batch.map(async (code) => {
+            try {
+              const mfapiUrl = `https://api.mfapi.in/mf/${code}?startDate=${fmtD(fetchStartDate)}&endDate=${fmtD(today)}`;
+              const response = await fetch(mfapiUrl);
+              if (!response.ok) return { code, returnValue: null };
+              const data = await response.json();
+              const navHistory = data.data || [];
+              if (navHistory.length < 2) return { code, returnValue: null };
+              const endNav = parseFloat(navHistory[0].nav);
+              if (!endNav || isNaN(endNav)) return { code, returnValue: null };
+              let beginNav = null;
+              if (period === "1D") {
                 beginNav = parseFloat(navHistory[1].nav);
-              }
-            } else {
-              if (viewType === "ytd") {
-                startDate = new Date(today.getFullYear(), 0, 1);
+              } else if (period === "1W") {
+                const endNavDate = parseNavDate(navHistory[0].date);
+                const targetDate = new Date(endNavDate);
+                targetDate.setDate(targetDate.getDate() - 7);
+                for (const entry of navHistory) {
+                  const entryDate = parseNavDate(entry.date);
+                  if (entryDate <= targetDate) {
+                    beginNav = parseFloat(entry.nav);
+                    break;
+                  }
+                }
               } else {
-                switch (period) {
-                  case "3M":
-                    startDate.setMonth(startDate.getMonth() - 3);
+                let targetDate;
+                if (viewType === "ytd") {
+                  targetDate = new Date(today.getFullYear(), 0, 1);
+                } else {
+                  const endNavDate = parseNavDate(navHistory[0].date);
+                  targetDate = new Date(endNavDate);
+                  switch (period) {
+                    case "1M":
+                      targetDate.setMonth(targetDate.getMonth() - 1);
+                      break;
+                    case "3M":
+                      targetDate.setMonth(targetDate.getMonth() - 3);
+                      break;
+                    case "6M":
+                      targetDate.setMonth(targetDate.getMonth() - 6);
+                      break;
+                    case "1Y":
+                      targetDate.setFullYear(targetDate.getFullYear() - 1);
+                      break;
+                    case "3Y":
+                      targetDate.setFullYear(targetDate.getFullYear() - 3);
+                      break;
+                    case "5Y":
+                      targetDate.setFullYear(targetDate.getFullYear() - 5);
+                      break;
+                    case "10Y":
+                      targetDate.setFullYear(targetDate.getFullYear() - 10);
+                      break;
+                    case "15Y":
+                      targetDate.setFullYear(targetDate.getFullYear() - 15);
+                      break;
+                    case "20Y":
+                      targetDate.setFullYear(targetDate.getFullYear() - 20);
+                      break;
+                  }
+                }
+                for (const entry of navHistory) {
+                  const entryDate = parseNavDate(entry.date);
+                  if (entryDate <= targetDate) {
+                    beginNav = parseFloat(entry.nav);
                     break;
-                  case "6M":
-                    startDate.setMonth(startDate.getMonth() - 6);
-                    break;
-                  case "1Y":
-                    startDate.setFullYear(startDate.getFullYear() - 1);
-                    years = 1;
-                    break;
-                  case "3Y":
-                    startDate.setFullYear(startDate.getFullYear() - 3);
-                    years = 3;
-                    break;
-                  case "5Y":
-                    startDate.setFullYear(startDate.getFullYear() - 5);
-                    years = 5;
-                    break;
-                  case "10Y":
-                    startDate.setFullYear(startDate.getFullYear() - 10);
-                    years = 10;
-                    break;
-                  case "15Y":
-                    startDate.setFullYear(startDate.getFullYear() - 15);
-                    years = 15;
-                    break;
-                  case "20Y":
-                    startDate.setFullYear(startDate.getFullYear() - 20);
-                    years = 20;
-                    break;
-                  default:
-                    startDate.setMonth(startDate.getMonth() - 3);
+                  }
                 }
               }
-              const maxSearchDate = new Date(startDate);
-              maxSearchDate.setDate(maxSearchDate.getDate() + 7);
-              for (let j = navHistory.length - 1; j >= 0; j--) {
-                const entry = navHistory[j];
-                const entryDate = parseDate(entry.date);
-                if (entryDate >= startDate && entryDate <= maxSearchDate) {
-                  beginNav = parseFloat(entry.nav);
-                  break;
-                }
+              if (beginNav === null || beginNav === 0 || isNaN(beginNav)) {
+                return { code, returnValue: null };
               }
-            }
-            if (beginNav === null || beginNav === 0) {
+              let returnValue;
+              if (isCAGR && years > 0) {
+                returnValue = (Math.pow(endNav / beginNav, 1 / years) - 1) * 100;
+              } else {
+                returnValue = (endNav - beginNav) / beginNav * 100;
+              }
+              return { code, returnValue: Math.round(returnValue * 100) / 100 };
+            } catch {
               return { code, returnValue: null };
             }
-            let returnValue;
-            if (isCAGR && years > 0) {
-              returnValue = (Math.pow(endNav / beginNav, 1 / years) - 1) * 100;
-            } else {
-              returnValue = (endNav - beginNav) / beginNav * 100;
-            }
-            return { code, returnValue: Math.round(returnValue * 100) / 100 };
-          } catch (err) {
-            return { code, returnValue: null };
-          }
-        });
-        const batchResults = await Promise.all(promises);
-        batchResults.forEach(({ code, returnValue }) => {
-          results[code] = returnValue;
-        });
+          });
+          const batchResults = await Promise.all(promises);
+          batchResults.forEach(({ code, returnValue }) => {
+            results[code] = returnValue;
+            const cacheKey = `${code}:${period}:${viewType}`;
+            batchReturnsCache.set(cacheKey, { data: { [code]: returnValue }, timestamp: Date.now() });
+          });
+        }
       }
       res.json({ success: true, returns: results });
     } catch (error) {
@@ -4751,36 +5230,63 @@ async function registerRoutes(app2) {
   });
   app2.get("/api/screener/scheme-details", async (req, res) => {
     try {
-      const { schmId, schemeName } = req.query;
-      if (!schmId && !schemeName) {
-        return res.status(400).json({ success: false, message: "schmId or schemeName required" });
+      const { schmId } = req.query;
+      if (!schmId) {
+        return res.status(400).json({ success: false, message: "schmId is required" });
       }
-      const { eq, like, ilike, or } = await import("drizzle-orm");
+      console.log(`Scheme Details: Looking up schmId="${schmId}"`);
+      const { eq: eq2, or } = await import("drizzle-orm");
       const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
       const { schemeMaster: schemeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
-      let schemeResult = [];
-      if (schmId && schmId !== "") {
-        schemeResult = await db2.select().from(schemeMaster2).where(eq(schemeMaster2.schmId, schmId)).limit(1);
-      }
-      if (schemeResult.length === 0 && schemeName) {
-        const nameStr = String(schemeName).trim();
-        console.log(`Scheme Details: Searching by name: "${nameStr}"`);
-        schemeResult = await db2.select().from(schemeMaster2).where(ilike(schemeMaster2.schemeName, nameStr)).limit(1);
-        console.log(`Scheme Details: Exact match found: ${schemeResult.length}`);
-        if (schemeResult.length === 0) {
-          schemeResult = await db2.select().from(schemeMaster2).where(ilike(schemeMaster2.schemeName, `%${nameStr}%`)).limit(1);
-          console.log(`Scheme Details: Partial match found: ${schemeResult.length}`);
-        }
-        if (schemeResult.length === 0) {
-          const cleanedName = nameStr.replace(/\s*-\s*(Reg|Dir|Regular|Direct|Gr|Growth|Div|IDCW|Reinv|Reinvestment)[\s-]*/gi, " ").replace(/\s+/g, " ").trim();
-          console.log(`Scheme Details: Cleaned name: "${cleanedName}"`);
-          if (cleanedName !== nameStr) {
-            schemeResult = await db2.select().from(schemeMaster2).where(ilike(schemeMaster2.schemeName, `%${cleanedName}%`)).limit(1);
-            console.log(`Scheme Details: Cleaned match found: ${schemeResult.length}`);
-          }
-        }
-      }
+      const schemeResult = await db2.select().from(schemeMaster2).where(or(
+        eq2(schemeMaster2.schmId, schmId),
+        eq2(schemeMaster2.mappingCode, schmId)
+      )).limit(1);
+      console.log(`Scheme Details: schmId="${schmId}" match: ${schemeResult.length}`);
       if (schemeResult.length === 0) {
+        console.log(`Scheme Details: Not in DB, trying MFAPI directly with code="${schmId}"`);
+        try {
+          const mfapiUrl = `https://api.mfapi.in/mf/${schmId}`;
+          const mfResp = await fetch(mfapiUrl);
+          if (mfResp.ok) {
+            const mfData = await mfResp.json();
+            if (mfData.status === "SUCCESS" && mfData.data?.length > 0) {
+              const navHistory2 = mfData.data || [];
+              const latestNav = navHistory2[0];
+              const oldestNav = navHistory2[navHistory2.length - 1];
+              const parseNavDate = (d) => {
+                const [dd, mm, yyyy] = d.split("-");
+                return /* @__PURE__ */ new Date(`${yyyy}-${mm}-${dd}`);
+              };
+              const inceptionDate2 = oldestNav?.date || null;
+              let schemeAge2 = null;
+              if (inceptionDate2) {
+                const diff = Date.now() - parseNavDate(inceptionDate2).getTime();
+                schemeAge2 = Math.round(diff / (365.25 * 24 * 60 * 60 * 1e3) * 10) / 10;
+              }
+              return res.json({
+                success: true,
+                data: {
+                  schmId,
+                  amcName: mfData.meta?.fund_house || "",
+                  schemeName: mfData.meta?.scheme_name || "",
+                  assetType: mfData.meta?.scheme_category || "",
+                  schemeType: mfData.meta?.scheme_type || "",
+                  riskName: "",
+                  nav: latestNav?.nav || "",
+                  navDate: latestNav?.date || "",
+                  mappingCode: schmId,
+                  isin: mfData.meta?.isin_growth || "",
+                  navHistory: navHistory2,
+                  inceptionDate: inceptionDate2,
+                  schemeAge: schemeAge2
+                }
+              });
+            }
+          }
+        } catch (mfErr) {
+          console.error(`Scheme Details: MFAPI direct fetch failed:`, mfErr);
+        }
         return res.json({ success: false, message: "Scheme not found" });
       }
       const scheme = schemeResult[0];
@@ -4872,14 +5378,17 @@ async function registerRoutes(app2) {
           console.error("Error calculating risk metrics:", riskError);
         }
       }
+      const liveNav = navHistory.length > 0 ? navHistory[0].nav : scheme.nav;
+      const liveNavDate = navHistory.length > 0 ? navHistory[0].date : scheme.navDate;
       res.json({
         success: true,
         data: {
           ...scheme,
+          nav: liveNav,
+          navDate: liveNavDate,
           inceptionDate,
           schemeAge,
           navHistory: navHistory.slice(0, 1e3),
-          // Limit to 1000 entries for performance
           navChange1D,
           navChangePercent1D,
           riskMetrics
@@ -4916,10 +5425,10 @@ async function registerRoutes(app2) {
       if (!mappingCode) {
         return res.status(400).json({ success: false, message: "mappingCode required" });
       }
-      const { eq } = await import("drizzle-orm");
+      const { eq: eq2 } = await import("drizzle-orm");
       const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
       const { schemeMaster: schemeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
-      const scheme = await db2.select().from(schemeMaster2).where(eq(schemeMaster2.mappingCode, mappingCode)).limit(1);
+      const scheme = await db2.select().from(schemeMaster2).where(eq2(schemeMaster2.mappingCode, mappingCode)).limit(1);
       if (scheme.length === 0) {
         return res.json({ success: false, message: "Scheme not found" });
       }
@@ -4946,7 +5455,7 @@ async function registerRoutes(app2) {
         return res.status(400).json({ success: false, message: "Missing required fields" });
       }
       const finnsysUrl = `https://portfolio.honeymoneydhani.com/finnsys/app/master.service.asp?svc=addcartlumpsum&log=${encodeURIComponent(login)}&pwd=${encodeURIComponent(pwd)}&invid=${invid}&sub_txn_type=${sub_txn_type || "N"}&amc_code=${encodeURIComponent(amc_code || "")}&amc_name=${encodeURIComponent(amc_name || "")}&prod_code=${encodeURIComponent(prod_code)}&prod_name=${encodeURIComponent(prod_name || "")}&txn_amount=${txn_amount}`;
-      const response = await fetch(finnsysUrl);
+      const response = await fetchWithTimeout(finnsysUrl);
       const data = await response.json();
       if (data.code === 1) {
         res.json({ success: true, data: data.results });
@@ -4980,7 +5489,7 @@ async function registerRoutes(app2) {
         return res.status(400).json({ success: false, message: "Missing required SIP fields" });
       }
       const finnsysUrl = `https://portfolio.honeymoneydhani.com/finnsys/app/master.service.asp?svc=addcartsip&log=${encodeURIComponent(login)}&pwd=${encodeURIComponent(pwd)}&invid=${invid}&sub_txn_type=${sub_txn_type || "S"}&amc_code=${encodeURIComponent(amc_code || "")}&amc_name=${encodeURIComponent(amc_name || "")}&prod_code=${encodeURIComponent(prod_code)}&prod_name=${encodeURIComponent(prod_name || "")}&txn_amount=${txn_amount}&sip_st_date=${encodeURIComponent(sip_st_date)}&sip_en_date=${encodeURIComponent(sip_en_date)}&sip_freq=${sip_freq || "OM"}&sip_day=${sip_day}&sip_amt=${sip_amt}`;
-      const response = await fetch(finnsysUrl);
+      const response = await fetchWithTimeout(finnsysUrl);
       const data = await response.json();
       if (data.code === 1) {
         res.json({ success: true, data: data.results });
@@ -5021,7 +5530,7 @@ async function registerRoutes(app2) {
         apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
       }
       console.log("X-Ray API URL:", apiUrl);
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       console.log("X-Ray API response code:", data.code, "keys:", Object.keys(data));
       const portfolioData = data.data || data.results;
@@ -5322,7 +5831,7 @@ async function registerRoutes(app2) {
           } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
             xirrUrl += `&group_id=${encodeURIComponent(group_id)}`;
           }
-          const xirrResponse = await fetch(xirrUrl, {
+          const xirrResponse = await fetchWithTimeout(xirrUrl, {
             headers: { "Connection": "close", "Accept": "application/json" }
           });
           const xirrData = await xirrResponse.json();
@@ -5416,7 +5925,7 @@ async function registerRoutes(app2) {
       ratingParams.append("tojson", "1");
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp`;
       console.log("Risk Rating API: POST with form body");
-      const response = await fetch(apiUrl, {
+      const response = await fetchWithTimeout(apiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: ratingParams.toString()
@@ -5468,7 +5977,7 @@ async function registerRoutes(app2) {
       formParams.append("define_risk", String(define_risk || 0));
       const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp`;
       console.log("Risk Profiling POST body params:", formParams.toString().replace(pwd, "***"));
-      const response = await fetch(apiUrl, {
+      const response = await fetchWithTimeout(apiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: formParams.toString()
@@ -5482,7 +5991,7 @@ async function registerRoutes(app2) {
       ratingParams.append("log", usr);
       ratingParams.append("pwd", pwd);
       ratingParams.append("tojson", "1");
-      const ratingResponse = await fetch(apiUrl, {
+      const ratingResponse = await fetchWithTimeout(apiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: ratingParams.toString()
@@ -5524,19 +6033,35 @@ async function registerRoutes(app2) {
         res.set("X-Cache", "HIT");
         return res.json(cachedData);
       }
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=getgoal&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
+      let goalsUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=mygoals&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
       if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
-        apiUrl += `&invid=${encodeURIComponent(invid)}`;
+        goalsUrl += `&invid=${encodeURIComponent(invid)}`;
       }
-      console.log("Goals API URL:", apiUrl.replace(pwd, "***"));
-      const response = await fetch(apiUrl);
-      const data = await response.json();
-      console.log("Goals API response:", JSON.stringify(data).substring(0, 500));
+      console.log("Goals: Fetching via svc=mygoals...");
+      const goalsResponse = await fetchWithTimeout(goalsUrl);
+      const goalsData = await goalsResponse.json();
+      console.log(`Goals: mygoals response code=${goalsData.code}, results count=${Array.isArray(goalsData.results) ? goalsData.results.length : "N/A"}`);
+      if (goalsData.code === -1) {
+        return res.status(401).json({
+          success: false,
+          message: "Authentication failed"
+        });
+      }
+      const allGoals = [];
+      if (goalsData.code === 1 && Array.isArray(goalsData.results)) {
+        goalsData.results.forEach((g) => {
+          allGoals.push(g);
+        });
+      }
+      console.log(`Goals: Total ${allGoals.length} goals fetched`);
+      if (allGoals.length > 0) {
+        console.log("Goals: First goal keys:", Object.keys(allGoals[0]));
+      }
       const result = {
         success: true,
-        code: data.code,
-        goals: data.code === 1 ? data.results || data.goals || data.goal || data.data || [] : [],
-        rawData: data
+        code: allGoals.length > 0 ? 1 : 0,
+        goals: allGoals,
+        totalGoals: allGoals.length
       };
       await setCache(cacheKey, result, CACHE_TTL.FAMILY);
       res.json(result);
@@ -5546,6 +6071,293 @@ async function registerRoutes(app2) {
         success: false,
         message: "Failed to fetch goals"
       });
+    }
+  });
+  app2.get("/api/goals/mapped-investments", async (req, res) => {
+    try {
+      const { usr, pwd, invid, gids } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "Credentials required" });
+      }
+      if (!gids || String(gids).trim() === "") {
+        return res.json({ success: true, mappedByGoal: {} });
+      }
+      const parseNum = (v) => {
+        if (!v) return 0;
+        const n = parseFloat(String(v).replace(/,/g, ""));
+        return isNaN(n) ? 0 : n;
+      };
+      const gidList = String(gids).split(",").map((g) => g.trim()).filter((g) => g && g !== "0");
+      if (gidList.length === 0) {
+        return res.json({ success: true, mappedByGoal: {} });
+      }
+      const invidParam = invid && String(invid) !== "0" && String(invid) !== "" ? `&invid=${encodeURIComponent(invid)}` : "";
+      const goalInvestmentPromises = gidList.map(async (gid) => {
+        const cacheKey = `goal-investments:${usr}:${gid}${invid ? ":" + invid : ""}`;
+        const cached = await getFromCache(cacheKey);
+        if (cached) return { gid, folios: cached };
+        const url = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=goalInvestments&gid=${encodeURIComponent(gid)}&tojson=1${invidParam}`;
+        try {
+          const response = await fetchWithTimeout(url);
+          const data = await response.json();
+          if (data.code === 1 && Array.isArray(data.results)) {
+            await setCache(cacheKey, data.results, CACHE_TTL.PORTFOLIO);
+            return { gid, folios: data.results };
+          }
+        } catch (e) {
+          console.error(`Failed to fetch goalInvestments for gid=${gid}:`, e);
+        }
+        return { gid, folios: [] };
+      });
+      const goalDetailPromises = gidList.map(async (gid) => {
+        const detailCacheKey = `goal-detail:${usr}:${gid}${invid ? ":" + invid : ""}`;
+        const cached = await getFromCache(detailCacheKey);
+        if (cached) return { gid, savings: cached.savings };
+        let detailUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=getgoal&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&gid=${encodeURIComponent(gid)}&tojson=1`;
+        if (invid && String(invid) !== "0" && String(invid) !== "") {
+          detailUrl += `&invid=${encodeURIComponent(invid)}`;
+        }
+        try {
+          const response = await fetchWithTimeout(detailUrl);
+          const data = await response.json();
+          if (data.code === 1 && data.results && data.results.length > 0) {
+            const goalDetail = data.results[0];
+            await setCache(detailCacheKey, goalDetail, CACHE_TTL.PORTFOLIO);
+            return { gid, savings: goalDetail.savings };
+          }
+        } catch (e) {
+          console.error(`Failed to fetch goal detail for gid=${gid}:`, e);
+        }
+        return { gid, savings: void 0 };
+      });
+      const [goalInvestments, goalDetails] = await Promise.all([
+        Promise.all(goalInvestmentPromises),
+        Promise.all(goalDetailPromises)
+      ]);
+      const goalSavingsMap = {};
+      goalDetails.forEach(({ gid, savings }) => {
+        if (savings !== void 0) goalSavingsMap[gid] = savings;
+      });
+      const isTruthy = (v) => v === true || v === "true" || v === "1" || v === 1 || v === "Y" || v === "Yes";
+      const portfolioCacheKey = getCacheKey("portfolio", { usr, invid, group_id: "" });
+      let portfolioHoldings = [];
+      const cachedPortfolio = await getFromCache(portfolioCacheKey);
+      if (cachedPortfolio) {
+        portfolioHoldings = cachedPortfolio.holdings || [];
+      } else {
+        let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=`;
+        if (invid && String(invid) !== "0" && String(invid) !== "") {
+          portfolioUrl += `&invid=${encodeURIComponent(invid)}`;
+        }
+        try {
+          const portfolioResponse = await fetchWithTimeout(portfolioUrl);
+          const rawData = await portfolioResponse.json();
+          if (rawData.code === 1) {
+            const items = rawData.data || rawData.results || [];
+            if (Array.isArray(items)) {
+              items.forEach((item) => {
+                if (item.subdata && Array.isArray(item.subdata)) {
+                  item.subdata.forEach((sub) => portfolioHoldings.push(sub));
+                } else {
+                  portfolioHoldings.push(item);
+                }
+              });
+            }
+          }
+        } catch (e) {
+          console.error("Failed to fetch portfolio for goal mapping:", e);
+        }
+      }
+      const folioSipFlag = {};
+      portfolioHoldings.forEach((h) => {
+        const folio = String(h.folio || h.actualfolio || "").trim();
+        if (folio && isTruthy(h.sip)) {
+          folioSipFlag[folio] = true;
+        }
+      });
+      const sipCacheKey = getCacheKey("sip", { usr, invid, group_id: "" });
+      let sipItems = [];
+      const cachedSip = await getFromCache(sipCacheKey);
+      if (cachedSip) {
+        sipItems = cachedSip.sipData || [];
+      } else {
+        let sipUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=sipstp&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=`;
+        if (invid && String(invid) !== "0" && String(invid) !== "") {
+          sipUrl += `&invid=${encodeURIComponent(invid)}`;
+        }
+        try {
+          const sipResponse = await fetchWithTimeout(sipUrl);
+          const sipData = await sipResponse.json();
+          if (sipData.code === 1) {
+            sipItems = sipData.sipdata || [];
+          }
+        } catch (e) {
+          console.error("Failed to fetch SIP data for goal mapping:", e);
+        }
+      }
+      const folioSipInstallment = {};
+      sipItems.forEach((sip) => {
+        const folio = String(sip.folio || sip.actualfolio || "").trim();
+        if (!folio) return;
+        const installment = parseNum(sip.installment);
+        if (installment > 0) {
+          folioSipInstallment[folio] = (folioSipInstallment[folio] || 0) + installment;
+        }
+      });
+      const allMappedFolios = /* @__PURE__ */ new Set();
+      goalInvestments.forEach(({ folios: folios2 }) => {
+        folios2.forEach((f) => {
+          const folio = String(f.folio || "").trim();
+          if (folio) allMappedFolios.add(folio);
+        });
+      });
+      let transactions = [];
+      try {
+        transactions = await getAllTransactions(
+          usr,
+          pwd,
+          invid && String(invid) !== "0" && String(invid) !== "" ? String(invid) : void 0
+        );
+      } catch (e) {
+        console.error("Failed to fetch transactions for goal corpus:", e);
+      }
+      const folioNonSipCost = {};
+      transactions.forEach((txn) => {
+        const folio = String(txn.folio || "").trim();
+        if (!folio || !allMappedFolios.has(folio)) return;
+        const nature = (txn.txnnature || txn.type || "").toUpperCase();
+        const isSipTxn = nature.includes("SIP") || nature.includes("SYSTEMATIC INVESTMENT");
+        const isPurchaseTxn = nature.includes("PURCHASE") || nature.includes("SWITCH IN") || nature.includes("NEW") || nature.includes("DIV_REINVEST");
+        if (isPurchaseTxn && !isSipTxn) {
+          const amount = Math.abs(parseNum(txn.amount));
+          if (amount > 0) {
+            folioNonSipCost[folio] = (folioNonSipCost[folio] || 0) + amount;
+          }
+        }
+      });
+      const mappedByGoal = {};
+      goalInvestments.forEach(({ gid, folios: folios2 }) => {
+        let sipTotal = 0;
+        let corpusTotal = 0;
+        const holdingCount = folios2.length;
+        folios2.forEach((f) => {
+          const folio = String(f.folio || "").trim();
+          const isSipFolio = folioSipFlag[folio] === true;
+          if (isSipFolio) {
+            const installment = folioSipInstallment[folio] || 0;
+            sipTotal += installment;
+          } else {
+            corpusTotal += folioNonSipCost[folio] || 0;
+          }
+        });
+        const savingsRaw = goalSavingsMap[gid];
+        const reqCorpusVal = savingsRaw !== void 0 ? parseNum(savingsRaw) : void 0;
+        mappedByGoal[gid] = { sipTotal, corpusTotal, holdings: holdingCount, reqCorpus: reqCorpusVal };
+      });
+      console.log("Goal mapped investments (goalInvestments API, gids:", gidList.length, "portfolio holdings:", portfolioHoldings.length, "SIP items:", sipItems.length, "txns:", transactions.length, "folioSipFlags:", Object.keys(folioSipFlag).length, "folioNonSipCosts:", Object.keys(folioNonSipCost).length, "):", JSON.stringify(mappedByGoal));
+      res.json({ success: true, mappedByGoal });
+    } catch (error) {
+      console.error("Goal mapped investments error:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch mapped investments" });
+    }
+  });
+  app2.get("/api/goals/mapped-schemes", async (req, res) => {
+    try {
+      const { usr, pwd, gid, invid } = req.query;
+      if (!usr || !pwd || !gid) {
+        return res.status(400).json({ success: false, message: "Credentials and gid required" });
+      }
+      const cacheKey = `goal-investments:${usr}:${gid}${invid ? ":" + invid : ""}`;
+      const cached = await getFromCache(cacheKey);
+      if (cached) {
+        return res.json({ success: true, folios: cached });
+      }
+      let url = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=goalInvestments&gid=${encodeURIComponent(gid)}&tojson=1`;
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        url += `&invid=${encodeURIComponent(invid)}`;
+      }
+      const response = await fetchWithTimeout(url);
+      const data = await response.json();
+      if (data.code === 1 && Array.isArray(data.results)) {
+        await setCache(cacheKey, data.results, CACHE_TTL.PORTFOLIO);
+        return res.json({ success: true, folios: data.results });
+      }
+      res.json({ success: true, folios: [] });
+    } catch (error) {
+      console.error("Goal mapped schemes error:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch mapped schemes" });
+    }
+  });
+  app2.post("/api/goals/map-scheme", async (req, res) => {
+    try {
+      const { usr, pwd, gid, folio, scheme_id, invid } = req.body;
+      if (!usr || !pwd || !gid || !folio || !scheme_id) {
+        return res.status(400).json({ success: false, message: "usr, pwd, gid, folio, and scheme_id are required" });
+      }
+      let url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalmapping&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&todo=1&gid=${encodeURIComponent(gid)}&folio=${encodeURIComponent(folio)}&scheme_id=${encodeURIComponent(scheme_id)}&tojson=1`;
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        url += `&invid=${encodeURIComponent(invid)}`;
+      }
+      console.log(`Goal mapping: gid=${gid}, folio=${folio}, scheme_id=${scheme_id}`);
+      const response = await fetchWithTimeout(url);
+      if (!response.ok) {
+        console.error(`Goal mapping HTTP error: ${response.status}`);
+        return res.json({ success: false, message: `API returned status ${response.status}` });
+      }
+      let data;
+      try {
+        const text2 = await response.text();
+        data = JSON.parse(text2);
+      } catch (parseErr) {
+        console.error("Goal mapping: non-JSON response");
+        return res.json({ success: false, message: "Invalid response from API" });
+      }
+      console.log("Goal mapping response:", JSON.stringify(data));
+      if (data.code === 1 || data.status === 1 || data.success) {
+        const cacheKey = `goal-investments:${usr}:${gid}${invid ? ":" + invid : ""}`;
+        await setCache(cacheKey, null, 1);
+        return res.json({ success: true, message: "Scheme mapped to goal successfully" });
+      }
+      res.json({ success: false, message: data.message || data.msg || "Failed to map scheme" });
+    } catch (error) {
+      console.error("Goal map scheme error:", error);
+      res.status(500).json({ success: false, message: "Failed to map scheme to goal" });
+    }
+  });
+  app2.post("/api/goals/unmap-scheme", async (req, res) => {
+    try {
+      const { usr, pwd, gid, folio, scheme_id, invid } = req.body;
+      if (!usr || !pwd || !gid || !folio || !scheme_id) {
+        return res.status(400).json({ success: false, message: "usr, pwd, gid, folio, and scheme_id are required" });
+      }
+      let url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalmapping&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&todo=2&gid=${encodeURIComponent(gid)}&folio=${encodeURIComponent(folio)}&scheme_id=${encodeURIComponent(scheme_id)}&tojson=1`;
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        url += `&invid=${encodeURIComponent(invid)}`;
+      }
+      console.log(`Goal unmapping: gid=${gid}, folio=${folio}, scheme_id=${scheme_id}`);
+      const response = await fetchWithTimeout(url);
+      if (!response.ok) {
+        console.error(`Goal unmapping HTTP error: ${response.status}`);
+        return res.json({ success: false, message: `API returned status ${response.status}` });
+      }
+      let data;
+      try {
+        const text2 = await response.text();
+        data = JSON.parse(text2);
+      } catch (parseErr) {
+        console.error("Goal unmapping: non-JSON response");
+        return res.json({ success: false, message: "Invalid response from API" });
+      }
+      console.log("Goal unmapping response:", JSON.stringify(data));
+      if (data.code === 1 || data.status === 1 || data.success) {
+        const cacheKey = `goal-investments:${usr}:${gid}${invid ? ":" + invid : ""}`;
+        await setCache(cacheKey, null, 1);
+        return res.json({ success: true, message: "Scheme unmapped from goal successfully" });
+      }
+      res.json({ success: false, message: data.message || data.msg || "Failed to unmap scheme" });
+    } catch (error) {
+      console.error("Goal unmap scheme error:", error);
+      res.status(500).json({ success: false, message: "Failed to unmap scheme from goal" });
     }
   });
   app2.post("/api/goals/create", async (req, res) => {
@@ -5584,11 +6396,11 @@ async function registerRoutes(app2) {
         });
       }
       let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=setgoal&gtp=${encodeURIComponent(String(gtp))}`;
-      if (invid && String(invid) !== "0" && String(invid) !== "") {
-        apiUrl += `&invid=${encodeURIComponent(String(invid))}`;
-      }
       if (gid) {
         apiUrl += `&gid=${encodeURIComponent(String(gid))}`;
+      }
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&investor_id=${encodeURIComponent(String(invid))}`;
       }
       const gtpNum = parseInt(String(gtp));
       if (gtpNum === 4) {
@@ -5615,7 +6427,7 @@ async function registerRoutes(app2) {
       apiUrl += `&C_SAVING_1=${encodeURIComponent(String(c_saving || 0))}`;
       apiUrl += `&PROCEED.x=Proceed&tojson=1`;
       console.log("Set Goal API URL:", apiUrl.replace(pwd, "***"));
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       console.log("Set Goal response:", JSON.stringify(data).substring(0, 1e3));
       if (data.code === 0 && data.errmsg) {
@@ -5649,6 +6461,47 @@ async function registerRoutes(app2) {
         success: false,
         message: "Failed to create goal"
       });
+    }
+  });
+  app2.post("/api/goals/delete", async (req, res) => {
+    try {
+      const { usr, pwd, gid, invid } = req.body;
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "User credentials required" });
+      }
+      if (!gid) {
+        return res.status(400).json({ success: false, message: "Goal ID is required" });
+      }
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=deletegoal&tojson=1&deletegoal=1&gid=${encodeURIComponent(String(gid))}`;
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(String(invid))}`;
+      }
+      console.log("Delete Goal API URL:", apiUrl.replace(pwd, "***"));
+      const response = await fetchWithTimeout(apiUrl);
+      const data = await response.json();
+      console.log("Delete Goal response:", JSON.stringify(data).substring(0, 500));
+      const cacheKey = getCacheKey("goals", { usr, invid });
+      apiCache.delete(cacheKey);
+      const cacheKeyAll = getCacheKey("goals", { usr });
+      apiCache.delete(cacheKeyAll);
+      await invalidateUserCache(usr);
+      if (data.code === 1) {
+        res.json({
+          success: true,
+          code: 1,
+          message: "Deleted Successfully",
+          totalGoals: data.gtot || 0
+        });
+      } else {
+        res.json({
+          success: false,
+          code: data.code,
+          message: data.results?.[0] || "Failed to delete goal"
+        });
+      }
+    } catch (error) {
+      console.error("Delete Goal error:", error);
+      res.status(500).json({ success: false, message: "Failed to delete goal" });
     }
   });
   app2.post("/api/mpin/set", async (req, res) => {
@@ -5716,7 +6569,7 @@ async function registerRoutes(app2) {
         return res.status(400).json({ success: false, message: "New MPIN must be a 4-digit number" });
       }
       const verifyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
-      const verifyRes = await fetch(verifyUrl);
+      const verifyRes = await fetchWithTimeout(verifyUrl);
       const verifyData = await verifyRes.json();
       if (verifyData.code === -1) {
         return res.json({ success: false, message: "Invalid credentials. Cannot reset MPIN." });
@@ -5750,7 +6603,7 @@ async function registerRoutes(app2) {
         apiUrl += `&invid=${encodeURIComponent(invid)}`;
       }
       console.log("Get Goal by GID API URL:", apiUrl.replace(pwd, "***"));
-      const response = await fetch(apiUrl);
+      const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       console.log("Get Goal by GID response:", JSON.stringify(data).substring(0, 1e3));
       if (data.code === 1 && data.results && data.results.length > 0) {
@@ -5783,7 +6636,7 @@ async function registerRoutes(app2) {
   app2.post("/api/admin/seed-master-data", async (req, res) => {
     try {
       const { amcMaster: amcMaster2, assetTypeMaster: assetTypeMaster2, subAssetTypeMaster: subAssetTypeMaster2, transactionTypeMaster: transactionTypeMaster2, schemeMaster: schemeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
-      const { eq } = await import("drizzle-orm");
+      const { eq: eq2 } = await import("drizzle-orm");
       const existingAmc = await db.select().from(amcMaster2).limit(1);
       if (existingAmc.length > 0) {
         return res.json({ success: true, message: "Master data already populated", skipped: true });
@@ -5992,6 +6845,85 @@ async function registerRoutes(app2) {
       res.status(500).json({ success: false, message: error.message });
     }
   });
+  app2.get("/api/money-mysteries", async (req, res) => {
+    try {
+      const posts = await db.select().from(moneyMysteries).where(eq(moneyMysteries.isActive, true)).orderBy(asc(moneyMysteries.sortOrder), desc(moneyMysteries.createdAt));
+      res.json({ success: true, data: posts });
+    } catch (error) {
+      console.error("Error fetching money mysteries:", error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+  app2.get("/api/admin/money-mysteries", async (req, res) => {
+    try {
+      const posts = await db.select().from(moneyMysteries).orderBy(asc(moneyMysteries.sortOrder), desc(moneyMysteries.createdAt));
+      res.json({ success: true, data: posts });
+    } catch (error) {
+      console.error("Error fetching money mysteries:", error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+  app2.post("/api/admin/money-mysteries", async (req, res) => {
+    try {
+      const { title, description, blogUrl, imageUrl, category, isActive, sortOrder } = req.body;
+      if (!title || !blogUrl) {
+        return res.status(400).json({ success: false, message: "Title and Blog URL are required" });
+      }
+      const [post] = await db.insert(moneyMysteries).values({
+        title,
+        description: description || null,
+        blogUrl,
+        imageUrl: imageUrl || null,
+        category: category || "General",
+        isActive: isActive !== false,
+        sortOrder: sortOrder || 0
+      }).returning();
+      res.json({ success: true, data: post });
+    } catch (error) {
+      console.error("Error creating money mystery:", error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+  app2.put("/api/admin/money-mysteries/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { title, description, blogUrl, imageUrl, category, isActive, sortOrder } = req.body;
+      const [post] = await db.update(moneyMysteries).set({
+        title,
+        description: description || null,
+        blogUrl,
+        imageUrl: imageUrl || null,
+        category: category || "General",
+        isActive,
+        sortOrder: sortOrder || 0,
+        updatedAt: /* @__PURE__ */ new Date()
+      }).where(eq(moneyMysteries.id, id)).returning();
+      if (!post) {
+        return res.status(404).json({ success: false, message: "Post not found" });
+      }
+      res.json({ success: true, data: post });
+    } catch (error) {
+      console.error("Error updating money mystery:", error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+  app2.delete("/api/admin/money-mysteries/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const [deleted] = await db.delete(moneyMysteries).where(eq(moneyMysteries.id, id)).returning();
+      if (!deleted) {
+        return res.status(404).json({ success: false, message: "Post not found" });
+      }
+      res.json({ success: true, message: "Post deleted" });
+    } catch (error) {
+      console.error("Error deleting money mystery:", error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+  app2.get("/admin/money-mysteries", (req, res) => {
+    const templatesDir = path.resolve(process.cwd(), "server", "templates");
+    res.sendFile("money-mysteries-admin.html", { root: templatesDir });
+  });
   const httpServer = createServer(app2);
   return httpServer;
 }
@@ -6038,7 +6970,7 @@ function mapOrderStatus(status) {
 
 // server/index.ts
 import * as fs from "fs";
-import * as path from "path";
+import * as path2 from "path";
 var app = express();
 var log = console.log;
 function setupCors(app2) {
@@ -6083,7 +7015,7 @@ function setupBodyParsing(app2) {
 function setupRequestLogging(app2) {
   app2.use((req, res, next) => {
     const start = Date.now();
-    const path2 = req.path;
+    const path3 = req.path;
     let capturedJsonResponse = void 0;
     const originalResJson = res.json;
     res.json = function(bodyJson, ...args) {
@@ -6091,9 +7023,9 @@ function setupRequestLogging(app2) {
       return originalResJson.apply(res, [bodyJson, ...args]);
     };
     res.on("finish", () => {
-      if (!path2.startsWith("/api")) return;
+      if (!path3.startsWith("/api")) return;
       const duration = Date.now() - start;
-      let logLine = `${req.method} ${path2} ${res.statusCode} in ${duration}ms`;
+      let logLine = `${req.method} ${path3} ${res.statusCode} in ${duration}ms`;
       if (capturedJsonResponse) {
         logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
       }
@@ -6107,7 +7039,7 @@ function setupRequestLogging(app2) {
 }
 function getAppName() {
   try {
-    const appJsonPath = path.resolve(process.cwd(), "app.json");
+    const appJsonPath = path2.resolve(process.cwd(), "app.json");
     const appJsonContent = fs.readFileSync(appJsonPath, "utf-8");
     const appJson = JSON.parse(appJsonContent);
     return appJson.expo?.name || "App Landing Page";
@@ -6116,7 +7048,7 @@ function getAppName() {
   }
 }
 function serveExpoManifest(platform, res) {
-  const manifestPath = path.resolve(
+  const manifestPath = path2.resolve(
     process.cwd(),
     "static-build",
     platform,
@@ -6128,6 +7060,10 @@ function serveExpoManifest(platform, res) {
   res.setHeader("expo-protocol-version", "1");
   res.setHeader("expo-sfv-version", "0");
   res.setHeader("content-type", "application/json");
+  res.setHeader("cache-control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.setHeader("pragma", "no-cache");
+  res.setHeader("expires", "0");
+  res.setHeader("surrogate-control", "no-store");
   const manifest = fs.readFileSync(manifestPath, "utf-8");
   res.send(manifest);
 }
@@ -6150,7 +7086,7 @@ function serveLandingPage({
   res.status(200).send(html);
 }
 function configureExpoAndLanding(app2) {
-  const templatePath = path.resolve(
+  const templatePath = path2.resolve(
     process.cwd(),
     "server",
     "templates",
@@ -6180,8 +7116,18 @@ function configureExpoAndLanding(app2) {
     }
     next();
   });
-  app2.use("/assets", express.static(path.resolve(process.cwd(), "assets")));
-  app2.use(express.static(path.resolve(process.cwd(), "static-build")));
+  const adminTemplatePath = path2.resolve(process.cwd(), "server", "templates", "money-mysteries-admin.html");
+  app2.get("/admin/money-mysteries", (_req, res) => {
+    try {
+      const html = fs.readFileSync(adminTemplatePath, "utf-8");
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.status(200).send(html);
+    } catch (err) {
+      res.status(500).send("Admin page not found");
+    }
+  });
+  app2.use("/assets", express.static(path2.resolve(process.cwd(), "assets")));
+  app2.use(express.static(path2.resolve(process.cwd(), "static-build")));
   log("Expo routing: Checking expo-platform header on / and /manifest");
 }
 function setupErrorHandler(app2) {
