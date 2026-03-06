@@ -354,6 +354,8 @@ function GoalCard({
   invid,
   onDelete,
   onEdit,
+  onAddSIP,
+  onAddLumpsum,
 }: {
   goal: GoalData;
   index: number;
@@ -362,6 +364,8 @@ function GoalCard({
   invid?: string;
   onDelete?: (gid: string) => void;
   onEdit?: (gid: string) => void;
+  onAddSIP?: () => void;
+  onAddLumpsum?: () => void;
 }) {
   const { theme } = useTheme();
   const [expanded, setExpanded] = useState(false);
@@ -377,6 +381,12 @@ function GoalCard({
   const currentValue = parseCurrentValue(displayGoal);
   const sipRequired = parseSipRequired(displayGoal);
   const color = GOAL_COLORS[index % GOAL_COLORS.length];
+
+  const lumpsumVal = displayGoal.lumpsum_invest;
+  const lumpsumRequired = typeof lumpsumVal === "string" ? parseFloat(lumpsumVal.replace(/,/g, "")) : (lumpsumVal || 0);
+  const isMapped = displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1;
+  const sipDeficit = isMapped ? 0 : sipRequired;
+  const lumpsumDeficit = isMapped ? 0 : (isNaN(lumpsumRequired) ? 0 : lumpsumRequired);
 
   const currentYear = new Date().getFullYear();
   const yearsRemaining = year > 0 ? year - currentYear : 0;
@@ -593,8 +603,24 @@ function GoalCard({
                 Actual Mapped SIP
               </ThemedText>
               <ThemedText style={[styles.collapsedGridValue, { color: "#00C896" }]}>
-                {displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1 ? formatLakhsCr(sipRequired) : "-"}
+                {isMapped ? formatLakhsCr(sipRequired) : "-"}
               </ThemedText>
+            </View>
+            <View style={styles.collapsedGridActionCol}>
+              {sipDeficit > 0 ? (
+                <View style={styles.deficitRow}>
+                  <ThemedText style={styles.deficitText}>
+                    {formatLakhsCr(sipDeficit)}
+                  </ThemedText>
+                </View>
+              ) : null}
+              <Pressable
+                style={styles.addCartBtn}
+                onPress={() => onAddSIP?.()}
+                testID={`button-add-sip-${index}`}
+              >
+                <Feather name="plus-circle" size={20} color="#0A4D68" />
+              </Pressable>
             </View>
           </View>
           <View style={[styles.collapsedGridRowDivider, { backgroundColor: theme.border }]} />
@@ -604,7 +630,7 @@ function GoalCard({
                 Req Starting Corpus
               </ThemedText>
               <ThemedText style={[styles.collapsedGridValue, { color: "#E5A525" }]}>
-                {formatLakhsCr(displayGoal.lumpsum_invest)}
+                {formatLakhsCr(lumpsumRequired)}
               </ThemedText>
             </View>
             <View style={[styles.collapsedGridDivider, { backgroundColor: theme.border }]} />
@@ -613,8 +639,24 @@ function GoalCard({
                 Actual Mapped Corpus
               </ThemedText>
               <ThemedText style={[styles.collapsedGridValue, { color: "#00C896" }]}>
-                {displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1 ? formatLakhsCr(displayGoal.lumpsum_invest) : "-"}
+                {isMapped ? formatLakhsCr(lumpsumRequired) : "-"}
               </ThemedText>
+            </View>
+            <View style={styles.collapsedGridActionCol}>
+              {lumpsumDeficit > 0 ? (
+                <View style={styles.deficitRow}>
+                  <ThemedText style={styles.deficitText}>
+                    {formatLakhsCr(lumpsumDeficit)}
+                  </ThemedText>
+                </View>
+              ) : null}
+              <Pressable
+                style={styles.addCartBtn}
+                onPress={() => onAddLumpsum?.()}
+                testID={`button-add-lumpsum-${index}`}
+              >
+                <Feather name="plus-circle" size={20} color="#0A4D68" />
+              </Pressable>
             </View>
           </View>
         </View>
@@ -816,6 +858,14 @@ export default function TargetsScreen() {
     deleteGoalMutation.mutate(gid);
   }, [deleteGoalMutation]);
 
+  const handleAddSIP = useCallback(() => {
+    navigation.getParent()?.navigate("ScreenerTab");
+  }, [navigation]);
+
+  const handleAddLumpsum = useCallback(() => {
+    navigation.getParent()?.navigate("ScreenerTab");
+  }, [navigation]);
+
   const totalTargetRaw = useMemo(() => {
     return goals.reduce((sum, g) => {
       const val = g.future_value_cost || g.net_future_value || g.goalamt || g.goal_amount || g.goal_cost || g.amount || g.target_amount || 0;
@@ -924,7 +974,7 @@ export default function TargetsScreen() {
             ) : null}
 
             {goals.map((goal, index) => (
-              <GoalCard key={parseGoalId(goal) || index} goal={goal} index={index} usr={user?.usr} pwd={user?.pwd} invid={selectedMemberId !== null && selectedMemberId !== 0 ? String(selectedMemberId) : undefined} onDelete={handleDeleteGoal} onEdit={handleEditGoal} />
+              <GoalCard key={parseGoalId(goal) || index} goal={goal} index={index} usr={user?.usr} pwd={user?.pwd} invid={selectedMemberId !== null && selectedMemberId !== 0 ? String(selectedMemberId) : undefined} onDelete={handleDeleteGoal} onEdit={handleEditGoal} onAddSIP={handleAddSIP} onAddLumpsum={handleAddLumpsum} />
             ))}
 
             <Pressable
@@ -1111,6 +1161,27 @@ const styles = StyleSheet.create({
   collapsedGridRowDivider: {
     height: 1,
     marginHorizontal: Spacing.sm,
+  },
+  collapsedGridActionCol: {
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 6,
+    gap: 4,
+  },
+  deficitRow: {
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: "#FEF2F2",
+  },
+  deficitText: {
+    fontSize: 10,
+    fontWeight: "600",
+    color: "#EF4444",
+  },
+  addCartBtn: {
+    padding: 4,
+    borderRadius: 6,
   },
   investHighlightRow: {
     flexDirection: "row",
