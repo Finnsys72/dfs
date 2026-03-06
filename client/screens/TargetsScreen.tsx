@@ -290,9 +290,22 @@ function formatLakhsCr(val: string | number | undefined): string {
   const num = typeof val === "string" ? parseFloat(String(val).replace(/,/g, "")) : val;
   if (isNaN(num) || num === 0) return "-";
   if (num >= 100) {
-    return `\u20B9${(num / 100).toFixed(2)} Cr`;
+    const crValue = num / 100;
+    if (crValue >= 100) {
+      return `\u20B9${formatIndianNumber(Math.round(crValue))} Cr`;
+    }
+    return `\u20B9${crValue.toFixed(2)} Cr`;
   }
   return `\u20B9${num.toFixed(2)} L`;
+}
+
+function formatIndianNumber(num: number): string {
+  const str = Math.abs(num).toString();
+  if (str.length <= 3) return (num < 0 ? "-" : "") + str;
+  let lastThree = str.substring(str.length - 3);
+  const remaining = str.substring(0, str.length - 3);
+  const formatted = remaining.replace(/\B(?=(\d{2})+(?!\d))/g, ",");
+  return (num < 0 ? "-" : "") + formatted + "," + lastThree;
 }
 
 function getGoalTypeLabel(gtp: string | number | undefined): string {
@@ -647,8 +660,12 @@ export default function TargetsScreen() {
     navigation.navigate("CreateGoal");
   };
 
-  const totalTargetValue = useMemo(() => {
-    return goals.reduce((sum, g) => sum + parseGoalAmount(g), 0);
+  const totalTargetInLakhs = useMemo(() => {
+    return goals.reduce((sum, g) => {
+      const val = g.future_value_cost || g.net_future_value || g.goalamt || g.goal_amount || g.goal_cost || g.amount || g.target_amount || 0;
+      const num = typeof val === "string" ? parseFloat(val.replace(/,/g, "")) : val;
+      return sum + (isNaN(num) ? 0 : num);
+    }, 0);
   }, [goals]);
 
   if (isLoading) {
@@ -728,7 +745,7 @@ export default function TargetsScreen() {
                   Total Target
                 </ThemedText>
                 <ThemedText style={[styles.summaryValue, { color: "#00C896" }]}>
-                  {formatAmountFull(totalTargetValue)}
+                  {formatLakhsCr(totalTargetInLakhs)}
                 </ThemedText>
               </View>
             </View>
