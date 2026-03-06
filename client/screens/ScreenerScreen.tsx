@@ -1066,6 +1066,16 @@ export default function ScreenerScreen() {
                 Loading schemes...
               </ThemedText>
             </View>
+          ) : returnsLoading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color={theme.primary} />
+              <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
+                Fetching returns & sorting by performance...
+              </ThemedText>
+              <ThemedText style={[styles.loadingSubText, { color: theme.textTertiary }]}>
+                Analysing {filteredSchemesBase.length} schemes
+              </ThemedText>
+            </View>
           ) : filteredSchemes.length > 0 ? (
             <>
               <View style={[styles.statsRow, { borderBottomColor: theme.border }]}>
@@ -1565,6 +1575,10 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 14,
+  },
+  loadingSubText: {
+    fontSize: 12,
+    marginTop: -Spacing.xs,
   },
   emptyContainer: {
     flex: 1,
