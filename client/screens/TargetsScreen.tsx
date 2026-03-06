@@ -300,9 +300,7 @@ function formatLakhsCr(val: string | number | undefined): string {
   if (num === 0) return "₹0";
   if (Math.abs(num) >= 100) {
     const cr = num / 100;
-    return cr >= 1 && Number.isInteger(Math.round(cr * 100) / 100)
-      ? `₹${cr.toFixed(2)} Cr`
-      : `₹${formatIndianNumber(Math.round(num))} L`;
+    return `₹${cr.toFixed(2)} Cr`;
   }
   if (Math.abs(num) >= 1) {
     const rounded = Math.round(num * 100) / 100;
@@ -951,7 +949,7 @@ export default function TargetsScreen() {
                   Total Target
                 </ThemedText>
                 <ThemedText style={[styles.summaryValue, { color: "#00C896" }]}>
-                  {`\u20B9${formatIndianNumber(Math.round(totalTargetRaw))} L`}
+                  {formatLakhsCr(totalTargetRaw)}
                 </ThemedText>
               </View>
             </View>
