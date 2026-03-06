@@ -293,6 +293,19 @@ function BarChart({ goals }: { goals: GoalData[] }) {
   );
 }
 
+function formatRupeesCompact(rupees: number): string {
+  if (rupees === 0) return "₹0";
+  const abs = Math.abs(rupees);
+  const sign = rupees < 0 ? "-" : "";
+  if (abs >= 10000000) {
+    return `${sign}₹${(abs / 10000000).toFixed(2)} Cr`;
+  }
+  if (abs >= 100000) {
+    return `${sign}₹${(abs / 100000).toFixed(2)} L`;
+  }
+  return `${sign}₹${formatIndianNumber(Math.round(abs))}`;
+}
+
 function formatLakhsCr(val: string | number | undefined): string {
   if (val === undefined || val === null || val === "") return "-";
   const num = typeof val === "string" ? parseFloat(String(val).replace(/,/g, "")) : val;
@@ -354,6 +367,7 @@ function GoalCard({
   onEdit,
   onAddSIP,
   onAddLumpsum,
+  mappedInvestment,
 }: {
   goal: GoalData;
   index: number;
@@ -364,6 +378,7 @@ function GoalCard({
   onEdit?: (gid: string) => void;
   onAddSIP?: () => void;
   onAddLumpsum?: () => void;
+  mappedInvestment?: { sipTotal: number; corpusTotal: number; holdings: number };
 }) {
   const { theme } = useTheme();
   const [expanded, setExpanded] = useState(false);
@@ -382,9 +397,12 @@ function GoalCard({
 
   const lumpsumVal = displayGoal.lumpsum_invest;
   const lumpsumRequired = typeof lumpsumVal === "string" ? parseFloat(lumpsumVal.replace(/,/g, "")) : (lumpsumVal || 0);
-  const isMapped = displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1;
-  const sipDeficit = isMapped ? 0 : sipRequired;
-  const lumpsumDeficit = isMapped ? 0 : (isNaN(lumpsumRequired) ? 0 : lumpsumRequired);
+  const actualSip = mappedInvestment?.sipTotal || 0;
+  const actualCorpus = mappedInvestment?.corpusTotal || 0;
+  const sipReqInRupees = sipRequired * 100000;
+  const lumpsumReqInRupees = (isNaN(lumpsumRequired as number) ? 0 : (lumpsumRequired as number)) * 100000;
+  const sipDeficitVal = Math.max(0, sipReqInRupees - actualSip);
+  const corpusDeficitVal = Math.max(0, lumpsumReqInRupees - actualCorpus);
 
   const currentYear = new Date().getFullYear();
   const yearsRemaining = year > 0 ? year - currentYear : 0;
@@ -601,14 +619,14 @@ function GoalCard({
                 Actual Mapped SIP
               </ThemedText>
               <ThemedText style={[styles.collapsedGridValue, { color: "#00C896" }]}>
-                {isMapped ? formatLakhsCr(sipRequired) : "-"}
+                {actualSip > 0 ? formatRupeesCompact(actualSip) : "-"}
               </ThemedText>
             </View>
             <View style={styles.collapsedGridActionCol}>
-              {sipDeficit > 0 ? (
+              {sipDeficitVal > 0 ? (
                 <View style={styles.deficitRow}>
                   <ThemedText style={styles.deficitText}>
-                    {formatLakhsCr(sipDeficit)}
+                    {formatRupeesCompact(sipDeficitVal)}
                   </ThemedText>
                 </View>
               ) : null}
@@ -637,14 +655,14 @@ function GoalCard({
                 Actual Mapped Corpus
               </ThemedText>
               <ThemedText style={[styles.collapsedGridValue, { color: "#00C896" }]}>
-                {isMapped ? formatLakhsCr(lumpsumRequired) : "-"}
+                {actualCorpus > 0 ? formatRupeesCompact(actualCorpus) : "-"}
               </ThemedText>
             </View>
             <View style={styles.collapsedGridActionCol}>
-              {lumpsumDeficit > 0 ? (
+              {corpusDeficitVal > 0 ? (
                 <View style={styles.deficitRow}>
                   <ThemedText style={styles.deficitText}>
-                    {formatLakhsCr(lumpsumDeficit)}
+                    {formatRupeesCompact(corpusDeficitVal)}
                   </ThemedText>
                 </View>
               ) : null}
@@ -793,6 +811,31 @@ export default function TargetsScreen() {
   });
 
   const goals = useMemo(() => extractGoalsArray(goalsData), [goalsData]);
+
+  const goalGids = useMemo(() => {
+    return goals.map(g => String(g.gid || "").trim()).filter(g => g && g !== "0");
+  }, [goals]);
+
+  const { data: mappedData } = useQuery({
+    queryKey: ["/api/goals/mapped-investments", user?.usr, selectedMemberId, goalGids.join(",")],
+    queryFn: async () => {
+      if (!user?.usr || !user?.pwd || goalGids.length === 0) return null;
+      const url = new URL("/api/goals/mapped-investments", getApiUrl());
+      url.searchParams.set("usr", user.usr);
+      url.searchParams.set("pwd", user.pwd);
+      url.searchParams.set("gids", goalGids.join(","));
+      if (selectedMemberId !== null && selectedMemberId !== undefined && selectedMemberId !== 0 && String(selectedMemberId) !== "0") {
+        url.searchParams.set("invid", String(selectedMemberId));
+      }
+      const response = await fetch(url.toString());
+      if (!response.ok) return null;
+      return response.json();
+    },
+    enabled: !!user?.usr && goalGids.length > 0,
+    staleTime: 30 * 60 * 1000,
+  });
+
+  const mappedByGoal: Record<string, { sipTotal: number; corpusTotal: number; holdings: number }> = mappedData?.mappedByGoal || {};
 
   const displayName = useMemo(() => {
     if (!selectedMemberName) return user?.invname || "Client";
@@ -972,7 +1015,7 @@ export default function TargetsScreen() {
             ) : null}
 
             {goals.map((goal, index) => (
-              <GoalCard key={parseGoalId(goal) || index} goal={goal} index={index} usr={user?.usr} pwd={user?.pwd} invid={selectedMemberId !== null && selectedMemberId !== 0 ? String(selectedMemberId) : undefined} onDelete={handleDeleteGoal} onEdit={handleEditGoal} onAddSIP={handleAddSIP} onAddLumpsum={handleAddLumpsum} />
+              <GoalCard key={parseGoalId(goal) || index} goal={goal} index={index} usr={user?.usr} pwd={user?.pwd} invid={selectedMemberId !== null && selectedMemberId !== 0 ? String(selectedMemberId) : undefined} onDelete={handleDeleteGoal} onEdit={handleEditGoal} onAddSIP={handleAddSIP} onAddLumpsum={handleAddLumpsum} mappedInvestment={goal.gid ? mappedByGoal[goal.gid] : undefined} />
             ))}
 
             <Pressable

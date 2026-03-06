@@ -733,11 +733,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Check cache first
       const cacheKey = getCacheKey('portfolio', { usr, invid, group_id });
-      const cachedData = await getFromCache(cacheKey);
-      if (cachedData) {
-        console.log("Portfolio API: Returning cached data");
-        res.set('X-Cache', 'HIT');
-        return res.json(cachedData);
+      const forceRefresh = req.query.refresh === '1';
+      if (!forceRefresh) {
+        const cachedData = await getFromCache(cacheKey);
+        if (cachedData) {
+          console.log("Portfolio API: Returning cached data");
+          res.set('X-Cache', 'HIT');
+          return res.json(cachedData);
+        }
       }
 
       // Use retperc= (blank) to get XIRR for all schemes
@@ -842,8 +845,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return 0;
         };
 
-        // Handle both nested (data with subdata) and flat (results) structures
+        let loggedFirstItem = false;
         const processHolding = (item: any) => {
+          if (!loggedFirstItem) {
+            console.log("Portfolio first holding keys:", Object.keys(item).join(", "));
+            console.log("Portfolio first holding gid/goal fields:", JSON.stringify({ gid: item.gid, goalid: item.goalid, goal_id: item.goal_id, mapped_gid: item.mapped_gid }));
+            loggedFirstItem = true;
+          }
           const cvalVal = parseNum(item.cval || item.currval);
           const purVal = parseNum(item.pur || item.purcost);
           const plVal = parseNum(item.pl);
@@ -885,6 +893,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             cagr: item.cagr,
             balunits: item.balunits,
             currnav: item.currnav,
+            gid: item.gid || "",
           });
 
           // Accumulate totals
@@ -6775,6 +6784,147 @@ export async function registerRoutes(app: Express): Promise<Server> {
         success: false,
         message: "Failed to fetch goals",
       });
+    }
+  });
+
+  app.get("/api/goals/mapped-investments", async (req, res) => {
+    try {
+      const { usr, pwd, invid, gids } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "Credentials required" });
+      }
+      if (!gids || String(gids).trim() === "") {
+        return res.json({ success: true, mappedByGoal: {} });
+      }
+
+      const parseNum = (v: any) => { if (!v) return 0; const n = parseFloat(String(v).replace(/,/g, '')); return isNaN(n) ? 0 : n; };
+      const gidList = String(gids).split(",").map(g => g.trim()).filter(g => g && g !== "0");
+      if (gidList.length === 0) {
+        return res.json({ success: true, mappedByGoal: {} });
+      }
+
+      const invidParam = invid && String(invid) !== "0" && String(invid) !== "" ? `&invid=${encodeURIComponent(invid as string)}` : '';
+
+      const goalInvestmentPromises = gidList.map(async (gid) => {
+        const cacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
+        const cached = await getFromCache(cacheKey);
+        if (cached) return { gid, folios: cached };
+
+        const url = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&svc=goalInvestments&gid=${encodeURIComponent(gid)}&tojson=1${invidParam}`;
+        try {
+          const response = await fetchWithTimeout(url);
+          const data = await response.json();
+          if (data.code === 1 && Array.isArray(data.results)) {
+            await setCache(cacheKey, data.results, CACHE_TTL.PORTFOLIO);
+            return { gid, folios: data.results };
+          }
+        } catch (e) {
+          console.error(`Failed to fetch goalInvestments for gid=${gid}:`, e);
+        }
+        return { gid, folios: [] };
+      });
+
+      const goalInvestments = await Promise.all(goalInvestmentPromises);
+
+      const isTruthy = (v: any) => v === true || v === "true" || v === "1" || v === 1 || v === "Y" || v === "Yes";
+
+      const portfolioCacheKey = getCacheKey('portfolio', { usr, invid, group_id: '' });
+      let portfolioHoldings: any[] = [];
+      const cachedPortfolio = await getFromCache(portfolioCacheKey);
+      if (cachedPortfolio) {
+        portfolioHoldings = cachedPortfolio.holdings || [];
+      } else {
+        let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=`;
+        if (invid && String(invid) !== "0" && String(invid) !== "") {
+          portfolioUrl += `&invid=${encodeURIComponent(invid as string)}`;
+        }
+        try {
+          const portfolioResponse = await fetchWithTimeout(portfolioUrl);
+          const rawData = await portfolioResponse.json();
+          if (rawData.code === 1) {
+            const items = rawData.data || rawData.results || [];
+            if (Array.isArray(items)) {
+              items.forEach((item: any) => {
+                if (item.subdata && Array.isArray(item.subdata)) {
+                  item.subdata.forEach((sub: any) => portfolioHoldings.push(sub));
+                } else {
+                  portfolioHoldings.push(item);
+                }
+              });
+            }
+          }
+        } catch (e) {
+          console.error("Failed to fetch portfolio for goal mapping:", e);
+        }
+      }
+
+      const folioSipFlag: Record<string, boolean> = {};
+      portfolioHoldings.forEach((h: any) => {
+        const folio = String(h.folio || h.actualfolio || "").trim();
+        if (folio && isTruthy(h.sip)) {
+          folioSipFlag[folio] = true;
+        }
+      });
+
+      const sipCacheKey = getCacheKey('sip', { usr, invid, group_id: '' });
+      let sipItems: any[] = [];
+      const cachedSip = await getFromCache(sipCacheKey);
+      if (cachedSip) {
+        sipItems = cachedSip.sipData || [];
+      } else {
+        let sipUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=sipstp&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=`;
+        if (invid && String(invid) !== "0" && String(invid) !== "") {
+          sipUrl += `&invid=${encodeURIComponent(invid as string)}`;
+        }
+        try {
+          const sipResponse = await fetchWithTimeout(sipUrl);
+          const sipData = await sipResponse.json();
+          if (sipData.code === 1) {
+            sipItems = sipData.sipdata || [];
+          }
+        } catch (e) {
+          console.error("Failed to fetch SIP data for goal mapping:", e);
+        }
+      }
+
+      const folioSipInstallment: Record<string, number> = {};
+      sipItems.forEach((sip: any) => {
+        const folio = String(sip.folio || sip.actualfolio || "").trim();
+        if (!folio) return;
+        const installment = parseNum(sip.installment);
+        if (installment > 0) {
+          folioSipInstallment[folio] = (folioSipInstallment[folio] || 0) + installment;
+        }
+      });
+
+      const mappedByGoal: Record<string, { sipTotal: number; corpusTotal: number; holdings: number }> = {};
+
+      goalInvestments.forEach(({ gid, folios }) => {
+        let sipTotal = 0;
+        let corpusTotal = 0;
+        const holdingCount = folios.length;
+
+        folios.forEach((f: any) => {
+          const folio = String(f.folio || "").trim();
+          const currVal = parseNum(f.curr_val);
+          const isSipFolio = folioSipFlag[folio] === true;
+
+          if (isSipFolio) {
+            const installment = folioSipInstallment[folio] || 0;
+            sipTotal += installment;
+          } else {
+            corpusTotal += currVal;
+          }
+        });
+
+        mappedByGoal[gid] = { sipTotal, corpusTotal, holdings: holdingCount };
+      });
+
+      console.log("Goal mapped investments (goalInvestments API, gids:", gidList.length, "portfolio holdings:", portfolioHoldings.length, "SIP items:", sipItems.length, "folioSipFlags:", Object.keys(folioSipFlag).length, "):", JSON.stringify(mappedByGoal));
+      res.json({ success: true, mappedByGoal });
+    } catch (error) {
+      console.error("Goal mapped investments error:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch mapped investments" });
     }
   });
 
