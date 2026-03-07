@@ -14,6 +14,7 @@
       "buildNumber": "15"
     },
     "android": {
+      "package": "com.mf.durgafinancialservices",
       "versionCode": 15,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
