@@ -55,9 +55,9 @@ const CACHE_TTL = {
 
 const APP_PREFIX = "durga-mobile";
 
-const FINNSYS_TIMEOUT = 45000;
-const FINNSYS_BACKGROUND_TIMEOUT = 90000;
-const FINNSYS_LOGIN_TIMEOUT = 10000;
+const FINNSYS_TIMEOUT = 120000;
+const FINNSYS_BACKGROUND_TIMEOUT = 180000;
+const FINNSYS_LOGIN_TIMEOUT = 30000;
 
 function createFinnsysPool(maxConcurrent: number) {
   let active = 0;
@@ -79,11 +79,11 @@ function createFinnsysPool(maxConcurrent: number) {
   };
 }
 
-const primaryPool = createFinnsysPool(6);
-const backgroundPool = createFinnsysPool(2);
+const primaryPool = createFinnsysPool(10);
+const backgroundPool = createFinnsysPool(4);
 
 async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs: number = FINNSYS_TIMEOUT): Promise<Response> {
-  const maxRetries = 1;
+  const maxRetries = 2;
   let lastError: any;
 
   await primaryPool.acquire();
@@ -100,9 +100,14 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutM
         const isTimeout = error?.code === 'UND_ERR_HEADERS_TIMEOUT' || 
                            error?.name === 'TimeoutError' ||
                            error?.message?.includes('timeout');
-        if (attempt < maxRetries && isTimeout) {
-          console.log(`Fetch retry ${attempt + 1}/${maxRetries} for: ${url.replace(/pwd=[^&]+/, 'pwd=***').substring(0, 120)}`);
-          await new Promise(r => setTimeout(r, 1000));
+        const isNetwork = error?.code === 'ECONNRESET' || 
+                           error?.code === 'ECONNREFUSED' ||
+                           error?.code === 'UND_ERR_SOCKET' ||
+                           error?.message?.includes('fetch failed');
+        if (attempt < maxRetries && (isTimeout || isNetwork)) {
+          const delay = 2000 * (attempt + 1);
+          console.log(`Fetch retry ${attempt + 1}/${maxRetries} (waiting ${delay}ms) for: ${url.replace(/pwd=[^&]+/, 'pwd=***').substring(0, 120)}`);
+          await new Promise(r => setTimeout(r, delay));
           continue;
         }
         throw error;
@@ -115,13 +120,33 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutM
 }
 
 async function fetchBackground(url: string, options: RequestInit = {}, timeoutMs: number = FINNSYS_BACKGROUND_TIMEOUT): Promise<Response> {
+  const maxRetries = 2;
+  let lastError: any;
   await backgroundPool.acquire();
   try {
-    const response = await fetch(url, {
-      ...options,
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    return response;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        const response = await fetch(url, {
+          ...options,
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        return response;
+      } catch (error: any) {
+        lastError = error;
+        const isRetryable = error?.name === 'TimeoutError' || 
+                             error?.code === 'ECONNRESET' ||
+                             error?.message?.includes('timeout') ||
+                             error?.message?.includes('fetch failed');
+        if (attempt < maxRetries && isRetryable) {
+          const delay = 3000 * (attempt + 1);
+          console.log(`Background fetch retry ${attempt + 1}/${maxRetries} (waiting ${delay}ms) for: ${url.replace(/pwd=[^&]+/, 'pwd=***').substring(0, 120)}`);
+          await new Promise(r => setTimeout(r, delay));
+          continue;
+        }
+        throw error;
+      }
+    }
+    throw lastError;
   } finally {
     backgroundPool.release();
   }
