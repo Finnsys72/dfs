@@ -2004,6 +2004,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         assetType: string;
         subAssetType: string;
         schemeTypeId: string;
+        schmId: string;
         currentUnits: number;
         currentValue: number;
         currentNav: number;
@@ -2028,11 +2029,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const assetType = txn.asset || txn.assettype || '';
         const subAssetType = txn.subasset || txn.subassettype || '';
         const schemeTypeId = txn.schemetypeid || txn.schemetype_id || '';
+        const schmId = txn.schemeid || txn.schmid || txn.schmId || '';
         const schemeKey = `${schemeName}_${folioNum}`;
 
         if (!schemeAgingMap.has(schemeKey)) {
           schemeAgingMap.set(schemeKey, {
-            schemeName, folio: folioNum, assetType, subAssetType, schemeTypeId,
+            schemeName, folio: folioNum, assetType, subAssetType, schemeTypeId, schmId,
             currentUnits: 0, currentValue: 0, currentNav: 0,
             units3M: 0, value3M: 0, profit3M: 0,
             units6M: 0, value6M: 0, profit6M: 0,
@@ -2077,53 +2079,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       updateProgress({ message: 'Fetching latest NAVs from MFAPI...' });
 
-      const activeSchemeNames = new Set<string>();
-      schemeAgingMap.forEach((scheme) => {
+      const activeSchemes = new Map<string, string>();
+      schemeAgingMap.forEach((scheme, key) => {
         const hasActiveUnits = scheme.purchaseLots.some(lot => lot.units > 0.001);
-        if (hasActiveUnits) activeSchemeNames.add(scheme.schemeName);
+        if (hasActiveUnits && scheme.schmId) activeSchemes.set(key, scheme.schmId);
       });
 
-      console.log(`Aging Report: ${activeSchemeNames.size} active schemes need MFAPI NAVs`);
-      const schemeNameToMfapiNav = new Map<string, number>();
-      if (activeSchemeNames.size > 0) {
+      console.log(`Aging Report: ${activeSchemes.size} active schemes need MFAPI NAVs`);
+      const schemeKeyToMfapiNav = new Map<string, number>();
+      if (activeSchemes.size > 0) {
         try {
-          const namesArray = Array.from(activeSchemeNames);
-          const upperNames = namesArray.map(n => n.toUpperCase());
+          const uniqueSchmIds = [...new Set(activeSchemes.values())];
           const schemeMasterResults = await db.select({
-            schemeName: schemeMaster.schemeName,
+            schmId: schemeMaster.schmId,
             mappingCode: schemeMaster.mappingCode
           }).from(schemeMaster)
-            .where(inArray(schemeMaster.schemeName, upperNames));
+            .where(inArray(schemeMaster.schmId, uniqueSchmIds));
 
-          const schemeToCode = new Map<string, string>();
-          const upperToOriginal = new Map<string, string>();
-          namesArray.forEach(n => upperToOriginal.set(n.toUpperCase(), n));
-          
+          const schmIdToMfapiCode = new Map<string, string>();
           schemeMasterResults.forEach(row => {
-            if (row.schemeName && row.mappingCode) {
-              const originalName = upperToOriginal.get(row.schemeName.toUpperCase()) || row.schemeName;
-              schemeToCode.set(originalName, row.mappingCode);
+            if (row.schmId && row.mappingCode) {
+              schmIdToMfapiCode.set(String(row.schmId), row.mappingCode);
             }
           });
-
-          if (schemeToCode.size < activeSchemeNames.size) {
-            const unmatchedNames = namesArray.filter(n => !schemeToCode.has(n));
-            for (const name of unmatchedNames) {
-              try {
-                const fuzzyResult = await db.execute(
-                  sql`SELECT scheme_name, mapping_code FROM scheme_master 
-                      WHERE UPPER(scheme_name) LIKE UPPER(${'%' + name.substring(0, Math.min(name.length, 40)) + '%'}) 
-                      AND mapping_code IS NOT NULL AND mapping_code != '' 
-                      LIMIT 1`
-                );
-                if (fuzzyResult.rows.length > 0) {
-                  const row = fuzzyResult.rows[0] as any;
-                  schemeToCode.set(name, row.mapping_code);
-                }
-              } catch (e) {}
-            }
-          }
-          console.log(`Aging Report: Found ${schemeToCode.size}/${activeSchemeNames.size} MFAPI mapping codes`);
+          console.log(`Aging Report: Found ${schmIdToMfapiCode.size}/${uniqueSchmIds.length} MFAPI mapping codes via schmId`);
 
           const yesterday = new Date();
           yesterday.setDate(yesterday.getDate() - 1);
@@ -2134,40 +2113,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const endDateStr = formatMfapiDate(yesterday);
           console.log(`Aging Report: Fetching MFAPI NAVs for date range ${startDateStr} to ${endDateStr}`);
 
-          const batchSize = 5;
-          const entries = Array.from(schemeToCode.entries());
-          for (let i = 0; i < entries.length; i += batchSize) {
-            const batch = entries.slice(i, i + batchSize);
-            await Promise.all(batch.map(async ([name, code]) => {
+          const mfapiCodeToNav = new Map<string, number>();
+          const uniqueMfapiCodes = [...new Set(schmIdToMfapiCode.values())];
+          const batchSize = 10;
+          for (let i = 0; i < uniqueMfapiCodes.length; i += batchSize) {
+            const batch = uniqueMfapiCodes.slice(i, i + batchSize);
+            await Promise.all(batch.map(async (code) => {
               try {
                 const navUrl = `https://api.mfapi.in/mf/${code}?startDate=${startDateStr}&endDate=${endDateStr}`;
                 const navRes = await fetch(navUrl);
-                if (!navRes.ok) {
-                  console.log(`Aging Report: MFAPI ${code} returned ${navRes.status}`);
-                  return;
-                }
+                if (!navRes.ok) return;
                 const navData = await navRes.json();
                 if (navData.data && Array.isArray(navData.data) && navData.data.length > 0) {
                   const latestNav = parseFloat(navData.data[0].nav);
-                  if (latestNav > 0) {
-                    schemeNameToMfapiNav.set(name, latestNav);
-                  }
-                } else {
-                  console.log(`Aging Report: No MFAPI data for ${name} (code ${code})`);
+                  if (latestNav > 0) mfapiCodeToNav.set(code, latestNav);
                 }
               } catch (e) {
-                console.error(`Aging Report: Failed to fetch MFAPI NAV for ${name}:`, e);
+                console.error(`Aging Report: Failed to fetch MFAPI NAV for code ${code}:`, e);
               }
             }));
           }
-          console.log(`Aging Report: Fetched MFAPI NAVs for ${schemeNameToMfapiNav.size}/${entries.length} schemes`);
+
+          activeSchemes.forEach((schmId, schemeKey) => {
+            const mfapiCode = schmIdToMfapiCode.get(schmId);
+            if (mfapiCode) {
+              const nav = mfapiCodeToNav.get(mfapiCode);
+              if (nav) schemeKeyToMfapiNav.set(schemeKey, nav);
+            }
+          });
+          console.log(`Aging Report: Fetched MFAPI NAVs for ${schemeKeyToMfapiNav.size}/${activeSchemes.size} schemes`);
         } catch (e) {
           console.error('Aging Report: Failed to lookup scheme mapping codes:', e);
         }
       }
 
-      schemeAgingMap.forEach((scheme) => {
-        const mfapiNav = schemeNameToMfapiNav.get(scheme.schemeName);
+      schemeAgingMap.forEach((scheme, key) => {
+        const mfapiNav = schemeKeyToMfapiNav.get(key);
         if (mfapiNav && mfapiNav > 0) {
           scheme.currentNav = mfapiNav;
         } else {
@@ -2405,6 +2386,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         rate: number;
         schemeName: string;
         folio: string;
+        schmId: string;
         schemeCode?: string;
       }
       
@@ -2413,6 +2395,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const schemeNames = new Set<string>();
 
       // Process gettxns results
+      const schmIdSet = new Set<string>();
       transactions.forEach((txn: any) => {
         const txnDate = parseDate(txn.txndate || '');
         const nature = (txn.txnnature || '').toUpperCase();
@@ -2421,10 +2404,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const rate = parseNum(txn.rate || txn.nav || 0);
         const schemeName = txn.schemename || txn.scheme_name || txn.sname || 'Unknown';
         const folio = txn.folio || '';
+        const schmId = txn.schemeid || txn.schmid || txn.schmId || '';
 
-        if (schemeName && schemeName !== 'Unknown') {
-          schemeNames.add(schemeName);
-        }
+        if (schmId) schmIdSet.add(schmId);
 
         allTransactions.push({
           date: txnDate,
@@ -2435,54 +2417,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
           rate: rate || (units > 0 ? amount / units : 0),
           schemeName,
           folio,
-          schemeCode: '' // Will be populated from DB lookup
+          schmId,
+          schemeCode: ''
         });
       });
 
-      // Look up MFAPI mapping codes from our scheme_master database
-      const schemeNameToMFAPICode = new Map<string, string>();
+      // Look up MFAPI mapping codes using schmId (direct key match)
+      const schmIdToMFAPICode = new Map<string, string>();
       
-      if (schemeNames.size > 0) {
+      if (schmIdSet.size > 0) {
         updateProgress({ message: 'Looking up scheme codes...' });
         
         try {
-          const schemeNamesArray = Array.from(schemeNames);
-          const upperNames = schemeNamesArray.map(n => n.toUpperCase());
+          const schmIdArray = Array.from(schmIdSet);
           const schemeMasterResults = await db.select({
-            schemeName: schemeMaster.schemeName,
+            schmId: schemeMaster.schmId,
             mappingCode: schemeMaster.mappingCode
           }).from(schemeMaster)
-            .where(inArray(schemeMaster.schemeName, upperNames));
-          
-          const upperToOriginal = new Map<string, string>();
-          schemeNamesArray.forEach(n => upperToOriginal.set(n.toUpperCase(), n));
+            .where(inArray(schemeMaster.schmId, schmIdArray));
           
           schemeMasterResults.forEach(row => {
-            if (row.schemeName && row.mappingCode) {
-              const originalName = upperToOriginal.get(row.schemeName.toUpperCase()) || row.schemeName;
-              schemeNameToMFAPICode.set(originalName, row.mappingCode);
+            if (row.schmId && row.mappingCode) {
+              schmIdToMFAPICode.set(String(row.schmId), row.mappingCode);
             }
           });
-
-          if (schemeNameToMFAPICode.size < schemeNames.size) {
-            const unmatchedNames = schemeNamesArray.filter(n => !schemeNameToMFAPICode.has(n));
-            for (const name of unmatchedNames) {
-              try {
-                const fuzzyResult = await db.execute(
-                  sql`SELECT scheme_name, mapping_code FROM scheme_master 
-                      WHERE UPPER(scheme_name) LIKE UPPER(${'%' + name.substring(0, Math.min(name.length, 40)) + '%'}) 
-                      AND mapping_code IS NOT NULL AND mapping_code != '' 
-                      LIMIT 1`
-                );
-                if (fuzzyResult.rows.length > 0) {
-                  const row = fuzzyResult.rows[0] as any;
-                  schemeNameToMFAPICode.set(name, row.mapping_code);
-                }
-              } catch (e) {}
-            }
-          }
           
-          console.log(`P2P: Found ${schemeNameToMFAPICode.size}/${schemeNames.size} scheme mapping codes in DB`);
+          console.log(`P2P: Found ${schmIdToMFAPICode.size}/${schmIdSet.size} scheme mapping codes via schmId`);
         } catch (e) {
           console.error('P2P: Failed to lookup scheme mapping codes:', e);
         }
@@ -2490,7 +2450,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Update transactions with MFAPI codes
       allTransactions.forEach(txn => {
-        const mfapiCode = schemeNameToMFAPICode.get(txn.schemeName);
+        const mfapiCode = schmIdToMFAPICode.get(txn.schmId);
         if (mfapiCode) {
           txn.schemeCode = mfapiCode;
         }
@@ -3791,7 +3751,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       interface PurchaseLot { date: Date; units: number; rate: number; amount: number; }
 
       const redemptionMap = new Map<string, {
-        schemeName: string; folio: string; assetType: string;
+        schemeName: string; folio: string; assetType: string; schmId: string;
         totalRedeemedUnits: number; totalRedeemedAmount: number; totalCostValue: number;
         currentNav: number; currentNavDate: string;
         firstRedemptionDate: Date | null; lastRedemptionDate: Date | null;
@@ -3830,8 +3790,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const isPurchase = nature.includes('PURCHASE') || nature.includes('SIP') || nature.includes('SWITCH IN') || nature.includes('NEW') || nature.includes('DIV_REINVEST') || nature.includes('SYSTEMATIC INVESTMENT');
 
         if (!redemptionMap.has(key)) {
+          const schmId = txn.schemeid || txn.schmid || txn.schmId || '';
           redemptionMap.set(key, {
-            schemeName, folio, assetType, totalRedeemedUnits: 0, totalRedeemedAmount: 0, totalCostValue: 0,
+            schemeName, folio, assetType, schmId, totalRedeemedUnits: 0, totalRedeemedAmount: 0, totalCostValue: 0,
             currentNav: rate, currentNavDate: '', firstRedemptionDate: null, lastRedemptionDate: null,
             transactions: [], cashFlows: [], purchaseLots: [],
           });
@@ -3874,44 +3835,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
-      // Fetch current NAVs from MFAPI for all schemes with redemptions
-      const uniqueSchemeNames = new Set<string>();
-      redemptionMap.forEach((entry) => uniqueSchemeNames.add(entry.schemeName));
+      // Fetch current NAVs from MFAPI for all schemes with redemptions using schmId
+      const uniqueSchmIds = new Set<string>();
+      redemptionMap.forEach((entry) => {
+        if (entry.schmId) uniqueSchmIds.add(entry.schmId);
+      });
 
       const schemeNameToCurrentNav = new Map<string, { nav: number; date: string }>();
-      if (uniqueSchemeNames.size > 0) {
+      if (uniqueSchmIds.size > 0) {
         try {
-          const namesArray = Array.from(uniqueSchemeNames);
-          const schemeToCode = new Map<string, string>();
+          const schmIdArray = Array.from(uniqueSchmIds);
+          const schemeMasterResults = await db.select({
+            schmId: schemeMaster.schmId,
+            mappingCode: schemeMaster.mappingCode
+          }).from(schemeMaster)
+            .where(inArray(schemeMaster.schmId, schmIdArray));
 
-          for (const name of namesArray) {
-            const coreName = name.split(/\s*-\s*/)[0].trim();
-            const searchTerm = coreName.length >= 8 ? coreName : name.substring(0, 30);
-            const isGrowth = /growth/i.test(name);
-            const isIDCW = /idcw|dividend/i.test(name);
-            const isDirect = /direct/i.test(name);
-            let planFilter = '';
-            if (isGrowth) planFilter = '%GROWTH%';
-            else if (isIDCW) planFilter = '%IDCW%';
-
-            let results;
-            if (planFilter) {
-              results = await db.execute(
-                sql`SELECT scheme_name, mapping_code FROM scheme_master WHERE LOWER(scheme_name) LIKE LOWER(${'%' + searchTerm + '%'}) AND LOWER(scheme_name) LIKE LOWER(${planFilter}) AND mapping_code IS NOT NULL LIMIT 1`
-              );
-            } else {
-              results = await db.execute(
-                sql`SELECT scheme_name, mapping_code FROM scheme_master WHERE LOWER(scheme_name) LIKE LOWER(${'%' + searchTerm + '%'}) AND mapping_code IS NOT NULL LIMIT 1`
-              );
+          const schmIdToMfapiCode = new Map<string, string>();
+          schemeMasterResults.forEach(row => {
+            if (row.schmId && row.mappingCode) {
+              schmIdToMfapiCode.set(String(row.schmId), row.mappingCode);
             }
-            if (results.rows && results.rows.length > 0) {
-              const row = results.rows[0] as any;
-              if (row.mapping_code) {
-                schemeToCode.set(name, row.mapping_code);
-              }
-            }
-          }
-          console.log(`Redemptions: Found ${schemeToCode.size}/${uniqueSchemeNames.size} MFAPI mapping codes`);
+          });
+          console.log(`Redemptions: Found ${schmIdToMfapiCode.size}/${uniqueSchmIds.size} MFAPI mapping codes via schmId`);
 
           const yesterday = new Date();
           yesterday.setDate(yesterday.getDate() - 1);
@@ -3919,11 +3865,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           navStartDate.setDate(navStartDate.getDate() - 7);
           const fmtNavDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-          const navBatchSize = 5;
-          const codeEntries = Array.from(schemeToCode.entries());
-          for (let i = 0; i < codeEntries.length; i += navBatchSize) {
-            const batch = codeEntries.slice(i, i + navBatchSize);
-            await Promise.all(batch.map(async ([name, code]) => {
+          const mfapiCodeToNav = new Map<string, { nav: number; date: string }>();
+          const uniqueMfapiCodes = [...new Set(schmIdToMfapiCode.values())];
+          const navBatchSize = 10;
+          for (let i = 0; i < uniqueMfapiCodes.length; i += navBatchSize) {
+            const batch = uniqueMfapiCodes.slice(i, i + navBatchSize);
+            await Promise.all(batch.map(async (code) => {
               try {
                 const navUrl = `https://api.mfapi.in/mf/${code}?startDate=${fmtNavDate(navStartDate)}&endDate=${fmtNavDate(yesterday)}`;
                 const navRes = await fetch(navUrl);
@@ -3932,15 +3879,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 if (navData.data && Array.isArray(navData.data) && navData.data.length > 0) {
                   const latestNav = parseFloat(navData.data[0].nav);
                   if (latestNav > 0) {
-                    schemeNameToCurrentNav.set(name, { nav: latestNav, date: navData.data[0].date });
+                    mfapiCodeToNav.set(code, { nav: latestNav, date: navData.data[0].date });
                   }
                 }
               } catch (e) {
-                console.error(`Redemptions: Failed to fetch MFAPI NAV for ${name}:`, e);
+                console.error(`Redemptions: Failed to fetch MFAPI NAV for code ${code}:`, e);
               }
             }));
           }
-          console.log(`Redemptions: Fetched current NAVs for ${schemeNameToCurrentNav.size}/${codeEntries.length} schemes`);
+
+          redemptionMap.forEach((entry) => {
+            if (entry.schmId) {
+              const mfapiCode = schmIdToMfapiCode.get(entry.schmId);
+              if (mfapiCode) {
+                const navInfo = mfapiCodeToNav.get(mfapiCode);
+                if (navInfo) schemeNameToCurrentNav.set(entry.schemeName, navInfo);
+              }
+            }
+          });
+          console.log(`Redemptions: Fetched current NAVs for ${schemeNameToCurrentNav.size}/${uniqueSchmIds.size} schemes`);
         } catch (e) {
           console.error('Redemptions: Failed to lookup scheme mapping codes:', e);
         }
