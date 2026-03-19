@@ -64,14 +64,18 @@ export async function invalidateUserRedisCache(usr: string, appPrefix: string = 
   if (!client) return;
 
   try {
-    const keys = await client.keys(`${appPrefix}:*usr=${usr}*`);
-    const logKeys = await client.keys(`${appPrefix}:*log=${usr}*`);
-    const allKeys = [...keys, ...logKeys];
+    const [keys, logKeys] = await Promise.all([
+      client.keys(`${appPrefix}:*usr=${usr}*`),
+      client.keys(`${appPrefix}:*log=${usr}*`),
+    ]);
+    const allKeys = [...new Set([...keys, ...logKeys])];
     
     if (allKeys.length > 0) {
+      const pipeline = client.pipeline();
       for (const key of allKeys) {
-        await client.del(key);
+        pipeline.del(key);
       }
+      await pipeline.exec();
       console.log(`Redis cache invalidated for user: ${usr}, ${allKeys.length} keys deleted`);
     }
   } catch (error) {

@@ -161,23 +161,40 @@ function getCacheKey(prefix: string, params: Record<string, any>): string {
   return `${APP_PREFIX}:${prefix}:${sortedParams}`;
 }
 
+const MAX_LOCAL_CACHE_SIZE = 200;
+
+function pruneLocalCache(): void {
+  if (apiCache.size <= MAX_LOCAL_CACHE_SIZE) return;
+  const now = Date.now();
+  for (const [key, entry] of apiCache) {
+    if (now > entry.expiresAt) apiCache.delete(key);
+  }
+  if (apiCache.size > MAX_LOCAL_CACHE_SIZE) {
+    const entries = [...apiCache.entries()].sort((a, b) => a[1].timestamp - b[1].timestamp);
+    const toRemove = entries.slice(0, apiCache.size - MAX_LOCAL_CACHE_SIZE);
+    for (const [key] of toRemove) apiCache.delete(key);
+  }
+}
+
 async function getFromCache(key: string): Promise<any | null> {
+  const entry = apiCache.get(key);
+  if (entry) {
+    if (Date.now() <= entry.expiresAt) return entry.data;
+    apiCache.delete(key);
+  }
+  
   const redisData = await getFromRedis(key);
   if (redisData) {
+    const now = Date.now();
+    apiCache.set(key, { data: redisData, timestamp: now, expiresAt: now + (300 * 1000) });
     return redisData;
   }
   
-  const entry = apiCache.get(key);
-  if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
-    apiCache.delete(key);
-    return null;
-  }
-  return entry.data;
+  return null;
 }
 
 async function setCache(key: string, data: any, ttlSeconds: number = CACHE_TTL.DEFAULT): Promise<void> {
-  await setInRedis(key, data, ttlSeconds);
+  setInRedis(key, data, ttlSeconds).catch(err => console.error("Redis set error (async):", err));
   
   const now = Date.now();
   apiCache.set(key, {
@@ -185,6 +202,7 @@ async function setCache(key: string, data: any, ttlSeconds: number = CACHE_TTL.D
     timestamp: now,
     expiresAt: now + (ttlSeconds * 1000),
   });
+  pruneLocalCache();
 }
 
 async function invalidateUserCache(usr: string): Promise<void> {
@@ -259,6 +277,78 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
             }
           }
         }).catch(err => console.error(`[Pre-load] Family error: ${err.message}`))
+      );
+    }
+
+    const xirrCacheKey = getCacheKey('xirr', { usr, invid, group_id: group_id || '' });
+    const xirrCached = await getFromCache(xirrCacheKey);
+    if (!xirrCached) {
+      let xirrUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodedUsr}&pwd=${encodedPwd}`;
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        xirrUrl += `&invid=${encodedInvid}`;
+      } else if (encodedGroupId) {
+        xirrUrl += `&group_id=${encodedGroupId}`;
+      }
+      preloadTasks.push(
+        fetchWithTimeout(xirrUrl).then(async (res) => {
+          if (res.ok) {
+            const data = await res.json();
+            let sinceInceptionCagr = "0%";
+            if (data.code === 1 && data.xirr) sinceInceptionCagr = data.xirr;
+            const xirrResponse = { success: true, sinceInceptionCagr, assets: data.assets || {} };
+            await setCache(xirrCacheKey, xirrResponse, CACHE_TTL.PORTFOLIO);
+            console.log(`[Pre-load] XIRR cached for ${usr} (${Date.now() - startTime}ms)`);
+          }
+        }).catch(err => console.error(`[Pre-load] XIRR error: ${err.message}`))
+      );
+    }
+
+    const summaryCacheKey = getCacheKey('portfolio-summary', { usr, invid, group_id: group_id || '' });
+    const summaryCached = await getFromCache(summaryCacheKey);
+    if (!summaryCached) {
+      let summaryUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1&rep=f`;
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        summaryUrl += `&invid=${encodedInvid}`;
+      } else if (encodedGroupId) {
+        summaryUrl += `&group_id=${encodedGroupId}`;
+      }
+      preloadTasks.push(
+        fetchWithTimeout(summaryUrl).then(async (res) => {
+          if (res.ok) {
+            const data = await res.json();
+            const parseNum = (val: string | number | undefined): number => {
+              if (val === undefined || val === null) return 0;
+              if (typeof val === 'number') return val;
+              const cleaned = val.replace(/,/g, '').replace(/%/g, '').trim();
+              const num = parseFloat(cleaned);
+              return isNaN(num) ? 0 : num;
+            };
+            const netInvestment = parseNum(data.totinvest);
+            const overallXirr = data.totxirr ? String(data.totxirr).replace(/%/g, '').trim() : "0";
+            let totalCurrentValue = 0;
+            if (data.code === 1 && data.results) {
+              data.results.forEach((result: any) => {
+                if (result.data && Array.isArray(result.data)) {
+                  result.data.forEach((folioItem: any) => {
+                    (folioItem.subdata || []).forEach((scheme: any) => {
+                      totalCurrentValue += parseNum(scheme.cval);
+                    });
+                  });
+                }
+              });
+            }
+            const absoluteReturn = netInvestment > 0 ? ((totalCurrentValue - netInvestment) / netInvestment) * 100 : 0;
+            const summaryResponse = {
+              success: true,
+              netInvestment,
+              totalCurrentValue,
+              absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
+              overallXirr: parseFloat(overallXirr).toFixed(2) + "%",
+            };
+            await setCache(summaryCacheKey, summaryResponse, CACHE_TTL.PORTFOLIO);
+            console.log(`[Pre-load] Portfolio summary cached for ${usr} (${Date.now() - startTime}ms)`);
+          }
+        }).catch(err => console.error(`[Pre-load] Summary error: ${err.message}`))
       );
     }
 
@@ -1292,6 +1382,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(responseData);
     } catch (error) {
       console.error("XIRR fetch error:", error);
+      const summaryCacheKey = getCacheKey('portfolio-summary', { usr, invid, group_id });
+      const cachedSummary = await getFromCache(summaryCacheKey);
+      if (cachedSummary?.overallXirr && cachedSummary.overallXirr !== "0.00%") {
+        console.log("XIRR: Falling back to cached portfolio-summary XIRR:", cachedSummary.overallXirr);
+        return res.json({
+          success: true,
+          sinceInceptionCagr: cachedSummary.overallXirr,
+          assets: {},
+        });
+      }
       res.status(500).json({
         success: false,
         message: "Unable to fetch XIRR",
@@ -1359,7 +1459,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const absoluteReturn = totalCurrentValue > 0 ? (netInvestment / totalCurrentValue) * 100 : 0;
+      const absoluteReturn = netInvestment > 0 ? ((totalCurrentValue - netInvestment) / netInvestment) * 100 : 0;
 
       const responseData = {
         success: true,
@@ -1374,6 +1474,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(responseData);
     } catch (error) {
       console.error("Portfolio Summary fetch error:", error);
+      const xirrCacheKey = getCacheKey('xirr', { usr, invid, group_id });
+      const cachedXirr = await getFromCache(xirrCacheKey);
+      if (cachedXirr?.sinceInceptionCagr) {
+        console.log("Portfolio Summary: Falling back to cached XIRR data");
+        return res.json({
+          success: true,
+          netInvestment: 0,
+          totalCurrentValue: 0,
+          absoluteReturn: 0,
+          overallXirr: cachedXirr.sinceInceptionCagr,
+        });
+      }
       res.status(500).json({
         success: false,
         message: "Unable to fetch portfolio summary",
