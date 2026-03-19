@@ -2088,18 +2088,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (activeSchemeNames.size > 0) {
         try {
           const namesArray = Array.from(activeSchemeNames);
+          const upperNames = namesArray.map(n => n.toUpperCase());
           const schemeMasterResults = await db.select({
             schemeName: schemeMaster.schemeName,
             mappingCode: schemeMaster.mappingCode
           }).from(schemeMaster)
-            .where(inArray(schemeMaster.schemeName, namesArray));
+            .where(inArray(schemeMaster.schemeName, upperNames));
 
           const schemeToCode = new Map<string, string>();
+          const upperToOriginal = new Map<string, string>();
+          namesArray.forEach(n => upperToOriginal.set(n.toUpperCase(), n));
+          
           schemeMasterResults.forEach(row => {
             if (row.schemeName && row.mappingCode) {
-              schemeToCode.set(row.schemeName, row.mappingCode);
+              const originalName = upperToOriginal.get(row.schemeName.toUpperCase()) || row.schemeName;
+              schemeToCode.set(originalName, row.mappingCode);
             }
           });
+
+          if (schemeToCode.size < activeSchemeNames.size) {
+            const unmatchedNames = namesArray.filter(n => !schemeToCode.has(n));
+            for (const name of unmatchedNames) {
+              try {
+                const fuzzyResult = await db.execute(
+                  sql`SELECT scheme_name, mapping_code FROM scheme_master 
+                      WHERE UPPER(scheme_name) LIKE UPPER(${'%' + name.substring(0, Math.min(name.length, 40)) + '%'}) 
+                      AND mapping_code IS NOT NULL AND mapping_code != '' 
+                      LIMIT 1`
+                );
+                if (fuzzyResult.rows.length > 0) {
+                  const row = fuzzyResult.rows[0] as any;
+                  schemeToCode.set(name, row.mapping_code);
+                }
+              } catch (e) {}
+            }
+          }
           console.log(`Aging Report: Found ${schemeToCode.size}/${activeSchemeNames.size} MFAPI mapping codes`);
 
           const yesterday = new Date();
@@ -2423,19 +2446,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
         updateProgress({ message: 'Looking up scheme codes...' });
         
         try {
-          // Query scheme_master for mapping_codes
           const schemeNamesArray = Array.from(schemeNames);
+          const upperNames = schemeNamesArray.map(n => n.toUpperCase());
           const schemeMasterResults = await db.select({
             schemeName: schemeMaster.schemeName,
             mappingCode: schemeMaster.mappingCode
           }).from(schemeMaster)
-            .where(sql`${schemeMaster.schemeName} = ANY(${schemeNamesArray})`);
+            .where(inArray(schemeMaster.schemeName, upperNames));
+          
+          const upperToOriginal = new Map<string, string>();
+          schemeNamesArray.forEach(n => upperToOriginal.set(n.toUpperCase(), n));
           
           schemeMasterResults.forEach(row => {
             if (row.schemeName && row.mappingCode) {
-              schemeNameToMFAPICode.set(row.schemeName, row.mappingCode);
+              const originalName = upperToOriginal.get(row.schemeName.toUpperCase()) || row.schemeName;
+              schemeNameToMFAPICode.set(originalName, row.mappingCode);
             }
           });
+
+          if (schemeNameToMFAPICode.size < schemeNames.size) {
+            const unmatchedNames = schemeNamesArray.filter(n => !schemeNameToMFAPICode.has(n));
+            for (const name of unmatchedNames) {
+              try {
+                const fuzzyResult = await db.execute(
+                  sql`SELECT scheme_name, mapping_code FROM scheme_master 
+                      WHERE UPPER(scheme_name) LIKE UPPER(${'%' + name.substring(0, Math.min(name.length, 40)) + '%'}) 
+                      AND mapping_code IS NOT NULL AND mapping_code != '' 
+                      LIMIT 1`
+                );
+                if (fuzzyResult.rows.length > 0) {
+                  const row = fuzzyResult.rows[0] as any;
+                  schemeNameToMFAPICode.set(name, row.mapping_code);
+                }
+              } catch (e) {}
+            }
+          }
           
           console.log(`P2P: Found ${schemeNameToMFAPICode.size}/${schemeNames.size} scheme mapping codes in DB`);
         } catch (e) {
@@ -4131,11 +4176,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const sessionId = `wc_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
     
     wealthChartProgressStore.set(sessionId, {
-      total: 0,
+      total: 1,
       completed: 0,
-      current: "",
+      current: "Fetching transaction history...",
       completedList: [],
       status: 'loading',
+      message: 'Fetching transaction history from server...',
     });
 
     res.json({ success: true, sessionId });
@@ -4173,31 +4219,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       updateProgress({ message: 'Fetching all transactions...' });
 
-      // Use the faster gettxns API instead of fetching folio-by-folio
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=gettxns&tojson=1&sort=D`;
-      
-      // Add member/group filter
-      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
-        apiUrl += `&invid=${encodeURIComponent(invid)}`;
-      } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
-        apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
-      }
-
       const startTime = Date.now();
-      console.log(`Wealth Chart API: Calling gettxns at ${new Date().toISOString()}`);
-      console.log(`Wealth Chart API URL: ${apiUrl.replace(/pwd=[^&]+/, 'pwd=***')}`);
+      console.log(`Wealth Chart API: Calling getAllTransactions at ${new Date().toISOString()}`);
       
-      const response = await fetchBackground(apiUrl);
-      const data = await response.json();
-      const apiTime = Date.now() - startTime;
-      console.log(`Wealth Chart API: gettxns responded in ${apiTime}ms`);
-
-      if (data.code !== 1 || !data.results) {
+      let transactions: any[];
+      try {
+        transactions = await getAllTransactions(usr, pwd, invid, group_id);
+      } catch (err) {
+        console.error('Wealth Chart: getAllTransactions failed:', err);
         updateProgress({ status: 'error', message: 'Failed to fetch transactions' });
         return;
       }
-
-      const transactions = data.results;
+      
+      const apiTime = Date.now() - startTime;
+      console.log(`Wealth Chart: Got ${transactions.length} transactions in ${apiTime}ms`);
       updateProgress({ total: 1, completed: 1, message: `Processing ${transactions.length} transactions...` });
 
       if (transactions.length === 0) {
