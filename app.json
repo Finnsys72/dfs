@@ -11,7 +11,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.durgafinancialservices.app",
-      "buildNumber": "15"
+      "buildNumber": "16"
     },
     "android": {
       "package": "com.mf.durgafinancialservices",
