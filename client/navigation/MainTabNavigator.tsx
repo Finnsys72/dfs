@@ -32,10 +32,10 @@ export default function MainTabNavigator() {
     <Tab.Navigator
       initialRouteName="DashboardTab"
       screenOptions={{
-        tabBarActiveTintColor: "#00C896",
+        tabBarActiveTintColor: theme.accent,
         tabBarInactiveTintColor: "rgba(255, 255, 255, 0.6)",
         tabBarStyle: {
-          backgroundColor: "#0A4D68",
+          backgroundColor: theme.primary,
           borderTopWidth: 0,
           elevation: 12,
           shadowColor: "#000",

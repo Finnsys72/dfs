@@ -11,6 +11,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { ThemedText } from "@/components/ThemedText";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
+import { useThemeContext } from "@/contexts/ThemeContext";
 import { getApiUrl } from "@/lib/query-client";
 import { AccountsStackParamList } from "@/navigation/AccountsStackNavigator";
 
@@ -59,6 +60,60 @@ function MenuSection({ title, children }: { title: string; children: React.React
       </ThemedText>
       <View style={[styles.menuCard, { backgroundColor: theme.cardBackground }]}>
         {children}
+      </View>
+    </View>
+  );
+}
+
+type ThemeMode = "system" | "light" | "dark";
+const themeModes: { key: ThemeMode; label: string; icon: keyof typeof Feather.glyphMap }[] = [
+  { key: "light", label: "Light", icon: "sun" },
+  { key: "dark", label: "Dark", icon: "moon" },
+  { key: "system", label: "System", icon: "smartphone" },
+];
+
+function AppearanceSection() {
+  const { theme } = useTheme();
+  const { themeMode, setThemeMode } = useThemeContext();
+
+  return (
+    <View style={styles.menuSection}>
+      <ThemedText style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+        Appearance
+      </ThemedText>
+      <View style={[styles.menuCard, { backgroundColor: theme.cardBackground }]}>
+        <View style={styles.themeToggleRow}>
+          {themeModes.map((mode) => {
+            const isActive = themeMode === mode.key;
+            return (
+              <Pressable
+                key={mode.key}
+                onPress={() => setThemeMode(mode.key)}
+                style={[
+                  styles.themeOption,
+                  {
+                    backgroundColor: isActive ? theme.primary : theme.backgroundSecondary,
+                    borderColor: isActive ? theme.primary : theme.border,
+                  },
+                ]}
+              >
+                <Feather
+                  name={mode.icon}
+                  size={18}
+                  color={isActive ? "#FFFFFF" : theme.textSecondary}
+                />
+                <ThemedText
+                  style={[
+                    styles.themeOptionLabel,
+                    { color: isActive ? "#FFFFFF" : theme.text },
+                  ]}
+                >
+                  {mode.label}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
     </View>
   );
@@ -468,6 +523,8 @@ export default function AccountsScreen() {
         />
       </MenuSection>
 
+      <AppearanceSection />
+
       <MenuSection title="Support">
         <MenuItem icon="message-circle" title="Contact Us" subtitle="Chat with support" onPress={() => setShowContactUs(true)} />
         <MenuItem icon="file-text" title="Terms & Privacy" onPress={() => Linking.openURL("https://portfolio.honeymoneydhani.com/finnsys/app/privacy.php")} />
@@ -818,5 +875,24 @@ const styles = StyleSheet.create({
   contactDetail: {
     fontSize: 14,
     flex: 1,
+  },
+  themeToggleRow: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+    padding: Spacing.md,
+  },
+  themeOption: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.xs,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.xs,
+    borderWidth: 1.5,
+  },
+  themeOptionLabel: {
+    ...Typography.caption,
+    fontWeight: "600",
   },
 });

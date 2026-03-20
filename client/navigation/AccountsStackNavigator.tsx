@@ -5,6 +5,7 @@ import { HeaderButton } from "@react-navigation/elements";
 import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
+import { useTheme } from "@/hooks/useTheme";
 import AccountsScreen from "@/screens/AccountsScreen";
 import FamilyMembersScreen from "@/screens/FamilyMembersScreen";
 import ChangePasswordScreen from "@/screens/ChangePasswordScreen";
@@ -17,8 +18,19 @@ export type AccountsStackParamList = {
 
 const Stack = createNativeStackNavigator<AccountsStackParamList>();
 
+function HeaderTitle({ icon, label }: { icon: keyof typeof Feather.glyphMap; label: string }) {
+  const { theme } = useTheme();
+  return (
+    <View style={styles.headerTitleRow}>
+      <Feather name={icon} size={20} color={theme.primary} />
+      <Text style={[styles.headerTitleText, { color: theme.text }]}>{label}</Text>
+    </View>
+  );
+}
+
 export default function AccountsStackNavigator() {
   const screenOptions = useScreenOptions({ transparent: true });
+  const { theme } = useTheme();
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>
@@ -26,15 +38,10 @@ export default function AccountsStackNavigator() {
         name="Accounts"
         component={AccountsScreen}
         options={({ navigation: nav }) => ({
-          headerTitle: () => (
-            <View style={styles.headerTitleRow}>
-              <Feather name="user" size={20} color="#0A4D68" />
-              <Text style={styles.headerTitleText}>Account</Text>
-            </View>
-          ),
+          headerTitle: () => <HeaderTitle icon="user" label="Account" />,
           headerLeft: () => (
             <HeaderButton onPress={() => nav.getParent()?.navigate("DashboardTab")}>
-              <Feather name="x" size={22} color="#0A4D68" />
+              <Feather name="x" size={22} color={theme.text} />
             </HeaderButton>
           ),
         })}
@@ -43,24 +50,14 @@ export default function AccountsStackNavigator() {
         name="FamilyMembers"
         component={FamilyMembersScreen}
         options={{
-          headerTitle: () => (
-            <View style={styles.headerTitleRow}>
-              <Feather name="users" size={20} color="#0A4D68" />
-              <Text style={styles.headerTitleText}>Family Members</Text>
-            </View>
-          ),
+          headerTitle: () => <HeaderTitle icon="users" label="Family Members" />,
         }}
       />
       <Stack.Screen
         name="ChangePassword"
         component={ChangePasswordScreen}
         options={{
-          headerTitle: () => (
-            <View style={styles.headerTitleRow}>
-              <Feather name="key" size={20} color="#0A4D68" />
-              <Text style={styles.headerTitleText}>Change Password</Text>
-            </View>
-          ),
+          headerTitle: () => <HeaderTitle icon="key" label="Change Password" />,
         }}
       />
     </Stack.Navigator>
@@ -76,6 +73,5 @@ const styles = StyleSheet.create({
   headerTitleText: {
     fontSize: 17,
     fontWeight: "600",
-    color: "#000",
   },
 });
