@@ -1,0 +1,57 @@
+Status                    active
+Expiration                Tue, 16 Feb 2027 21:39:17 GMT+0530
+Apple Team                Z64PJQ9M9U (DURGA FINANCIAL SERVICES PRIVATE LIMITED (Company/Organization))
+Updated                   13 minutes ago
+                          
+All credentials are ready to build @ideliverserver/abhinesh (com.durgafinancialservices)
+
+
+Compressing project files and uploading to EAS Build. Learn more: https://expo.fyi/eas-build-archive
+✖ Compressing project files
+Failed to upload the project tarball to EAS Build
+
+Reason: Detected inconsistent filename casing between your local filesystem and git.
+This will likely cause your job to fail. Impacted files:
+?? "Library/Application Support/Google/Chrome/Default/IndexedDB/https_www.youtube.com_0.indexeddb.leveldb/000044.log"
+?? "Library/Application Support/Google/Chrome/Default/IndexedDB/https_www.youtube.com_0.indexeddb.leveldb/000045.ldb"
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/26521310fb1e3657_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/285e5e60c214598e_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/2880e975894d293e_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/2d01e4075e774477_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/52f7c0ee103ecc09_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/599a812d151e3035_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/5df1f91f0d767a67_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/6532fc96e049bf15_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/7a2c6a5cb095601c_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/7c57386ff6695bf7_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/840bd894d67a81bf_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/840e5dca6aaf3c4e_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/88737ece4e86a138_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/8d6ecae61879d84c_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/9533abf10926a47f_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/a051b237dc1b38be_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/a20ae2b4d36e427d_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/a9836e480e6fd3e0_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/d3976b00594d2550_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/e9d81d9e95bfe423_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/ea9660750689b31d_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/f0f83ffc66b9c9f6_0
+?? Library/Caches/Google/Chrome/Default/Cache/Cache_Data/fcf5608056cbb4d3_0
+?? Library/Mail/V10/861789AC-B92D-43D1-BAA4-3ADB135D744C/INBOX.mbox/6252E684-24B4-480F-8083-04A54FBACDD9/Data/0/1/9/Messages/910657.partial.emlx
+?? Library/Mail/V10/MailData/RemoteContentURLCache/fsCachedData/08417735-5EE0-43B1-894C-6C976F4AF8AC
+?? Library/Mail/V10/MailData/RemoteContentURLCache/fsCachedData/32E41FA3-8D63-4B4F-959E-466CC8EE1942
+?? Library/Mail/V10/MailData/RemoteContentURLCache/fsCachedData/42207F42-A2CA-4109-B4A6-0ED5E90660C9
+?? Library/Mail/V10/MailData/RemoteContentURLCache/fsCachedData/42A22724-11C7-493D-B193-FD3DB1AB0DCF
+?? Library/Mail/V10/MailData/RemoteContentURLCache/fsCachedData/46666FEC-4E44-460A-8612-D23514E1191F
+?? Library/Mail/V10/MailData/RemoteContentURLCache/fsCachedData/5148F424-E750-49FD-B227-A507332F0A6E
+?? Library/Mail/V10/MailData/RemoteContentURLCache/fsCachedData/5D411A93-CD0C-4D51-BA28-A038839C410A
+?? Library/Mail/V10/MailData/RemoteContentURLCache/fsCachedData/71D7C5A5-8E8A-4AD2-8F60-C8DB3B17777E
+?? Library/Mail/V10/MailData/RemoteContentURLCache/fsCachedData/81908810-1862-4512-B32D-45F94AFA03C9
+?? Library/Mail/V10/MailData/RemoteContentURLCache/fsCachedData/A879AA07-A364-4406-8E52-57E2F6876461
+?? Library/Mail/V10/MailData/RemoteContentURLCache/fsCachedData/AC28BD8D-0815-443A-81F5-1280992E0E48
+?? Library/Mail/V10/MailData/RemoteContentURLCache/fsCachedData/BAB3AC91-7AE4-4615-BAA9-171FE9F05740
+?? Library/Mail/V10/MailData/RemoteContentURLCache/fsCachedData/DB00451C-2372-4F5A-BDF3-E762353E4DC4
+?? Library/Mail/V10/MailData/RemoteContentURLCache/fsCachedData/FAF2801F-DA1D-4D4F-B226-859A7DFDC62D
+Resolve filename casing inconsistencies before proceeding. Learn more: https://expo.fyi/macos-ignorecase
+    Error: build command failed.
+abhinesh@MacBook-Air-3 ~ % 
