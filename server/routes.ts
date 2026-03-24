@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import path from "node:path";
 import { getFromRedis, setInRedis, invalidateUserRedisCache } from "./redis";
 import { db, pool } from "./db";
-import { schemeMaster, moneyMysteries } from "@shared/schema";
+import { schemeMaster, moneyMysteries, goalMappings } from "@shared/schema";
 import { sql, eq, desc, asc, inArray } from "drizzle-orm";
 import { pushLoginStats, createSupportTicket } from "./crm-webhook";
 
@@ -6976,22 +6976,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const invidParam = invid && String(invid) !== "0" && String(invid) !== "" ? `&invid=${encodeURIComponent(invid as string)}` : '';
 
       const goalInvestmentPromises = gidList.map(async (gid) => {
-        const cacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
-        const cached = await getFromCache(cacheKey);
-        if (cached) return { gid, folios: cached };
-
-        const url = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&svc=goalInvestments&gid=${encodeURIComponent(gid)}&tojson=1${invidParam}`;
         try {
-          const response = await fetchWithTimeout(url);
-          const data = await response.json();
-          if (data.code === 1 && Array.isArray(data.results)) {
-            await setCache(cacheKey, data.results, CACHE_TTL.PORTFOLIO);
-            return { gid, folios: data.results };
-          }
+          const invCondition = invid && String(invid) !== "0" && String(invid) !== ""
+            ? sql`AND ${goalMappings.investorId} = ${String(invid)}`
+            : sql`AND (${goalMappings.investorId} IS NULL OR ${goalMappings.investorId} = '')`;
+          const localMappings = await db.select().from(goalMappings).where(
+            sql`${goalMappings.userEmail} = ${usr} AND ${goalMappings.gid} = ${gid} ${invCondition}`
+          );
+          const folios = localMappings.map(m => ({ folio: m.folio, scheme_id: m.schemeId }));
+          console.log(`goalInvestments gid=${gid}: local DB has ${folios.length} mappings`);
+          return { gid, folios };
         } catch (e) {
-          console.error(`Failed to fetch goalInvestments for gid=${gid}:`, e);
+          console.error(`Failed to fetch local goal mappings for gid=${gid}:`, e);
+          return { gid, folios: [] };
         }
-        return { gid, folios: [] };
       });
 
       const goalDetailPromises = gidList.map(async (gid) => {
@@ -7196,25 +7194,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ success: false, message: "Credentials and gid required" });
       }
 
-      const cacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
-      const cached = await getFromCache(cacheKey);
-      if (cached) {
-        return res.json({ success: true, folios: cached });
-      }
-
-      let url = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&svc=goalInvestments&gid=${encodeURIComponent(gid as string)}&tojson=1`;
-      if (invid && String(invid) !== "0" && String(invid) !== "") {
-        url += `&invid=${encodeURIComponent(invid as string)}`;
-      }
-
-      const response = await fetchWithTimeout(url);
-      const data = await response.json();
-      if (data.code === 1 && Array.isArray(data.results)) {
-        await setCache(cacheKey, data.results, CACHE_TTL.PORTFOLIO);
-        return res.json({ success: true, folios: data.results });
-      }
-
-      res.json({ success: true, folios: [] });
+      const invCondition = invid && String(invid) !== "0" && String(invid) !== ""
+        ? sql`AND ${goalMappings.investorId} = ${String(invid)}`
+        : sql`AND (${goalMappings.investorId} IS NULL OR ${goalMappings.investorId} = '')`;
+      const localMappings = await db.select().from(goalMappings).where(
+        sql`${goalMappings.userEmail} = ${usr} AND ${goalMappings.gid} = ${String(gid)} ${invCondition}`
+      );
+      const folios = localMappings.map(m => ({ folio: m.folio, scheme_id: m.schemeId }));
+      console.log(`mapped-schemes gid=${gid}: local DB has ${folios.length} mappings`);
+      res.json({ success: true, folios });
     } catch (error) {
       console.error("Goal mapped schemes error:", error);
       res.status(500).json({ success: false, message: "Failed to fetch mapped schemes" });
@@ -7260,6 +7248,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
           deleteFromCache(investCacheKey),
           deleteFromCache(detailCacheKey),
         ]);
+
+        try {
+          const existing = await db.select().from(goalMappings).where(
+            sql`${goalMappings.userEmail} = ${usr} AND ${goalMappings.gid} = ${String(gid)} AND ${goalMappings.folio} = ${cleanFolio} AND ${goalMappings.schemeId} = ${String(scheme_id)}`
+          );
+          if (existing.length === 0) {
+            await db.insert(goalMappings).values({
+              userEmail: String(usr),
+              gid: String(gid),
+              folio: cleanFolio,
+              schemeId: String(scheme_id),
+              investorId: invid ? String(invid) : null,
+            });
+            console.log(`Goal mapping saved locally: gid=${gid}, folio=${cleanFolio}, scheme_id=${scheme_id}`);
+          }
+        } catch (dbErr) {
+          console.error("Failed to save goal mapping locally:", dbErr);
+        }
 
         return res.json({ success: true, message: "Scheme mapped to goal successfully" });
       }
@@ -7309,6 +7315,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           deleteFromCache(investCacheKey),
           deleteFromCache(detailCacheKey),
         ]);
+
+        try {
+          await db.delete(goalMappings).where(
+            sql`${goalMappings.userEmail} = ${usr} AND ${goalMappings.gid} = ${String(gid)} AND ${goalMappings.folio} = ${cleanFolio} AND ${goalMappings.schemeId} = ${String(scheme_id)}`
+          );
+          console.log(`Goal mapping removed locally: gid=${gid}, folio=${cleanFolio}, scheme_id=${scheme_id}`);
+        } catch (dbErr) {
+          console.error("Failed to remove goal mapping locally:", dbErr);
+        }
 
         return res.json({ success: true, message: "Scheme unmapped from goal successfully" });
       }
