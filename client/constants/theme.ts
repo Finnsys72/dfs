@@ -126,7 +126,7 @@ export const Typography = {
   },
   body: {
     fontSize: 16,
-    lineHeight: 24,
+    lineHeight: 26,
     fontWeight: "400" as const,
   },
   caption: {
