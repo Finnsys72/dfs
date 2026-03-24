@@ -321,31 +321,28 @@ export default function GoalTrackerScreen() {
 
                     <View style={styles.infoBlock}>
                       <View style={styles.infoLine}>
-                        <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>Target:</ThemedText>
+                        <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>FY Target Contribution:</ThemedText>
                         <ThemedText style={[styles.infoValue, { color: theme.text }]}>
-                          {"\u20B9"}{formatRupees(goal.targetAmount)}
+                          {"\u20B9"}{formatRupees(goal.annualContribTarget)}
                         </ThemedText>
                       </View>
                       <View style={styles.infoLine}>
-                        <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>Achieved:</ThemedText>
+                        <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>FY Actual Contribution:</ThemedText>
+                        <ThemedText style={[styles.infoValue, { color: achievedColor }]}>
+                          {"\u20B9"}{formatRupees(goal.annualContribActual)}
+                        </ThemedText>
+                      </View>
+                      <View style={styles.infoLine}>
+                        <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>FY Target Fund Value:</ThemedText>
+                        <ThemedText style={[styles.infoValue, { color: theme.text }]}>
+                          {"\u20B9"}{formatRupees(goal.fundValueTarget)}
+                        </ThemedText>
+                      </View>
+                      <View style={styles.infoLine}>
+                        <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>FY Actual Fund Value:</ThemedText>
                         <ThemedText style={[styles.infoValue, { color: achievedColor }]}>
                           {"\u20B9"}{formatRupees(goal.fundValueActual)}
                         </ThemedText>
-                      </View>
-                      <ThemedText style={[styles.achievedPct, { color: achievedColor }]}>
-                        {goal.achievedPct.toFixed(2)}% Achieved
-                      </ThemedText>
-
-                      <View style={[styles.progressBarBg, { backgroundColor: theme.border }]}>
-                        <View
-                          style={[
-                            styles.progressBarFill,
-                            {
-                              width: `${Math.min(100, goal.achievedPct)}%`,
-                              backgroundColor: achievedColor,
-                            },
-                          ]}
-                        />
                       </View>
                     </View>
                   </View>
@@ -368,7 +365,7 @@ export default function GoalTrackerScreen() {
               <View style={[styles.summaryDivider, { backgroundColor: "rgba(255,255,255,0.15)" }]} />
 
               <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>Total Requirement</Text>
+                <Text style={styles.summaryLabel}>Total Goal Target (All Goals)</Text>
                 <Text style={styles.summaryValue}>{"\u20B9"}{formatRupees(totals.totalRequirement)}</Text>
               </View>
 
