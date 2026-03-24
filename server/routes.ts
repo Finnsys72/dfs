@@ -7190,6 +7190,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }));
       });
 
+      try {
+        const localMappings = await db.select().from(goalMappings).where(
+          sql`${goalMappings.userEmail} = ${usr} AND ${goalMappings.gid} IN (${sql.join(gidList.map(g => sql`${g}`), sql`, `)})`
+        );
+        localMappings.forEach((lm) => {
+          if (!goalInvestmentFolios[lm.gid]) {
+            goalInvestmentFolios[lm.gid] = [];
+          }
+          const existing = goalInvestmentFolios[lm.gid];
+          const alreadyPresent = existing.some(
+            (e: any) => String(e.folio).replace(/^CM_/i, '') === String(lm.folio).replace(/^CM_/i, '') && String(e.scheme_id) === String(lm.schemeId)
+          );
+          if (!alreadyPresent) {
+            existing.push({ folio: lm.folio, scheme_id: lm.schemeId, scheme_name: "" });
+          }
+        });
+        console.log(`Local goal_mappings: ${localMappings.length} records merged into goalInvestmentFolios`);
+      } catch (dbErr) {
+        console.error("Failed to fetch local goal_mappings:", dbErr);
+      }
+
       console.log("Goal mapped investments (goalInvestments API, gids:", gidList.length, "portfolio holdings:", portfolioHoldings.length, "SIP items:", sipItems.length, "txns:", transactions.length, "folioSipFlags:", Object.keys(folioSipFlag).length, "folioNonSipCosts:", Object.keys(folioNonSipCost).length, "):", JSON.stringify(mappedByGoal));
       res.json({ success: true, mappedByGoal, goalInvestmentFolios });
     } catch (error) {
@@ -7227,6 +7248,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (data.code === 1 && Array.isArray(data.results) && data.results.length > 0) {
         await setCache(cacheKey, data.results, CACHE_TTL.PORTFOLIO);
         return res.json({ success: true, folios: data.results });
+      }
+
+      try {
+        const invidFilter = invid && String(invid) !== "0" && String(invid) !== ""
+          ? sql`AND ${goalMappings.investorId} = ${String(invid)}`
+          : sql`AND (${goalMappings.investorId} IS NULL OR ${goalMappings.investorId} = '')`;
+        const localMappings = await db.select().from(goalMappings).where(
+          sql`${goalMappings.userEmail} = ${usr} AND ${goalMappings.gid} = ${String(gid)} ${invidFilter}`
+        );
+        if (localMappings.length > 0) {
+          console.log(`mapped-schemes: goalinvestments API empty, using ${localMappings.length} local DB records for gid=${gid}`);
+          const localFolios = localMappings.map(lm => ({
+            folio: lm.folio,
+            scheme_id: lm.schemeId,
+            scheme_name: "",
+            bal_units: "",
+            nav: "",
+            nav_date: "",
+            curr_val: "",
+          }));
+          return res.json({ success: true, folios: localFolios, source: "local" });
+        }
+      } catch (dbErr) {
+        console.error("Failed to fetch local goal_mappings for mapped-schemes:", dbErr);
       }
 
       res.json({ success: true, folios: [] });
@@ -7435,6 +7480,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       } catch (fetchErr) {
         console.error("Failed to fetch existing mappings before unmap:", fetchErr);
+      }
+
+      if (existingMappings.length === 0) {
+        try {
+          const invidFilter = invid && String(invid) !== "0" && String(invid) !== ""
+            ? sql`AND ${goalMappings.investorId} = ${String(invid)}`
+            : sql`AND (${goalMappings.investorId} IS NULL OR ${goalMappings.investorId} = '')`;
+          const localMappings = await db.select().from(goalMappings).where(
+            sql`${goalMappings.userEmail} = ${usr} AND ${goalMappings.gid} = ${String(gid)} ${invidFilter}`
+          );
+          if (localMappings.length > 0) {
+            console.log(`Unmap: goalinvestments API empty, using ${localMappings.length} local DB records for re-mapping`);
+            existingMappings = localMappings.map(lm => ({
+              folio: lm.folio,
+              scheme_id: lm.schemeId,
+            }));
+          }
+        } catch (dbErr) {
+          console.error("Failed to fetch local mappings for unmap:", dbErr);
+        }
       }
 
       const schemesToRemap = existingMappings.filter((m: any) => {
