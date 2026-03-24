@@ -7,7 +7,6 @@ import {
   ActivityIndicator,
   Image,
 } from "react-native";
-import type { ImageSourcePropType } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -18,14 +17,16 @@ import { getApiUrl } from "@/lib/query-client";
 import { Spacing } from "@/constants/theme";
 import ThemedText from "@/components/ThemedText";
 
-import goalEducation from "../assets/images/goal-education.png";
-import goalMarriage from "../assets/images/goal-marriage.png";
-import goalRetirement from "../assets/images/goal-retirement.png";
-import goalCar from "../assets/images/goal-car.png";
-import goalHome from "../assets/images/goal-home.png";
-import goalVacation from "../assets/images/goal-vacation.png";
-import goalCelebration from "../assets/images/goal-celebration.png";
-import goalWealth from "../assets/images/goal-wealth.png";
+const GOAL_IMAGES: Record<string, any> = {
+  education: require("../../assets/images/goal-education.png"),
+  marriage: require("../../assets/images/goal-marriage.png"),
+  retirement: require("../../assets/images/goal-retirement.png"),
+  car: require("../../assets/images/goal-car.png"),
+  home: require("../../assets/images/goal-home.png"),
+  vacation: require("../../assets/images/goal-vacation.png"),
+  celebration: require("../../assets/images/goal-celebration.png"),
+  wealth: require("../../assets/images/goal-wealth.png"),
+};
 
 function parseNum(v: any): number {
   if (!v) return 0;
@@ -41,14 +42,6 @@ function formatRupees(val: number): string {
   return val.toFixed(0);
 }
 
-function formatLakhsCr(val: string | number | undefined): string {
-  if (val === undefined || val === null || val === "") return "-";
-  let num = typeof val === "string" ? parseFloat(String(val).replace(/,/g, "")) : val;
-  if (isNaN(num)) return "-";
-  num = num * 100000;
-  return formatRupees(num);
-}
-
 function getGoalTypeLabel(goalType: string | number | undefined): string {
   switch (String(goalType)) {
     case "1": return "Child's Education";
@@ -59,22 +52,22 @@ function getGoalTypeLabel(goalType: string | number | undefined): string {
   }
 }
 
-function getGoalIcon(goalType: string | number | undefined, goalItem: string | number | undefined): ImageSourcePropType {
+function getGoalIcon(goalType: string | number | undefined, goalItem: string | number | undefined): any {
   const gt = String(goalType);
   const gi = String(goalItem || "");
   switch (gt) {
-    case "1": return goalEducation;
-    case "2": return goalMarriage;
-    case "3": return goalRetirement;
+    case "1": return GOAL_IMAGES.education;
+    case "2": return GOAL_IMAGES.marriage;
+    case "3": return GOAL_IMAGES.retirement;
     case "4":
       switch (gi) {
-        case "1": return goalCar;
-        case "2": return goalHome;
-        case "3": return goalVacation;
-        case "4": return goalCelebration;
-        default: return goalWealth;
+        case "1": return GOAL_IMAGES.car;
+        case "2": return GOAL_IMAGES.home;
+        case "3": return GOAL_IMAGES.vacation;
+        case "4": return GOAL_IMAGES.celebration;
+        default: return GOAL_IMAGES.wealth;
       }
-    default: return goalWealth;
+    default: return GOAL_IMAGES.wealth;
   }
 }
 
