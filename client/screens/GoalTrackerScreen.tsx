@@ -384,7 +384,6 @@ export default function GoalTrackerScreen() {
                       </ThemedText>
                     </View>
                   </View>
-                  </View>
                 </View>
               </View>
             );
