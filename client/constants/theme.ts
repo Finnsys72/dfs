@@ -59,6 +59,9 @@ export const Spacing = {
   "5xl": 48,
   inputHeight: 48,
   buttonHeight: 52,
+  pagePadding: 16,
+  cardPadding: 12,
+  sectionGap: 20,
 };
 
 export const Gradients = {
