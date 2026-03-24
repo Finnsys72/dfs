@@ -511,13 +511,6 @@ function GoalCard({
           {goal.gid ? (
             <>
               <Pressable
-                onPress={() => onViewMappedSchemes?.(goal.gid!, name)}
-                style={styles.goalIconBtn}
-                testID={`button-map-schemes-${index}`}
-              >
-                <Feather name="link" size={15} color="#00C896" />
-              </Pressable>
-              <Pressable
                 onPress={() => onEdit?.(goal.gid!)}
                 style={styles.goalIconBtn}
                 testID={`button-edit-goal-${index}`}
