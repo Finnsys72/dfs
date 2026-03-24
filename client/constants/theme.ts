@@ -73,6 +73,8 @@ export const Semantic = {
   profit: "#22C55E",
   loss: "#E63946",
   neutral: "#64748B",
+  invested: "#64748B",
+  current: "#0A4D68",
 };
 
 export const Elevation = {
