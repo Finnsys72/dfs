@@ -1009,6 +1009,38 @@ export default function TargetsScreen() {
     staleTime: 30 * 60 * 1000,
   });
 
+  const { data: sipDataForMap } = useQuery<any>({
+    queryKey: ["/api/sip", user?.usr, selectedMemberId],
+    queryFn: async () => {
+      if (!user?.usr || !user?.pwd) return null;
+      const url = new URL("/api/sip", getApiUrl());
+      url.searchParams.set("usr", user.usr);
+      url.searchParams.set("pwd", user.pwd);
+      if (selectedMemberId !== null && selectedMemberId !== undefined && selectedMemberId !== 0 && String(selectedMemberId) !== "0") {
+        url.searchParams.set("invid", String(selectedMemberId));
+      }
+      const response = await fetch(url.toString());
+      if (!response.ok) return null;
+      return response.json();
+    },
+    enabled: !!user?.usr && !!mapPickerState && mapPickerState.type === "sip",
+    staleTime: 30 * 60 * 1000,
+  });
+
+  const sipInstallmentByFolio = useMemo(() => {
+    const map: Record<string, number> = {};
+    const sipItems = sipDataForMap?.sipData || [];
+    sipItems.forEach((sip: any) => {
+      const folio = String(sip.folio || sip.actualfolio || "").trim();
+      if (!folio) return;
+      const installment = typeof sip.installment === "string" ? parseFloat(sip.installment.replace(/,/g, "")) : (sip.installment || 0);
+      if (installment > 0) {
+        map[folio] = (map[folio] || 0) + installment;
+      }
+    });
+    return map;
+  }, [sipDataForMap]);
+
   const isTruthyVal = (val: any): boolean => {
     return val === true || val === "true" || val === "1" || val === 1 || val === "Y" || val === "Yes";
   };
@@ -1312,6 +1344,8 @@ export default function TargetsScreen() {
                   const key = `${actualFolio}__${item.schemeid}`;
                   const isSelected = mapSelectedKeys.has(key);
                   const val = typeof item.cval === "string" ? parseFloat(item.cval.replace(/,/g, "")) : (item.cval || 0);
+                  const schemeType = item.schemetype || item.assettype || "";
+                  const sipAmt = sipInstallmentByFolio[actualFolio] || 0;
                   return (
                     <Pressable
                       onPress={() => toggleMapHolding(key)}
@@ -1326,10 +1360,25 @@ export default function TargetsScreen() {
                       </View>
                       <View style={{ flex: 1 }}>
                         <ThemedText style={{ fontSize: 13, fontWeight: "600", color: theme.text }} numberOfLines={2}>{item.schemename}</ThemedText>
-                        <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 4 }}>
+                        {schemeType ? (
+                          <View style={{ flexDirection: "row", alignItems: "center", marginTop: 3 }}>
+                            <View style={{ backgroundColor: "#0A4D6815", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                              <ThemedText style={{ fontSize: 10, color: "#0A4D68", fontWeight: "600" }}>{schemeType}</ThemedText>
+                            </View>
+                          </View>
+                        ) : null}
+                        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
                           <ThemedText style={{ fontSize: 11, color: theme.textSecondary }}>Folio: {actualFolio}</ThemedText>
                           <ThemedText style={{ fontSize: 12, color: "#0A4D68", fontWeight: "600" }}>{formatRupeesCompact(isNaN(val) ? 0 : val)}</ThemedText>
                         </View>
+                        {sipAmt > 0 ? (
+                          <View style={{ flexDirection: "row", alignItems: "center", marginTop: 3 }}>
+                            <Feather name="repeat" size={10} color="#00C896" />
+                            <ThemedText style={{ fontSize: 11, color: "#00C896", fontWeight: "600", marginLeft: 4 }}>
+                              SIP: {formatRupeesCompact(sipAmt)}/month
+                            </ThemedText>
+                          </View>
+                        ) : null}
                       </View>
                     </Pressable>
                   );
