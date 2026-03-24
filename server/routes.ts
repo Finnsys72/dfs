@@ -7338,6 +7338,83 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/goals/tracking", async (req, res) => {
+    try {
+      const { usr, pwd, gids, invid } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "Credentials required" });
+      }
+      if (!gids || String(gids).trim() === "") {
+        return res.json({ success: true, tracking: {} });
+      }
+
+      const gidList = String(gids).split(",").map(g => g.trim()).filter(g => g && g !== "0");
+      if (gidList.length === 0) {
+        return res.json({ success: true, tracking: {} });
+      }
+
+      const trackingPromises = gidList.map(async (gid) => {
+        const cacheKey = `goal-tracking:${usr}:${gid}${invid && String(invid) !== "0" ? ':' + invid : ''}`;
+        const cached = await getFromCache(cacheKey);
+        if (cached) {
+          return { gid, data: cached };
+        }
+
+        try {
+          const postBody = new URLSearchParams();
+          postBody.append("svc", "goaltracking");
+          postBody.append("log", String(usr));
+          postBody.append("pwd", String(pwd));
+          postBody.append("gid", String(gid));
+          postBody.append("tojson", "1");
+          if (invid && String(invid) !== "0" && String(invid) !== "") {
+            postBody.append("invid", String(invid));
+          }
+
+          const response = await fetchWithTimeout(`${PORTFOLIO_API_BASE}/master.service.asp`, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: postBody.toString(),
+          });
+          const data = await response.json();
+          console.log(`goaltracking API gid=${gid}: code=${data.code}, annual_contr_target=${data.annual_contr_target}, annual_value_actual=${data.annual_value_actual}`);
+
+          if (data.code === 1) {
+            const parseNum = (v: any) => { if (!v) return 0; const n = parseFloat(String(v).replace(/,/g, '')); return isNaN(n) ? 0 : n; };
+            const trackingData = {
+              annualContrTarget: parseNum(data.annual_contr_target || data["annual_contr {target}"] || data.annual_contr_t),
+              annualContrActual: parseNum(data.annual_contr_actual || data["annual_contr {actual}"] || data.annual_contr_a),
+              annualValueTarget: parseNum(data.annual_value_target || data["annual_value {target}"] || data.annual_value_t),
+              annualValueActual: parseNum(data.annual_value_actual || data["annual_value {actual}"] || data.annual_value_a),
+              raw: data,
+            };
+            await setCache(cacheKey, trackingData, CACHE_TTL.PORTFOLIO);
+            return { gid, data: trackingData };
+          } else if (data.code === 0) {
+            const emptyData = { annualContrTarget: 0, annualContrActual: 0, annualValueTarget: 0, annualValueActual: 0 };
+            await setCache(cacheKey, emptyData, CACHE_TTL.PORTFOLIO);
+            return { gid, data: emptyData };
+          }
+        } catch (e) {
+          console.error(`Failed to fetch goaltracking for gid=${gid}:`, e);
+        }
+        return { gid, data: null };
+      });
+
+      const results = await Promise.all(trackingPromises);
+      const tracking: Record<string, any> = {};
+      results.forEach(({ gid, data }) => {
+        if (data) tracking[gid] = data;
+      });
+
+      console.log(`Goal tracking: ${gidList.length} goals, ${Object.keys(tracking).length} with data`);
+      res.json({ success: true, tracking });
+    } catch (error) {
+      console.error("Goal tracking error:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch goal tracking" });
+    }
+  });
+
   app.post("/api/goals/unmap-scheme", async (req, res) => {
     try {
       const { usr, pwd, gid, folio, scheme_id, invid } = req.body;

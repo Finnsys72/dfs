@@ -148,11 +148,12 @@ export default function GoalTrackerScreen() {
     return (goalsData?.goals || []).map((g: any) => g.gid).filter(Boolean);
   }, [goalsData]);
 
-  const { data: mappedData, isLoading: mappedLoading } = useQuery<any>({
-    queryKey: ["/api/goals/mapped-investments", user?.usr, gidList.join(",")],
+
+  const { data: trackingData, isLoading: trackingLoading } = useQuery<any>({
+    queryKey: ["/api/goals/tracking", user?.usr, gidList.join(",")],
     queryFn: async () => {
       if (!user?.usr || !user?.pwd || gidList.length === 0) return null;
-      const url = new URL("/api/goals/mapped-investments", getApiUrl());
+      const url = new URL("/api/goals/tracking", getApiUrl());
       url.searchParams.set("usr", user.usr);
       url.searchParams.set("pwd", user.pwd);
       url.searchParams.set("gids", gidList.join(","));
@@ -164,37 +165,11 @@ export default function GoalTrackerScreen() {
     staleTime: 30 * 60 * 1000,
   });
 
-  const { data: portfolioData } = useQuery<any>({
-    queryKey: ["/api/portfolio", user?.usr],
-    queryFn: async () => {
-      if (!user?.usr || !user?.pwd) return null;
-      const url = new URL("/api/portfolio", getApiUrl());
-      url.searchParams.set("usr", user.usr);
-      url.searchParams.set("pwd", user.pwd);
-      const response = await fetch(url.toString());
-      if (!response.ok) return null;
-      return response.json();
-    },
-    enabled: !!user?.usr,
-    staleTime: 30 * 60 * 1000,
-  });
-
   const trackerData = useMemo<GoalTrackerData[]>(() => {
     const goals = goalsData?.goals || [];
     if (goals.length === 0) return [];
 
-    const mapped = mappedData?.mappedByGoal || {};
-    const goalInvestmentFolios = mappedData?.goalInvestmentFolios || {};
-    const holdings = portfolioData?.holdings || [];
-
-    const holdingsByFolio: Record<string, any> = {};
-    holdings.forEach((h: any) => {
-      const folio = String(h.folio || h.actualfolio || "").trim();
-      const actualFolio = String(h.actualfolio || h.folio || "").trim();
-      if (folio) holdingsByFolio[folio] = h;
-      if (actualFolio && actualFolio !== folio) holdingsByFolio[actualFolio] = h;
-    });
-
+    const tracking = trackingData?.tracking || {};
     const investorName = user?.invname || "Client";
 
     return goals.map((goal: any) => {
@@ -221,37 +196,14 @@ export default function GoalTrackerScreen() {
       }
 
       const netFutureValue = parseNum(goal.net_future_value) * 100000;
-      const annualInvestLakhs = parseNum(goal.annual_invest);
-      const annualContribTarget = annualInvestLakhs * 100000;
-      const lumpsumInvestLakhs = parseNum(goal.lumpsum_invest);
       const totalRequirement = netFutureValue;
 
-      const goalMapped = mapped[gid] || { sipTotal: 0, corpusTotal: 0, holdings: 0 };
-      const annualContribActual = goalMapped.sipTotal * 12;
+      const gt = tracking[gid] || { annualContrTarget: 0, annualContrActual: 0, annualValueTarget: 0, annualValueActual: 0 };
+      const annualContribTarget = gt.annualContrTarget;
+      const annualContribActual = gt.annualContrActual;
       const annualContribDeficit = annualContribActual - annualContribTarget;
-
-      const goalFolios = goalInvestmentFolios[gid] || [];
-      let fundValueActual = 0;
-      goalFolios.forEach((f: any) => {
-        const folio = String(f.folio || "").trim();
-        const h = holdingsByFolio[folio];
-        if (h) {
-          const cval = typeof h.cval === "string" ? parseFloat(h.cval.replace(/,/g, "")) : (h.cval || 0);
-          fundValueActual += isNaN(cval) ? 0 : cval;
-        }
-      });
-
-      let fundValueTarget = 0;
-      if (totalYears > 0 && completedTenure > 0) {
-        const roi = parseNum(goal.roi) / 100;
-        const yearsElapsed = totalYears * (completedTenure / 100);
-        if (roi > 0 && annualContribTarget > 0) {
-          fundValueTarget = annualContribTarget * ((Math.pow(1 + roi, yearsElapsed) - 1) / roi);
-        }
-        if (lumpsumInvestLakhs > 0) {
-          fundValueTarget += lumpsumInvestLakhs * 100000 * Math.pow(1 + roi, yearsElapsed);
-        }
-      }
+      const fundValueTarget = gt.annualValueTarget;
+      const fundValueActual = gt.annualValueActual;
       const fundValueDeficit = fundValueActual - fundValueTarget;
 
       const achievedPct = totalRequirement > 0 ? Math.min(100, (fundValueActual / totalRequirement) * 100) : 0;
@@ -277,7 +229,7 @@ export default function GoalTrackerScreen() {
         achievedPct,
       };
     });
-  }, [goalsData, mappedData, portfolioData, user]);
+  }, [goalsData, trackingData, user]);
 
   const totals = useMemo(() => {
     return trackerData.reduce(
@@ -302,7 +254,7 @@ export default function GoalTrackerScreen() {
     );
   }, [trackerData]);
 
-  const isLoading = goalsLoading || mappedLoading;
+  const isLoading = goalsLoading || trackingLoading;
   const finYear = getCurrentFY();
 
   return (
