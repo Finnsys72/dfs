@@ -4190,6 +4190,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     };
 
     try {
+      const wealthCacheKey = `wealth-chart:${usr}${invid ? ':' + invid : ''}${group_id ? ':g' + group_id : ''}`;
+      const cachedResult = await getFromCache(wealthCacheKey);
+      if (cachedResult) {
+        console.log(`Wealth Chart: Cache HIT for ${usr}`);
+        updateProgress({
+          total: 1, completed: 1,
+          status: 'complete',
+          data: cachedResult,
+        });
+        return;
+      }
+
       updateProgress({ message: 'Fetching all transactions...' });
 
       const startTime = Date.now();
@@ -4296,17 +4308,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`Wealth Chart: Processed ${transactions.length} transactions into ${chartData.length} data points`);
 
+      const resultData = {
+        success: true,
+        chartData,
+        summary: {
+          investedNet: cumulativeInvested,
+          totalAdded,
+          totalWithdrawn,
+        }
+      };
+
+      await setCache(wealthCacheKey, resultData, CACHE_TTL.PORTFOLIO);
+      console.log(`Wealth Chart: Cached result for ${usr}`);
+
       updateProgress({
         status: 'complete',
-        data: {
-          success: true,
-          chartData,
-          summary: {
-            investedNet: cumulativeInvested,
-            totalAdded,
-            totalWithdrawn,
-          }
-        }
+        data: resultData,
       });
     } catch (error) {
       console.error("Wealth chart processing error:", error);
