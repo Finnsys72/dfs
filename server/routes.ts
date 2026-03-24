@@ -7245,14 +7245,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const cleanFolio = String(folio).replace(/^CM_/i, '');
 
-      let url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalmapping&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&todo=1&gid=${encodeURIComponent(gid)}&folio=${encodeURIComponent(cleanFolio)}&scheme_id=${encodeURIComponent(scheme_id)}&tojson=1`;
+      const mapUrl = `${PORTFOLIO_API_BASE}/master.service.asp`;
+      const postBody = new URLSearchParams();
+      postBody.append("svc", "goalmapping");
+      postBody.append("log", String(usr));
+      postBody.append("pwd", String(pwd));
+      postBody.append("todo", "1");
+      postBody.append("gid", String(gid));
+      postBody.append("folio", cleanFolio);
+      postBody.append("scheme_id", String(scheme_id));
+      postBody.append("tojson", "1");
       if (invid && String(invid) !== "0" && String(invid) !== "") {
-        url += `&invid=${encodeURIComponent(invid)}`;
+        postBody.append("invid", String(invid));
       }
 
-      console.log(`Goal mapping: gid=${gid}, folio=${cleanFolio} (raw: ${folio}), scheme_id=${scheme_id}, invid=${invid || 'none'}`);
-      console.log(`Goal mapping URL: ${url.replace(/pwd=[^&]+/, 'pwd=***')}`);
-      const response = await fetchWithTimeout(url);
+      console.log(`Goal mapping POST: gid=${gid}, folio=${cleanFolio} (raw: ${folio}), scheme_id=${scheme_id}, invid=${invid || 'none'}`);
+      const response = await fetchWithTimeout(mapUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: postBody.toString(),
+      });
       if (!response.ok) {
         console.error(`Goal mapping HTTP error: ${response.status}`);
         return res.json({ success: false, message: `API returned status ${response.status}` });
@@ -7261,14 +7273,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let data: any;
       try {
         const text = await response.text();
+        console.log(`Goal mapping raw response: ${text.substring(0, 500)}`);
         data = JSON.parse(text);
       } catch (parseErr) {
         console.error("Goal mapping: non-JSON response");
         return res.json({ success: false, message: "Invalid response from API" });
       }
-      console.log("Goal mapping response:", JSON.stringify(data));
+      console.log("Goal mapping parsed:", JSON.stringify(data));
 
-      if (data.code === 1 || data.status === 1 || data.success) {
+      if (data.code === 1 || data.code === 0) {
         const investCacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
         const detailCacheKey = `goal-detail:${usr}:${gid}${invid ? ':' + invid : ''}`;
         await Promise.all([
@@ -7312,7 +7325,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json({ success: true, message: "Scheme mapped to goal successfully", mappedSchemes });
       }
 
-      res.json({ success: false, message: data.message || data.msg || "Failed to map scheme" });
+      const errorMessages: Record<number, string> = {
+        [-3]: "Database error on server",
+        [-2]: "Parameter error - check folio and scheme ID",
+        [-1]: "Login error - please re-login",
+      };
+      const errMsg = errorMessages[data.code] || data.message || data.msg || `Mapping failed (code: ${data.code})`;
+      res.json({ success: false, message: errMsg });
     } catch (error) {
       console.error("Goal map scheme error:", error);
       res.status(500).json({ success: false, message: "Failed to map scheme to goal" });
@@ -7349,8 +7368,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`Goal unmapping: gid=${gid}, folio=${cleanFolio} (raw: ${folio}), scheme_id=${scheme_id}, existing=${existingMappings.length}, toRemap=${schemesToRemap.length}`);
 
-      const unmapUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalmapping&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&todo=2&gid=${encodeURIComponent(gid)}&folio=${encodeURIComponent(cleanFolio)}&scheme_id=${encodeURIComponent(scheme_id)}&tojson=1${invidParam}`;
-      const response = await fetchWithTimeout(unmapUrl);
+      const unmapPostBody = new URLSearchParams();
+      unmapPostBody.append("svc", "goalmapping");
+      unmapPostBody.append("log", String(usr));
+      unmapPostBody.append("pwd", String(pwd));
+      unmapPostBody.append("todo", "2");
+      unmapPostBody.append("gid", String(gid));
+      unmapPostBody.append("folio", cleanFolio);
+      unmapPostBody.append("scheme_id", String(scheme_id));
+      unmapPostBody.append("tojson", "1");
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        unmapPostBody.append("invid", String(invid));
+      }
+
+      const unmapUrl = `${PORTFOLIO_API_BASE}/master.service.asp`;
+      const response = await fetchWithTimeout(unmapUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: unmapPostBody.toString(),
+      });
       if (!response.ok) {
         console.error(`Goal unmapping HTTP error: ${response.status}`);
         return res.json({ success: false, message: `API returned status ${response.status}` });
@@ -7374,8 +7410,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const remapSchemeId = String(m.scheme_id || m.schemeid || "").trim();
             if (!remapFolio || !remapSchemeId) continue;
             try {
-              const remapUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalmapping&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&todo=1&gid=${encodeURIComponent(gid)}&folio=${encodeURIComponent(remapFolio)}&scheme_id=${encodeURIComponent(remapSchemeId)}&tojson=1${invidParam}`;
-              const remapRes = await fetchWithTimeout(remapUrl);
+              const remapBody = new URLSearchParams();
+              remapBody.append("svc", "goalmapping");
+              remapBody.append("log", String(usr));
+              remapBody.append("pwd", String(pwd));
+              remapBody.append("todo", "1");
+              remapBody.append("gid", String(gid));
+              remapBody.append("folio", remapFolio);
+              remapBody.append("scheme_id", remapSchemeId);
+              remapBody.append("tojson", "1");
+              if (invid && String(invid) !== "0" && String(invid) !== "") {
+                remapBody.append("invid", String(invid));
+              }
+              const remapRes = await fetchWithTimeout(`${PORTFOLIO_API_BASE}/master.service.asp`, {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: remapBody.toString(),
+              });
               const remapData = await remapRes.json();
               console.log(`Re-mapped folio=${remapFolio}, scheme=${remapSchemeId}: code=${remapData.code}`);
             } catch (remapErr) {
