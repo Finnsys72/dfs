@@ -310,17 +310,19 @@ function DetailRow({ label, value, valueColor }: { label: string; value: string;
   );
 }
 
-function CollapsibleSection({ title, icon, iconColor, children, defaultOpen, onOpen }: { title: string; icon: string; iconColor: string; children: React.ReactNode; defaultOpen?: boolean; onOpen?: () => void }) {
+function CollapsibleSection({ title, icon, iconColor, children, sectionKey, openKey, onToggle, onOpen }: { title: string; icon: string; iconColor: string; children: React.ReactNode; sectionKey: string; openKey: string | null; onToggle: (key: string | null) => void; onOpen?: () => void }) {
   const { theme } = useTheme();
-  const [open, setOpen] = useState(defaultOpen || false);
+  const open = openKey === sectionKey;
 
   const toggle = useCallback(() => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setOpen(p => {
-      if (!p && onOpen) onOpen();
-      return !p;
-    });
-  }, [onOpen]);
+    if (open) {
+      onToggle(null);
+    } else {
+      if (onOpen) onOpen();
+      onToggle(sectionKey);
+    }
+  }, [open, onToggle, sectionKey, onOpen]);
 
   return (
     <View style={[styles.collapsibleSection, { borderTopColor: theme.border }]}>
@@ -367,6 +369,7 @@ function TimelineGoalCard({
   const [detailError, setDetailError] = useState(false);
   const [detailFetched, setDetailFetched] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [openSection, setOpenSection] = useState<string | null>(null);
 
   const displayGoal = detailGoal || goal;
   const name = parseGoalName(displayGoal);
@@ -516,7 +519,7 @@ function TimelineGoalCard({
           </View>
         ) : null}
 
-        <CollapsibleSection title="Goal Summary" icon="info" iconColor="#3B82F6" onOpen={fetchDetailIfNeeded}>
+        <CollapsibleSection title="Goal Summary" icon="info" iconColor="#3B82F6" sectionKey="summary" openKey={openSection} onToggle={setOpenSection} onOpen={fetchDetailIfNeeded}>
           {loadingDetail ? (
             <View style={{ paddingVertical: 8, alignItems: "center" }}>
               <ActivityIndicator size="small" color="#0A4D68" />
@@ -544,7 +547,7 @@ function TimelineGoalCard({
           />
         </CollapsibleSection>
 
-        <CollapsibleSection title="The Goal Path" icon="bar-chart-2" iconColor="#E5A525" onOpen={fetchDetailIfNeeded}>
+        <CollapsibleSection title="The Goal Path" icon="bar-chart-2" iconColor="#E5A525" sectionKey="path" openKey={openSection} onToggle={setOpenSection} onOpen={fetchDetailIfNeeded}>
           {loadingDetail ? (
             <View style={{ paddingVertical: 12, alignItems: "center" }}>
               <ActivityIndicator size="small" color="#0A4D68" />
@@ -579,7 +582,7 @@ function TimelineGoalCard({
           ) : null) : null}
         </CollapsibleSection>
 
-        <CollapsibleSection title="SIP & Corpus Mapping" icon="link" iconColor="#0A4D68" defaultOpen={false}>
+        <CollapsibleSection title="SIP & Corpus Mapping" icon="link" iconColor="#0A4D68" sectionKey="mapping" openKey={openSection} onToggle={setOpenSection}>
           <View style={styles.mappingGrid}>
             <View style={styles.mappingRow}>
               <View style={styles.mappingCell}>
