@@ -9,10 +9,10 @@ import Animated, {
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius, Elevation } from "@/constants/theme";
 
 interface CardProps {
-  elevation?: number;
+  elevation?: "sm" | "md";
   title?: string;
   description?: string;
   children?: React.ReactNode;
@@ -28,26 +28,10 @@ const springConfig: WithSpringConfig = {
   energyThreshold: 0.001,
 };
 
-const getBackgroundColorForElevation = (
-  elevation: number,
-  theme: any,
-): string => {
-  switch (elevation) {
-    case 1:
-      return theme.backgroundDefault;
-    case 2:
-      return theme.backgroundSecondary;
-    case 3:
-      return theme.backgroundTertiary;
-    default:
-      return theme.backgroundRoot;
-  }
-};
-
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function Card({
-  elevation = 1,
+  elevation = "sm",
   title,
   description,
   children,
@@ -56,8 +40,6 @@ export function Card({
 }: CardProps) {
   const { theme } = useTheme();
   const scale = useSharedValue(1);
-
-  const cardBackgroundColor = getBackgroundColorForElevation(elevation, theme);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -78,8 +60,9 @@ export function Card({
       onPressOut={handlePressOut}
       style={[
         styles.card,
+        Elevation[elevation],
         {
-          backgroundColor: cardBackgroundColor,
+          backgroundColor: theme.cardBackground,
         },
         animatedStyle,
         style,
@@ -102,8 +85,8 @@ export function Card({
 
 const styles = StyleSheet.create({
   card: {
-    padding: Spacing.xl,
-    borderRadius: BorderRadius["2xl"],
+    padding: Spacing.pagePadding,
+    borderRadius: BorderRadius.md,
   },
   cardTitle: {
     marginBottom: Spacing.sm,
