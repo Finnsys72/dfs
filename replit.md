@@ -29,7 +29,13 @@ After first login, users are prompted to set a 4-digit MPIN for quick app access
 The application uses a `RootStackNavigator` with conditional rendering for `AuthStack` (unauthenticated) and `MainTabs` (authenticated). `MainTabs` is a bottom tab navigator providing access to Dashboard, Targets, Screener, PortfolioXRay, Reports, and Accounts.
 
 ### UI/UX and Design
-The app adheres to a professional financial aesthetic with a light theme, clean white backgrounds, and a specific color palette (Primary Teal: #0A4D68, Accent Green: #00C896). UI components like cards avoid grey fills, opting for white with subtle borders. Error states are handled inline with visual boxes.
+The app supports **dark/light/system mode** via `ThemeContext` with a toggle in the Accounts screen (Appearance section). Theme is persisted in AsyncStorage. The design uses a professional financial aesthetic with:
+- **Colors**: Primary Teal `#0A4D68`, Accent Green `#00C896`, Success `#22C55E` (distinct from accent), Danger `#E63946`
+- **Semantic colors**: `Semantic.profit` (#22C55E), `Semantic.loss` (#E63946), `Semantic.neutral` (#64748B)
+- **Gradients**: `Gradients.primary` (teal-to-blue), `Gradients.success` (mint-to-green) — used on Dashboard hero card and CTA buttons
+- **Elevation**: `Elevation.sm` / `Elevation.md` for card depth
+- **Dark mode**: Deep backgrounds (`#0B0F14`, `#121821`, `#1E293B`), consistent primary color across modes
+- Cards use white with soft borders (`#E2E8F0`). Error states handled inline with visual boxes.
 
 ### Key Features
 - **Family/Group Portfolio**: Allows viewing individual family member portfolios or a consolidated group view. Group heads can switch between views.

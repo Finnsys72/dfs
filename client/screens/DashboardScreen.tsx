@@ -8,9 +8,10 @@ import Svg, { Circle, G, Path, Line, Text as SvgText } from "react-native-svg";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 
+import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "@/hooks/useTheme";
 import { ThemedText } from "@/components/ThemedText";
-import { Spacing, BorderRadius, Typography } from "@/constants/theme";
+import { Spacing, BorderRadius, Typography, Gradients } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFamily } from "@/contexts/FamilyContext";
 import { useWealthChart } from "@/contexts/WealthChartContext";
@@ -860,102 +861,107 @@ export default function DashboardScreen() {
         ) : (
           <>
 
-          <View style={[styles.heroCard, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}>
+          <LinearGradient
+            colors={Gradients.primary as [string, string]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.heroCard, { borderWidth: 0 }]}
+          >
             <Pressable 
               style={styles.heroHeaderRow}
               onPress={() => navigation.navigate('FolioDetails')}
             >
               <View style={styles.heroLabelRow}>
-                <ThemedText style={[styles.heroLabel, { color: theme.textSecondary }]}>
+                <ThemedText style={[styles.heroLabel, { color: "rgba(255,255,255,0.8)" }]}>
                   Portfolio Value
                 </ThemedText>
                 {absoluteReturn !== 0 ? (
-                  <ThemedText style={[styles.heroAbsReturn, { color: absoluteReturn >= 0 ? theme.success : theme.danger }]}>
+                  <ThemedText style={[styles.heroAbsReturn, { color: absoluteReturn >= 0 ? "#A7F3D0" : "#FCA5A5" }]}>
                     {` (Abs Returns: ${absoluteReturn >= 0 ? '+' : ''}${absoluteReturn.toFixed(2)}%)`}
                   </ThemedText>
                 ) : null}
               </View>
-              <Feather name="chevron-right" size={20} color={theme.primary} />
+              <Feather name="chevron-right" size={20} color="rgba(255,255,255,0.8)" />
             </Pressable>
             <View style={styles.heroValueRow}>
-              <ThemedText style={[styles.heroValue, { color: theme.text }]}>
+              <ThemedText style={[styles.heroValue, { color: "#FFFFFF" }]}>
                 {formatCurrency(value)}
               </ThemedText>
             </View>
-            <ThemedText style={[styles.heroGainLoss, { color: isGainPositive ? theme.success : theme.danger }]}>
+            <ThemedText style={[styles.heroGainLoss, { color: isGainPositive ? "#A7F3D0" : "#FCA5A5" }]}>
               {`(Curr P&L: ${unrealisedGainLoss >= 0 ? '+' : ''}${formatCurrency(unrealisedGainLoss)})`}
             </ThemedText>
             
             <View style={styles.metricsGrid}>
-              <View style={[styles.metricCard, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}>
-                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+              <View style={[styles.metricCard, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)' }]}>
+                <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>
                   Avg Age
                 </ThemedText>
-                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                <ThemedText style={[styles.metricValue, { color: "#FFFFFF" }]}>
                   {(wtAvgDays / 365).toFixed(2)} Yrs
                 </ThemedText>
               </View>
               <Pressable 
-                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}
+                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)' }]}
                 onPress={() => navigation.navigate('InvestedNetBreakdown')}
               >
                 <View style={styles.metricCardContent}>
-                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                  <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>
                     Cost Value
                   </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                  <ThemedText style={[styles.metricValue, { color: "#FFFFFF" }]}>
                     {formatCurrency(costValue)}
                   </ThemedText>
                 </View>
-                <Feather name="chevron-right" size={20} color={theme.primary} />
+                <Feather name="chevron-right" size={20} color="rgba(255,255,255,0.7)" />
               </Pressable>
-              <View style={[styles.metricCard, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}>
-                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+              <View style={[styles.metricCard, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)' }]}>
+                <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>
                   Unrealised CAGR
                 </ThemedText>
-                <ThemedText style={[styles.metricValue, { color: isCagrPositive ? theme.success : theme.danger }]}>
+                <ThemedText style={[styles.metricValue, { color: isCagrPositive ? "#A7F3D0" : "#FCA5A5" }]}>
                   {portfolioCagr} p.a.
                 </ThemedText>
               </View>
               <Pressable 
-                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}
+                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)' }]}
                 onPress={() => setShowConsolidated(!showConsolidated)}
               >
                 <View style={styles.metricCardContent}>
-                  <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                  <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>
                     Consolidated{'\n'}XIRR
                   </ThemedText>
                 </View>
-                <Feather name={showConsolidated ? "chevron-up" : "chevron-down"} size={20} color={theme.primary} />
+                <Feather name={showConsolidated ? "chevron-up" : "chevron-down"} size={20} color="rgba(255,255,255,0.7)" />
               </Pressable>
             </View>
             {showConsolidated ? (
-              <View style={[styles.metricCard, styles.metricCardFull, { backgroundColor: '#FFFFFF', borderColor: theme.border, marginHorizontal: 0 }]}>
+              <View style={[styles.metricCard, styles.metricCardFull, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)', marginHorizontal: 0 }]}>
                 <View style={{ gap: Spacing.sm }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>Total Net Investment</ThemedText>
-                    <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                    <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>Total Net Investment</ThemedText>
+                    <ThemedText style={[styles.metricValue, { color: "#FFFFFF" }]}>
                       {formatCurrency(netInvestment)}
                     </ThemedText>
                   </View>
-                  <View style={{ height: 1, backgroundColor: theme.border }} />
+                  <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.2)' }} />
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>Overall XIRR</ThemedText>
-                    <ThemedText style={[styles.metricValue, { color: parseFloat(portfolioSummaryData?.overallXirr || xirrData?.sinceInceptionCagr || "0") >= 0 ? theme.success : theme.danger }]}>
+                    <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>Overall XIRR</ThemedText>
+                    <ThemedText style={[styles.metricValue, { color: parseFloat(portfolioSummaryData?.overallXirr || xirrData?.sinceInceptionCagr || "0") >= 0 ? "#A7F3D0" : "#FCA5A5" }]}>
                       {portfolioSummaryData?.overallXirr || xirrData?.sinceInceptionCagr || "0%"} p.a.
                     </ThemedText>
                   </View>
-                  <View style={{ height: 1, backgroundColor: theme.border }} />
+                  <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.2)' }} />
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>Absolute Return</ThemedText>
-                    <ThemedText style={[styles.metricValue, { color: absoluteReturn >= 0 ? theme.success : theme.danger }]}>
+                    <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>Absolute Return</ThemedText>
+                    <ThemedText style={[styles.metricValue, { color: absoluteReturn >= 0 ? "#A7F3D0" : "#FCA5A5" }]}>
                       {absoluteReturn >= 0 ? "+" : ""}{absoluteReturn.toFixed(2)}%
                     </ThemedText>
                   </View>
                 </View>
               </View>
             ) : null}
-          </View>
+          </LinearGradient>
 
           <Modal
             visible={showMemberPicker}

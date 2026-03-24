@@ -1,5 +1,6 @@
 import React, { ReactNode } from "react";
 import { StyleSheet, Pressable, ViewStyle, StyleProp } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -9,13 +10,14 @@ import Animated, {
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
-import { BorderRadius, Spacing } from "@/constants/theme";
+import { BorderRadius, Spacing, Gradients } from "@/constants/theme";
 
 interface ButtonProps {
   onPress?: () => void;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
+  variant?: "primary" | "success" | "flat";
 }
 
 const springConfig: WithSpringConfig = {
@@ -33,6 +35,7 @@ export function Button({
   children,
   style,
   disabled = false,
+  variant = "primary",
 }: ButtonProps) {
   const { theme } = useTheme();
   const scale = useSharedValue(1);
@@ -53,6 +56,10 @@ export function Button({
     }
   };
 
+  const gradientColors = variant === "success"
+    ? Gradients.success as [string, string]
+    : Gradients.primary as [string, string];
+
   return (
     <AnimatedPressable
       onPress={disabled ? undefined : onPress}
@@ -60,27 +67,39 @@ export function Button({
       onPressOut={handlePressOut}
       disabled={disabled}
       style={[
-        styles.button,
-        {
-          backgroundColor: theme.link,
-          opacity: disabled ? 0.5 : 1,
-        },
+        { opacity: disabled ? 0.5 : 1 },
         style,
         animatedStyle,
       ]}
     >
-      <ThemedText
-        type="body"
-        style={[styles.buttonText, { color: theme.buttonText }]}
-      >
-        {children}
-      </ThemedText>
+      {variant === "flat" ? (
+        <ThemedText
+          type="body"
+          style={[styles.buttonText, styles.buttonInner, { backgroundColor: theme.link, color: theme.buttonText }]}
+        >
+          {children}
+        </ThemedText>
+      ) : (
+        <LinearGradient
+          colors={gradientColors}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.buttonInner}
+        >
+          <ThemedText
+            type="body"
+            style={[styles.buttonText, { color: "#FFFFFF" }]}
+          >
+            {children}
+          </ThemedText>
+        </LinearGradient>
+      )}
     </AnimatedPressable>
   );
 }
 
 const styles = StyleSheet.create({
-  button: {
+  buttonInner: {
     height: Spacing.buttonHeight,
     borderRadius: BorderRadius.full,
     alignItems: "center",
