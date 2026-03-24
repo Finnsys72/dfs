@@ -41,7 +41,7 @@ export const Colors = {
     danger: "#E63946",
     warning: "#F59E0B",
     success: "#22C55E",
-    border: "#2D3748",
+    border: "#1F2937",
     cardBackground: "#1A202C",
     inputBackground: "#2D3748",
   },
