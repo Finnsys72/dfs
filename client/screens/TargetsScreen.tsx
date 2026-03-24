@@ -545,7 +545,7 @@ function TimelineGoalCard({
           />
         </CollapsibleSection>
 
-        <CollapsibleSection title="Investment Plan" icon="bar-chart-2" iconColor="#E5A525" onOpen={fetchDetailIfNeeded}>
+        <CollapsibleSection title="The Goal Path" icon="bar-chart-2" iconColor="#E5A525" onOpen={fetchDetailIfNeeded}>
           {loadingDetail ? (
             <View style={{ paddingVertical: 12, alignItems: "center" }}>
               <ActivityIndicator size="small" color="#0A4D68" />
