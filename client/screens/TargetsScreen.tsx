@@ -516,6 +516,66 @@ function TimelineGoalCard({
           </View>
         ) : null}
 
+        <CollapsibleSection title="Goal Summary" icon="info" iconColor="#3B82F6" onOpen={fetchDetailIfNeeded}>
+          {loadingDetail ? (
+            <View style={{ paddingVertical: 8, alignItems: "center" }}>
+              <ActivityIndicator size="small" color="#0A4D68" />
+            </View>
+          ) : null}
+          <DetailRow label="Start Date" value={displayGoal.start_date || "-"} />
+          <DetailRow label="Target Date" value={displayGoal.target_date || "-"} />
+          {goalTypeLabel ? <DetailRow label="Goal Type" value={goalTypeLabel} /> : null}
+          {getGoalItemLabel(displayGoal.goal_item) ? (
+            <DetailRow label="Goal Item" value={getGoalItemLabel(displayGoal.goal_item)} />
+          ) : null}
+          {displayGoal.child_name ? <DetailRow label="Child's Name" value={String(displayGoal.child_name)} /> : null}
+          {displayGoal.child_age ? <DetailRow label="Child's Age" value={`${displayGoal.child_age} years`} /> : null}
+          <DetailRow label="Inflation Rate" value={displayGoal.inflation_rate ? `${displayGoal.inflation_rate}%` : "-"} />
+          <DetailRow label="Expected Return (ROI)" value={displayGoal.roi ? `${displayGoal.roi}%` : "-"} />
+          {displayGoal.roi_post_retirement ? (
+            <DetailRow label="Post-Retirement ROI" value={`${displayGoal.roi_post_retirement}%`} />
+          ) : null}
+          {displayGoal.life_exp ? (
+            <DetailRow label="Life Expectancy" value={`${displayGoal.life_exp} years`} />
+          ) : null}
+          <DetailRow
+            label="Goal Status"
+            value={displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1 ? "Mapped" : "Not Mapped"}
+            valueColor={displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1 ? "#00C896" : "#E5A525"}
+          />
+        </CollapsibleSection>
+
+        <CollapsibleSection title="Investment Plan" icon="bar-chart-2" iconColor="#E5A525" onOpen={fetchDetailIfNeeded}>
+          {loadingDetail ? (
+            <View style={{ paddingVertical: 12, alignItems: "center" }}>
+              <ActivityIndicator size="small" color="#0A4D68" />
+            </View>
+          ) : null}
+          <View style={styles.investPlanRow}>
+            <View style={styles.investPlanCell}>
+              <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Monthly SIP</ThemedText>
+              <ThemedText style={[styles.investPlanValue, { color: "#E5A525" }]}>{formatLakhsCr(displayGoal.monthly_invest)}</ThemedText>
+            </View>
+            <View style={[styles.investPlanDivider, { backgroundColor: theme.border }]} />
+            <View style={styles.investPlanCell}>
+              <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Annual</ThemedText>
+              <ThemedText style={[styles.investPlanValue, { color: "#00C896" }]}>{formatLakhsCr(displayGoal.annual_invest)}</ThemedText>
+            </View>
+            <View style={[styles.investPlanDivider, { backgroundColor: theme.border }]} />
+            <View style={styles.investPlanCell}>
+              <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Lumpsum</ThemedText>
+              <ThemedText style={[styles.investPlanValue, { color: "#0A4D68" }]}>{formatLakhsCr(displayGoal.lumpsum_invest)}</ThemedText>
+            </View>
+          </View>
+          <DetailRow label="Net Future Value" value={formatLakhsCr(displayGoal.net_future_value)} valueColor="#0A4D68" />
+          {displayGoal.savings ? (parseFloat(String(displayGoal.savings)) > 0 ? (
+            <DetailRow label="Current Savings" value={formatLakhsCr(displayGoal.savings)} valueColor="#00C896" />
+          ) : null) : null}
+          {displayGoal.future_value_savings ? (parseFloat(String(displayGoal.future_value_savings)) > 0 ? (
+            <DetailRow label="Future Value of Savings" value={formatLakhsCr(displayGoal.future_value_savings)} valueColor="#00C896" />
+          ) : null) : null}
+        </CollapsibleSection>
+
         <CollapsibleSection title="SIP & Corpus Mapping" icon="link" iconColor="#0A4D68" defaultOpen={false}>
           <View style={styles.mappingGrid}>
             <View style={styles.mappingRow}>
@@ -578,66 +638,6 @@ function TimelineGoalCard({
               ) : <View style={{ width: 28 }} />}
             </View>
           </View>
-        </CollapsibleSection>
-
-        <CollapsibleSection title="Investment Plan" icon="bar-chart-2" iconColor="#E5A525" onOpen={fetchDetailIfNeeded}>
-          {loadingDetail ? (
-            <View style={{ paddingVertical: 12, alignItems: "center" }}>
-              <ActivityIndicator size="small" color="#0A4D68" />
-            </View>
-          ) : null}
-          <View style={styles.investPlanRow}>
-            <View style={styles.investPlanCell}>
-              <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Monthly SIP</ThemedText>
-              <ThemedText style={[styles.investPlanValue, { color: "#E5A525" }]}>{formatLakhsCr(displayGoal.monthly_invest)}</ThemedText>
-            </View>
-            <View style={[styles.investPlanDivider, { backgroundColor: theme.border }]} />
-            <View style={styles.investPlanCell}>
-              <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Annual</ThemedText>
-              <ThemedText style={[styles.investPlanValue, { color: "#00C896" }]}>{formatLakhsCr(displayGoal.annual_invest)}</ThemedText>
-            </View>
-            <View style={[styles.investPlanDivider, { backgroundColor: theme.border }]} />
-            <View style={styles.investPlanCell}>
-              <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Lumpsum</ThemedText>
-              <ThemedText style={[styles.investPlanValue, { color: "#0A4D68" }]}>{formatLakhsCr(displayGoal.lumpsum_invest)}</ThemedText>
-            </View>
-          </View>
-          <DetailRow label="Net Future Value" value={formatLakhsCr(displayGoal.net_future_value)} valueColor="#0A4D68" />
-          {displayGoal.savings ? (parseFloat(String(displayGoal.savings)) > 0 ? (
-            <DetailRow label="Current Savings" value={formatLakhsCr(displayGoal.savings)} valueColor="#00C896" />
-          ) : null) : null}
-          {displayGoal.future_value_savings ? (parseFloat(String(displayGoal.future_value_savings)) > 0 ? (
-            <DetailRow label="Future Value of Savings" value={formatLakhsCr(displayGoal.future_value_savings)} valueColor="#00C896" />
-          ) : null) : null}
-        </CollapsibleSection>
-
-        <CollapsibleSection title="Goal Summary" icon="info" iconColor="#3B82F6" onOpen={fetchDetailIfNeeded}>
-          {loadingDetail ? (
-            <View style={{ paddingVertical: 8, alignItems: "center" }}>
-              <ActivityIndicator size="small" color="#0A4D68" />
-            </View>
-          ) : null}
-          <DetailRow label="Start Date" value={displayGoal.start_date || "-"} />
-          <DetailRow label="Target Date" value={displayGoal.target_date || "-"} />
-          {goalTypeLabel ? <DetailRow label="Goal Type" value={goalTypeLabel} /> : null}
-          {getGoalItemLabel(displayGoal.goal_item) ? (
-            <DetailRow label="Goal Item" value={getGoalItemLabel(displayGoal.goal_item)} />
-          ) : null}
-          {displayGoal.child_name ? <DetailRow label="Child's Name" value={String(displayGoal.child_name)} /> : null}
-          {displayGoal.child_age ? <DetailRow label="Child's Age" value={`${displayGoal.child_age} years`} /> : null}
-          <DetailRow label="Inflation Rate" value={displayGoal.inflation_rate ? `${displayGoal.inflation_rate}%` : "-"} />
-          <DetailRow label="Expected Return (ROI)" value={displayGoal.roi ? `${displayGoal.roi}%` : "-"} />
-          {displayGoal.roi_post_retirement ? (
-            <DetailRow label="Post-Retirement ROI" value={`${displayGoal.roi_post_retirement}%`} />
-          ) : null}
-          {displayGoal.life_exp ? (
-            <DetailRow label="Life Expectancy" value={`${displayGoal.life_exp} years`} />
-          ) : null}
-          <DetailRow
-            label="Goal Status"
-            value={displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1 ? "Mapped" : "Not Mapped"}
-            valueColor={displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1 ? "#00C896" : "#E5A525"}
-          />
         </CollapsibleSection>
       </View>
 
