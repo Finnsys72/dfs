@@ -7212,12 +7212,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ success: false, message: "usr, pwd, gid, folio, and scheme_id are required" });
       }
 
-      let url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalmapping&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&todo=1&gid=${encodeURIComponent(gid)}&folio=${encodeURIComponent(folio)}&scheme_id=${encodeURIComponent(scheme_id)}&tojson=1`;
+      const cleanFolio = String(folio).replace(/^CM_/i, '');
+
+      let url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalmapping&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&todo=1&gid=${encodeURIComponent(gid)}&folio=${encodeURIComponent(cleanFolio)}&scheme_id=${encodeURIComponent(scheme_id)}&tojson=1`;
       if (invid && String(invid) !== "0" && String(invid) !== "") {
         url += `&invid=${encodeURIComponent(invid)}`;
       }
 
-      console.log(`Goal mapping: gid=${gid}, folio=${folio}, scheme_id=${scheme_id}, invid=${invid || 'none'}`);
+      console.log(`Goal mapping: gid=${gid}, folio=${cleanFolio} (raw: ${folio}), scheme_id=${scheme_id}, invid=${invid || 'none'}`);
       console.log(`Goal mapping URL: ${url.replace(/pwd=[^&]+/, 'pwd=***')}`);
       const response = await fetchWithTimeout(url);
       if (!response.ok) {
@@ -7260,12 +7262,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ success: false, message: "usr, pwd, gid, folio, and scheme_id are required" });
       }
 
-      let url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalmapping&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&todo=2&gid=${encodeURIComponent(gid)}&folio=${encodeURIComponent(folio)}&scheme_id=${encodeURIComponent(scheme_id)}&tojson=1`;
+      const cleanFolio = String(folio).replace(/^CM_/i, '');
+
+      let url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalmapping&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&todo=2&gid=${encodeURIComponent(gid)}&folio=${encodeURIComponent(cleanFolio)}&scheme_id=${encodeURIComponent(scheme_id)}&tojson=1`;
       if (invid && String(invid) !== "0" && String(invid) !== "") {
         url += `&invid=${encodeURIComponent(invid)}`;
       }
 
-      console.log(`Goal unmapping: gid=${gid}, folio=${folio}, scheme_id=${scheme_id}`);
+      console.log(`Goal unmapping: gid=${gid}, folio=${cleanFolio} (raw: ${folio}), scheme_id=${scheme_id}`);
       const response = await fetchWithTimeout(url);
       if (!response.ok) {
         console.error(`Goal unmapping HTTP error: ${response.status}`);
