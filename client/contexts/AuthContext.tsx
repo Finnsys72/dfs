@@ -45,6 +45,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const AUTH_STORAGE_KEY = "@durga_user_data";
 const PORTFOLIO_STATUS_KEY = "@durga_has_portfolio";
 const MPIN_STATUS_KEY = "@durga_has_mpin";
+const MPIN_UNLOCK_TS_KEY = "@durga_mpin_unlock_ts";
+const MPIN_SESSION_DURATION = 30 * 60 * 1000;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserData | null>(null);
@@ -65,13 +67,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const storedData = await AsyncStorage.getItem(AUTH_STORAGE_KEY);
       const portfolioStatus = await AsyncStorage.getItem(PORTFOLIO_STATUS_KEY);
       const mpinStatus = await AsyncStorage.getItem(MPIN_STATUS_KEY);
+      const unlockTs = await AsyncStorage.getItem(MPIN_UNLOCK_TS_KEY);
       if (storedData) {
         setUser(JSON.parse(storedData));
         setHasPortfolioState(portfolioStatus !== "false");
         const userHasMpin = mpinStatus === "true";
         setHasMpin(userHasMpin);
         if (userHasMpin) {
-          setIsMpinLocked(true);
+          const recentlyUnlocked = unlockTs && (Date.now() - parseInt(unlockTs, 10)) < MPIN_SESSION_DURATION;
+          setIsMpinLocked(!recentlyUnlocked);
         }
       }
     } catch (error) {
@@ -139,8 +143,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const unlockMpin = () => {
+  const unlockMpin = async () => {
     setIsMpinLocked(false);
+    try {
+      await AsyncStorage.setItem(MPIN_UNLOCK_TS_KEY, Date.now().toString());
+    } catch {}
   };
 
   const completeMpinSetup = () => {
@@ -152,6 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
       await AsyncStorage.removeItem(PORTFOLIO_STATUS_KEY);
       await AsyncStorage.removeItem(MPIN_STATUS_KEY);
+      await AsyncStorage.removeItem(MPIN_UNLOCK_TS_KEY);
       setUser(null);
       setHasPortfolioState(true);
       setHasMpin(false);
