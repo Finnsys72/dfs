@@ -39,6 +39,7 @@ The app supports **dark/light/system mode** via `ThemeContext` with a toggle in 
 
 ### Key Features
 - **Family/Group Portfolio**: Allows viewing individual family member portfolios or a consolidated group view. Group heads can switch between views.
+- **Goal Progress Tracker**: Always-visible dual progress bars on GoalCard showing Tenure Completed % (time elapsed vs total tenure, amber at ≥75%) and Goal Achieved % (current value vs target amount, green/amber color-coded). Includes Achieved/Remaining amounts below the goal progress bar. Calculated from `start_date` and target year.
 - **Dashboard**: Features a redesigned hero section with key metrics (Current Market Value, Net Gain, WT Avg Days, Absolute Return, XIRR, Net Investment) and interactive allocation charts (Asset, Sub-Asset, AMC).
 - **Portfolio Data**: Displays holdings with detailed transaction information, including current value, purchase cost, profit/loss, and CAGR.
 - **Order Management**: Enables cart management for transactions (add, remove, checkout) and viewing order status with filtering capabilities.

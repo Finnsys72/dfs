@@ -412,6 +412,38 @@ function GoalCard({
   const yearsRemaining = year > 0 ? year - currentYear : 0;
   const progress = amount > 0 && currentValue > 0 ? Math.min((currentValue / amount) * 100, 100) : 0;
 
+  const startDateStr = displayGoal.start_date;
+  const targetDateStr = displayGoal.target_date;
+  let completedTenure = -1;
+  const parseDateStr = (ds: string): Date | null => {
+    const parts = ds.match(/(\d{1,2})-(\w{3})-(\d{4})/);
+    if (parts) {
+      const months: Record<string, number> = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11 };
+      const m = months[parts[2].toLowerCase()];
+      if (m !== undefined) return new Date(parseInt(parts[3]), m, parseInt(parts[1]));
+    }
+    const d = new Date(ds);
+    return isNaN(d.getTime()) ? null : d;
+  };
+  if (startDateStr) {
+    const startD = parseDateStr(String(startDateStr));
+    let targetD: Date | null = null;
+    if (targetDateStr) {
+      targetD = parseDateStr(String(targetDateStr));
+    }
+    if (!targetD && year > 0) {
+      targetD = new Date(year, 11, 31);
+    }
+    if (startD && targetD) {
+      const now = new Date();
+      const totalMs = targetD.getTime() - startD.getTime();
+      const elapsedMs = now.getTime() - startD.getTime();
+      if (totalMs > 0) {
+        completedTenure = Math.min(Math.max((elapsedMs / totalMs) * 100, 0), 100);
+      }
+    }
+  }
+
   const toggleExpand = useCallback(() => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setExpanded((prev) => !prev);
@@ -517,6 +549,50 @@ function GoalCard({
         </View>
       </Pressable>
 
+      <View style={[styles.goalTrackerSection, { borderTopColor: theme.border }]}>
+        {completedTenure >= 0 ? (
+          <View style={styles.trackerRow}>
+            <View style={styles.trackerLabelRow}>
+              <ThemedText style={[styles.trackerLabel, { color: theme.textSecondary }]}>
+                Tenure Completed
+              </ThemedText>
+              <ThemedText style={[styles.trackerPercent, { color: completedTenure >= 75 ? "#E5A525" : "#0A4D68" }]}>
+                {completedTenure.toFixed(1)}%
+              </ThemedText>
+            </View>
+            <View style={[styles.trackerBar, { backgroundColor: theme.backgroundSecondary }]}>
+              <View style={[styles.trackerFill, { width: `${completedTenure}%`, backgroundColor: completedTenure >= 75 ? "#E5A525" : "#0A4D68" }]} />
+            </View>
+          </View>
+        ) : null}
+
+        {amount > 0 ? (
+          <View style={styles.trackerRow}>
+            <View style={styles.trackerLabelRow}>
+              <ThemedText style={[styles.trackerLabel, { color: theme.textSecondary }]}>
+                Goal Achieved
+              </ThemedText>
+              <ThemedText style={[styles.trackerPercent, { color: progress >= 100 ? "#22C55E" : progress >= 50 ? "#00C896" : "#E5A525" }]}>
+                {progress.toFixed(1)}%
+              </ThemedText>
+            </View>
+            <View style={[styles.trackerBar, { backgroundColor: theme.backgroundSecondary }]}>
+              <View style={[styles.trackerFill, { width: `${progress}%`, backgroundColor: progress >= 100 ? "#22C55E" : progress >= 50 ? "#00C896" : "#E5A525" }]} />
+            </View>
+            {currentValue > 0 ? (
+              <View style={styles.trackerValues}>
+                <ThemedText style={[styles.trackerSmall, { color: theme.textSecondary }]}>
+                  Achieved: <ThemedText style={{ color: "#00C896", fontWeight: "600" }}>{formatAmountFull(currentValue)}</ThemedText>
+                </ThemedText>
+                <ThemedText style={[styles.trackerSmall, { color: theme.textSecondary }]}>
+                  Remaining: <ThemedText style={{ color: "#E5A525", fontWeight: "600" }}>{formatAmountFull(Math.max(0, amount - currentValue))}</ThemedText>
+                </ThemedText>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+
       {expanded ? (
         <View style={styles.goalCardDetails}>
           {loadingDetail ? (
@@ -592,26 +668,6 @@ function GoalCard({
             ) : null}
           </View>
 
-          {progress > 0 ? (
-            <View style={styles.progressContainer}>
-              <View style={styles.progressLabelRow}>
-                <ThemedText style={[styles.progressLabel, { color: theme.textSecondary }]}>
-                  Progress
-                </ThemedText>
-                <ThemedText style={[styles.progressPercent, { color: color }]}>
-                  {progress.toFixed(1)}%
-                </ThemedText>
-              </View>
-              <View style={[styles.progressBar, { backgroundColor: theme.backgroundSecondary }]}>
-                <View
-                  style={[
-                    styles.progressFill,
-                    { width: `${progress}%`, backgroundColor: color },
-                  ]}
-                />
-              </View>
-            </View>
-          ) : null}
         </View>
       ) : (
         <View style={[styles.collapsedSummary, { borderTopColor: theme.border }]}>
@@ -1340,6 +1396,44 @@ const styles = StyleSheet.create({
   progressFill: {
     height: "100%",
     borderRadius: 3,
+  },
+  goalTrackerSection: {
+    borderTopWidth: 1,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    gap: Spacing.md,
+  },
+  trackerRow: {
+    gap: Spacing.xs,
+  },
+  trackerLabelRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  trackerLabel: {
+    ...Typography.small,
+  },
+  trackerPercent: {
+    ...Typography.caption,
+    fontWeight: "700",
+  },
+  trackerBar: {
+    height: 8,
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  trackerFill: {
+    height: "100%",
+    borderRadius: 4,
+  },
+  trackerValues: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 2,
+  },
+  trackerSmall: {
+    fontSize: 11,
   },
   emptyState: {
     alignItems: "center",
