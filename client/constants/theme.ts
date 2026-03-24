@@ -61,6 +61,12 @@ export const Spacing = {
   buttonHeight: 52,
 };
 
+export const Semantic = {
+  profit: "#22C55E",
+  loss: "#E63946",
+  neutral: "#64748B",
+};
+
 export const Elevation = {
   sm: {
     shadowColor: "#000",
