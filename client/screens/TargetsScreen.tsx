@@ -529,7 +529,6 @@ function TimelineGoalCard({
             <DetailRow label="Goal Item" value={getGoalItemLabel(displayGoal.goal_item)} />
           ) : null}
           {displayGoal.child_name ? <DetailRow label="Child's Name" value={String(displayGoal.child_name)} /> : null}
-          {displayGoal.child_age ? <DetailRow label="Child's Age" value={`${displayGoal.child_age} years`} /> : null}
           <DetailRow label="Inflation Rate" value={displayGoal.inflation_rate ? `${displayGoal.inflation_rate}%` : "-"} />
           <DetailRow label="Expected Return (ROI)" value={displayGoal.roi ? `${displayGoal.roi}%` : "-"} />
           {displayGoal.roi_post_retirement ? (
@@ -539,7 +538,7 @@ function TimelineGoalCard({
             <DetailRow label="Life Expectancy" value={`${displayGoal.life_exp} years`} />
           ) : null}
           <DetailRow
-            label="Goal Status"
+            label="Scheme Mapping Status"
             value={displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1 ? "Mapped" : "Not Mapped"}
             valueColor={displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1 ? "#00C896" : "#E5A525"}
           />
