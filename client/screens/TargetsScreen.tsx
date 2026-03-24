@@ -11,6 +11,8 @@ import {
   Platform,
   UIManager,
   Modal,
+  TextInput,
+  FlatList,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
@@ -377,8 +379,8 @@ function GoalCard({
   invid?: string;
   onDelete?: (gid: string) => void;
   onEdit?: (gid: string) => void;
-  onAddSIP?: () => void;
-  onAddLumpsum?: () => void;
+  onAddSIP?: (gid: string, goalName: string) => void;
+  onAddLumpsum?: (gid: string, goalName: string) => void;
   mappedInvestment?: { sipTotal: number; corpusTotal: number; holdings: number; reqCorpus?: number };
   onViewMappedSchemes?: (gid: string, goalName: string) => void;
 }) {
@@ -706,7 +708,7 @@ function GoalCard({
               ) : null}
               <Pressable
                 style={styles.addCartBtn}
-                onPress={() => onAddSIP?.()}
+                onPress={() => goal.gid ? onAddSIP?.(goal.gid, name) : undefined}
                 testID={`button-add-sip-${index}`}
               >
                 <Feather name="plus-circle" size={20} color="#0A4D68" />
@@ -750,7 +752,7 @@ function GoalCard({
               {reqCorpusInRupees > 0 ? (
                 <Pressable
                   style={styles.addCartBtn}
-                  onPress={() => onAddLumpsum?.()}
+                  onPress={() => goal.gid ? onAddLumpsum?.(goal.gid, name) : undefined}
                   testID={`button-add-lumpsum-${index}`}
                 >
                   <Feather name="plus-circle" size={20} color="#0A4D68" />
@@ -982,13 +984,124 @@ export default function TargetsScreen() {
     deleteGoalMutation.mutate(gid);
   }, [deleteGoalMutation]);
 
-  const handleAddSIP = useCallback(() => {
-    navigation.getParent()?.navigate("ScreenerTab");
-  }, [navigation]);
+  const [mapPickerState, setMapPickerState] = useState<{ gid: string; goalName: string; type: "sip" | "lumpsum" } | null>(null);
+  const [mapSearchText, setMapSearchText] = useState("");
+  const [mapSelectedKeys, setMapSelectedKeys] = useState<Set<string>>(new Set());
+  const [mapSubmitting, setMapSubmitting] = useState(false);
+  const [mapStatus, setMapStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  const handleAddLumpsum = useCallback(() => {
-    navigation.getParent()?.navigate("ScreenerTab");
-  }, [navigation]);
+  const { data: portfolioForMap, isLoading: portfolioMapLoading } = useQuery<any>({
+    queryKey: ["/api/portfolio", user?.usr, selectedMemberId],
+    queryFn: async () => {
+      if (!user?.usr || !user?.pwd) return null;
+      const url = new URL("/api/portfolio", getApiUrl());
+      url.searchParams.set("usr", user.usr);
+      url.searchParams.set("pwd", user.pwd);
+      if (selectedMemberId !== null && selectedMemberId !== undefined && selectedMemberId !== 0 && String(selectedMemberId) !== "0") {
+        url.searchParams.set("invid", String(selectedMemberId));
+      }
+      const response = await fetch(url.toString());
+      if (!response.ok) return null;
+      return response.json();
+    },
+    enabled: !!user?.usr && !!mapPickerState,
+    staleTime: 30 * 60 * 1000,
+  });
+
+  const isTruthyVal = (val: any): boolean => {
+    return val === true || val === "true" || val === "1" || val === 1 || val === "Y" || val === "Yes";
+  };
+
+  const mappedKeysForGoal = useMemo(() => {
+    if (!mapPickerState?.gid) return new Set<string>();
+    const keys = new Set<string>();
+    const mapped = mappedData?.goalInvestmentFolios?.[mapPickerState.gid];
+    if (Array.isArray(mapped)) {
+      mapped.forEach((f: any) => {
+        const folio = String(f.folio || "").trim();
+        const schemeId = String(f.scheme_id || "").trim();
+        if (folio && schemeId) keys.add(`${folio}__${schemeId}`);
+      });
+    }
+    return keys;
+  }, [mapPickerState?.gid, mappedData]);
+
+  const filteredMapHoldings = useMemo(() => {
+    if (!portfolioForMap?.holdings || !mapPickerState) return [];
+    return portfolioForMap.holdings.filter((h: any) => {
+      const isSip = isTruthyVal(h.sip);
+      if (mapPickerState.type === "sip" && !isSip) return false;
+      if (mapPickerState.type === "lumpsum" && isSip) return false;
+      const actualFolio = h.actualfolio || h.folio;
+      const key = `${actualFolio}__${h.schemeid}`;
+      if (mappedKeysForGoal.has(key)) return false;
+      if (!mapSearchText.trim()) return true;
+      const q = mapSearchText.toLowerCase();
+      return (
+        (h.schemename || "").toLowerCase().includes(q) ||
+        (h.folio || "").toLowerCase().includes(q) ||
+        (h.actualfolio || "").toLowerCase().includes(q)
+      );
+    });
+  }, [portfolioForMap?.holdings, mapPickerState, mappedKeysForGoal, mapSearchText]);
+
+  const toggleMapHolding = useCallback((key: string) => {
+    setMapSelectedKeys(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
+  const handleSubmitMap = useCallback(async () => {
+    if (mapSelectedKeys.size === 0 || !mapPickerState || !user?.usr || !user?.pwd) return;
+    setMapSubmitting(true);
+    let successCount = 0;
+    let failCount = 0;
+    for (const key of mapSelectedKeys) {
+      const [folio, schemeId] = key.split("__");
+      try {
+        const res = await apiRequest("POST", "/api/goals/map-scheme", {
+          usr: user.usr,
+          pwd: user.pwd,
+          gid: mapPickerState.gid,
+          folio,
+          scheme_id: schemeId,
+          invid: selectedMemberId && String(selectedMemberId) !== "0" ? String(selectedMemberId) : undefined,
+        });
+        const result = await res.json();
+        if (result.success) successCount++;
+        else failCount++;
+      } catch {
+        failCount++;
+      }
+    }
+    setMapSelectedKeys(new Set());
+    setMapPickerState(null);
+    setMapSearchText("");
+    setMapSubmitting(false);
+    queryClient.invalidateQueries({ queryKey: ["/api/goals/mapped-investments"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/goals/mapped-schemes"] });
+    if (failCount === 0) {
+      setMapStatus({ type: "success", message: `${successCount} scheme${successCount > 1 ? "s" : ""} mapped successfully` });
+    } else {
+      setMapStatus({ type: "error", message: `${successCount} mapped, ${failCount} failed` });
+    }
+    setTimeout(() => setMapStatus(null), 4000);
+  }, [mapSelectedKeys, mapPickerState, user, selectedMemberId, queryClient]);
+
+  const handleAddSIP = useCallback((gid: string, goalName: string) => {
+    setMapPickerState({ gid, goalName, type: "sip" });
+    setMapSelectedKeys(new Set());
+    setMapSearchText("");
+  }, []);
+
+  const handleAddLumpsum = useCallback((gid: string, goalName: string) => {
+    setMapPickerState({ gid, goalName, type: "lumpsum" });
+    setMapSelectedKeys(new Set());
+    setMapSearchText("");
+  }, []);
 
   const handleViewMappedSchemes = useCallback((gid: string, goalName: string) => {
     navigation.navigate("GoalMappedSchemes", { gid, goalName });
@@ -1127,6 +1240,126 @@ export default function TargetsScreen() {
           <EmptyState onCreateGoal={handleCreateGoal} />
         )}
       </ScrollView>
+
+      {mapStatus ? (
+        <View style={[
+          styles.mapStatusBanner,
+          { backgroundColor: mapStatus.type === "success" ? "#E8FFF5" : "#FEF2F2", borderColor: mapStatus.type === "success" ? "#00C896" : "#EF4444" },
+        ]}>
+          <Feather name={mapStatus.type === "success" ? "check-circle" : "alert-circle"} size={16} color={mapStatus.type === "success" ? "#00C896" : "#EF4444"} />
+          <ThemedText style={{ color: mapStatus.type === "success" ? "#065F46" : "#991B1B", fontSize: 13, fontWeight: "500", flex: 1 }}>{mapStatus.message}</ThemedText>
+        </View>
+      ) : null}
+
+      <Modal
+        visible={!!mapPickerState}
+        animationType="slide"
+        transparent
+        onRequestClose={() => { setMapPickerState(null); setMapSearchText(""); setMapSelectedKeys(new Set()); }}
+      >
+        <View style={styles.mapModalOverlay}>
+          <View style={[styles.mapModalContainer, { backgroundColor: theme.cardBackground }]}>
+            <View style={styles.mapModalHeader}>
+              <View style={{ flex: 1 }}>
+                <ThemedText style={[styles.mapModalTitle, { color: theme.text }]}>
+                  {mapPickerState?.type === "sip" ? "Map SIP Folios" : "Map Lumpsum Folios"}
+                </ThemedText>
+                <ThemedText style={{ fontSize: 12, color: theme.textSecondary }}>
+                  {mapPickerState?.goalName}
+                </ThemedText>
+              </View>
+              <Pressable onPress={() => { setMapPickerState(null); setMapSearchText(""); setMapSelectedKeys(new Set()); }}>
+                <Feather name="x" size={22} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+
+            <View style={[styles.mapSearchBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
+              <Feather name="search" size={16} color={theme.textSecondary} />
+              <TextInput
+                style={[styles.mapSearchInput, { color: theme.text }]}
+                placeholder="Search by scheme or folio..."
+                placeholderTextColor={theme.textSecondary}
+                value={mapSearchText}
+                onChangeText={setMapSearchText}
+              />
+              {mapSearchText.length > 0 ? (
+                <Pressable onPress={() => setMapSearchText("")}>
+                  <Feather name="x-circle" size={16} color={theme.textSecondary} />
+                </Pressable>
+              ) : null}
+            </View>
+
+            {portfolioMapLoading ? (
+              <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+                <ActivityIndicator size="large" color="#0A4D68" />
+                <ThemedText style={{ color: theme.textSecondary, marginTop: 8, fontSize: 13 }}>Loading holdings...</ThemedText>
+              </View>
+            ) : filteredMapHoldings.length === 0 ? (
+              <View style={{ flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 20 }}>
+                <Feather name="inbox" size={40} color={theme.textSecondary} />
+                <ThemedText style={{ color: theme.textSecondary, marginTop: 12, fontSize: 14, textAlign: "center" }}>
+                  {mapPickerState?.type === "sip" ? "No SIP folios available to map" : "No lumpsum folios available to map"}
+                </ThemedText>
+              </View>
+            ) : (
+              <FlatList
+                data={filteredMapHoldings}
+                keyExtractor={(item: any) => `${item.actualfolio || item.folio}__${item.schemeid}`}
+                contentContainerStyle={{ paddingBottom: 16 }}
+                renderItem={({ item }: { item: any }) => {
+                  const actualFolio = item.actualfolio || item.folio;
+                  const key = `${actualFolio}__${item.schemeid}`;
+                  const isSelected = mapSelectedKeys.has(key);
+                  const val = typeof item.cval === "string" ? parseFloat(item.cval.replace(/,/g, "")) : (item.cval || 0);
+                  return (
+                    <Pressable
+                      onPress={() => toggleMapHolding(key)}
+                      style={[
+                        styles.mapHoldingItem,
+                        { backgroundColor: theme.cardBackground, borderColor: isSelected ? "#00C896" : theme.border },
+                        isSelected ? { borderWidth: 2 } : null,
+                      ]}
+                    >
+                      <View style={[styles.mapCheckbox, isSelected ? styles.mapCheckboxChecked : { borderColor: theme.border }]}>
+                        {isSelected ? <Feather name="check" size={14} color="#fff" /> : null}
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <ThemedText style={{ fontSize: 13, fontWeight: "600", color: theme.text }} numberOfLines={2}>{item.schemename}</ThemedText>
+                        <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 4 }}>
+                          <ThemedText style={{ fontSize: 11, color: theme.textSecondary }}>Folio: {actualFolio}</ThemedText>
+                          <ThemedText style={{ fontSize: 12, color: "#0A4D68", fontWeight: "600" }}>{formatRupeesCompact(isNaN(val) ? 0 : val)}</ThemedText>
+                        </View>
+                      </View>
+                    </Pressable>
+                  );
+                }}
+              />
+            )}
+
+            <View style={styles.mapModalFooter}>
+              <Pressable
+                style={[styles.mapCancelBtn, { borderColor: theme.border }]}
+                onPress={() => { setMapPickerState(null); setMapSearchText(""); setMapSelectedKeys(new Set()); }}
+              >
+                <ThemedText style={{ color: theme.textSecondary, fontWeight: "600" }}>Cancel</ThemedText>
+              </Pressable>
+              <Pressable
+                style={[styles.mapSubmitBtn, { opacity: mapSelectedKeys.size === 0 || mapSubmitting ? 0.5 : 1 }]}
+                onPress={handleSubmitMap}
+                disabled={mapSelectedKeys.size === 0 || mapSubmitting}
+              >
+                {mapSubmitting ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <ThemedText style={{ color: "#fff", fontWeight: "600" }}>
+                    Map {mapSelectedKeys.size > 0 ? `(${mapSelectedKeys.size})` : ""}
+                  </ThemedText>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ThemedView>
   );
 }
@@ -1563,5 +1796,98 @@ const styles = StyleSheet.create({
   modalBtnText: {
     fontSize: 15,
     fontWeight: "600",
+  },
+  mapStatusBanner: {
+    position: "absolute",
+    bottom: 20,
+    left: 16,
+    right: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    padding: 12,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+  },
+  mapModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "flex-end",
+  },
+  mapModalContainer: {
+    maxHeight: "80%",
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingTop: 16,
+    paddingBottom: 20,
+  },
+  mapModalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    gap: 12,
+  },
+  mapModalTitle: {
+    fontSize: 17,
+    fontWeight: "700",
+  },
+  mapSearchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  mapSearchInput: {
+    flex: 1,
+    fontSize: 14,
+    paddingVertical: 2,
+  },
+  mapHoldingItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    padding: 12,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+  },
+  mapCheckbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 4,
+    borderWidth: 2,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  mapCheckboxChecked: {
+    backgroundColor: "#00C896",
+    borderColor: "#00C896",
+  },
+  mapModalFooter: {
+    flexDirection: "row",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  mapCancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    alignItems: "center",
+  },
+  mapSubmitBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: "#0A4D68",
+    alignItems: "center",
   },
 });

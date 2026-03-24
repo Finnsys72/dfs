@@ -7151,8 +7151,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         mappedByGoal[gid] = { sipTotal, corpusTotal, holdings: holdingCount, reqCorpus: reqCorpusVal };
       });
 
+      const goalInvestmentFolios: Record<string, any[]> = {};
+      goalInvestments.forEach(({ gid, folios }) => {
+        goalInvestmentFolios[gid] = folios.map((f: any) => ({
+          folio: String(f.folio || "").trim(),
+          scheme_id: String(f.scheme_id || f.schemeid || "").trim(),
+        }));
+      });
+
       console.log("Goal mapped investments (goalInvestments API, gids:", gidList.length, "portfolio holdings:", portfolioHoldings.length, "SIP items:", sipItems.length, "txns:", transactions.length, "folioSipFlags:", Object.keys(folioSipFlag).length, "folioNonSipCosts:", Object.keys(folioNonSipCost).length, "):", JSON.stringify(mappedByGoal));
-      res.json({ success: true, mappedByGoal });
+      res.json({ success: true, mappedByGoal, goalInvestmentFolios });
     } catch (error) {
       console.error("Goal mapped investments error:", error);
       res.status(500).json({ success: false, message: "Failed to fetch mapped investments" });
