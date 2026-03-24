@@ -188,6 +188,7 @@ export default function AccountsScreen() {
   const [errorMessage, setErrorMessage] = useState("");
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [showContactUs, setShowContactUs] = useState(false);
+  const [showMore, setShowMore] = useState(false);
 
   // Fetch investor details from getinvestordetails API
   const { data: detailsData, isLoading, refetch } = useQuery({
@@ -534,12 +535,17 @@ export default function AccountsScreen() {
       </MenuSection>
 
       <View style={[styles.menuCard, { backgroundColor: theme.cardBackground, marginTop: Spacing.xl }]}>
-        <View style={styles.signOutRow}>
-          <View style={{ flex: 1 }}>
-            <MenuItem icon="log-out" title="Sign Out" danger onPress={handleLogout} />
-          </View>
+        <MenuItem icon="log-out" title="Sign Out" danger onPress={handleLogout} />
+        <Pressable
+          style={({ pressed }) => [styles.moreBtn, { opacity: pressed ? 0.7 : 1, borderTopColor: theme.border }]}
+          onPress={() => setShowMore((prev) => !prev)}
+        >
+          <Feather name={showMore ? "chevron-up" : "more-horizontal"} size={16} color={theme.textSecondary} />
+          <ThemedText style={[styles.moreBtnText, { color: theme.textSecondary }]}>More</ThemedText>
+        </Pressable>
+        {showMore ? (
           <Pressable
-            style={({ pressed }) => [styles.deleteAccountBtn, { opacity: pressed ? 0.7 : 1 }]}
+            style={({ pressed }) => [styles.deleteAccountBtn, { opacity: pressed ? 0.7 : 1, borderTopColor: theme.border }]}
             onPress={() => {
               const userName = user?.invname || "User";
               const subject = encodeURIComponent("Pl delete my Accounts with DFS immediately");
@@ -550,7 +556,7 @@ export default function AccountsScreen() {
             <Feather name="trash-2" size={14} color="#DC3545" />
             <ThemedText style={styles.deleteAccountText}>Delete Account</ThemedText>
           </Pressable>
-        </View>
+        ) : null}
       </View>
       <Modal
         visible={showDisclaimer}
@@ -800,20 +806,28 @@ const styles = StyleSheet.create({
   loadingText: {
     ...Typography.small,
   },
-  signOutRow: {
+  moreBtn: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderTopWidth: 1,
+    paddingVertical: Spacing.sm,
+  },
+  moreBtnText: {
+    fontSize: 13,
+    fontWeight: "500",
   },
   deleteAccountBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    marginRight: Spacing.md,
+    justifyContent: "center",
+    gap: 6,
+    borderTopWidth: 1,
+    paddingVertical: Spacing.md,
   },
   deleteAccountText: {
-    fontSize: 12,
+    fontSize: 13,
     color: "#DC3545",
     fontWeight: "500",
   },
