@@ -747,13 +747,15 @@ function GoalCard({
                   </ThemedText>
                 </View>
               ) : null}
-              <Pressable
-                style={styles.addCartBtn}
-                onPress={() => onAddLumpsum?.()}
-                testID={`button-add-lumpsum-${index}`}
-              >
-                <Feather name="plus-circle" size={20} color="#0A4D68" />
-              </Pressable>
+              {reqCorpusInRupees > 0 ? (
+                <Pressable
+                  style={styles.addCartBtn}
+                  onPress={() => onAddLumpsum?.()}
+                  testID={`button-add-lumpsum-${index}`}
+                >
+                  <Feather name="plus-circle" size={20} color="#0A4D68" />
+                </Pressable>
+              ) : null}
             </View>
           </View>
         </View>
