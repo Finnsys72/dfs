@@ -7288,7 +7288,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.error("Failed to save goal mapping locally:", dbErr);
         }
 
-        return res.json({ success: true, message: "Scheme mapped to goal successfully" });
+        let mappedSchemes: any[] = [];
+        try {
+          const verifyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalinvestments&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&gid=${encodeURIComponent(gid)}&tojson=1${invid && String(invid) !== "0" && String(invid) !== "" ? '&invid=' + encodeURIComponent(invid) : ''}`;
+          const verifyRes = await fetchWithTimeout(verifyUrl);
+          const verifyData = await verifyRes.json();
+          console.log(`Post-map verification gid=${gid}: code=${verifyData.code}, results=${Array.isArray(verifyData.results) ? verifyData.results.length : 'none'}`);
+          if (verifyData.code === 1 && Array.isArray(verifyData.results)) {
+            mappedSchemes = verifyData.results;
+            const verifyCacheKey = `goal-investments:${usr}:${gid}${invid && String(invid) !== "0" ? ':' + invid : ''}`;
+            await setCache(verifyCacheKey, verifyData.results, CACHE_TTL.PORTFOLIO);
+          }
+        } catch (verifyErr) {
+          console.error("Post-map verification failed:", verifyErr);
+        }
+
+        return res.json({ success: true, message: "Scheme mapped to goal successfully", mappedSchemes });
       }
 
       res.json({ success: false, message: data.message || data.msg || "Failed to map scheme" });
