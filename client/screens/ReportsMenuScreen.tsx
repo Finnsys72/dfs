@@ -30,7 +30,7 @@ const menuItems: MenuItem[] = [
     id: "goalTracker",
     title: "Goal Tracker",
     icon: "target",
-    screen: "GoalTracker" as any,
+    screen: "GoalTracker",
     description: "Track progress towards your goals",
     color: "#E5A525",
   },
@@ -121,11 +121,7 @@ export default function ReportsMenuScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
 
-  const handleMenuPress = (screen: keyof ReportsStackParamList | string) => {
-    if (screen === "GoalTracker") {
-      (navigation as any).navigate("Targets");
-      return;
-    }
+  const handleMenuPress = (screen: keyof ReportsStackParamList) => {
     navigation.navigate(screen as any);
   };
 

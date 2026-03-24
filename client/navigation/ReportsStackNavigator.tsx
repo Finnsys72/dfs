@@ -17,6 +17,7 @@ import PortfolioXRayScreen from "@/screens/PortfolioXRayScreen";
 import SIPDetailsScreen from "@/screens/SIPDetailsScreen";
 import SWPLedgerScreen from "@/screens/SWPLedgerScreen";
 import GoalMappedSchemesScreen from "@/screens/GoalMappedSchemesScreen";
+import GoalTrackerScreen from "@/screens/GoalTrackerScreen";
 
 export type ReportsStackParamList = {
   ReportsMenu: undefined;
@@ -33,6 +34,7 @@ export type ReportsStackParamList = {
   SchemeDetails: { schmId: string };
   SOADetails: { folio: string; schemeName?: string; costValue?: string; currentValue?: string };
   GoalMappedSchemes: { gid: string; goalName?: string };
+  GoalTracker: undefined;
 };
 
 const Stack = createNativeStackNavigator<ReportsStackParamList>();
@@ -165,6 +167,14 @@ export default function ReportsStackNavigator() {
         component={GoalMappedSchemesScreen}
         options={{
           headerTitle: "Schemes Mapped to Goals",
+          headerBackVisible: true,
+        }}
+      />
+      <Stack.Screen
+        name="GoalTracker"
+        component={GoalTrackerScreen}
+        options={{
+          headerTitle: "Goal Tracker",
           headerBackVisible: true,
         }}
       />
