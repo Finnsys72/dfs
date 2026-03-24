@@ -571,7 +571,7 @@ function TimelineGoalCard({
               <ThemedText style={[styles.investPlanValue, { color: "#0A4D68" }]}>{formatLakhsCr(displayGoal.lumpsum_invest)}</ThemedText>
             </View>
           </View>
-          <DetailRow label="Net Future Value" value={formatLakhsCr(displayGoal.net_future_value)} valueColor="#0A4D68" />
+          <DetailRow label="Total Goal Target" value={formatLakhsCr(displayGoal.net_future_value)} valueColor="#0A4D68" />
           {displayGoal.savings ? (parseFloat(String(displayGoal.savings)) > 0 ? (
             <DetailRow label="Current Savings" value={formatLakhsCr(displayGoal.savings)} valueColor="#00C896" />
           ) : null) : null}
