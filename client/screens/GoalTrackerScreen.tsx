@@ -5,7 +5,8 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  Pressable,
+  Image,
+  ImageSourcePropType,
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
@@ -16,6 +17,15 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { getApiUrl } from "@/lib/query-client";
 import { Spacing } from "@/constants/theme";
 import ThemedText from "@/components/ThemedText";
+
+import goalEducation from "../assets/images/goal-education.png";
+import goalMarriage from "../assets/images/goal-marriage.png";
+import goalRetirement from "../assets/images/goal-retirement.png";
+import goalCar from "../assets/images/goal-car.png";
+import goalHome from "../assets/images/goal-home.png";
+import goalVacation from "../assets/images/goal-vacation.png";
+import goalCelebration from "../assets/images/goal-celebration.png";
+import goalWealth from "../assets/images/goal-wealth.png";
 
 function parseNum(v: any): number {
   if (!v) return 0;
@@ -28,7 +38,7 @@ function formatRupees(val: number): string {
   if (abs >= 10000000) return `${(val / 10000000).toFixed(2)} Cr`;
   if (abs >= 100000) return `${(val / 100000).toFixed(2)} L`;
   if (abs >= 1000) return `${(val / 1000).toFixed(2)} K`;
-  return val.toFixed(2);
+  return val.toFixed(0);
 }
 
 function formatLakhsCr(val: string | number | undefined): string {
@@ -46,6 +56,37 @@ function getGoalTypeLabel(goalType: string | number | undefined): string {
     case "3": return "Retirement";
     case "4": return "Wealth Building";
     default: return "Goal";
+  }
+}
+
+function getGoalIcon(goalType: string | number | undefined, goalItem: string | number | undefined): ImageSourcePropType {
+  const gt = String(goalType);
+  const gi = String(goalItem || "");
+  switch (gt) {
+    case "1": return goalEducation;
+    case "2": return goalMarriage;
+    case "3": return goalRetirement;
+    case "4":
+      switch (gi) {
+        case "1": return goalCar;
+        case "2": return goalHome;
+        case "3": return goalVacation;
+        case "4": return goalCelebration;
+        default: return goalWealth;
+      }
+    default: return goalWealth;
+  }
+}
+
+function getGoalItemLabel(goalType: string | number | undefined, goalItem: string | number | undefined): string {
+  const gt = String(goalType);
+  if (gt !== "4") return getGoalTypeLabel(goalType);
+  switch (String(goalItem || "")) {
+    case "1": return "Car Planning";
+    case "2": return "Home Planning";
+    case "3": return "Vacation Planning";
+    case "4": return "Celebration";
+    default: return "Wealth Building";
   }
 }
 
@@ -81,8 +122,11 @@ interface GoalTrackerData {
   gid: string;
   goalName: string;
   goalType: string;
+  goalTypeRaw: string;
+  goalItemRaw: string;
   investor: string;
   targetYear: number;
+  totalYears: number;
   completedTenure: number;
   targetAmount: number;
   totalRequirement: number;
@@ -92,6 +136,7 @@ interface GoalTrackerData {
   fundValueTarget: number;
   fundValueActual: number;
   fundValueDeficit: number;
+  achievedPct: number;
 }
 
 export default function GoalTrackerScreen() {
@@ -187,6 +232,8 @@ export default function GoalTrackerScreen() {
       const gid = goal.gid;
       const goalName = String(goal.goalname || goal.goal_name || goal.name || "Goal");
       const goalType = getGoalTypeLabel(goal.goal_type);
+      const goalTypeRaw = String(goal.goal_type || "");
+      const goalItemRaw = String(goal.goal_item || "");
 
       const targetYearRaw = parseNum(goal.goalyear || goal.goal_year || goal.target_year);
       const startDate = parseDateStr(goal.start_date || "");
@@ -238,12 +285,17 @@ export default function GoalTrackerScreen() {
       }
       const fundValueDeficit = fundValueActual - fundValueTarget;
 
+      const achievedPct = totalRequirement > 0 ? Math.min(100, (fundValueActual / totalRequirement) * 100) : 0;
+
       return {
         gid,
         goalName,
         goalType,
+        goalTypeRaw,
+        goalItemRaw,
         investor: investorName,
         targetYear: targetYearRaw,
+        totalYears: Math.round(totalYears),
         completedTenure,
         targetAmount: netFutureValue,
         totalRequirement,
@@ -253,6 +305,7 @@ export default function GoalTrackerScreen() {
         fundValueTarget,
         fundValueActual,
         fundValueDeficit,
+        achievedPct,
       };
     });
   }, [goalsData, mappedData, portfolioData, user]);
@@ -283,40 +336,6 @@ export default function GoalTrackerScreen() {
   const isLoading = goalsLoading || mappedLoading;
   const finYear = getCurrentFY();
 
-  const renderValueRow = (
-    label: string,
-    target: number,
-    actual: number,
-    deficit: number,
-    iconName: any,
-    accentColor: string
-  ) => (
-    <View style={[styles.sectionBlock, { borderLeftColor: accentColor }]}>
-      <View style={styles.sectionHeader}>
-        <Feather name={iconName} size={14} color={accentColor} />
-        <ThemedText style={[styles.sectionLabel, { color: accentColor }]}>{label}</ThemedText>
-      </View>
-      <View style={styles.triRow}>
-        <View style={styles.triCell}>
-          <ThemedText style={[styles.triCellLabel, { color: theme.textSecondary }]}>Target</ThemedText>
-          <ThemedText style={[styles.triCellValue, { color: theme.text }]}>{"\u20B9"}{formatRupees(target)}</ThemedText>
-        </View>
-        <View style={[styles.triCell, styles.triCellCenter]}>
-          <ThemedText style={[styles.triCellLabel, { color: theme.textSecondary }]}>Actual</ThemedText>
-          <ThemedText style={[styles.triCellValue, { color: actual > 0 ? "#0A4D68" : theme.textSecondary }]}>{"\u20B9"}{formatRupees(actual)}</ThemedText>
-        </View>
-        <View style={styles.triCell}>
-          <ThemedText style={[styles.triCellLabel, { color: theme.textSecondary }]}>
-            {deficit >= 0 ? "Surplus" : "Deficit"}
-          </ThemedText>
-          <ThemedText style={[styles.triCellValue, { color: deficit >= 0 ? "#22C55E" : "#E63946" }]}>
-            {deficit >= 0 ? "+" : ""}{"\u20B9"}{formatRupees(Math.abs(deficit))}
-          </ThemedText>
-        </View>
-      </View>
-    </View>
-  );
-
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: theme.background }]}
@@ -327,11 +346,6 @@ export default function GoalTrackerScreen() {
       }}
       showsVerticalScrollIndicator={false}
     >
-      <View style={[styles.fyBadge, { backgroundColor: "#0A4D6810" }]}>
-        <Feather name="calendar" size={14} color="#0A4D68" />
-        <ThemedText style={styles.fyText}>FY {finYear}</ThemedText>
-      </View>
-
       {isLoading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#0A4D68" />
@@ -347,122 +361,134 @@ export default function GoalTrackerScreen() {
           </ThemedText>
         </View>
       ) : (
-        <>
-          {trackerData.map((goal) => (
-            <View key={goal.gid} style={[styles.goalCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-              <View style={styles.goalHeader}>
-                <View style={{ flex: 1 }}>
-                  <ThemedText style={[styles.goalName, { color: theme.text }]}>{goal.goalName}</ThemedText>
-                  <ThemedText style={[styles.goalMeta, { color: theme.textSecondary }]}>
-                    {goal.goalType}
+        <View style={styles.timelineContainer}>
+          <View style={[styles.timelineLine, { backgroundColor: "#D1D5DB" }]} />
+
+          {trackerData.map((goal, index) => {
+            const achievedColor = goal.achievedPct >= 50 ? "#22C55E" : goal.achievedPct >= 10 ? "#E5A525" : "#0A4D68";
+            const goalLabel = getGoalItemLabel(goal.goalTypeRaw, goal.goalItemRaw);
+
+            return (
+              <View key={goal.gid} style={styles.timelineItem}>
+                <View style={styles.timelineDotContainer}>
+                  <View style={[styles.timelineDot, { borderColor: achievedColor }]}>
+                    <View style={[styles.timelineDotInner, { backgroundColor: achievedColor }]} />
+                  </View>
+                </View>
+
+                <View style={[styles.goalCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                  <View style={styles.cardTopRow}>
+                    <ThemedText style={[styles.yearLabel, { color: theme.textSecondary }]}>
+                      {goal.totalYears > 0 ? `${goal.totalYears} Yrs, ` : ""}{goal.targetYear}
+                    </ThemedText>
+                  </View>
+
+                  <ThemedText style={[styles.goalTitle, { color: theme.text }]} numberOfLines={2}>
+                    {goalLabel} - {goal.goalName}
                   </ThemedText>
+
+                  <View style={styles.iconInfoRow}>
+                    <View style={[styles.iconCircle, { borderColor: theme.border }]}>
+                      <Image
+                        source={getGoalIcon(goal.goalTypeRaw, goal.goalItemRaw)}
+                        style={styles.iconImage}
+                        resizeMode="cover"
+                      />
+                    </View>
+
+                    <View style={styles.infoBlock}>
+                      <View style={styles.infoLine}>
+                        <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>Target:</ThemedText>
+                        <ThemedText style={[styles.infoValue, { color: theme.text }]}>
+                          {"\u20B9"}{formatRupees(goal.targetAmount)}
+                        </ThemedText>
+                      </View>
+                      <View style={styles.infoLine}>
+                        <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>Achieved:</ThemedText>
+                        <ThemedText style={[styles.infoValue, { color: achievedColor }]}>
+                          {"\u20B9"}{formatRupees(goal.fundValueActual)}
+                        </ThemedText>
+                      </View>
+                      <ThemedText style={[styles.achievedPct, { color: achievedColor }]}>
+                        {goal.achievedPct.toFixed(2)}% Achieved
+                      </ThemedText>
+
+                      <View style={[styles.progressBarBg, { backgroundColor: theme.border }]}>
+                        <View
+                          style={[
+                            styles.progressBarFill,
+                            {
+                              width: `${Math.min(100, goal.achievedPct)}%`,
+                              backgroundColor: achievedColor,
+                            },
+                          ]}
+                        />
+                      </View>
+                    </View>
+                  </View>
                 </View>
-                <View style={styles.targetYearBadge}>
-                  <ThemedText style={styles.targetYearText}>{goal.targetYear}</ThemedText>
+              </View>
+            );
+          })}
+
+          <View style={styles.timelineItem}>
+            <View style={styles.timelineDotContainer}>
+              <View style={[styles.timelineDot, { borderColor: "#0A4D68" }]}>
+                <Feather name="bar-chart-2" size={10} color="#0A4D68" />
+              </View>
+            </View>
+
+            <View style={[styles.summaryCard, { backgroundColor: "#0A4D68" }]}>
+              <Text style={styles.summaryTitle}>Consolidated Summary</Text>
+              <Text style={styles.summarySubtitle}>FY {finYear}</Text>
+
+              <View style={[styles.summaryDivider, { backgroundColor: "rgba(255,255,255,0.15)" }]} />
+
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>Total Requirement</Text>
+                <Text style={styles.summaryValue}>{"\u20B9"}{formatRupees(totals.totalRequirement)}</Text>
+              </View>
+
+              <View style={[styles.summaryDivider, { backgroundColor: "rgba(255,255,255,0.1)" }]} />
+
+              <Text style={styles.summarySectionHead}>Annual Contribution</Text>
+              <View style={styles.summaryTriRow}>
+                <View style={styles.summaryTriCell}>
+                  <Text style={styles.summaryTriLabel}>Target</Text>
+                  <Text style={styles.summaryTriValue}>{"\u20B9"}{formatRupees(totals.annualContribTarget)}</Text>
+                </View>
+                <View style={styles.summaryTriCell}>
+                  <Text style={styles.summaryTriLabel}>Actual</Text>
+                  <Text style={styles.summaryTriValue}>{"\u20B9"}{formatRupees(totals.annualContribActual)}</Text>
+                </View>
+                <View style={styles.summaryTriCell}>
+                  <Text style={styles.summaryTriLabel}>{totals.annualContribDeficit >= 0 ? "Surplus" : "Deficit"}</Text>
+                  <Text style={[styles.summaryTriValue, { color: totals.annualContribDeficit >= 0 ? "#86EFAC" : "#FCA5A5" }]}>
+                    {totals.annualContribDeficit >= 0 ? "+" : ""}{"\u20B9"}{formatRupees(Math.abs(totals.annualContribDeficit))}
+                  </Text>
                 </View>
               </View>
 
-              <View style={[styles.metaRow, { borderColor: theme.border }]}>
-                <View style={styles.metaItem}>
-                  <ThemedText style={[styles.metaLabel, { color: theme.textSecondary }]}>Investor</ThemedText>
-                  <ThemedText style={[styles.metaValue, { color: theme.text }]}>{goal.investor}</ThemedText>
+              <Text style={styles.summarySectionHead}>Fund Value Status</Text>
+              <View style={styles.summaryTriRow}>
+                <View style={styles.summaryTriCell}>
+                  <Text style={styles.summaryTriLabel}>Target</Text>
+                  <Text style={styles.summaryTriValue}>{"\u20B9"}{formatRupees(totals.fundValueTarget)}</Text>
                 </View>
-                <View style={[styles.metaItem, { alignItems: "center" }]}>
-                  <ThemedText style={[styles.metaLabel, { color: theme.textSecondary }]}>Tenure Done</ThemedText>
-                  <ThemedText style={[styles.metaValue, { color: goal.completedTenure >= 75 ? "#E5A525" : "#0A4D68" }]}>
-                    {goal.completedTenure.toFixed(1)}%
-                  </ThemedText>
+                <View style={styles.summaryTriCell}>
+                  <Text style={styles.summaryTriLabel}>Actual</Text>
+                  <Text style={styles.summaryTriValue}>{"\u20B9"}{formatRupees(totals.fundValueActual)}</Text>
                 </View>
-                <View style={[styles.metaItem, { alignItems: "flex-end" }]}>
-                  <ThemedText style={[styles.metaLabel, { color: theme.textSecondary }]}>Target Amount</ThemedText>
-                  <ThemedText style={[styles.metaValue, { color: "#0A4D68" }]}>{"\u20B9"}{formatRupees(goal.targetAmount)}</ThemedText>
+                <View style={styles.summaryTriCell}>
+                  <Text style={styles.summaryTriLabel}>{totals.fundValueDeficit >= 0 ? "Surplus" : "Deficit"}</Text>
+                  <Text style={[styles.summaryTriValue, { color: totals.fundValueDeficit >= 0 ? "#86EFAC" : "#FCA5A5" }]}>
+                    {totals.fundValueDeficit >= 0 ? "+" : ""}{"\u20B9"}{formatRupees(Math.abs(totals.fundValueDeficit))}
+                  </Text>
                 </View>
-              </View>
-
-              <View style={[styles.tenureBar, { backgroundColor: theme.border }]}>
-                <View
-                  style={[
-                    styles.tenureFill,
-                    {
-                      width: `${Math.min(100, goal.completedTenure)}%`,
-                      backgroundColor: goal.completedTenure >= 75 ? "#E5A525" : "#0A4D68",
-                    },
-                  ]}
-                />
-              </View>
-
-              {renderValueRow(
-                "Annual Contribution Required",
-                goal.annualContribTarget,
-                goal.annualContribActual,
-                goal.annualContribDeficit,
-                "repeat",
-                "#0A4D68"
-              )}
-
-              {renderValueRow(
-                "Annual Fund Value Status",
-                goal.fundValueTarget,
-                goal.fundValueActual,
-                goal.fundValueDeficit,
-                "trending-up",
-                "#00C896"
-              )}
-            </View>
-          ))}
-
-          <View style={[styles.totalsCard, { backgroundColor: "#0A4D68" }]}>
-            <View style={styles.totalsHeader}>
-              <Feather name="bar-chart-2" size={16} color="#fff" />
-              <Text style={styles.totalsTitle}>Consolidated Summary</Text>
-            </View>
-
-            <View style={[styles.totalsRow, { borderBottomColor: "rgba(255,255,255,0.15)" }]}>
-              <Text style={styles.totalsLabel}>Total Requirement</Text>
-              <Text style={styles.totalsValue}>{"\u20B9"}{formatRupees(totals.totalRequirement)}</Text>
-            </View>
-
-            <View style={styles.totalsSectionTitle}>
-              <Text style={styles.totalsSectionTitleText}>Annual Contribution</Text>
-            </View>
-            <View style={styles.totalsTriRow}>
-              <View style={styles.totalsTriCell}>
-                <Text style={styles.totalsCellLabel}>Target</Text>
-                <Text style={styles.totalsCellValue}>{"\u20B9"}{formatRupees(totals.annualContribTarget)}</Text>
-              </View>
-              <View style={styles.totalsTriCell}>
-                <Text style={styles.totalsCellLabel}>Actual</Text>
-                <Text style={styles.totalsCellValue}>{"\u20B9"}{formatRupees(totals.annualContribActual)}</Text>
-              </View>
-              <View style={styles.totalsTriCell}>
-                <Text style={styles.totalsCellLabel}>{totals.annualContribDeficit >= 0 ? "Surplus" : "Deficit"}</Text>
-                <Text style={[styles.totalsCellValue, { color: totals.annualContribDeficit >= 0 ? "#86EFAC" : "#FCA5A5" }]}>
-                  {totals.annualContribDeficit >= 0 ? "+" : ""}{"\u20B9"}{formatRupees(Math.abs(totals.annualContribDeficit))}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.totalsSectionTitle}>
-              <Text style={styles.totalsSectionTitleText}>Fund Value Status</Text>
-            </View>
-            <View style={styles.totalsTriRow}>
-              <View style={styles.totalsTriCell}>
-                <Text style={styles.totalsCellLabel}>Target</Text>
-                <Text style={styles.totalsCellValue}>{"\u20B9"}{formatRupees(totals.fundValueTarget)}</Text>
-              </View>
-              <View style={styles.totalsTriCell}>
-                <Text style={styles.totalsCellLabel}>Actual</Text>
-                <Text style={styles.totalsCellValue}>{"\u20B9"}{formatRupees(totals.fundValueActual)}</Text>
-              </View>
-              <View style={styles.totalsTriCell}>
-                <Text style={styles.totalsCellLabel}>{totals.fundValueDeficit >= 0 ? "Surplus" : "Deficit"}</Text>
-                <Text style={[styles.totalsCellValue, { color: totals.fundValueDeficit >= 0 ? "#86EFAC" : "#FCA5A5" }]}>
-                  {totals.fundValueDeficit >= 0 ? "+" : ""}{"\u20B9"}{formatRupees(Math.abs(totals.fundValueDeficit))}
-                </Text>
               </View>
             </View>
           </View>
-        </>
+        </View>
       )}
     </ScrollView>
   );
@@ -471,21 +497,6 @@ export default function GoalTrackerScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  fyBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    gap: 6,
-    marginBottom: 16,
-  },
-  fyText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#0A4D68",
   },
   loadingContainer: {
     alignItems: "center",
@@ -508,157 +519,169 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: 20,
   },
-  goalCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 16,
-    marginBottom: 16,
+  timelineContainer: {
+    position: "relative",
+    paddingLeft: 20,
   },
-  goalHeader: {
+  timelineLine: {
+    position: "absolute",
+    left: 8,
+    top: 10,
+    bottom: 10,
+    width: 2,
+    borderRadius: 1,
+  },
+  timelineItem: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    marginBottom: 12,
+    marginBottom: 16,
+    position: "relative",
   },
-  goalName: {
+  timelineDotContainer: {
+    position: "absolute",
+    left: -20,
+    top: 14,
+    width: 18,
+    height: 18,
+    zIndex: 2,
+  },
+  timelineDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+    backgroundColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  timelineDotInner: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  goalCard: {
+    flex: 1,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+  },
+  cardTopRow: {
+    marginBottom: 2,
+  },
+  yearLabel: {
+    fontSize: 12,
+    fontWeight: "500",
+  },
+  goalTitle: {
     fontSize: 16,
     fontWeight: "700",
+    marginBottom: 12,
+    lineHeight: 22,
   },
-  goalMeta: {
-    fontSize: 12,
-    marginTop: 2,
+  iconInfoRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 14,
   },
-  targetYearBadge: {
-    backgroundColor: "#0A4D6815",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+  iconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: 2,
+    overflow: "hidden",
   },
-  targetYearText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#0A4D68",
+  iconImage: {
+    width: "100%",
+    height: "100%",
   },
-  metaRow: {
+  infoBlock: {
+    flex: 1,
+    paddingTop: 2,
+  },
+  infoLine: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingBottom: 10,
-    borderBottomWidth: 1,
+    marginBottom: 4,
+  },
+  infoLabel: {
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  infoValue: {
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  achievedPct: {
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 2,
     marginBottom: 6,
   },
-  metaItem: {
+  progressBarBg: {
+    height: 5,
+    borderRadius: 3,
+  },
+  progressBarFill: {
+    height: 5,
+    borderRadius: 3,
+  },
+  summaryCard: {
     flex: 1,
-  },
-  metaLabel: {
-    fontSize: 10,
-    marginBottom: 2,
-  },
-  metaValue: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  tenureBar: {
-    height: 4,
-    borderRadius: 2,
-    marginBottom: 14,
-  },
-  tenureFill: {
-    height: 4,
-    borderRadius: 2,
-  },
-  sectionBlock: {
-    borderLeftWidth: 3,
-    paddingLeft: 10,
-    marginBottom: 12,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 8,
-  },
-  sectionLabel: {
-    fontSize: 11,
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  triRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  triCell: {
-    flex: 1,
-  },
-  triCellCenter: {
-    alignItems: "center",
-  },
-  triCellLabel: {
-    fontSize: 10,
-    marginBottom: 2,
-  },
-  triCellValue: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  totalsCard: {
-    borderRadius: 16,
+    borderRadius: 14,
     padding: 16,
-    marginTop: 4,
-    marginBottom: 16,
   },
-  totalsHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 14,
-  },
-  totalsTitle: {
-    fontSize: 15,
+  summaryTitle: {
+    fontSize: 16,
     fontWeight: "700",
     color: "#fff",
   },
-  totalsRow: {
+  summarySubtitle: {
+    fontSize: 12,
+    fontWeight: "500",
+    color: "rgba(255,255,255,0.6)",
+    marginTop: 2,
+  },
+  summaryDivider: {
+    height: 1,
+    marginVertical: 12,
+  },
+  summaryRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    marginBottom: 12,
+    alignItems: "center",
   },
-  totalsLabel: {
+  summaryLabel: {
     fontSize: 13,
     fontWeight: "500",
     color: "rgba(255,255,255,0.7)",
   },
-  totalsValue: {
-    fontSize: 15,
+  summaryValue: {
+    fontSize: 16,
     fontWeight: "700",
     color: "#fff",
   },
-  totalsSectionTitle: {
-    marginBottom: 8,
-  },
-  totalsSectionTitleText: {
+  summarySectionHead: {
     fontSize: 11,
     fontWeight: "700",
     color: "rgba(255,255,255,0.5)",
     textTransform: "uppercase",
     letterSpacing: 0.5,
+    marginBottom: 8,
+    marginTop: 4,
   },
-  totalsTriRow: {
+  summaryTriRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     marginBottom: 14,
   },
-  totalsTriCell: {
+  summaryTriCell: {
     flex: 1,
   },
-  totalsCellLabel: {
+  summaryTriLabel: {
     fontSize: 10,
     color: "rgba(255,255,255,0.6)",
     marginBottom: 2,
   },
-  totalsCellValue: {
+  summaryTriValue: {
     fontSize: 13,
     fontWeight: "600",
     color: "#fff",
