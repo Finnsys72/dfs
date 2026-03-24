@@ -176,6 +176,7 @@ export default function ReportsStackNavigator() {
         options={{
           headerTitle: "Goal Tracker",
           headerBackVisible: true,
+          headerTransparent: false,
         }}
       />
     </Stack.Navigator>
