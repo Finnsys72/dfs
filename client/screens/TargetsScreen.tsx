@@ -918,17 +918,33 @@ export default function TargetsScreen() {
     setMapSubmitting(true);
     let successCount = 0;
     let failCount = 0;
+    let lastError = "";
     for (const key of mapSelectedKeys) {
       const [folio, schemeId] = key.split("__");
       try {
-        const res = await apiRequest("POST", "/api/goals/map-scheme", {
-          usr: user.usr, pwd: user.pwd, gid: mapPickerState.gid, folio, scheme_id: schemeId,
-          invid: selectedMemberId && String(selectedMemberId) !== "0" ? String(selectedMemberId) : undefined,
+        const baseUrl = getApiUrl();
+        const url = new URL("/api/goals/map-scheme", baseUrl);
+        const res = await fetch(url.toString(), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            usr: user.usr, pwd: user.pwd, gid: mapPickerState.gid, folio, scheme_id: schemeId,
+            invid: selectedMemberId && String(selectedMemberId) !== "0" ? String(selectedMemberId) : undefined,
+          }),
         });
         const result = await res.json();
-        if (result.success) successCount++;
-        else failCount++;
-      } catch (err) { console.error("Map scheme error:", err); failCount++; }
+        console.log("Map scheme response:", JSON.stringify(result));
+        if (result.success) {
+          successCount++;
+        } else {
+          failCount++;
+          lastError = result.message || "Unknown error";
+        }
+      } catch (err: any) {
+        console.error("Map scheme network error:", err);
+        failCount++;
+        lastError = err?.message || "Network error";
+      }
     }
     setMapSelectedKeys(new Set());
     setMapPickerState(null);
@@ -939,9 +955,9 @@ export default function TargetsScreen() {
     if (failCount === 0) {
       setMapStatus({ type: "success", message: `${successCount} scheme${successCount > 1 ? "s" : ""} mapped successfully` });
     } else {
-      setMapStatus({ type: "error", message: `${successCount} mapped, ${failCount} failed` });
+      setMapStatus({ type: "error", message: lastError || `${successCount} mapped, ${failCount} failed` });
     }
-    setTimeout(() => setMapStatus(null), 6000);
+    setTimeout(() => setMapStatus(null), 8000);
   }, [mapSelectedKeys, mapPickerState, user, selectedMemberId, queryClient]);
 
   const handleAddSIP = useCallback((gid: string, goalName: string) => {

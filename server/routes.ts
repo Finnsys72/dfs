@@ -7124,7 +7124,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const allMappedFolios = new Set<string>();
       goalInvestments.forEach(({ folios }) => {
         folios.forEach((f: any) => {
-          const folio = String(f.folio || "").trim();
+          const folio = String(f.folio || f.actualfolio || "").trim();
           if (folio) allMappedFolios.add(normalizeFolio(folio));
         });
       });
@@ -7184,8 +7184,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const goalInvestmentFolios: Record<string, any[]> = {};
       goalInvestments.forEach(({ gid, folios }) => {
         goalInvestmentFolios[gid] = folios.map((f: any) => ({
-          folio: String(f.folio || "").trim(),
+          folio: String(f.folio || f.actualfolio || "").trim(),
           scheme_id: String(f.scheme_id || f.schemeid || "").trim(),
+          scheme_name: String(f.scheme_name || f.schemename || "").trim(),
         }));
       });
 
@@ -7199,15 +7200,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/goals/mapped-schemes", async (req, res) => {
     try {
-      const { usr, pwd, gid, invid } = req.query;
+      const { usr, pwd, gid, invid, fresh } = req.query;
       if (!usr || !pwd || !gid) {
         return res.status(400).json({ success: false, message: "Credentials and gid required" });
       }
 
-      const cacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
-      const cached = await getFromCache(cacheKey);
-      if (cached && Array.isArray(cached) && cached.length > 0) {
-        return res.json({ success: true, folios: cached });
+      const invidKey = invid && String(invid) !== "0" && String(invid) !== "" ? ':' + invid : '';
+      const cacheKey = `goal-investments:${usr}:${gid}${invidKey}`;
+
+      if (!fresh) {
+        const cached = await getFromCache(cacheKey);
+        if (cached && Array.isArray(cached) && cached.length > 0) {
+          console.log(`mapped-schemes cache HIT gid=${gid}: ${cached.length} folios`);
+          return res.json({ success: true, folios: cached });
+        }
       }
 
       let url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalinvestments&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&gid=${encodeURIComponent(gid as string)}&tojson=1`;
@@ -7217,7 +7223,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const response = await fetchWithTimeout(url);
       const data = await response.json();
-      console.log(`mapped-schemes API gid=${gid} code=${data.code}, results=${Array.isArray(data.results) ? data.results.length : 'none'}`);
+      console.log(`mapped-schemes API gid=${gid}: code=${data.code}, results=${Array.isArray(data.results) ? data.results.length : 'none'}, raw=${JSON.stringify(data).substring(0, 500)}`);
       if (data.code === 1 && Array.isArray(data.results) && data.results.length > 0) {
         await setCache(cacheKey, data.results, CACHE_TTL.PORTFOLIO);
         return res.json({ success: true, folios: data.results });
@@ -7337,7 +7343,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const schemesToRemap = existingMappings.filter((m: any) => {
         const mFolio = String(m.folio || "").replace(/^CM_/i, '').trim();
-        const mSchemeId = String(m.schemeid || "").trim();
+        const mSchemeId = String(m.scheme_id || m.schemeid || "").trim();
         return !(mFolio === cleanFolio && mSchemeId === String(scheme_id));
       });
 
@@ -7365,7 +7371,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.log(`Re-mapping ${schemesToRemap.length} remaining schemes after unmap for gid=${gid}`);
           for (const m of schemesToRemap) {
             const remapFolio = String(m.folio || "").replace(/^CM_/i, '').trim();
-            const remapSchemeId = String(m.schemeid || "").trim();
+            const remapSchemeId = String(m.scheme_id || m.schemeid || "").trim();
             if (!remapFolio || !remapSchemeId) continue;
             try {
               const remapUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalmapping&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&todo=1&gid=${encodeURIComponent(gid)}&folio=${encodeURIComponent(remapFolio)}&scheme_id=${encodeURIComponent(remapSchemeId)}&tojson=1${invidParam}`;
@@ -7392,6 +7398,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.log(`Goal mapping removed locally: gid=${gid}, folio=${cleanFolio}, scheme_id=${scheme_id}`);
         } catch (dbErr) {
           console.error("Failed to remove goal mapping locally:", dbErr);
+        }
+
+        try {
+          const verifyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalinvestments&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&gid=${encodeURIComponent(gid)}&tojson=1${invidParam}`;
+          const verifyRes = await fetchWithTimeout(verifyUrl);
+          const verifyData = await verifyRes.json();
+          console.log(`Post-unmap verification gid=${gid}: code=${verifyData.code}, results=${Array.isArray(verifyData.results) ? verifyData.results.length : 'none'}`);
+          if (verifyData.code === 1 && Array.isArray(verifyData.results) && verifyData.results.length > 0) {
+            await setCache(investCacheKey, verifyData.results, CACHE_TTL.PORTFOLIO);
+          }
+        } catch (verifyErr) {
+          console.error("Post-unmap verification failed:", verifyErr);
         }
 
         return res.json({ success: true, message: "Scheme unmapped from goal successfully" });

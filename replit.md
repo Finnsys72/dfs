@@ -86,7 +86,7 @@ The app supports **dark/light/system mode** via `ThemeContext` with a toggle in 
       - Backend `/api/goals` uses `mygoals` for listing; `/api/goals/:gid` uses `getgoal` for detail
       - Only pass `invid` for family group members, NOT for the main logged-in user
     - Goal Mapping (`svc=goalmapping&todo=1&gid=xx&folio=xx&scheme_id=xx`): Map a portfolio folio+scheme to a goal
-    - Goal Investments (`svc=goalInvestments&gid=xx`): **BROKEN — always returns code:-2**. Mapped schemes stored locally in `goal_mappings` PostgreSQL table instead
+    - Goal Investments (`svc=goalinvestments&gid=xx`): Returns mapped schemes for a goal. Response fields: `folio`, `scheme_id`, `scheme_name`, `bal_units`, `nav`, `nav_date`, `curr_val` (all snake_case). Also stored locally in `goal_mappings` PostgreSQL table as backup
     - **Goal API response fields**: `gid`, `goal_name`, `goal_type` (1=Child's Education, 2=Child's Marriage, 3=Retirement, 4=Wealth Building), `goal_item` (1=Car, 2=Home, 3=Vacation, 4=Celebration, 5=Other — only for goal_type 4), `start_date` (dd-mmm-yyyy), `target_date`, `roi`, `roi_post_retirement`, `inflation_rate`, `life_exp`, `net_future_value` (Float, in lakhs), `annual_invest` (Float, in lakhs), `monthly_invest` (Float, in lakhs), `lumpsum_invest` (Float, in lakhs), `goal_mapped` (1=Mapped, 0=Not Mapped)
 
 ### Goal Mapping Feature

@@ -61,13 +61,30 @@ function formatRupeesCompact(rupees: number): string {
 
 interface MappedFolio {
   folio: string;
-  actualfolio: string;
-  schemeid: string;
-  schemename: string;
-  balunits: string;
+  actualfolio?: string;
+  scheme_id: string;
+  scheme_name: string;
+  bal_units: string;
   nav: string;
-  navdate: string;
-  currval: string;
+  nav_date: string;
+  curr_val: string;
+  schemeid?: string;
+  schemename?: string;
+  balunits?: string;
+  navdate?: string;
+  currval?: string;
+}
+
+function getFolioField(f: MappedFolio) {
+  return {
+    folio: f.actualfolio || f.folio,
+    schemeId: f.scheme_id || f.schemeid || "",
+    schemeName: f.scheme_name || f.schemename || "",
+    balUnits: f.bal_units || f.balunits || "0",
+    navVal: f.nav || "0",
+    navDate: f.nav_date || f.navdate || "",
+    currVal: f.curr_val || f.currval || "0",
+  };
 }
 
 export default function GoalMappedSchemesScreen() {
@@ -95,27 +112,29 @@ export default function GoalMappedSchemesScreen() {
       if (selectedMemberId && String(selectedMemberId) !== "0") {
         url.searchParams.set("invid", String(selectedMemberId));
       }
+      url.searchParams.set("fresh", "1");
       const response = await fetch(url.toString());
       if (!response.ok) return { success: false, folios: [] };
       return response.json();
     },
     enabled: !!user?.usr && !!gid,
-    staleTime: 30 * 60 * 1000,
+    staleTime: 60 * 1000,
   });
 
   const folios = data?.folios || [];
-  const totalValue = useMemo(() => folios.reduce((sum, f) => sum + parseNum(f.currval), 0), [folios]);
+  const totalValue = useMemo(() => folios.reduce((sum, f) => sum + parseNum(getFolioField(f).currVal), 0), [folios]);
 
   const handleUnmapScheme = useCallback(async () => {
     if (!unmapConfirm || !user?.usr || !user?.pwd || !gid) return;
     setUnmapping(true);
     try {
+      const fields = getFolioField(unmapConfirm);
       const res = await apiRequest("POST", "/api/goals/unmap-scheme", {
         usr: user.usr,
         pwd: user.pwd,
         gid,
         folio: unmapConfirm.folio,
-        scheme_id: unmapConfirm.schemeid,
+        scheme_id: fields.schemeId,
         invid: selectedMemberId && String(selectedMemberId) !== "0" ? String(selectedMemberId) : undefined,
       });
       const result = await res.json();
@@ -185,19 +204,20 @@ export default function GoalMappedSchemesScreen() {
           </View>
         ) : (
           folios.map((folio, idx) => {
-            const currVal = parseNum(folio.currval);
+            const f = getFolioField(folio);
+            const currVal = parseNum(f.currVal);
             const pct = totalValue > 0 ? (currVal / totalValue) * 100 : 0;
             return (
               <View
-                key={`${folio.folio}-${folio.schemeid}-${idx}`}
+                key={`${folio.folio}-${f.schemeId}-${idx}`}
                 style={[styles.schemeCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
               >
                 <View style={styles.schemeHeader}>
-                  <Text style={[styles.schemeName, { color: theme.text, flex: 1 }]} numberOfLines={2}>{folio.schemename}</Text>
+                  <Text style={[styles.schemeName, { color: theme.text, flex: 1 }]} numberOfLines={2}>{f.schemeName}</Text>
                   <Pressable
                     onPress={() => setUnmapConfirm(folio)}
                     style={styles.unmapBtn}
-                    testID={`button-unmap-${folio.schemeid}-${idx}`}
+                    testID={`button-unmap-${f.schemeId}-${idx}`}
                   >
                     <Feather name="x-circle" size={18} color="#EF4444" />
                   </Pressable>
@@ -205,21 +225,21 @@ export default function GoalMappedSchemesScreen() {
                 <View style={styles.schemeRow}>
                   <View style={styles.schemeField}>
                     <Text style={[styles.schemeLabel, { color: theme.textSecondary }]}>Folio</Text>
-                    <Text style={[styles.schemeVal, { color: theme.text }]}>{folio.actualfolio || folio.folio}</Text>
+                    <Text style={[styles.schemeVal, { color: theme.text }]}>{f.folio}</Text>
                   </View>
                   <View style={styles.schemeField}>
                     <Text style={[styles.schemeLabel, { color: theme.textSecondary }]}>Units</Text>
-                    <Text style={[styles.schemeVal, { color: theme.text }]}>{parseNum(folio.balunits).toFixed(3)}</Text>
+                    <Text style={[styles.schemeVal, { color: theme.text }]}>{parseNum(f.balUnits).toFixed(3)}</Text>
                   </View>
                 </View>
                 <View style={styles.schemeRow}>
                   <View style={styles.schemeField}>
                     <Text style={[styles.schemeLabel, { color: theme.textSecondary }]}>NAV</Text>
-                    <Text style={[styles.schemeVal, { color: theme.text }]}>{parseNum(folio.nav).toFixed(4)}</Text>
+                    <Text style={[styles.schemeVal, { color: theme.text }]}>{parseNum(f.navVal).toFixed(4)}</Text>
                   </View>
                   <View style={styles.schemeField}>
                     <Text style={[styles.schemeLabel, { color: theme.textSecondary }]}>NAV Date</Text>
-                    <Text style={[styles.schemeVal, { color: theme.text }]}>{folio.navdate}</Text>
+                    <Text style={[styles.schemeVal, { color: theme.text }]}>{f.navDate}</Text>
                   </View>
                 </View>
                 <View style={[styles.schemeValueRow, { borderTopColor: theme.border }]}>
@@ -248,8 +268,8 @@ export default function GoalMappedSchemesScreen() {
             </Text>
             {unmapConfirm ? (
               <View style={[styles.confirmSchemeInfo, { borderColor: theme.border }]}>
-                <Text style={[styles.confirmSchemeName, { color: theme.text }]} numberOfLines={2}>{unmapConfirm.schemename}</Text>
-                <Text style={[styles.confirmFolio, { color: theme.textSecondary }]}>Folio: {unmapConfirm.folio}</Text>
+                <Text style={[styles.confirmSchemeName, { color: theme.text }]} numberOfLines={2}>{getFolioField(unmapConfirm).schemeName}</Text>
+                <Text style={[styles.confirmFolio, { color: theme.textSecondary }]}>Folio: {getFolioField(unmapConfirm).folio}</Text>
               </View>
             ) : null}
             <View style={styles.confirmActions}>
