@@ -63,12 +63,13 @@ function formatRupeesCompact(rupees: number): string {
 
 interface MappedFolio {
   folio: string;
-  scheme_id: string;
-  scheme_name: string;
-  bal_units: string;
+  actualfolio: string;
+  schemeid: string;
+  schemename: string;
+  balunits: string;
   nav: string;
-  nav_date: string;
-  curr_val: string;
+  navdate: string;
+  currval: string;
 }
 
 interface PortfolioHolding {
@@ -150,11 +151,11 @@ export default function GoalMappedSchemesScreen() {
   });
 
   const folios = data?.folios || [];
-  const totalValue = useMemo(() => folios.reduce((sum, f) => sum + parseNum(f.curr_val), 0), [folios]);
+  const totalValue = useMemo(() => folios.reduce((sum, f) => sum + parseNum(f.currval), 0), [folios]);
 
   const alreadyMappedKeys = useMemo(() => {
     const keys = new Set<string>();
-    folios.forEach(f => keys.add(`${f.folio}__${f.scheme_id}`));
+    folios.forEach(f => keys.add(`${f.folio}__${f.schemeid}`));
     return keys;
   }, [folios]);
 
@@ -233,7 +234,7 @@ export default function GoalMappedSchemesScreen() {
         pwd: user.pwd,
         gid,
         folio: unmapConfirm.folio,
-        scheme_id: unmapConfirm.scheme_id,
+        scheme_id: unmapConfirm.schemeid,
         invid: selectedMemberId && String(selectedMemberId) !== "0" ? String(selectedMemberId) : undefined,
       });
       const result = await res.json();
@@ -335,19 +336,19 @@ export default function GoalMappedSchemesScreen() {
           </View>
         ) : (
           folios.map((folio, idx) => {
-            const currVal = parseNum(folio.curr_val);
+            const currVal = parseNum(folio.currval);
             const pct = totalValue > 0 ? (currVal / totalValue) * 100 : 0;
             return (
               <View
-                key={`${folio.folio}-${folio.scheme_id}-${idx}`}
+                key={`${folio.folio}-${folio.schemeid}-${idx}`}
                 style={[styles.schemeCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
               >
                 <View style={styles.schemeHeader}>
-                  <Text style={[styles.schemeName, { color: theme.text, flex: 1 }]} numberOfLines={2}>{folio.scheme_name}</Text>
+                  <Text style={[styles.schemeName, { color: theme.text, flex: 1 }]} numberOfLines={2}>{folio.schemename}</Text>
                   <Pressable
                     onPress={() => setUnmapConfirm(folio)}
                     style={styles.unmapBtn}
-                    testID={`button-unmap-${folio.scheme_id}-${idx}`}
+                    testID={`button-unmap-${folio.schemeid}-${idx}`}
                   >
                     <Feather name="x-circle" size={18} color="#EF4444" />
                   </Pressable>
@@ -355,11 +356,11 @@ export default function GoalMappedSchemesScreen() {
                 <View style={styles.schemeRow}>
                   <View style={styles.schemeField}>
                     <Text style={[styles.schemeLabel, { color: theme.textSecondary }]}>Folio</Text>
-                    <Text style={[styles.schemeVal, { color: theme.text }]}>{folio.folio}</Text>
+                    <Text style={[styles.schemeVal, { color: theme.text }]}>{folio.actualfolio || folio.folio}</Text>
                   </View>
                   <View style={styles.schemeField}>
                     <Text style={[styles.schemeLabel, { color: theme.textSecondary }]}>Units</Text>
-                    <Text style={[styles.schemeVal, { color: theme.text }]}>{parseNum(folio.bal_units).toFixed(3)}</Text>
+                    <Text style={[styles.schemeVal, { color: theme.text }]}>{parseNum(folio.balunits).toFixed(3)}</Text>
                   </View>
                 </View>
                 <View style={styles.schemeRow}>
@@ -369,7 +370,7 @@ export default function GoalMappedSchemesScreen() {
                   </View>
                   <View style={styles.schemeField}>
                     <Text style={[styles.schemeLabel, { color: theme.textSecondary }]}>NAV Date</Text>
-                    <Text style={[styles.schemeVal, { color: theme.text }]}>{folio.nav_date}</Text>
+                    <Text style={[styles.schemeVal, { color: theme.text }]}>{folio.navdate}</Text>
                   </View>
                 </View>
                 <View style={[styles.schemeValueRow, { borderTopColor: theme.border }]}>
@@ -484,7 +485,7 @@ export default function GoalMappedSchemesScreen() {
             </Text>
             {unmapConfirm ? (
               <View style={[styles.confirmSchemeInfo, { borderColor: theme.border }]}>
-                <Text style={[styles.confirmSchemeName, { color: theme.text }]} numberOfLines={2}>{unmapConfirm.scheme_name}</Text>
+                <Text style={[styles.confirmSchemeName, { color: theme.text }]} numberOfLines={2}>{unmapConfirm.schemename}</Text>
                 <Text style={[styles.confirmFolio, { color: theme.textSecondary }]}>Folio: {unmapConfirm.folio}</Text>
               </View>
             ) : null}

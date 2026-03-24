@@ -6976,20 +6976,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const invidParam = invid && String(invid) !== "0" && String(invid) !== "" ? `&invid=${encodeURIComponent(invid as string)}` : '';
 
       const goalInvestmentPromises = gidList.map(async (gid) => {
-        try {
-          const invCondition = invid && String(invid) !== "0" && String(invid) !== ""
-            ? sql`AND ${goalMappings.investorId} = ${String(invid)}`
-            : sql`AND (${goalMappings.investorId} IS NULL OR ${goalMappings.investorId} = '')`;
-          const localMappings = await db.select().from(goalMappings).where(
-            sql`${goalMappings.userEmail} = ${usr} AND ${goalMappings.gid} = ${gid} ${invCondition}`
-          );
-          const folios = localMappings.map(m => ({ folio: m.folio, scheme_id: m.schemeId }));
-          console.log(`goalInvestments gid=${gid}: local DB has ${folios.length} mappings`);
-          return { gid, folios };
-        } catch (e) {
-          console.error(`Failed to fetch local goal mappings for gid=${gid}:`, e);
-          return { gid, folios: [] };
+        const cacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
+        const cached = await getFromCache(cacheKey);
+        if (cached && Array.isArray(cached) && cached.length > 0) {
+          console.log(`goalInvestments gid=${gid}: cache HIT with ${cached.length} folios`);
+          return { gid, folios: cached };
         }
+
+        const url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalinvestments&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&gid=${encodeURIComponent(gid)}&tojson=1${invidParam}`;
+        try {
+          const response = await fetchWithTimeout(url);
+          const data = await response.json();
+          console.log(`goalinvestments API gid=${gid} code=${data.code}, results=${Array.isArray(data.results) ? data.results.length : 'none'}`);
+          if (data.code === 1 && Array.isArray(data.results) && data.results.length > 0) {
+            await setCache(cacheKey, data.results, CACHE_TTL.PORTFOLIO);
+            return { gid, folios: data.results };
+          }
+        } catch (e) {
+          console.error(`Failed to fetch goalinvestments for gid=${gid}:`, e);
+        }
+        return { gid, folios: [] };
       });
 
       const goalDetailPromises = gidList.map(async (gid) => {
@@ -7057,15 +7063,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      const normalizeFolio = (f: string) => f.replace(/^CM_/i, '').trim();
       const folioSipFlag: Record<string, boolean> = {};
       portfolioHoldings.forEach((h: any) => {
-        const folio = String(h.folio || "").trim();
-        const actualFolio = String(h.actualfolio || "").trim();
-        if (isTruthy(h.sip)) {
-          if (folio) folioSipFlag[folio] = true;
-          if (actualFolio) folioSipFlag[actualFolio] = true;
-          if (folio) folioSipFlag[folio.replace(/^CM_/i, '')] = true;
-          if (actualFolio) folioSipFlag[actualFolio.replace(/^CM_/i, '')] = true;
+        const folio = String(h.folio || h.actualfolio || "").trim();
+        if (folio && isTruthy(h.sip)) {
+          folioSipFlag[normalizeFolio(folio)] = true;
         }
       });
 
@@ -7092,15 +7095,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const folioSipInstallment: Record<string, number> = {};
       sipItems.forEach((sip: any) => {
-        const folio = String(sip.folio || "").trim();
-        const actualFolio = String(sip.actualfolio || "").trim();
-        const cleanFolio = (folio || actualFolio).replace(/^CM_/i, '');
-        if (!cleanFolio) return;
+        const folio = String(sip.folio || sip.actualfolio || "").trim();
+        if (!folio) return;
+        const key = normalizeFolio(folio);
         const installment = parseNum(sip.installment);
         if (installment > 0) {
-          if (folio) folioSipInstallment[folio] = (folioSipInstallment[folio] || 0) + installment;
-          if (actualFolio) folioSipInstallment[actualFolio] = (folioSipInstallment[actualFolio] || 0) + installment;
-          folioSipInstallment[cleanFolio] = (folioSipInstallment[cleanFolio] || 0) + installment;
+          folioSipInstallment[key] = (folioSipInstallment[key] || 0) + installment;
         }
       });
 
@@ -7108,11 +7108,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       goalInvestments.forEach(({ folios }) => {
         folios.forEach((f: any) => {
           const folio = String(f.folio || "").trim();
-          if (folio) {
-            allMappedFolios.add(folio);
-            allMappedFolios.add(folio.replace(/^CM_/i, ''));
-            allMappedFolios.add(`CM_${folio.replace(/^CM_/i, '')}`);
-          }
+          if (folio) allMappedFolios.add(normalizeFolio(folio));
         });
       });
 
@@ -7130,16 +7126,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const folioNonSipCost: Record<string, number> = {};
       transactions.forEach((txn: any) => {
         const folio = String(txn.folio || "").trim();
-        const cleanTxnFolio = folio.replace(/^CM_/i, '');
-        if (!folio || (!allMappedFolios.has(folio) && !allMappedFolios.has(cleanTxnFolio))) return;
+        if (!folio) return;
+        const key = normalizeFolio(folio);
+        if (!allMappedFolios.has(key)) return;
         const nature = (txn.txnnature || txn.type || "").toUpperCase();
         const isSipTxn = nature.includes("SIP") || nature.includes("SYSTEMATIC INVESTMENT");
         const isPurchaseTxn = nature.includes("PURCHASE") || nature.includes("SWITCH IN") || nature.includes("NEW") || nature.includes("DIV_REINVEST");
         if (isPurchaseTxn && !isSipTxn) {
           const amount = Math.abs(parseNum(txn.amount));
           if (amount > 0) {
-            folioNonSipCost[folio] = (folioNonSipCost[folio] || 0) + amount;
-            folioNonSipCost[cleanTxnFolio] = (folioNonSipCost[cleanTxnFolio] || 0) + amount;
+            folioNonSipCost[key] = (folioNonSipCost[key] || 0) + amount;
           }
         }
       });
@@ -7152,16 +7148,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const holdingCount = folios.length;
 
         folios.forEach((f: any) => {
-          const rawFolio = String(f.folio || "").trim();
-          const cleanFolio = rawFolio.replace(/^CM_/i, '');
-          const cmFolio = `CM_${cleanFolio}`;
-          const isSipFolio = folioSipFlag[rawFolio] === true || folioSipFlag[cleanFolio] === true || folioSipFlag[cmFolio] === true;
+          const key = normalizeFolio(String(f.folio || "").trim());
+          const isSipFolio = folioSipFlag[key] === true;
 
           if (isSipFolio) {
-            const installment = folioSipInstallment[rawFolio] || folioSipInstallment[cleanFolio] || folioSipInstallment[cmFolio] || 0;
-            sipTotal += installment;
+            sipTotal += folioSipInstallment[key] || 0;
           } else {
-            corpusTotal += folioNonSipCost[rawFolio] || folioNonSipCost[cleanFolio] || folioNonSipCost[cmFolio] || 0;
+            corpusTotal += folioNonSipCost[key] || 0;
           }
         });
 
@@ -7194,15 +7187,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ success: false, message: "Credentials and gid required" });
       }
 
-      const invCondition = invid && String(invid) !== "0" && String(invid) !== ""
-        ? sql`AND ${goalMappings.investorId} = ${String(invid)}`
-        : sql`AND (${goalMappings.investorId} IS NULL OR ${goalMappings.investorId} = '')`;
-      const localMappings = await db.select().from(goalMappings).where(
-        sql`${goalMappings.userEmail} = ${usr} AND ${goalMappings.gid} = ${String(gid)} ${invCondition}`
-      );
-      const folios = localMappings.map(m => ({ folio: m.folio, scheme_id: m.schemeId }));
-      console.log(`mapped-schemes gid=${gid}: local DB has ${folios.length} mappings`);
-      res.json({ success: true, folios });
+      const cacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
+      const cached = await getFromCache(cacheKey);
+      if (cached && Array.isArray(cached) && cached.length > 0) {
+        return res.json({ success: true, folios: cached });
+      }
+
+      let url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalinvestments&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&gid=${encodeURIComponent(gid as string)}&tojson=1`;
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        url += `&invid=${encodeURIComponent(invid as string)}`;
+      }
+
+      const response = await fetchWithTimeout(url);
+      const data = await response.json();
+      console.log(`mapped-schemes API gid=${gid} code=${data.code}, results=${Array.isArray(data.results) ? data.results.length : 'none'}`);
+      if (data.code === 1 && Array.isArray(data.results) && data.results.length > 0) {
+        await setCache(cacheKey, data.results, CACHE_TTL.PORTFOLIO);
+        return res.json({ success: true, folios: data.results });
+      }
+
+      res.json({ success: true, folios: [] });
     } catch (error) {
       console.error("Goal mapped schemes error:", error);
       res.status(500).json({ success: false, message: "Failed to fetch mapped schemes" });
