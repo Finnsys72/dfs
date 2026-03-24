@@ -3,8 +3,8 @@ import { Platform } from "react-native";
 export const Colors = {
   light: {
     text: "#1A202C",
-    textSecondary: "#718096",
-    textTertiary: "#A0AEC0",
+    textSecondary: "#4A5568",
+    textTertiary: "#718096",
     buttonText: "#FFFFFF",
     tabIconDefault: "#7AACBD",
     tabIconSelected: "#0A4D68",
