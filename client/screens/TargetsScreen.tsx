@@ -393,6 +393,7 @@ function GoalCard({
 
   const displayGoal = detailGoal || goal;
   const name = parseGoalName(displayGoal);
+  const goalId = parseGoalId(goal);
   const amount = parseGoalAmount(displayGoal);
   const year = parseGoalYear(displayGoal);
   const currentValue = parseCurrentValue(displayGoal);
@@ -691,8 +692,8 @@ function GoalCard({
                 <ThemedText style={[styles.collapsedGridValue, { color: "#00C896" }]}>
                   {actualSip > 0 ? formatRupeesCompact(actualSip) : "-"}
                 </ThemedText>
-                {goal.gid ? (
-                  <Pressable onPress={() => onViewMappedSchemes?.(goal.gid!, name)} testID={`button-view-sip-schemes-${index}`}>
+                {actualSip > 0 && goalId ? (
+                  <Pressable onPress={() => onViewMappedSchemes?.(goalId, name)} testID={`button-view-sip-schemes-${index}`}>
                     <Feather name="eye" size={14} color="#0A4D68" />
                   </Pressable>
                 ) : null}
@@ -708,7 +709,7 @@ function GoalCard({
               ) : null}
               <Pressable
                 style={styles.addCartBtn}
-                onPress={() => goal.gid ? onAddSIP?.(goal.gid, name) : undefined}
+                onPress={() => goalId ? onAddSIP?.(goalId, name) : undefined}
                 testID={`button-add-sip-${index}`}
               >
                 <Feather name="plus-circle" size={20} color="#0A4D68" />
@@ -734,8 +735,8 @@ function GoalCard({
                 <ThemedText style={[styles.collapsedGridValue, { color: "#00C896" }]}>
                   {actualCorpus > 0 ? formatRupeesCompact(actualCorpus) : "-"}
                 </ThemedText>
-                {goal.gid ? (
-                  <Pressable onPress={() => onViewMappedSchemes?.(goal.gid!, name)} testID={`button-view-corpus-schemes-${index}`}>
+                {actualCorpus > 0 && goalId ? (
+                  <Pressable onPress={() => onViewMappedSchemes?.(goalId, name)} testID={`button-view-corpus-schemes-${index}`}>
                     <Feather name="eye" size={14} color="#0A4D68" />
                   </Pressable>
                 ) : null}
@@ -752,7 +753,7 @@ function GoalCard({
               {reqCorpusInRupees > 0 ? (
                 <Pressable
                   style={styles.addCartBtn}
-                  onPress={() => goal.gid ? onAddLumpsum?.(goal.gid, name) : undefined}
+                  onPress={() => goalId ? onAddLumpsum?.(goalId, name) : undefined}
                   testID={`button-add-lumpsum-${index}`}
                 >
                   <Feather name="plus-circle" size={20} color="#0A4D68" />
