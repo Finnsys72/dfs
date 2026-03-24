@@ -19,7 +19,7 @@ export const Colors = {
     danger: "#E63946",
     warning: "#F59E0B",
     success: "#22C55E",
-    border: "#CBD5E1",
+    border: "#E2E8F0",
     cardBackground: "#FFFFFF",
     inputBackground: "#EDF2F7",
   },
