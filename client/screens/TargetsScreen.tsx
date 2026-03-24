@@ -553,17 +553,21 @@ function TimelineGoalCard({
           ) : null}
           <View style={styles.investPlanRow}>
             <View style={styles.investPlanCell}>
-              <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Monthly SIP</ThemedText>
+              <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Required SIP</ThemedText>
               <ThemedText style={[styles.investPlanValue, { color: "#E5A525" }]}>{formatLakhsCr(displayGoal.monthly_invest)}</ThemedText>
             </View>
-            <View style={[styles.investPlanDivider, { backgroundColor: theme.border }]} />
+            <View style={styles.investPlanOrContainer}>
+              <ThemedText style={[styles.investPlanOrText, { color: theme.textSecondary }]}>OR</ThemedText>
+            </View>
             <View style={styles.investPlanCell}>
-              <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Annual</ThemedText>
+              <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Req Annual</ThemedText>
               <ThemedText style={[styles.investPlanValue, { color: "#00C896" }]}>{formatLakhsCr(displayGoal.annual_invest)}</ThemedText>
             </View>
-            <View style={[styles.investPlanDivider, { backgroundColor: theme.border }]} />
+            <View style={styles.investPlanOrContainer}>
+              <ThemedText style={[styles.investPlanOrText, { color: theme.textSecondary }]}>OR</ThemedText>
+            </View>
             <View style={styles.investPlanCell}>
-              <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Lumpsum</ThemedText>
+              <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Req One Time</ThemedText>
               <ThemedText style={[styles.investPlanValue, { color: "#0A4D68" }]}>{formatLakhsCr(displayGoal.lumpsum_invest)}</ThemedText>
             </View>
           </View>
@@ -1522,6 +1526,15 @@ const styles = StyleSheet.create({
   },
   investPlanDivider: {
     width: 1,
+  },
+  investPlanOrContainer: {
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 4,
+  },
+  investPlanOrText: {
+    fontSize: 10,
+    fontWeight: "600",
   },
 
   goalDetailRow: {
