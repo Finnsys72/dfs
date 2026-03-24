@@ -252,7 +252,7 @@ function BarChart({ goals }: { goals: GoalData[] }) {
         year: parseGoalYear(g),
         color: GOAL_COLORS[i % GOAL_COLORS.length],
       }))
-      .sort((a, b) => a.year - b.year);
+      .sort((a, b) => b.year - a.year);
   }, [goals]);
 
   if (sortedGoals.length === 0) return null;
@@ -928,7 +928,7 @@ export default function TargetsScreen() {
         const result = await res.json();
         if (result.success) successCount++;
         else failCount++;
-      } catch { failCount++; }
+      } catch (err) { console.error("Map scheme error:", err); failCount++; }
     }
     setMapSelectedKeys(new Set());
     setMapPickerState(null);
@@ -941,7 +941,7 @@ export default function TargetsScreen() {
     } else {
       setMapStatus({ type: "error", message: `${successCount} mapped, ${failCount} failed` });
     }
-    setTimeout(() => setMapStatus(null), 4000);
+    setTimeout(() => setMapStatus(null), 6000);
   }, [mapSelectedKeys, mapPickerState, user, selectedMemberId, queryClient]);
 
   const handleAddSIP = useCallback((gid: string, goalName: string) => {
@@ -1031,7 +1031,7 @@ export default function TargetsScreen() {
 
             <View style={styles.timelineContainer}>
               <View style={[styles.timelineLine, { backgroundColor: "#D1D5DB" }]} />
-              {goals.map((goal, index) => (
+              {[...goals].sort((a, b) => parseGoalYear(b) - parseGoalYear(a)).map((goal, index) => (
                 <TimelineGoalCard
                   key={parseGoalId(goal) || index}
                   goal={goal}
