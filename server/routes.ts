@@ -7217,7 +7217,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         url += `&invid=${encodeURIComponent(invid)}`;
       }
 
-      console.log(`Goal mapping: gid=${gid}, folio=${folio}, scheme_id=${scheme_id}`);
+      console.log(`Goal mapping: gid=${gid}, folio=${folio}, scheme_id=${scheme_id}, invid=${invid || 'none'}`);
+      console.log(`Goal mapping URL: ${url.replace(/pwd=[^&]+/, 'pwd=***')}`);
       const response = await fetchWithTimeout(url);
       if (!response.ok) {
         console.error(`Goal mapping HTTP error: ${response.status}`);
