@@ -61,6 +61,11 @@ export const Spacing = {
   buttonHeight: 52,
 };
 
+export const Gradients = {
+  primary: ["#0A4D68", "#127BA3"],
+  success: ["#00C896", "#22C55E"],
+};
+
 export const Semantic = {
   profit: "#22C55E",
   loss: "#E63946",
