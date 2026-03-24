@@ -1031,11 +1031,12 @@ export default function TargetsScreen() {
     const map: Record<string, number> = {};
     const sipItems = sipDataForMap?.sipData || [];
     sipItems.forEach((sip: any) => {
-      const folio = String(sip.folio || sip.actualfolio || "").trim();
-      if (!folio) return;
+      const folio = String(sip.folio || "").trim();
+      const actualFolio = String(sip.actualfolio || "").trim();
       const installment = typeof sip.installment === "string" ? parseFloat(sip.installment.replace(/,/g, "")) : (sip.installment || 0);
       if (installment > 0) {
-        map[folio] = (map[folio] || 0) + installment;
+        if (folio) map[folio] = (map[folio] || 0) + installment;
+        if (actualFolio && actualFolio !== folio) map[actualFolio] = (map[actualFolio] || 0) + installment;
       }
     });
     return map;
