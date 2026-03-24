@@ -5,7 +5,6 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  Image,
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
@@ -16,17 +15,6 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { getApiUrl } from "@/lib/query-client";
 import { Spacing } from "@/constants/theme";
 import ThemedText from "@/components/ThemedText";
-
-const GOAL_IMAGES: Record<string, any> = {
-  education: require("../../assets/images/goal-education.png"),
-  marriage: require("../../assets/images/goal-marriage.png"),
-  retirement: require("../../assets/images/goal-retirement.png"),
-  car: require("../../assets/images/goal-car.png"),
-  home: require("../../assets/images/goal-home.png"),
-  vacation: require("../../assets/images/goal-vacation.png"),
-  celebration: require("../../assets/images/goal-celebration.png"),
-  wealth: require("../../assets/images/goal-wealth.png"),
-};
 
 function parseNum(v: any): number {
   if (!v) return 0;
@@ -42,6 +30,28 @@ function formatRupees(val: number): string {
   return val.toFixed(0);
 }
 
+const GOAL_ICON_MAP: Record<string, { icon: string; bg: string; color: string }> = {
+  "1": { icon: "book-open", bg: "#E0F2FE", color: "#0284C7" },
+  "2": { icon: "heart", bg: "#FCE7F3", color: "#DB2777" },
+  "3": { icon: "sunset", bg: "#FEF3C7", color: "#D97706" },
+  "4_1": { icon: "truck", bg: "#DBEAFE", color: "#2563EB" },
+  "4_2": { icon: "home", bg: "#D1FAE5", color: "#059669" },
+  "4_3": { icon: "globe", bg: "#EDE9FE", color: "#7C3AED" },
+  "4_4": { icon: "star", bg: "#FEF3C7", color: "#D97706" },
+  "4_5": { icon: "target", bg: "#F1F5F9", color: "#475569" },
+  "4": { icon: "trending-up", bg: "#D1FAE5", color: "#059669" },
+  default: { icon: "target", bg: "#F1F5F9", color: "#475569" },
+};
+
+function getGoalVisual(goalType: string | number | undefined, goalItem: string | number | undefined) {
+  const gt = String(goalType || "");
+  const gi = String(goalItem || "");
+  if (gt === "4" && gi) {
+    return GOAL_ICON_MAP[`${gt}_${gi}`] || GOAL_ICON_MAP["4"];
+  }
+  return GOAL_ICON_MAP[gt] || GOAL_ICON_MAP["default"];
+}
+
 function getGoalTypeLabel(goalType: string | number | undefined): string {
   switch (String(goalType)) {
     case "1": return "Child's Education";
@@ -52,27 +62,8 @@ function getGoalTypeLabel(goalType: string | number | undefined): string {
   }
 }
 
-function getGoalIcon(goalType: string | number | undefined, goalItem: string | number | undefined): any {
-  const gt = String(goalType);
-  const gi = String(goalItem || "");
-  switch (gt) {
-    case "1": return GOAL_IMAGES.education;
-    case "2": return GOAL_IMAGES.marriage;
-    case "3": return GOAL_IMAGES.retirement;
-    case "4":
-      switch (gi) {
-        case "1": return GOAL_IMAGES.car;
-        case "2": return GOAL_IMAGES.home;
-        case "3": return GOAL_IMAGES.vacation;
-        case "4": return GOAL_IMAGES.celebration;
-        default: return GOAL_IMAGES.wealth;
-      }
-    default: return GOAL_IMAGES.wealth;
-  }
-}
-
 function getGoalItemLabel(goalType: string | number | undefined, goalItem: string | number | undefined): string {
-  const gt = String(goalType);
+  const gt = String(goalType || "");
   if (gt !== "4") return getGoalTypeLabel(goalType);
   switch (String(goalItem || "")) {
     case "1": return "Car Planning";
@@ -137,21 +128,6 @@ export default function GoalTrackerScreen() {
   const { theme } = useTheme();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
-
-  const { data: familyData } = useQuery<any>({
-    queryKey: ["/api/family", user?.usr],
-    queryFn: async () => {
-      if (!user?.usr || !user?.pwd) return null;
-      const url = new URL("/api/family", getApiUrl());
-      url.searchParams.set("usr", user.usr);
-      url.searchParams.set("pwd", user.pwd);
-      const response = await fetch(url.toString());
-      if (!response.ok) return null;
-      return response.json();
-    },
-    enabled: !!user?.usr,
-    staleTime: 30 * 60 * 1000,
-  });
 
   const { data: goalsData, isLoading: goalsLoading } = useQuery<any>({
     queryKey: ["/api/goals", user?.usr],
@@ -357,9 +333,10 @@ export default function GoalTrackerScreen() {
         <View style={styles.timelineContainer}>
           <View style={[styles.timelineLine, { backgroundColor: "#D1D5DB" }]} />
 
-          {trackerData.map((goal, index) => {
+          {trackerData.map((goal) => {
             const achievedColor = goal.achievedPct >= 50 ? "#22C55E" : goal.achievedPct >= 10 ? "#E5A525" : "#0A4D68";
             const goalLabel = getGoalItemLabel(goal.goalTypeRaw, goal.goalItemRaw);
+            const visual = getGoalVisual(goal.goalTypeRaw, goal.goalItemRaw);
 
             return (
               <View key={goal.gid} style={styles.timelineItem}>
@@ -381,12 +358,8 @@ export default function GoalTrackerScreen() {
                   </ThemedText>
 
                   <View style={styles.iconInfoRow}>
-                    <View style={[styles.iconCircle, { borderColor: theme.border }]}>
-                      <Image
-                        source={getGoalIcon(goal.goalTypeRaw, goal.goalItemRaw)}
-                        style={styles.iconImage}
-                        resizeMode="cover"
-                      />
+                    <View style={[styles.iconCircle, { backgroundColor: visual.bg }]}>
+                      <Feather name={visual.icon as any} size={28} color={visual.color} />
                     </View>
 
                     <View style={styles.infoBlock}>
@@ -576,15 +549,11 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   iconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    borderWidth: 2,
-    overflow: "hidden",
-  },
-  iconImage: {
-    width: "100%",
-    height: "100%",
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: "center",
+    justifyContent: "center",
   },
   infoBlock: {
     flex: 1,
