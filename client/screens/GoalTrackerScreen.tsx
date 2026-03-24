@@ -267,6 +267,11 @@ export default function GoalTrackerScreen() {
       }}
       showsVerticalScrollIndicator={false}
     >
+      <View style={styles.fyHeader}>
+        <Feather name="calendar" size={16} color="#0A4D68" />
+        <ThemedText style={[styles.fyHeaderText, { color: theme.text }]}>Goal Tracking FY {finYear}</ThemedText>
+      </View>
+
       {isLoading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#0A4D68" />
@@ -415,6 +420,17 @@ export default function GoalTrackerScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  fyHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 16,
+    paddingVertical: 8,
+  },
+  fyHeaderText: {
+    fontSize: 17,
+    fontWeight: "700",
   },
   loadingContainer: {
     alignItems: "center",
