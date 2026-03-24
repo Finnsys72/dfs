@@ -301,7 +301,7 @@ export default function GoalTrackerScreen() {
                 <View style={[styles.goalCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
                   <View style={styles.cardTopRow}>
                     <ThemedText style={[styles.yearLabel, { color: theme.textSecondary }]}>
-                      {goal.totalYears > 0 ? `${goal.totalYears} Yrs, ` : ""}{goal.targetYear}
+                      {goal.totalYears > 0 ? `${goal.totalYears} Yrs` : ""}{goal.totalYears > 0 && goal.targetYear > 0 ? ", " : ""}{goal.targetYear > 0 ? goal.targetYear : ""}
                     </ThemedText>
                   </View>
 
