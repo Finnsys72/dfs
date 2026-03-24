@@ -7061,9 +7061,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const folioSipFlag: Record<string, boolean> = {};
       portfolioHoldings.forEach((h: any) => {
-        const folio = String(h.folio || h.actualfolio || "").trim();
-        if (folio && isTruthy(h.sip)) {
-          folioSipFlag[folio] = true;
+        const folio = String(h.folio || "").trim();
+        const actualFolio = String(h.actualfolio || "").trim();
+        if (isTruthy(h.sip)) {
+          if (folio) folioSipFlag[folio] = true;
+          if (actualFolio) folioSipFlag[actualFolio] = true;
+          if (folio) folioSipFlag[folio.replace(/^CM_/i, '')] = true;
+          if (actualFolio) folioSipFlag[actualFolio.replace(/^CM_/i, '')] = true;
         }
       });
 
@@ -7090,11 +7094,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const folioSipInstallment: Record<string, number> = {};
       sipItems.forEach((sip: any) => {
-        const folio = String(sip.folio || sip.actualfolio || "").trim();
-        if (!folio) return;
+        const folio = String(sip.folio || "").trim();
+        const actualFolio = String(sip.actualfolio || "").trim();
+        const cleanFolio = (folio || actualFolio).replace(/^CM_/i, '');
+        if (!cleanFolio) return;
         const installment = parseNum(sip.installment);
         if (installment > 0) {
-          folioSipInstallment[folio] = (folioSipInstallment[folio] || 0) + installment;
+          if (folio) folioSipInstallment[folio] = (folioSipInstallment[folio] || 0) + installment;
+          if (actualFolio) folioSipInstallment[actualFolio] = (folioSipInstallment[actualFolio] || 0) + installment;
+          folioSipInstallment[cleanFolio] = (folioSipInstallment[cleanFolio] || 0) + installment;
         }
       });
 
@@ -7102,7 +7110,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       goalInvestments.forEach(({ folios }) => {
         folios.forEach((f: any) => {
           const folio = String(f.folio || "").trim();
-          if (folio) allMappedFolios.add(folio);
+          if (folio) {
+            allMappedFolios.add(folio);
+            allMappedFolios.add(folio.replace(/^CM_/i, ''));
+            allMappedFolios.add(`CM_${folio.replace(/^CM_/i, '')}`);
+          }
         });
       });
 
@@ -7120,7 +7132,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const folioNonSipCost: Record<string, number> = {};
       transactions.forEach((txn: any) => {
         const folio = String(txn.folio || "").trim();
-        if (!folio || !allMappedFolios.has(folio)) return;
+        const cleanTxnFolio = folio.replace(/^CM_/i, '');
+        if (!folio || (!allMappedFolios.has(folio) && !allMappedFolios.has(cleanTxnFolio))) return;
         const nature = (txn.txnnature || txn.type || "").toUpperCase();
         const isSipTxn = nature.includes("SIP") || nature.includes("SYSTEMATIC INVESTMENT");
         const isPurchaseTxn = nature.includes("PURCHASE") || nature.includes("SWITCH IN") || nature.includes("NEW") || nature.includes("DIV_REINVEST");
@@ -7128,6 +7141,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const amount = Math.abs(parseNum(txn.amount));
           if (amount > 0) {
             folioNonSipCost[folio] = (folioNonSipCost[folio] || 0) + amount;
+            folioNonSipCost[cleanTxnFolio] = (folioNonSipCost[cleanTxnFolio] || 0) + amount;
           }
         }
       });
@@ -7140,14 +7154,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const holdingCount = folios.length;
 
         folios.forEach((f: any) => {
-          const folio = String(f.folio || "").trim();
-          const isSipFolio = folioSipFlag[folio] === true;
+          const rawFolio = String(f.folio || "").trim();
+          const cleanFolio = rawFolio.replace(/^CM_/i, '');
+          const cmFolio = `CM_${cleanFolio}`;
+          const isSipFolio = folioSipFlag[rawFolio] === true || folioSipFlag[cleanFolio] === true || folioSipFlag[cmFolio] === true;
 
           if (isSipFolio) {
-            const installment = folioSipInstallment[folio] || 0;
+            const installment = folioSipInstallment[rawFolio] || folioSipInstallment[cleanFolio] || folioSipInstallment[cmFolio] || 0;
             sipTotal += installment;
           } else {
-            corpusTotal += folioNonSipCost[folio] || 0;
+            corpusTotal += folioNonSipCost[rawFolio] || folioNonSipCost[cleanFolio] || folioNonSipCost[cmFolio] || 0;
           }
         });
 
