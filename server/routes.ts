@@ -206,6 +206,12 @@ async function setCache(key: string, data: any, ttlSeconds: number = CACHE_TTL.D
   pruneLocalCache();
 }
 
+async function deleteFromCache(key: string): Promise<void> {
+  apiCache.delete(key);
+  const { deleteFromRedis } = await import("./redis");
+  await deleteFromRedis(key).catch(() => {});
+}
+
 async function invalidateUserCache(usr: string): Promise<void> {
   await invalidateUserRedisCache(usr);
   
@@ -7229,8 +7235,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log("Goal mapping response:", JSON.stringify(data));
 
       if (data.code === 1 || data.status === 1 || data.success) {
-        const cacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
-        await setCache(cacheKey, null, 1);
+        const investCacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
+        const detailCacheKey = `goal-detail:${usr}:${gid}${invid ? ':' + invid : ''}`;
+        await Promise.all([
+          deleteFromCache(investCacheKey),
+          deleteFromCache(detailCacheKey),
+        ]);
 
         return res.json({ success: true, message: "Scheme mapped to goal successfully" });
       }
@@ -7272,8 +7282,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log("Goal unmapping response:", JSON.stringify(data));
 
       if (data.code === 1 || data.status === 1 || data.success) {
-        const cacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
-        await setCache(cacheKey, null, 1);
+        const investCacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
+        const detailCacheKey = `goal-detail:${usr}:${gid}${invid ? ':' + invid : ''}`;
+        await Promise.all([
+          deleteFromCache(investCacheKey),
+          deleteFromCache(detailCacheKey),
+        ]);
 
         return res.json({ success: true, message: "Scheme unmapped from goal successfully" });
       }
