@@ -697,7 +697,7 @@ function GoalCard({
               </View>
             </View>
             <View style={styles.collapsedGridActionCol}>
-              {sipDeficitVal > 0 ? (
+              {actualSip > 0 && sipDeficitVal > 0 ? (
                 <View style={styles.deficitRow}>
                   <ThemedText style={styles.deficitText}>
                     {formatRupeesCompact(sipDeficitVal)}
@@ -740,7 +740,7 @@ function GoalCard({
               </View>
             </View>
             <View style={styles.collapsedGridActionCol}>
-              {corpusDeficitVal > 0 ? (
+              {actualCorpus > 0 && corpusDeficitVal > 0 ? (
                 <View style={styles.deficitRow}>
                   <ThemedText style={styles.deficitText}>
                     {formatRupeesCompact(corpusDeficitVal)}
