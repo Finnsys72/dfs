@@ -5,9 +5,11 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
+  Pressable,
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
@@ -126,6 +128,7 @@ interface GoalTrackerData {
 export default function GoalTrackerScreen() {
   const { user } = useAuth();
   const { theme } = useTheme();
+  const navigation = useNavigation<any>();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
 
@@ -310,9 +313,11 @@ export default function GoalTrackerScreen() {
                     </ThemedText>
                   </View>
 
-                  <ThemedText style={[styles.goalTitle, { color: theme.text }]} numberOfLines={2}>
-                    {goalLabel} - {goal.goalName}
-                  </ThemedText>
+                  <Pressable onPress={() => navigation.navigate("MainTabs", { screen: "Targets" })}>
+                    <ThemedText style={[styles.goalTitle, { color: "#0A4D68" }]} numberOfLines={2}>
+                      {goalLabel} - {goal.goalName}  <Feather name="external-link" size={13} color="#0A4D68" />
+                    </ThemedText>
+                  </Pressable>
 
                   <View style={styles.iconInfoRow}>
                     <View style={[styles.iconCircle, { backgroundColor: visual.bg }]}>
