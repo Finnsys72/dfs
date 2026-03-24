@@ -61,6 +61,21 @@ export const Spacing = {
   buttonHeight: 52,
 };
 
+export const Elevation = {
+  sm: {
+    shadowColor: "#000",
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  md: {
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+};
+
 export const BorderRadius = {
   xs: 8,
   sm: 12,
