@@ -543,7 +543,7 @@ export default function AccountsScreen() {
             onPress={() => {
               const userName = user?.invname || "User";
               const subject = encodeURIComponent("Pl delete my Accounts with DFS immediately");
-              const body = encodeURIComponent(`Dear Sir,\n\nWe want to delete the complete account with DFS with immediate effect.\n\nThanks and Regards,\n${userName}`);
+              const body = encodeURIComponent(`Dear Sir,\n\nKindly help me to uninstall the Durga Financial Services mobile app.\n\nThanks and Regards,\n${userName}`);
               Linking.openURL(`mailto:durgafinplan@gmail.com?subject=${subject}&body=${body}`);
             }}
           >
