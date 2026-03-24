@@ -1,6 +1,7 @@
 import React from "react";
 import { View, ScrollView, StyleSheet, Pressable, Linking, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
@@ -9,6 +10,11 @@ import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 export default function YourRMScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
+  const navigation = useNavigation<any>();
+
+  const handlePostQuery = () => {
+    navigation.navigate("AccountsTab", { screen: "SupportTicket" });
+  };
 
   const rmDetails = {
     name: "Team DFS",
@@ -117,6 +123,13 @@ export default function YourRMScreen() {
         >
           <Feather name="message-circle" size={20} color="#fff" />
           <ThemedText style={styles.whatsappButtonText}>Chat Now (WhatsApp)</ThemedText>
+        </Pressable>
+        <Pressable
+          style={({ pressed }) => [styles.queryButton, { backgroundColor: theme.primary, opacity: pressed ? 0.8 : 1 }]}
+          onPress={handlePostQuery}
+        >
+          <Feather name="edit-3" size={20} color="#fff" />
+          <ThemedText style={styles.whatsappButtonText}>Post your Query</ThemedText>
         </Pressable>
       </View>
     </ScrollView>
@@ -227,5 +240,14 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontWeight: "600",
     fontSize: 15,
+  },
+  queryButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.sm,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.sm,
   },
 });
