@@ -11,10 +11,10 @@ import { Feather } from "@expo/vector-icons";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
-import { useTheme } from "@/contexts/ThemeContext";
+import { useTheme } from "@/hooks/useTheme";
 import { getApiUrl } from "@/lib/query-client";
 import { Spacing } from "@/constants/theme";
-import ThemedText from "@/components/ThemedText";
+import { ThemedText } from "@/components/ThemedText";
 
 function parseNum(v: any): number {
   if (!v) return 0;

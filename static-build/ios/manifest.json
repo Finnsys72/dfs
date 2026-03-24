@@ -1,11 +1,11 @@
 {
-  "id": "fac120ef-ee63-4ede-b43c-05724a5c892c",
-  "createdAt": "2026-03-24T18:33:13.240Z",
+  "id": "1c087062-5393-420a-83f4-3977b67bb4a3",
+  "createdAt": "2026-03-24T18:44:45.666Z",
   "runtimeVersion": "1.2.1",
   "launchAsset": {
-    "key": "bundle-1774377193240-21119",
+    "key": "bundle-1774377885666-23088",
     "contentType": "application/javascript",
-    "url": "https://df7100e2-37ce-440f-aeb2-0ad183b53500-00-1ic88o1l70oit.riker.replit.dev/1774377193240-21119/_expo/static/js/ios/bundle.js"
+    "url": "https://df7100e2-37ce-440f-aeb2-0ad183b53500-00-1ic88o1l70oit.riker.replit.dev/1774377885666-23088/_expo/static/js/ios/bundle.js"
   },
   "assets": [],
   "metadata": {},

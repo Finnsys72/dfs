@@ -134,15 +134,15 @@ function formatAmount(value: number): string {
 }
 
 function formatAmountFull(value: number): string {
-  if (value === 0) return "₹0";
+  if (value === 0) return "\u20B90";
   if (Math.abs(value) >= 100) {
     const cr = value / 100;
-    return cr >= 1 ? `₹${cr.toFixed(2)} Cr` : `₹${formatIndianNumber(Math.round(value))} L`;
+    return cr >= 1 ? `\u20B9${cr.toFixed(2)} Cr` : `\u20B9${formatIndianNumber(Math.round(value))} L`;
   }
   if (Math.abs(value) >= 1) {
-    return `₹${(Math.round(value * 100) / 100).toFixed(2)} L`;
+    return `\u20B9${(Math.round(value * 100) / 100).toFixed(2)} L`;
   }
-  return `₹${formatIndianNumber(Math.round(value * 100000))}`;
+  return `\u20B9${formatIndianNumber(Math.round(value * 100000))}`;
 }
 
 function formatIndianNumber(num: number): string {
@@ -155,174 +155,56 @@ function formatIndianNumber(num: number): string {
 }
 
 const GOAL_COLORS = [
-  "#0A4D68",
-  "#00C896",
-  "#E5A525",
-  "#3B82F6",
-  "#8B5CF6",
-  "#EF4444",
-  "#06B6D4",
-  "#EC4899",
-  "#14B8A6",
-  "#F97316",
+  "#0A4D68", "#00C896", "#E5A525", "#3B82F6", "#8B5CF6",
+  "#EF4444", "#06B6D4", "#EC4899", "#14B8A6", "#F97316",
 ];
 
-function BarChart({ goals }: { goals: GoalData[] }) {
-  const { theme } = useTheme();
-  const chartWidth = SCREEN_WIDTH - Spacing.lg * 2;
-  const chartHeight = 280;
-  const drawWidth = chartWidth - CHART_PADDING_LEFT - CHART_PADDING_RIGHT;
-  const drawHeight = chartHeight - CHART_PADDING_TOP - CHART_PADDING_BOTTOM;
+const GOAL_ICON_MAP: Record<string, { icon: string; bg: string; color: string }> = {
+  "1": { icon: "book-open", bg: "#E0F2FE", color: "#0284C7" },
+  "2": { icon: "heart", bg: "#FCE7F3", color: "#DB2777" },
+  "3": { icon: "sunset", bg: "#FEF3C7", color: "#D97706" },
+  "4_1": { icon: "truck", bg: "#DBEAFE", color: "#2563EB" },
+  "4_2": { icon: "home", bg: "#D1FAE5", color: "#059669" },
+  "4_3": { icon: "globe", bg: "#EDE9FE", color: "#7C3AED" },
+  "4_4": { icon: "star", bg: "#FEF3C7", color: "#D97706" },
+  "4_5": { icon: "target", bg: "#F1F5F9", color: "#475569" },
+  "4": { icon: "trending-up", bg: "#D1FAE5", color: "#059669" },
+  default: { icon: "target", bg: "#F1F5F9", color: "#475569" },
+};
 
-  const sortedGoals = useMemo(() => {
-    return [...goals]
-      .map((g, i) => ({
-        name: parseGoalName(g),
-        amount: parseGoalAmount(g),
-        year: parseGoalYear(g),
-        color: GOAL_COLORS[i % GOAL_COLORS.length],
-      }))
-      .sort((a, b) => a.year - b.year);
-  }, [goals]);
-
-  if (sortedGoals.length === 0) return null;
-
-  const maxAmount = Math.max(...sortedGoals.map((g) => g.amount), 1);
-  const barWidth = Math.min(
-    40,
-    Math.max(16, (drawWidth - sortedGoals.length * 8) / sortedGoals.length)
-  );
-  const totalBarSpace = sortedGoals.length * barWidth + (sortedGoals.length - 1) * 8;
-  const startX = CHART_PADDING_LEFT + (drawWidth - totalBarSpace) / 2;
-
-  const gridLines = 5;
-  const gridValues = Array.from({ length: gridLines + 1 }, (_, i) =>
-    Math.round((maxAmount / gridLines) * i)
-  );
-
-  return (
-    <View style={[styles.chartContainer, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-      <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
-        Target Goals Overview
-      </ThemedText>
-      <Svg width={chartWidth} height={chartHeight}>
-        {gridValues.map((val, i) => {
-          const y =
-            CHART_PADDING_TOP + drawHeight - (val / maxAmount) * drawHeight;
-          return (
-            <React.Fragment key={`grid-${i}`}>
-              <Line
-                x1={CHART_PADDING_LEFT}
-                y1={y}
-                x2={chartWidth - CHART_PADDING_RIGHT}
-                y2={y}
-                stroke={theme.border}
-                strokeWidth={0.5}
-                strokeDasharray="4,4"
-              />
-              <SvgText
-                x={CHART_PADDING_LEFT - 8}
-                y={y + 4}
-                textAnchor="end"
-                fontSize={10}
-                fill={theme.textSecondary}
-              >
-                {formatAmount(val)}
-              </SvgText>
-            </React.Fragment>
-          );
-        })}
-
-        <Line
-          x1={CHART_PADDING_LEFT}
-          y1={CHART_PADDING_TOP + drawHeight}
-          x2={chartWidth - CHART_PADDING_RIGHT}
-          y2={CHART_PADDING_TOP + drawHeight}
-          stroke={theme.border}
-          strokeWidth={1}
-        />
-
-        {sortedGoals.map((goal, index) => {
-          const barHeight = (goal.amount / maxAmount) * drawHeight;
-          const x = startX + index * (barWidth + 8);
-          const y = CHART_PADDING_TOP + drawHeight - barHeight;
-
-          return (
-            <React.Fragment key={`bar-${index}`}>
-              <Rect
-                x={x}
-                y={y}
-                width={barWidth}
-                height={barHeight}
-                rx={4}
-                ry={4}
-                fill={goal.color}
-                opacity={0.85}
-              />
-              <SvgText
-                x={x + barWidth / 2}
-                y={y - 6}
-                textAnchor="middle"
-                fontSize={9}
-                fontWeight="600"
-                fill={goal.color}
-              >
-                {formatAmount(goal.amount)}
-              </SvgText>
-              <SvgText
-                x={x + barWidth / 2}
-                y={CHART_PADDING_TOP + drawHeight + 14}
-                textAnchor="middle"
-                fontSize={9}
-                fill={theme.textSecondary}
-              >
-                {goal.year > 0 ? String(goal.year) : "TBD"}
-              </SvgText>
-              <SvgText
-                x={x + barWidth / 2}
-                y={CHART_PADDING_TOP + drawHeight + 28}
-                textAnchor="middle"
-                fontSize={8}
-                fill={theme.textTertiary}
-              >
-                {goal.name.length > 8 ? goal.name.substring(0, 7) + ".." : goal.name}
-              </SvgText>
-            </React.Fragment>
-          );
-        })}
-      </Svg>
-    </View>
-  );
+function getGoalVisual(goalType: string | number | undefined, goalItem: string | number | undefined) {
+  const gt = String(goalType || "");
+  const gi = String(goalItem || "");
+  if (gt === "4" && gi) {
+    return GOAL_ICON_MAP[`${gt}_${gi}`] || GOAL_ICON_MAP["4"];
+  }
+  return GOAL_ICON_MAP[gt] || GOAL_ICON_MAP["default"];
 }
 
 function formatRupeesCompact(rupees: number): string {
-  if (rupees === 0) return "₹0";
+  if (rupees === 0) return "\u20B90";
   const abs = Math.abs(rupees);
   const sign = rupees < 0 ? "-" : "";
-  if (abs >= 10000000) {
-    return `${sign}₹${(abs / 10000000).toFixed(2)} Cr`;
-  }
-  if (abs >= 100000) {
-    return `${sign}₹${(abs / 100000).toFixed(2)} L`;
-  }
-  return `${sign}₹${formatIndianNumber(Math.round(abs))}`;
+  if (abs >= 10000000) return `${sign}\u20B9${(abs / 10000000).toFixed(2)} Cr`;
+  if (abs >= 100000) return `${sign}\u20B9${(abs / 100000).toFixed(2)} L`;
+  return `${sign}\u20B9${formatIndianNumber(Math.round(abs))}`;
 }
 
 function formatLakhsCr(val: string | number | undefined): string {
   if (val === undefined || val === null || val === "") return "-";
   const num = typeof val === "string" ? parseFloat(String(val).replace(/,/g, "")) : val;
   if (isNaN(num)) return "-";
-  if (num === 0) return "₹0";
+  if (num === 0) return "\u20B90";
   if (Math.abs(num) >= 100) {
     const cr = num / 100;
-    return `₹${cr.toFixed(2)} Cr`;
+    return `\u20B9${cr.toFixed(2)} Cr`;
   }
   if (Math.abs(num) >= 1) {
     const rounded = Math.round(num * 100) / 100;
-    return `₹${rounded.toFixed(2)} L`;
+    return `\u20B9${rounded.toFixed(2)} L`;
   }
   const inRupees = Math.round(num * 100000);
-  return `₹${formatIndianNumber(inRupees)}`;
+  return `\u20B9${formatIndianNumber(inRupees)}`;
 }
 
 function getGoalTypeLabel(gtp: string | number | undefined): string {
@@ -348,6 +230,75 @@ function getGoalItemLabel(item: string | number | undefined): string {
   }
 }
 
+function getGoalDisplayLabel(goalType: string | number | undefined, goalItem: string | number | undefined): string {
+  const gt = String(goalType || "");
+  if (gt !== "4") return getGoalTypeLabel(goalType);
+  const itemLabel = getGoalItemLabel(goalItem);
+  return itemLabel ? `${itemLabel} Planning` : "Wealth Building";
+}
+
+function BarChart({ goals }: { goals: GoalData[] }) {
+  const { theme } = useTheme();
+  const chartWidth = SCREEN_WIDTH - Spacing.lg * 2;
+  const chartHeight = 280;
+  const drawWidth = chartWidth - CHART_PADDING_LEFT - CHART_PADDING_RIGHT;
+  const drawHeight = chartHeight - CHART_PADDING_TOP - CHART_PADDING_BOTTOM;
+
+  const sortedGoals = useMemo(() => {
+    return [...goals]
+      .map((g, i) => ({
+        name: parseGoalName(g),
+        amount: parseGoalAmount(g),
+        year: parseGoalYear(g),
+        color: GOAL_COLORS[i % GOAL_COLORS.length],
+      }))
+      .sort((a, b) => a.year - b.year);
+  }, [goals]);
+
+  if (sortedGoals.length === 0) return null;
+
+  const maxAmount = Math.max(...sortedGoals.map((g) => g.amount), 1);
+  const barWidth = Math.min(40, Math.max(16, (drawWidth - sortedGoals.length * 8) / sortedGoals.length));
+  const totalBarSpace = sortedGoals.length * barWidth + (sortedGoals.length - 1) * 8;
+  const startX = CHART_PADDING_LEFT + (drawWidth - totalBarSpace) / 2;
+
+  const gridLines = 5;
+  const gridValues = Array.from({ length: gridLines + 1 }, (_, i) =>
+    Math.round((maxAmount / gridLines) * i)
+  );
+
+  return (
+    <View style={[styles.chartContainer, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+      <ThemedText style={[styles.chartTitle, { color: theme.text }]}>Target Goals Overview</ThemedText>
+      <Svg width={chartWidth} height={chartHeight}>
+        {gridValues.map((val, i) => {
+          const y = CHART_PADDING_TOP + drawHeight - (val / maxAmount) * drawHeight;
+          return (
+            <React.Fragment key={`grid-${i}`}>
+              <Line x1={CHART_PADDING_LEFT} y1={y} x2={chartWidth - CHART_PADDING_RIGHT} y2={y} stroke={theme.border} strokeWidth={0.5} strokeDasharray="4,4" />
+              <SvgText x={CHART_PADDING_LEFT - 8} y={y + 4} textAnchor="end" fontSize={10} fill={theme.textSecondary}>{formatAmount(val)}</SvgText>
+            </React.Fragment>
+          );
+        })}
+        <Line x1={CHART_PADDING_LEFT} y1={CHART_PADDING_TOP + drawHeight} x2={chartWidth - CHART_PADDING_RIGHT} y2={CHART_PADDING_TOP + drawHeight} stroke={theme.border} strokeWidth={1} />
+        {sortedGoals.map((goal, index) => {
+          const barHeight = (goal.amount / maxAmount) * drawHeight;
+          const x = startX + index * (barWidth + 8);
+          const y = CHART_PADDING_TOP + drawHeight - barHeight;
+          return (
+            <React.Fragment key={`bar-${index}`}>
+              <Rect x={x} y={y} width={barWidth} height={barHeight} rx={4} ry={4} fill={goal.color} opacity={0.85} />
+              <SvgText x={x + barWidth / 2} y={y - 6} textAnchor="middle" fontSize={9} fontWeight="600" fill={goal.color}>{formatAmount(goal.amount)}</SvgText>
+              <SvgText x={x + barWidth / 2} y={CHART_PADDING_TOP + drawHeight + 14} textAnchor="middle" fontSize={9} fill={theme.textSecondary}>{goal.year > 0 ? String(goal.year) : "TBD"}</SvgText>
+              <SvgText x={x + barWidth / 2} y={CHART_PADDING_TOP + drawHeight + 28} textAnchor="middle" fontSize={8} fill={theme.textTertiary}>{goal.name.length > 8 ? goal.name.substring(0, 7) + ".." : goal.name}</SvgText>
+            </React.Fragment>
+          );
+        })}
+      </Svg>
+    </View>
+  );
+}
+
 function DetailRow({ label, value, valueColor }: { label: string; value: string; valueColor?: string }) {
   const { theme } = useTheme();
   if (!value || value === "-") return null;
@@ -359,7 +310,33 @@ function DetailRow({ label, value, valueColor }: { label: string; value: string;
   );
 }
 
-function GoalCard({
+function CollapsibleSection({ title, icon, iconColor, children, defaultOpen, onOpen }: { title: string; icon: string; iconColor: string; children: React.ReactNode; defaultOpen?: boolean; onOpen?: () => void }) {
+  const { theme } = useTheme();
+  const [open, setOpen] = useState(defaultOpen || false);
+
+  const toggle = useCallback(() => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setOpen(p => {
+      if (!p && onOpen) onOpen();
+      return !p;
+    });
+  }, [onOpen]);
+
+  return (
+    <View style={[styles.collapsibleSection, { borderTopColor: theme.border }]}>
+      <Pressable onPress={toggle} style={styles.collapsibleHeader}>
+        <View style={[styles.collapsibleIconWrap, { backgroundColor: iconColor + "15" }]}>
+          <Feather name={icon as any} size={14} color={iconColor} />
+        </View>
+        <ThemedText style={[styles.collapsibleTitle, { color: theme.text }]}>{title}</ThemedText>
+        <Feather name={open ? "chevron-up" : "chevron-down"} size={16} color={theme.textSecondary} />
+      </Pressable>
+      {open ? <View style={styles.collapsibleBody}>{children}</View> : null}
+    </View>
+  );
+}
+
+function TimelineGoalCard({
   goal,
   index,
   usr,
@@ -385,10 +362,10 @@ function GoalCard({
   onViewMappedSchemes?: (gid: string, goalName: string) => void;
 }) {
   const { theme } = useTheme();
-  const [expanded, setExpanded] = useState(false);
   const [detailGoal, setDetailGoal] = useState<GoalData | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [detailError, setDetailError] = useState(false);
+  const [detailFetched, setDetailFetched] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   const displayGoal = detailGoal || goal;
@@ -398,7 +375,6 @@ function GoalCard({
   const year = parseGoalYear(displayGoal);
   const currentValue = parseCurrentValue(displayGoal);
   const sipRequired = parseSipRequired(displayGoal);
-  const color = GOAL_COLORS[index % GOAL_COLORS.length];
 
   const reqCorpusFromApi = mappedInvestment?.reqCorpus;
   const savingsVal = displayGoal.savings;
@@ -418,7 +394,8 @@ function GoalCard({
   const startDateStr = displayGoal.start_date;
   const targetDateStr = displayGoal.target_date;
   let completedTenure = -1;
-  const parseDateStr = (ds: string): Date | null => {
+  let totalYearsCalc = 0;
+  const parseDateStrLocal = (ds: string): Date | null => {
     const parts = ds.match(/(\d{1,2})-(\w{3})-(\d{4})/);
     if (parts) {
       const months: Record<string, number> = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11 };
@@ -429,365 +406,256 @@ function GoalCard({
     return isNaN(d.getTime()) ? null : d;
   };
   if (startDateStr) {
-    const startD = parseDateStr(String(startDateStr));
+    const startD = parseDateStrLocal(String(startDateStr));
     let targetD: Date | null = null;
-    if (targetDateStr) {
-      targetD = parseDateStr(String(targetDateStr));
-    }
-    if (!targetD && year > 0) {
-      targetD = new Date(year, 11, 31);
-    }
+    if (targetDateStr) targetD = parseDateStrLocal(String(targetDateStr));
+    if (!targetD && year > 0) targetD = new Date(year, 11, 31);
     if (startD && targetD) {
       const now = new Date();
       const totalMs = targetD.getTime() - startD.getTime();
       const elapsedMs = now.getTime() - startD.getTime();
-      if (totalMs > 0) {
-        completedTenure = Math.min(Math.max((elapsedMs / totalMs) * 100, 0), 100);
-      }
+      totalYearsCalc = totalMs / (365.25 * 24 * 60 * 60 * 1000);
+      if (totalMs > 0) completedTenure = Math.min(Math.max((elapsedMs / totalMs) * 100, 0), 100);
     }
   }
 
-  const toggleExpand = useCallback(() => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setExpanded((prev) => !prev);
-  }, []);
+  const fetchDetailIfNeeded = useCallback(() => {
+    if (detailFetched || detailGoal || detailError || !goal.gid || !usr || !pwd) return;
+    setDetailFetched(true);
+    setLoadingDetail(true);
+    const fetchDetail = async () => {
+      try {
+        const url = new URL(`/api/goals/${goal.gid}`, getApiUrl());
+        url.searchParams.set("usr", usr);
+        url.searchParams.set("pwd", pwd);
+        if (invid && invid !== "0") url.searchParams.set("invid", invid);
+        const response = await fetch(url.toString());
+        const data = await response.json();
+        if (data.success && data.goal) setDetailGoal({ ...goal, ...data.goal });
+      } catch {
+        setDetailError(true);
+      } finally {
+        setLoadingDetail(false);
+      }
+    };
+    fetchDetail();
+  }, [detailFetched, detailGoal, detailError, goal, usr, pwd, invid]);
 
-  useEffect(() => {
-    if (expanded && !detailGoal && !detailError && goal.gid && usr && pwd) {
-      let cancelled = false;
-      setLoadingDetail(true);
-      const fetchDetail = async () => {
-        try {
-          const url = new URL(`/api/goals/${goal.gid}`, getApiUrl());
-          url.searchParams.set("usr", usr);
-          url.searchParams.set("pwd", pwd);
-          if (invid && invid !== "0") url.searchParams.set("invid", invid);
-          const response = await fetch(url.toString());
-          const data = await response.json();
-          if (!cancelled && data.success && data.goal) {
-            setDetailGoal({ ...goal, ...data.goal });
-          }
-        } catch (e) {
-          if (!cancelled) setDetailError(true);
-        } finally {
-          if (!cancelled) setLoadingDetail(false);
-        }
-      };
-      fetchDetail();
-      return () => { cancelled = true; };
-    }
-  }, [expanded, detailGoal, detailError, goal.gid, usr, pwd, invid]);
-
+  const visual = getGoalVisual(displayGoal.goal_type, displayGoal.goal_item);
   const goalTypeLabel = getGoalTypeLabel(displayGoal.goal_type);
+  const goalDisplayLabel = getGoalDisplayLabel(displayGoal.goal_type, displayGoal.goal_item);
+  const achievedColor = progress >= 50 ? "#22C55E" : progress >= 10 ? "#E5A525" : "#0A4D68";
+  const tenureYears = totalYearsCalc > 0 ? Math.round(totalYearsCalc) : yearsRemaining;
 
   return (
-    <View
-      style={[
-        styles.goalCard,
-        { backgroundColor: theme.cardBackground, borderColor: theme.border },
-      ]}
-    >
-      <View style={styles.goalCardTopRow}>
-        <Pressable onPress={toggleExpand} style={[styles.goalCardHeader, { flex: 1 }]} testID={`button-goal-toggle-${index}`}>
-          <View style={[styles.goalColorDot, { backgroundColor: color }]} />
-          <View style={styles.goalCardHeaderText}>
-            <ThemedText style={[styles.goalName, { color: theme.text }]}>
-              {name}
-            </ThemedText>
-            {goalTypeLabel ? (
-              <ThemedText style={[styles.goalTypeTag, { color: color }]}>
-                {goalTypeLabel}
-              </ThemedText>
-            ) : null}
-            {year > 0 ? (
-              <ThemedText style={[styles.goalYear, { color: theme.textSecondary }]}>
-                Target: {year}
-                {yearsRemaining > 0 ? ` (${yearsRemaining} yrs)` : ""}
-              </ThemedText>
-            ) : null}
-          </View>
-        </Pressable>
-        <View style={styles.goalActionIcons}>
-          {goal.gid ? (
-            <>
-              <Pressable
-                onPress={() => onEdit?.(goal.gid!)}
-                style={styles.goalIconBtn}
-                testID={`button-edit-goal-${index}`}
-              >
-                <Feather name="edit-2" size={15} color="#0A4D68" />
-              </Pressable>
-              <Pressable
-                onPress={() => setShowDeleteModal(true)}
-                style={styles.goalIconBtn}
-                testID={`button-delete-goal-${index}`}
-              >
-                <Feather name="trash-2" size={15} color="#EF4444" />
-              </Pressable>
-            </>
-          ) : null}
+    <View style={styles.timelineItem}>
+      <View style={styles.timelineDotContainer}>
+        <View style={[styles.timelineDot, { borderColor: achievedColor }]}>
+          <View style={[styles.timelineDotInner, { backgroundColor: achievedColor }]} />
         </View>
       </View>
-      <Pressable onPress={toggleExpand} style={styles.goalAmountRow} testID={`button-goal-amount-${index}`}>
-        <View style={styles.goalAmountContainer}>
-          <ThemedText style={[styles.goalAmountLabel, { color: theme.textSecondary }]}>
-            Target
-          </ThemedText>
-          <ThemedText style={[styles.goalAmount, { color: theme.text }]}>
-            {formatAmountFull(amount)}
-          </ThemedText>
-          <Feather
-            name={expanded ? "chevron-up" : "chevron-down"}
-            size={16}
-            color={theme.textSecondary}
-            style={{ marginTop: 4 }}
-          />
-        </View>
-      </Pressable>
 
-      <View style={[styles.goalTrackerSection, { borderTopColor: theme.border }]}>
+      <View style={[styles.tlCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+        <View style={styles.tlCardTopRow}>
+          <ThemedText style={[styles.tlYearLabel, { color: theme.textSecondary }]}>
+            {tenureYears > 0 ? `${tenureYears} Yrs, ` : ""}{year > 0 ? year : "TBD"}
+          </ThemedText>
+          <View style={styles.tlActionIcons}>
+            {goal.gid ? (
+              <>
+                <Pressable onPress={() => onEdit?.(goal.gid!)} style={styles.tlIconBtn} testID={`button-edit-goal-${index}`}>
+                  <Feather name="edit-2" size={14} color="#0A4D68" />
+                </Pressable>
+                <Pressable onPress={() => setShowDeleteModal(true)} style={styles.tlIconBtn} testID={`button-delete-goal-${index}`}>
+                  <Feather name="trash-2" size={14} color="#EF4444" />
+                </Pressable>
+              </>
+            ) : null}
+          </View>
+        </View>
+
+        <ThemedText style={[styles.tlGoalTitle, { color: theme.text }]} numberOfLines={2}>
+          {goalDisplayLabel}{goalDisplayLabel !== name ? ` - ${name}` : ""}
+        </ThemedText>
+
+        <View style={styles.tlIconInfoRow}>
+          <View style={[styles.tlIconCircle, { backgroundColor: visual.bg }]}>
+            <Feather name={visual.icon as any} size={28} color={visual.color} />
+          </View>
+          <View style={styles.tlInfoBlock}>
+            <View style={styles.tlInfoLine}>
+              <ThemedText style={[styles.tlInfoLabel, { color: theme.textSecondary }]}>Target:</ThemedText>
+              <ThemedText style={[styles.tlInfoValue, { color: theme.text }]}>{formatAmountFull(amount)}</ThemedText>
+            </View>
+            {currentValue > 0 ? (
+              <View style={styles.tlInfoLine}>
+                <ThemedText style={[styles.tlInfoLabel, { color: theme.textSecondary }]}>Achieved:</ThemedText>
+                <ThemedText style={[styles.tlInfoValue, { color: achievedColor }]}>{formatAmountFull(currentValue)}</ThemedText>
+              </View>
+            ) : null}
+            <ThemedText style={[styles.tlAchievedPct, { color: achievedColor }]}>
+              {progress.toFixed(2)}% Achieved
+            </ThemedText>
+            <View style={[styles.tlProgressBg, { backgroundColor: theme.border }]}>
+              <View style={[styles.tlProgressFill, { width: `${Math.min(100, progress)}%`, backgroundColor: achievedColor }]} />
+            </View>
+          </View>
+        </View>
+
         {completedTenure >= 0 ? (
-          <View style={styles.trackerRow}>
-            <View style={styles.trackerLabelRow}>
-              <ThemedText style={[styles.trackerLabel, { color: theme.textSecondary }]}>
-                Tenure Completed
-              </ThemedText>
-              <ThemedText style={[styles.trackerPercent, { color: completedTenure >= 75 ? "#E5A525" : "#0A4D68" }]}>
+          <View style={[styles.tlTenureRow, { borderTopColor: theme.border }]}>
+            <View style={styles.tlTenureLabelRow}>
+              <ThemedText style={[styles.tlTenureLabel, { color: theme.textSecondary }]}>Tenure Completed</ThemedText>
+              <ThemedText style={[styles.tlTenurePct, { color: completedTenure >= 75 ? "#E5A525" : "#0A4D68" }]}>
                 {completedTenure.toFixed(1)}%
               </ThemedText>
             </View>
-            <View style={[styles.trackerBar, { backgroundColor: theme.backgroundSecondary }]}>
-              <View style={[styles.trackerFill, { width: `${completedTenure}%`, backgroundColor: completedTenure >= 75 ? "#E5A525" : "#0A4D68" }]} />
+            <View style={[styles.tlProgressBg, { backgroundColor: theme.border }]}>
+              <View style={[styles.tlProgressFill, { width: `${completedTenure}%`, backgroundColor: completedTenure >= 75 ? "#E5A525" : "#0A4D68" }]} />
             </View>
           </View>
         ) : null}
 
-        {amount > 0 ? (
-          <View style={styles.trackerRow}>
-            <View style={styles.trackerLabelRow}>
-              <ThemedText style={[styles.trackerLabel, { color: theme.textSecondary }]}>
-                Goal Achieved
-              </ThemedText>
-              <ThemedText style={[styles.trackerPercent, { color: progress >= 100 ? "#22C55E" : progress >= 50 ? "#00C896" : "#E5A525" }]}>
-                {progress.toFixed(1)}%
-              </ThemedText>
-            </View>
-            <View style={[styles.trackerBar, { backgroundColor: theme.backgroundSecondary }]}>
-              <View style={[styles.trackerFill, { width: `${progress}%`, backgroundColor: progress >= 100 ? "#22C55E" : progress >= 50 ? "#00C896" : "#E5A525" }]} />
-            </View>
-            {currentValue > 0 ? (
-              <View style={styles.trackerValues}>
-                <ThemedText style={[styles.trackerSmall, { color: theme.textSecondary }]}>
-                  Achieved: <ThemedText style={{ color: "#00C896", fontWeight: "600" }}>{formatAmountFull(currentValue)}</ThemedText>
-                </ThemedText>
-                <ThemedText style={[styles.trackerSmall, { color: theme.textSecondary }]}>
-                  Remaining: <ThemedText style={{ color: "#E5A525", fontWeight: "600" }}>{formatAmountFull(Math.max(0, amount - currentValue))}</ThemedText>
-                </ThemedText>
+        <CollapsibleSection title="SIP & Corpus Mapping" icon="link" iconColor="#0A4D68" defaultOpen={false}>
+          <View style={styles.mappingGrid}>
+            <View style={styles.mappingRow}>
+              <View style={styles.mappingCell}>
+                <ThemedText style={[styles.mappingLabel, { color: theme.textSecondary }]}>Req Monthly SIP</ThemedText>
+                <ThemedText style={[styles.mappingValue, { color: "#E5A525" }]}>{formatLakhsCr(sipRequired)}</ThemedText>
               </View>
-            ) : null}
+              <View style={[styles.mappingDivider, { backgroundColor: theme.border }]} />
+              <View style={styles.mappingCell}>
+                <ThemedText style={[styles.mappingLabel, { color: theme.textSecondary }]}>Actual Mapped SIP</ThemedText>
+                <View style={styles.mappedValueRow}>
+                  <ThemedText style={[styles.mappingValue, { color: "#00C896" }]}>{actualSip > 0 ? formatRupeesCompact(actualSip) : "-"}</ThemedText>
+                  {actualSip > 0 ? (
+                    goalId ? (
+                      <Pressable onPress={() => onViewMappedSchemes?.(goalId, name)} testID={`button-view-sip-schemes-${index}`}>
+                        <Feather name="eye" size={13} color="#0A4D68" />
+                      </Pressable>
+                    ) : null
+                  ) : null}
+                </View>
+                {sipDeficitVal > 0 ? (
+                  <View style={styles.deficitBadge}>
+                    <ThemedText style={styles.deficitText}>Deficit: {formatRupeesCompact(sipDeficitVal)}</ThemedText>
+                  </View>
+                ) : null}
+              </View>
+              <Pressable style={styles.mappingAddBtn} onPress={() => goalId ? onAddSIP?.(goalId, name) : undefined} testID={`button-add-sip-${index}`}>
+                <Feather name="plus-circle" size={20} color="#0A4D68" />
+              </Pressable>
+            </View>
+            <View style={[styles.mappingRowDivider, { backgroundColor: theme.border }]} />
+            <View style={styles.mappingRow}>
+              <View style={styles.mappingCell}>
+                <ThemedText style={[styles.mappingLabel, { color: theme.textSecondary }]}>Req Starting Corpus</ThemedText>
+                <ThemedText style={[styles.mappingValue, { color: "#E5A525" }]}>{formatLakhsCr(reqCorpus)}</ThemedText>
+              </View>
+              <View style={[styles.mappingDivider, { backgroundColor: theme.border }]} />
+              <View style={styles.mappingCell}>
+                <ThemedText style={[styles.mappingLabel, { color: theme.textSecondary }]}>Actual Mapped Corpus</ThemedText>
+                <View style={styles.mappedValueRow}>
+                  <ThemedText style={[styles.mappingValue, { color: "#00C896" }]}>{actualCorpus > 0 ? formatRupeesCompact(actualCorpus) : "-"}</ThemedText>
+                  {actualCorpus > 0 ? (
+                    goalId ? (
+                      <Pressable onPress={() => onViewMappedSchemes?.(goalId, name)} testID={`button-view-corpus-schemes-${index}`}>
+                        <Feather name="eye" size={13} color="#0A4D68" />
+                      </Pressable>
+                    ) : null
+                  ) : null}
+                </View>
+                {corpusDeficitVal > 0 ? (
+                  <View style={styles.deficitBadge}>
+                    <ThemedText style={styles.deficitText}>Deficit: {formatRupeesCompact(corpusDeficitVal)}</ThemedText>
+                  </View>
+                ) : null}
+              </View>
+              {reqCorpusInRupees > 0 ? (
+                <Pressable style={styles.mappingAddBtn} onPress={() => goalId ? onAddLumpsum?.(goalId, name) : undefined} testID={`button-add-lumpsum-${index}`}>
+                  <Feather name="plus-circle" size={20} color="#0A4D68" />
+                </Pressable>
+              ) : <View style={{ width: 28 }} />}
+            </View>
           </View>
-        ) : null}
-      </View>
+        </CollapsibleSection>
 
-      {expanded ? (
-        <View style={styles.goalCardDetails}>
+        <CollapsibleSection title="Investment Plan" icon="bar-chart-2" iconColor="#E5A525" onOpen={fetchDetailIfNeeded}>
           {loadingDetail ? (
             <View style={{ paddingVertical: 12, alignItems: "center" }}>
               <ActivityIndicator size="small" color="#0A4D68" />
             </View>
           ) : null}
-          <View style={[styles.investHighlightRow, { borderColor: theme.border }]}>
-            <View style={styles.investHighlightBox}>
-              <ThemedText style={[styles.investHighlightLabel, { color: theme.textSecondary }]}>
-                Save & Invest Monthly
-              </ThemedText>
-              <ThemedText style={[styles.investHighlightAmount, { color: "#E5A525" }]}>
-                {formatLakhsCr(displayGoal.monthly_invest)}
-              </ThemedText>
+          <View style={styles.investPlanRow}>
+            <View style={styles.investPlanCell}>
+              <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Monthly SIP</ThemedText>
+              <ThemedText style={[styles.investPlanValue, { color: "#E5A525" }]}>{formatLakhsCr(displayGoal.monthly_invest)}</ThemedText>
             </View>
-            <View style={[styles.investHighlightDivider, { backgroundColor: theme.border }]} />
-            <View style={styles.investHighlightBox}>
-              <ThemedText style={[styles.investHighlightLabel, { color: theme.textSecondary }]}>
-                Save or Invest Annually
-              </ThemedText>
-              <ThemedText style={[styles.investHighlightAmount, { color: "#00C896" }]}>
-                {formatLakhsCr(displayGoal.annual_invest)}
-              </ThemedText>
+            <View style={[styles.investPlanDivider, { backgroundColor: theme.border }]} />
+            <View style={styles.investPlanCell}>
+              <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Annual</ThemedText>
+              <ThemedText style={[styles.investPlanValue, { color: "#00C896" }]}>{formatLakhsCr(displayGoal.annual_invest)}</ThemedText>
             </View>
-            <View style={[styles.investHighlightDivider, { backgroundColor: theme.border }]} />
-            <View style={styles.investHighlightBox}>
-              <ThemedText style={[styles.investHighlightLabel, { color: theme.textSecondary }]}>
-                Invest at a Go (Lumpsum)
-              </ThemedText>
-              <ThemedText style={[styles.investHighlightAmount, { color: "#0A4D68" }]}>
-                {formatLakhsCr(displayGoal.lumpsum_invest)}
-              </ThemedText>
+            <View style={[styles.investPlanDivider, { backgroundColor: theme.border }]} />
+            <View style={styles.investPlanCell}>
+              <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Lumpsum</ThemedText>
+              <ThemedText style={[styles.investPlanValue, { color: "#0A4D68" }]}>{formatLakhsCr(displayGoal.lumpsum_invest)}</ThemedText>
             </View>
           </View>
+          <DetailRow label="Net Future Value" value={formatLakhsCr(displayGoal.net_future_value)} valueColor="#0A4D68" />
+          {displayGoal.savings ? (parseFloat(String(displayGoal.savings)) > 0 ? (
+            <DetailRow label="Current Savings" value={formatLakhsCr(displayGoal.savings)} valueColor="#00C896" />
+          ) : null) : null}
+          {displayGoal.future_value_savings ? (parseFloat(String(displayGoal.future_value_savings)) > 0 ? (
+            <DetailRow label="Future Value of Savings" value={formatLakhsCr(displayGoal.future_value_savings)} valueColor="#00C896" />
+          ) : null) : null}
+        </CollapsibleSection>
 
-          <View style={[styles.detailSection, { borderTopColor: theme.border }]}>
-            <ThemedText style={[styles.detailSectionTitle, { color: "#0A4D68" }]}>
-              Goal Summary
-            </ThemedText>
-            <DetailRow label="Start Date" value={displayGoal.start_date || "-"} />
-            <DetailRow label="Target Date" value={displayGoal.target_date || "-"} />
-            {getGoalItemLabel(displayGoal.goal_item) ? (
-              <DetailRow label="Goal Item" value={getGoalItemLabel(displayGoal.goal_item)} />
-            ) : null}
-            {displayGoal.child_name ? <DetailRow label="Child's Name" value={String(displayGoal.child_name)} /> : null}
-            {displayGoal.child_age ? <DetailRow label="Child's Age" value={`${displayGoal.child_age} years`} /> : null}
-            <DetailRow label="Inflation Rate" value={displayGoal.inflation_rate ? `${displayGoal.inflation_rate}%` : "-"} />
-            <DetailRow label="Expected Return (ROI)" value={displayGoal.roi ? `${displayGoal.roi}%` : "-"} />
-            {displayGoal.roi_post_retirement ? (
-              <DetailRow label="Post-Retirement ROI" value={`${displayGoal.roi_post_retirement}%`} />
-            ) : null}
-            {displayGoal.life_exp ? (
-              <DetailRow label="Life Expectancy" value={`${displayGoal.life_exp} years`} />
-            ) : null}
-            <DetailRow
-              label="Goal Status"
-              value={displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1 ? "Mapped" : "Not Mapped"}
-              valueColor={displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1 ? "#00C896" : "#E5A525"}
-            />
-          </View>
+        <CollapsibleSection title="Goal Summary" icon="info" iconColor="#3B82F6" onOpen={fetchDetailIfNeeded}>
+          {loadingDetail ? (
+            <View style={{ paddingVertical: 8, alignItems: "center" }}>
+              <ActivityIndicator size="small" color="#0A4D68" />
+            </View>
+          ) : null}
+          <DetailRow label="Start Date" value={displayGoal.start_date || "-"} />
+          <DetailRow label="Target Date" value={displayGoal.target_date || "-"} />
+          {goalTypeLabel ? <DetailRow label="Goal Type" value={goalTypeLabel} /> : null}
+          {getGoalItemLabel(displayGoal.goal_item) ? (
+            <DetailRow label="Goal Item" value={getGoalItemLabel(displayGoal.goal_item)} />
+          ) : null}
+          {displayGoal.child_name ? <DetailRow label="Child's Name" value={String(displayGoal.child_name)} /> : null}
+          {displayGoal.child_age ? <DetailRow label="Child's Age" value={`${displayGoal.child_age} years`} /> : null}
+          <DetailRow label="Inflation Rate" value={displayGoal.inflation_rate ? `${displayGoal.inflation_rate}%` : "-"} />
+          <DetailRow label="Expected Return (ROI)" value={displayGoal.roi ? `${displayGoal.roi}%` : "-"} />
+          {displayGoal.roi_post_retirement ? (
+            <DetailRow label="Post-Retirement ROI" value={`${displayGoal.roi_post_retirement}%`} />
+          ) : null}
+          {displayGoal.life_exp ? (
+            <DetailRow label="Life Expectancy" value={`${displayGoal.life_exp} years`} />
+          ) : null}
+          <DetailRow
+            label="Goal Status"
+            value={displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1 ? "Mapped" : "Not Mapped"}
+            valueColor={displayGoal.goal_mapped === "1" || displayGoal.goal_mapped === 1 ? "#00C896" : "#E5A525"}
+          />
+        </CollapsibleSection>
+      </View>
 
-          <View style={[styles.detailSection, { borderTopColor: theme.border }]}>
-            <ThemedText style={[styles.detailSectionTitle, { color: "#E5A525" }]}>
-              Investment Details
-            </ThemedText>
-            <DetailRow label="Net Future Value" value={formatLakhsCr(displayGoal.net_future_value)} valueColor="#0A4D68" />
-            {displayGoal.savings && parseFloat(String(displayGoal.savings)) > 0 ? (
-              <DetailRow label="Current Savings" value={formatLakhsCr(displayGoal.savings)} valueColor="#00C896" />
-            ) : null}
-            {displayGoal.future_value_savings && parseFloat(String(displayGoal.future_value_savings)) > 0 ? (
-              <DetailRow label="Future Value of Savings" value={formatLakhsCr(displayGoal.future_value_savings)} valueColor="#00C896" />
-            ) : null}
-          </View>
-
-        </View>
-      ) : (
-        <View style={[styles.collapsedSummary, { borderTopColor: theme.border }]}>
-          <View style={styles.collapsedGridRow}>
-            <View style={styles.collapsedGridCell}>
-              <ThemedText style={[styles.collapsedGridLabel, { color: theme.textSecondary }]}>
-                Req Monthly SIP
-              </ThemedText>
-              <ThemedText style={[styles.collapsedGridValue, { color: "#E5A525" }]}>
-                {formatLakhsCr(sipRequired)}
-              </ThemedText>
-            </View>
-            <View style={[styles.collapsedGridDivider, { backgroundColor: theme.border }]} />
-            <View style={styles.collapsedGridCell}>
-              <ThemedText style={[styles.collapsedGridLabel, { color: theme.textSecondary }]}>
-                Actual Mapped SIP
-              </ThemedText>
-              <View style={styles.mappedValueRow}>
-                <ThemedText style={[styles.collapsedGridValue, { color: "#00C896" }]}>
-                  {actualSip > 0 ? formatRupeesCompact(actualSip) : "-"}
-                </ThemedText>
-                {actualSip > 0 && goalId ? (
-                  <Pressable onPress={() => onViewMappedSchemes?.(goalId, name)} testID={`button-view-sip-schemes-${index}`}>
-                    <Feather name="eye" size={14} color="#0A4D68" />
-                  </Pressable>
-                ) : null}
-              </View>
-            </View>
-            <View style={styles.collapsedGridActionCol}>
-              {actualSip > 0 && sipDeficitVal > 0 ? (
-                <View style={styles.deficitRow}>
-                  <ThemedText style={styles.deficitText}>
-                    {formatRupeesCompact(sipDeficitVal)}
-                  </ThemedText>
-                </View>
-              ) : null}
-              <Pressable
-                style={styles.addCartBtn}
-                onPress={() => goalId ? onAddSIP?.(goalId, name) : undefined}
-                testID={`button-add-sip-${index}`}
-              >
-                <Feather name="plus-circle" size={20} color="#0A4D68" />
-              </Pressable>
-            </View>
-          </View>
-          <View style={[styles.collapsedGridRowDivider, { backgroundColor: theme.border }]} />
-          <View style={styles.collapsedGridRow}>
-            <View style={styles.collapsedGridCell}>
-              <ThemedText style={[styles.collapsedGridLabel, { color: theme.textSecondary }]}>
-                Req Starting Corpus
-              </ThemedText>
-              <ThemedText style={[styles.collapsedGridValue, { color: "#E5A525" }]}>
-                {formatLakhsCr(reqCorpus)}
-              </ThemedText>
-            </View>
-            <View style={[styles.collapsedGridDivider, { backgroundColor: theme.border }]} />
-            <View style={styles.collapsedGridCell}>
-              <ThemedText style={[styles.collapsedGridLabel, { color: theme.textSecondary }]}>
-                Actual Mapped Corpus
-              </ThemedText>
-              <View style={styles.mappedValueRow}>
-                <ThemedText style={[styles.collapsedGridValue, { color: "#00C896" }]}>
-                  {actualCorpus > 0 ? formatRupeesCompact(actualCorpus) : "-"}
-                </ThemedText>
-                {actualCorpus > 0 && goalId ? (
-                  <Pressable onPress={() => onViewMappedSchemes?.(goalId, name)} testID={`button-view-corpus-schemes-${index}`}>
-                    <Feather name="eye" size={14} color="#0A4D68" />
-                  </Pressable>
-                ) : null}
-              </View>
-            </View>
-            <View style={styles.collapsedGridActionCol}>
-              {actualCorpus > 0 && corpusDeficitVal > 0 ? (
-                <View style={styles.deficitRow}>
-                  <ThemedText style={styles.deficitText}>
-                    {formatRupeesCompact(corpusDeficitVal)}
-                  </ThemedText>
-                </View>
-              ) : null}
-              {reqCorpusInRupees > 0 ? (
-                <Pressable
-                  style={styles.addCartBtn}
-                  onPress={() => goalId ? onAddLumpsum?.(goalId, name) : undefined}
-                  testID={`button-add-lumpsum-${index}`}
-                >
-                  <Feather name="plus-circle" size={20} color="#0A4D68" />
-                </Pressable>
-              ) : null}
-            </View>
-          </View>
-        </View>
-      )}
-
-      <Modal
-        visible={showDeleteModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowDeleteModal(false)}
-      >
+      <Modal visible={showDeleteModal} transparent animationType="fade" onRequestClose={() => setShowDeleteModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: theme.cardBackground }]}>
             <View style={styles.modalIconWrap}>
               <Feather name="alert-triangle" size={32} color="#EF4444" />
             </View>
-            <ThemedText style={[styles.modalTitle, { color: theme.text }]}>
-              Delete Goal
-            </ThemedText>
+            <ThemedText style={[styles.modalTitle, { color: theme.text }]}>Delete Goal</ThemedText>
             <ThemedText style={[styles.modalMessage, { color: theme.textSecondary }]}>
               Are you sure you want to delete this Goal?
             </ThemedText>
             <View style={styles.modalButtons}>
-              <Pressable
-                style={[styles.modalBtn, { backgroundColor: theme.backgroundSecondary }]}
-                onPress={() => setShowDeleteModal(false)}
-              >
+              <Pressable style={[styles.modalBtn, { backgroundColor: theme.backgroundSecondary }]} onPress={() => setShowDeleteModal(false)}>
                 <ThemedText style={[styles.modalBtnText, { color: theme.text }]}>Cancel</ThemedText>
               </Pressable>
-              <Pressable
-                style={[styles.modalBtn, { backgroundColor: "#EF4444" }]}
-                onPress={() => {
-                  setShowDeleteModal(false);
-                  if (goal.gid) onDelete?.(goal.gid);
-                }}
-              >
+              <Pressable style={[styles.modalBtn, { backgroundColor: "#EF4444" }]} onPress={() => { setShowDeleteModal(false); if (goal.gid) onDelete?.(goal.gid); }}>
                 <ThemedText style={[styles.modalBtnText, { color: "#FFFFFF" }]}>Delete</ThemedText>
               </Pressable>
             </View>
@@ -802,26 +670,14 @@ function EmptyState({ onCreateGoal }: { onCreateGoal: () => void }) {
   const { theme } = useTheme();
   return (
     <View style={styles.emptyState}>
-      <View
-        style={[
-          styles.emptyIconContainer,
-          { backgroundColor: theme.backgroundSecondary },
-        ]}
-      >
+      <View style={[styles.emptyIconContainer, { backgroundColor: theme.backgroundSecondary }]}>
         <Feather name="target" size={48} color={theme.textTertiary} />
       </View>
-      <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
-        No Goals Set Yet
-      </ThemedText>
+      <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>No Goals Set Yet</ThemedText>
       <ThemedText style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-        Create financial targets to track your progress toward your investment
-        goals over the coming years.
+        Create financial targets to track your progress toward your investment goals over the coming years.
       </ThemedText>
-      <Pressable
-        style={[styles.createButton, { backgroundColor: "#0A4D68" }]}
-        onPress={onCreateGoal}
-        testID="button-create-first-goal"
-      >
+      <Pressable style={[styles.createButton, { backgroundColor: "#0A4D68" }]} onPress={onCreateGoal} testID="button-create-first-goal">
         <Feather name="plus" size={18} color="#FFFFFF" />
         <ThemedText style={styles.createButtonText}>Create New Goal</ThemedText>
       </Pressable>
@@ -831,25 +687,18 @@ function EmptyState({ onCreateGoal }: { onCreateGoal: () => void }) {
 
 function extractGoalsArray(data: any): GoalData[] {
   if (!data) return [];
-
-  if (data.goals && Array.isArray(data.goals) && data.goals.length > 0) {
-    return data.goals;
-  }
-
+  if (data.goals && Array.isArray(data.goals) && data.goals.length > 0) return data.goals;
   if (data.rawData) {
     const raw = data.rawData;
-
     if (raw.results && Array.isArray(raw.results)) return raw.results;
     if (raw.goals && Array.isArray(raw.goals)) return raw.goals;
     if (raw.goal && Array.isArray(raw.goal)) return raw.goal;
     if (raw.data && Array.isArray(raw.data)) return raw.data;
-
     const arrayKey = Object.keys(raw).find(
       (k) => k !== "code" && k !== "gtot" && Array.isArray(raw[k]) && raw[k].length > 0
     );
     if (arrayKey) return raw[arrayKey];
   }
-
   return [];
 }
 
@@ -862,19 +711,13 @@ export default function TargetsScreen() {
     const params: Record<string, string> = {};
     if (user?.usr) params.usr = user.usr;
     if (user?.pwd) params.pwd = user.pwd;
-
-    if (selectedMemberId !== null && selectedMemberId !== undefined &&
-        selectedMemberId !== 0 && selectedMemberId !== "0") {
+    if (selectedMemberId !== null && selectedMemberId !== undefined && selectedMemberId !== 0 && selectedMemberId !== "0") {
       params.invid = String(selectedMemberId);
     }
     return params;
   };
 
-  const {
-    data: goalsData,
-    isLoading,
-    error,
-  } = useQuery({
+  const { data: goalsData, isLoading, error } = useQuery({
     queryKey: ["/api/goals", user?.usr, selectedMemberId, groupId],
     queryFn: async () => {
       if (!user?.usr || !user?.pwd) return null;
@@ -944,21 +787,12 @@ export default function TargetsScreen() {
   const queryClient = useQueryClient();
   const [deleteMessage, setDeleteMessage] = useState<{ text: string; totalGoals: number } | null>(null);
 
-  const handleCreateGoal = () => {
-    navigation.navigate("CreateGoal");
-  };
-
-  const handleEditGoal = useCallback((gid: string) => {
-    navigation.navigate("EditGoal", { gid });
-  }, [navigation]);
+  const handleCreateGoal = () => { navigation.navigate("CreateGoal"); };
+  const handleEditGoal = useCallback((gid: string) => { navigation.navigate("EditGoal", { gid }); }, [navigation]);
 
   const deleteGoalMutation = useMutation({
     mutationFn: async (gid: string) => {
-      const body: Record<string, any> = {
-        usr: user?.usr,
-        pwd: user?.pwd,
-        gid,
-      };
+      const body: Record<string, any> = { usr: user?.usr, pwd: user?.pwd, gid };
       if (selectedMemberId !== null && selectedMemberId !== undefined && selectedMemberId !== 0 && selectedMemberId !== "0") {
         body.invid = String(selectedMemberId);
       }
@@ -974,9 +808,7 @@ export default function TargetsScreen() {
     },
   });
 
-  const handleDeleteGoal = useCallback((gid: string) => {
-    deleteGoalMutation.mutate(gid);
-  }, [deleteGoalMutation]);
+  const handleDeleteGoal = useCallback((gid: string) => { deleteGoalMutation.mutate(gid); }, [deleteGoalMutation]);
 
   const [mapPickerState, setMapPickerState] = useState<{ gid: string; goalName: string; type: "sip" | "lumpsum" } | null>(null);
   const [mapSearchText, setMapSearchText] = useState("");
@@ -1090,19 +922,13 @@ export default function TargetsScreen() {
       const [folio, schemeId] = key.split("__");
       try {
         const res = await apiRequest("POST", "/api/goals/map-scheme", {
-          usr: user.usr,
-          pwd: user.pwd,
-          gid: mapPickerState.gid,
-          folio,
-          scheme_id: schemeId,
+          usr: user.usr, pwd: user.pwd, gid: mapPickerState.gid, folio, scheme_id: schemeId,
           invid: selectedMemberId && String(selectedMemberId) !== "0" ? String(selectedMemberId) : undefined,
         });
         const result = await res.json();
         if (result.success) successCount++;
         else failCount++;
-      } catch {
-        failCount++;
-      }
+      } catch { failCount++; }
     }
     setMapSelectedKeys(new Set());
     setMapPickerState(null);
@@ -1147,11 +973,7 @@ export default function TargetsScreen() {
       <ThemedView style={styles.container}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#0A4D68" />
-          <ThemedText
-            style={[styles.loadingText, { color: theme.textSecondary }]}
-          >
-            Loading your financial targets...
-          </ThemedText>
+          <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>Loading your financial targets...</ThemedText>
         </View>
       </ThemedView>
     );
@@ -1161,19 +983,9 @@ export default function TargetsScreen() {
     return (
       <ThemedView style={styles.container}>
         <View style={styles.loadingContainer}>
-          <View
-            style={[
-              styles.errorBox,
-              {
-                backgroundColor: "#FEF2F2",
-                borderColor: "#FCA5A5",
-              },
-            ]}
-          >
+          <View style={[styles.errorBox, { backgroundColor: "#FEF2F2", borderColor: "#FCA5A5" }]}>
             <Feather name="alert-circle" size={20} color="#EF4444" />
-            <ThemedText style={[styles.errorText, { color: "#DC2626" }]}>
-              Unable to load financial targets. Please try again later.
-            </ThemedText>
+            <ThemedText style={[styles.errorText, { color: "#DC2626" }]}>Unable to load financial targets. Please try again later.</ThemedText>
           </View>
         </View>
       </ThemedView>
@@ -1182,62 +994,31 @@ export default function TargetsScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: Spacing.xl },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Spacing.xl + 80 }]} showsVerticalScrollIndicator={false}>
         {goals.length > 0 ? (
           <>
             <View style={styles.summaryRow}>
               <Pressable
-                style={[
-                  styles.summaryCard,
-                  { backgroundColor: theme.cardBackground, borderColor: theme.border },
-                ]}
+                style={[styles.summaryCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
                 onPress={handleCreateGoal}
                 testID="button-create-goal-summary"
               >
-                <ThemedText
-                  style={[styles.summaryLabel, { color: theme.textSecondary }]}
-                >
-                  Total Goals
-                </ThemedText>
+                <ThemedText style={[styles.summaryLabel, { color: theme.textSecondary }]}>Total Goals</ThemedText>
                 <View style={styles.summaryValueRow}>
-                  <ThemedText style={[styles.summaryValue, { color: "#0A4D68" }]}>
-                    {goals.length}
-                  </ThemedText>
+                  <ThemedText style={[styles.summaryValue, { color: "#0A4D68" }]}>{goals.length}</ThemedText>
                   <View style={styles.addGoalBtn}>
                     <Feather name="plus" size={16} color="#fff" />
                   </View>
                 </View>
               </Pressable>
-              <View
-                style={[
-                  styles.summaryCard,
-                  { backgroundColor: theme.cardBackground, borderColor: theme.border },
-                ]}
-              >
-                <ThemedText
-                  style={[styles.summaryLabel, { color: theme.textSecondary }]}
-                >
-                  Total Target
-                </ThemedText>
-                <ThemedText style={[styles.summaryValue, { color: "#00C896" }]}>
-                  {formatLakhsCr(totalTargetRaw)}
-                </ThemedText>
+              <View style={[styles.summaryCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+                <ThemedText style={[styles.summaryLabel, { color: theme.textSecondary }]}>Total Target</ThemedText>
+                <ThemedText style={[styles.summaryValue, { color: "#00C896" }]}>{formatLakhsCr(totalTargetRaw)}</ThemedText>
               </View>
             </View>
 
             <BarChart goals={goals} />
 
-            <ThemedText
-              style={[styles.sectionTitle, { color: theme.text }]}
-            >
-              Your Goals
-            </ThemedText>
             {deleteMessage ? (
               <View style={[styles.deleteSuccessBanner, { backgroundColor: "#F0FDF4", borderColor: "#86EFAC" }]}>
                 <Feather name="check-circle" size={18} color="#16A34A" />
@@ -1248,19 +1029,29 @@ export default function TargetsScreen() {
               </View>
             ) : null}
 
-            {goals.map((goal, index) => (
-              <GoalCard key={parseGoalId(goal) || index} goal={goal} index={index} usr={user?.usr} pwd={user?.pwd} invid={selectedMemberId !== null && selectedMemberId !== 0 ? String(selectedMemberId) : undefined} onDelete={handleDeleteGoal} onEdit={handleEditGoal} onAddSIP={handleAddSIP} onAddLumpsum={handleAddLumpsum} mappedInvestment={goal.gid ? mappedByGoal[goal.gid] : undefined} onViewMappedSchemes={handleViewMappedSchemes} />
-            ))}
+            <View style={styles.timelineContainer}>
+              <View style={[styles.timelineLine, { backgroundColor: "#D1D5DB" }]} />
+              {goals.map((goal, index) => (
+                <TimelineGoalCard
+                  key={parseGoalId(goal) || index}
+                  goal={goal}
+                  index={index}
+                  usr={user?.usr}
+                  pwd={user?.pwd}
+                  invid={selectedMemberId !== null && selectedMemberId !== 0 ? String(selectedMemberId) : undefined}
+                  onDelete={handleDeleteGoal}
+                  onEdit={handleEditGoal}
+                  onAddSIP={handleAddSIP}
+                  onAddLumpsum={handleAddLumpsum}
+                  mappedInvestment={goal.gid ? mappedByGoal[goal.gid] : undefined}
+                  onViewMappedSchemes={handleViewMappedSchemes}
+                />
+              ))}
+            </View>
 
-            <Pressable
-              style={[styles.createButtonOutline, { borderColor: "#0A4D68" }]}
-              onPress={handleCreateGoal}
-              testID="button-create-new-goal"
-            >
+            <Pressable style={[styles.createButtonOutline, { borderColor: "#0A4D68" }]} onPress={handleCreateGoal} testID="button-create-new-goal">
               <Feather name="plus" size={18} color="#0A4D68" />
-              <ThemedText style={[styles.createButtonOutlineText, { color: "#0A4D68" }]}>
-                Create New Goal
-              </ThemedText>
+              <ThemedText style={[styles.createButtonOutlineText, { color: "#0A4D68" }]}>Create New Goal</ThemedText>
             </Pressable>
           </>
         ) : (
@@ -1269,10 +1060,7 @@ export default function TargetsScreen() {
       </ScrollView>
 
       {mapStatus ? (
-        <View style={[
-          styles.mapStatusBanner,
-          { backgroundColor: mapStatus.type === "success" ? "#E8FFF5" : "#FEF2F2", borderColor: mapStatus.type === "success" ? "#00C896" : "#EF4444" },
-        ]}>
+        <View style={[styles.mapStatusBanner, { backgroundColor: mapStatus.type === "success" ? "#E8FFF5" : "#FEF2F2", borderColor: mapStatus.type === "success" ? "#00C896" : "#EF4444" }]}>
           <Feather name={mapStatus.type === "success" ? "check-circle" : "alert-circle"} size={16} color={mapStatus.type === "success" ? "#00C896" : "#EF4444"} />
           <ThemedText style={{ color: mapStatus.type === "success" ? "#065F46" : "#991B1B", fontSize: 13, fontWeight: "500", flex: 1 }}>{mapStatus.message}</ThemedText>
         </View>
@@ -1291,9 +1079,7 @@ export default function TargetsScreen() {
                 <ThemedText style={[styles.mapModalTitle, { color: theme.text }]}>
                   {mapPickerState?.type === "sip" ? "Map SIP Folios" : "Map Lumpsum Folios"}
                 </ThemedText>
-                <ThemedText style={{ fontSize: 12, color: theme.textSecondary }}>
-                  {mapPickerState?.goalName}
-                </ThemedText>
+                <ThemedText style={{ fontSize: 12, color: theme.textSecondary }}>{mapPickerState?.goalName}</ThemedText>
               </View>
               <Pressable onPress={() => { setMapPickerState(null); setMapSearchText(""); setMapSelectedKeys(new Set()); }}>
                 <Feather name="x" size={22} color={theme.textSecondary} />
@@ -1368,9 +1154,7 @@ export default function TargetsScreen() {
                         {sipAmt > 0 ? (
                           <View style={{ flexDirection: "row", alignItems: "center", marginTop: 3 }}>
                             <Feather name="repeat" size={10} color="#00C896" />
-                            <ThemedText style={{ fontSize: 11, color: "#00C896", fontWeight: "600", marginLeft: 4 }}>
-                              SIP: {formatRupeesCompact(sipAmt)}/month
-                            </ThemedText>
+                            <ThemedText style={{ fontSize: 11, color: "#00C896", fontWeight: "600", marginLeft: 4 }}>SIP: {formatRupeesCompact(sipAmt)}/month</ThemedText>
                           </View>
                         ) : null}
                       </View>
@@ -1381,10 +1165,7 @@ export default function TargetsScreen() {
             )}
 
             <View style={styles.mapModalFooter}>
-              <Pressable
-                style={[styles.mapCancelBtn, { borderColor: theme.border }]}
-                onPress={() => { setMapPickerState(null); setMapSearchText(""); setMapSelectedKeys(new Set()); }}
-              >
+              <Pressable style={[styles.mapCancelBtn, { borderColor: theme.border }]} onPress={() => { setMapPickerState(null); setMapSearchText(""); setMapSelectedKeys(new Set()); }}>
                 <ThemedText style={{ color: theme.textSecondary, fontWeight: "600" }}>Cancel</ThemedText>
               </Pressable>
               <Pressable
@@ -1395,9 +1176,7 @@ export default function TargetsScreen() {
                 {mapSubmitting ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <ThemedText style={{ color: "#fff", fontWeight: "600" }}>
-                    Map {mapSelectedKeys.size > 0 ? `(${mapSelectedKeys.size})` : ""}
-                  </ThemedText>
+                  <ThemedText style={{ color: "#fff", fontWeight: "600" }}>Map {mapSelectedKeys.size > 0 ? `(${mapSelectedKeys.size})` : ""}</ThemedText>
                 )}
               </Pressable>
             </View>
@@ -1437,11 +1216,6 @@ const styles = StyleSheet.create({
   errorText: {
     ...Typography.caption,
     flex: 1,
-  },
-  pageHeading: {
-    fontSize: 18,
-    fontWeight: "700",
-    marginBottom: Spacing.lg,
   },
   summaryRow: {
     flexDirection: "row",
@@ -1489,58 +1263,251 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
     textAlign: "center",
   },
-  sectionTitle: {
-    ...Typography.h4,
-    marginBottom: Spacing.md,
+
+  timelineContainer: {
+    position: "relative",
+    paddingLeft: 20,
   },
-  goalCard: {
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1,
-    padding: Spacing.lg,
-    marginBottom: Spacing.md,
+  timelineLine: {
+    position: "absolute",
+    left: 8,
+    top: 10,
+    bottom: 10,
+    width: 2,
+    borderRadius: 1,
   },
-  goalCardHeader: {
+  timelineItem: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    marginBottom: 16,
+    position: "relative",
   },
-  goalColorDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginTop: 5,
-    marginRight: Spacing.sm,
+  timelineDotContainer: {
+    position: "absolute",
+    left: -20,
+    top: 14,
+    width: 18,
+    height: 18,
+    zIndex: 2,
   },
-  goalCardHeaderText: {
+  timelineDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+    backgroundColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  timelineDotInner: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+
+  tlCard: {
     flex: 1,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
   },
-  goalName: {
-    ...Typography.h4,
+  tlCardTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 2,
   },
-  goalTypeTag: {
-    fontSize: 11,
-    fontWeight: "600",
-    marginTop: 2,
+  tlYearLabel: {
+    fontSize: 12,
+    fontWeight: "500",
   },
-  goalYear: {
-    ...Typography.small,
-    marginTop: 2,
+  tlActionIcons: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
   },
-  goalAmountContainer: {
-    alignItems: "flex-end",
+  tlIconBtn: {
+    padding: 5,
+    borderRadius: 6,
   },
-  goalAmountLabel: {
-    ...Typography.small,
-  },
-  goalAmount: {
+  tlGoalTitle: {
     fontSize: 16,
     fontWeight: "700",
+    marginBottom: 12,
+    lineHeight: 22,
   },
-  goalCardDetails: {
-    marginTop: Spacing.md,
-    paddingTop: Spacing.md,
+  tlIconInfoRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 14,
+  },
+  tlIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tlInfoBlock: {
+    flex: 1,
+    paddingTop: 2,
+  },
+  tlInfoLine: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 4,
+  },
+  tlInfoLabel: {
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  tlInfoValue: {
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  tlAchievedPct: {
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 2,
+    marginBottom: 6,
+  },
+  tlProgressBg: {
+    height: 5,
+    borderRadius: 3,
+  },
+  tlProgressFill: {
+    height: 5,
+    borderRadius: 3,
+  },
+  tlTenureRow: {
     borderTopWidth: 1,
-    borderTopColor: "#E2E8F0",
+    paddingTop: 10,
+    marginTop: 12,
+    gap: 4,
   },
+  tlTenureLabelRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  tlTenureLabel: {
+    fontSize: 11,
+    fontWeight: "500",
+  },
+  tlTenurePct: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+
+  collapsibleSection: {
+    borderTopWidth: 1,
+    marginTop: 10,
+  },
+  collapsibleHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 10,
+    gap: 8,
+  },
+  collapsibleIconWrap: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  collapsibleTitle: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  collapsibleBody: {
+    paddingBottom: 8,
+  },
+
+  mappingGrid: {},
+  mappingRow: {
+    flexDirection: "row",
+    alignItems: "stretch",
+  },
+  mappingCell: {
+    flex: 1,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+    alignItems: "center",
+  },
+  mappingLabel: {
+    fontSize: 10,
+    fontWeight: "500",
+    textAlign: "center",
+    marginBottom: 3,
+  },
+  mappingValue: {
+    fontSize: 13,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  mappingDivider: {
+    width: 1,
+    alignSelf: "stretch",
+  },
+  mappingRowDivider: {
+    height: 1,
+    marginHorizontal: 4,
+    marginVertical: 4,
+  },
+  mappingAddBtn: {
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 4,
+  },
+  mappedValueRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+  },
+  deficitBadge: {
+    marginTop: 3,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: "#FEF2F2",
+  },
+  deficitText: {
+    fontSize: 9,
+    fontWeight: "600",
+    color: "#EF4444",
+    textAlign: "center",
+  },
+
+  investPlanRow: {
+    flexDirection: "row",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    borderRadius: 10,
+    marginBottom: 10,
+    overflow: "hidden",
+  },
+  investPlanCell: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+  },
+  investPlanLabel: {
+    fontSize: 10,
+    textAlign: "center",
+    marginBottom: 3,
+  },
+  investPlanValue: {
+    fontSize: 13,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  investPlanDivider: {
+    width: 1,
+  },
+
   goalDetailRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -1554,166 +1521,7 @@ const styles = StyleSheet.create({
     ...Typography.caption,
     fontWeight: "600",
   },
-  collapsedSummary: {
-    marginTop: Spacing.sm,
-    paddingTop: Spacing.sm,
-    borderTopWidth: 1,
-  },
-  collapsedGridRow: {
-    flexDirection: "row",
-    alignItems: "stretch",
-  },
-  collapsedGridCell: {
-    flex: 1,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.sm,
-    alignItems: "center",
-  },
-  collapsedGridLabel: {
-    fontSize: 11,
-    fontWeight: "500",
-    textAlign: "center",
-    marginBottom: 4,
-  },
-  collapsedGridValue: {
-    fontSize: 14,
-    fontWeight: "700",
-    textAlign: "center",
-  },
-  mappedValueRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
-  collapsedGridDivider: {
-    width: 1,
-    alignSelf: "stretch",
-  },
-  collapsedGridRowDivider: {
-    height: 1,
-    marginHorizontal: Spacing.sm,
-  },
-  collapsedGridActionCol: {
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 6,
-    gap: 4,
-  },
-  deficitRow: {
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-    borderRadius: 4,
-    backgroundColor: "#FEF2F2",
-  },
-  deficitText: {
-    fontSize: 10,
-    fontWeight: "600",
-    color: "#EF4444",
-  },
-  addCartBtn: {
-    padding: 4,
-    borderRadius: 6,
-  },
-  investHighlightRow: {
-    flexDirection: "row",
-    borderWidth: 1,
-    borderRadius: BorderRadius.sm,
-    marginBottom: Spacing.md,
-    overflow: "hidden",
-  },
-  investHighlightBox: {
-    flex: 1,
-    alignItems: "center",
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xs,
-  },
-  investHighlightDivider: {
-    width: 1,
-  },
-  investHighlightLabel: {
-    fontSize: 10,
-    textAlign: "center",
-    marginBottom: 4,
-  },
-  investHighlightAmount: {
-    fontSize: 13,
-    fontWeight: "700",
-    textAlign: "center",
-  },
-  detailSection: {
-    paddingTop: Spacing.sm,
-    marginBottom: Spacing.sm,
-    borderTopWidth: 1,
-  },
-  detailSectionTitle: {
-    fontSize: 13,
-    fontWeight: "700",
-    marginBottom: Spacing.sm,
-  },
-  progressContainer: {
-    marginTop: Spacing.md,
-  },
-  progressLabelRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.xs,
-  },
-  progressLabel: {
-    ...Typography.small,
-  },
-  progressPercent: {
-    ...Typography.small,
-    fontWeight: "600",
-  },
-  progressBar: {
-    height: 6,
-    borderRadius: 3,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    borderRadius: 3,
-  },
-  goalTrackerSection: {
-    borderTopWidth: 1,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    gap: Spacing.md,
-  },
-  trackerRow: {
-    gap: Spacing.xs,
-  },
-  trackerLabelRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  trackerLabel: {
-    ...Typography.small,
-  },
-  trackerPercent: {
-    ...Typography.caption,
-    fontWeight: "700",
-  },
-  trackerBar: {
-    height: 8,
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  trackerFill: {
-    height: "100%",
-    borderRadius: 4,
-  },
-  trackerValues: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 2,
-  },
-  trackerSmall: {
-    fontSize: 11,
-  },
+
   emptyState: {
     alignItems: "center",
     paddingHorizontal: Spacing["3xl"],
@@ -1764,24 +1572,6 @@ const styles = StyleSheet.create({
   createButtonOutlineText: {
     fontSize: 15,
     fontWeight: "600",
-  },
-  goalCardTopRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-  },
-  goalActionIcons: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingTop: 2,
-  },
-  goalIconBtn: {
-    padding: 6,
-    borderRadius: 6,
-  },
-  goalAmountRow: {
-    paddingTop: 4,
-    alignItems: "flex-end",
   },
   deleteSuccessBanner: {
     flexDirection: "row",
