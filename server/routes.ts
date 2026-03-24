@@ -7289,14 +7289,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const cleanFolio = String(folio).replace(/^CM_/i, '');
+      const invidParam = invid && String(invid) !== "0" && String(invid) !== "" ? `&invid=${encodeURIComponent(invid)}` : "";
 
-      let url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalmapping&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&todo=2&gid=${encodeURIComponent(gid)}&folio=${encodeURIComponent(cleanFolio)}&scheme_id=${encodeURIComponent(scheme_id)}&tojson=1`;
-      if (invid && String(invid) !== "0" && String(invid) !== "") {
-        url += `&invid=${encodeURIComponent(invid)}`;
+      let existingMappings: any[] = [];
+      try {
+        const fetchUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalinvestments&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&gid=${encodeURIComponent(gid)}&tojson=1${invidParam}`;
+        const fetchRes = await fetchWithTimeout(fetchUrl);
+        const fetchData = await fetchRes.json();
+        if (fetchData.code === 1 && Array.isArray(fetchData.results)) {
+          existingMappings = fetchData.results;
+        }
+      } catch (fetchErr) {
+        console.error("Failed to fetch existing mappings before unmap:", fetchErr);
       }
 
-      console.log(`Goal unmapping: gid=${gid}, folio=${cleanFolio} (raw: ${folio}), scheme_id=${scheme_id}`);
-      const response = await fetchWithTimeout(url);
+      const schemesToRemap = existingMappings.filter((m: any) => {
+        const mFolio = String(m.folio || "").replace(/^CM_/i, '').trim();
+        const mSchemeId = String(m.schemeid || "").trim();
+        return !(mFolio === cleanFolio && mSchemeId === String(scheme_id));
+      });
+
+      console.log(`Goal unmapping: gid=${gid}, folio=${cleanFolio} (raw: ${folio}), scheme_id=${scheme_id}, existing=${existingMappings.length}, toRemap=${schemesToRemap.length}`);
+
+      const unmapUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalmapping&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&todo=2&gid=${encodeURIComponent(gid)}&folio=${encodeURIComponent(cleanFolio)}&scheme_id=${encodeURIComponent(scheme_id)}&tojson=1${invidParam}`;
+      const response = await fetchWithTimeout(unmapUrl);
       if (!response.ok) {
         console.error(`Goal unmapping HTTP error: ${response.status}`);
         return res.json({ success: false, message: `API returned status ${response.status}` });
@@ -7313,6 +7329,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log("Goal unmapping response:", JSON.stringify(data));
 
       if (data.code === 1 || data.status === 1 || data.success) {
+        if (schemesToRemap.length > 0) {
+          console.log(`Re-mapping ${schemesToRemap.length} remaining schemes after unmap for gid=${gid}`);
+          for (const m of schemesToRemap) {
+            const remapFolio = String(m.folio || "").replace(/^CM_/i, '').trim();
+            const remapSchemeId = String(m.schemeid || "").trim();
+            if (!remapFolio || !remapSchemeId) continue;
+            try {
+              const remapUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalmapping&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&todo=1&gid=${encodeURIComponent(gid)}&folio=${encodeURIComponent(remapFolio)}&scheme_id=${encodeURIComponent(remapSchemeId)}&tojson=1${invidParam}`;
+              const remapRes = await fetchWithTimeout(remapUrl);
+              const remapData = await remapRes.json();
+              console.log(`Re-mapped folio=${remapFolio}, scheme=${remapSchemeId}: code=${remapData.code}`);
+            } catch (remapErr) {
+              console.error(`Failed to re-map folio=${remapFolio}, scheme=${remapSchemeId}:`, remapErr);
+            }
+          }
+        }
+
         const investCacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
         const detailCacheKey = `goal-detail:${usr}:${gid}${invid ? ':' + invid : ''}`;
         await Promise.all([
