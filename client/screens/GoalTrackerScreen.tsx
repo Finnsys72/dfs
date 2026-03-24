@@ -6,8 +6,8 @@ import {
   StyleSheet,
   ActivityIndicator,
   Image,
-  ImageSourcePropType,
 } from "react-native";
+import type { ImageSourcePropType } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import { useHeaderHeight } from "@react-navigation/elements";
