@@ -5,6 +5,7 @@ import { getFromRedis, setInRedis, invalidateUserRedisCache } from "./redis";
 import { db, pool } from "./db";
 import { schemeMaster, moneyMysteries } from "@shared/schema";
 import { sql, eq, desc, asc, inArray } from "drizzle-orm";
+import { pushLoginStats, createSupportTicket } from "./crm-webhook";
 
 const NSE_API_BASE = "http://api.finnsysonline.com:81";
 const PORTFOLIO_API_BASE = "https://portfolio.honeymoneydhani.com/finnsys/app";
@@ -644,6 +645,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
             console.error("Background pre-load error (OTP):", err);
           });
         }
+
+        pushLoginStats({
+          userId: String(userData.invid || mobile),
+          loginTime: new Date().toISOString().replace("Z", ""),
+          deviceType: "Mobile",
+          platform: "App",
+          ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+          status: "SUCCESS",
+        });
         
         return res.json({
           success: true,
@@ -5206,6 +5216,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         backgroundPreloadUserData(username, password, cachedLogin.user?.invid).catch(err => {
           console.error("Background pre-load error:", err);
         });
+        pushLoginStats({
+          userId: String(cachedLogin.user?.invid || username),
+          loginTime: new Date().toISOString().replace("Z", ""),
+          deviceType: "Mobile",
+          platform: "App",
+          ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+          status: "SUCCESS",
+        });
         res.set('X-Cache', 'HIT');
         return res.json(cachedLogin);
       }
@@ -5254,6 +5272,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         };
         console.log("No portfolio login - family response keys:", Object.keys(data), "group_name:", data.group_name, "resolved name:", noPortfolioName || username);
         await setCache(loginCacheKey, loginResponse, CACHE_TTL.PORTFOLIO);
+        pushLoginStats({
+          userId: String(username),
+          loginTime: new Date().toISOString().replace("Z", ""),
+          deviceType: "Mobile",
+          platform: "App",
+          ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+          status: "SUCCESS",
+        });
         return res.json(loginResponse);
       }
 
@@ -5285,6 +5311,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       backgroundPreloadUserData(username, password, userInvid).catch(err => {
         console.error("Background pre-load error:", err);
+      });
+
+      pushLoginStats({
+        userId: String(userInvid || username),
+        loginTime: new Date().toISOString().replace("Z", ""),
+        deviceType: "Mobile",
+        platform: "App",
+        ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+        status: "SUCCESS",
       });
       
       res.set('X-Cache', 'MISS');
@@ -7891,6 +7926,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/admin/money-mysteries", (req, res) => {
     const templatesDir = path.resolve(process.cwd(), "server", "templates");
     res.sendFile("money-mysteries-admin.html", { root: templatesDir });
+  });
+
+  app.post("/api/support/create-ticket", async (req, res) => {
+    try {
+      const { clientGroupApiId, subject, notes, clientId, priority, subType, dueDate } = req.body;
+
+      if (!clientGroupApiId || !subject) {
+        return res.status(400).json({
+          success: false,
+          message: "Client group ID and subject are required",
+        });
+      }
+
+      const result = await createSupportTicket({
+        clientGroupApiId: Number(clientGroupApiId),
+        subject,
+        notes: notes || undefined,
+        clientId: clientId ? Number(clientId) : undefined,
+        mode: "APP",
+        priority: priority || "MEDIUM",
+        subType: subType || "Support",
+        dueDate: dueDate || undefined,
+      });
+
+      if (result.hasError) {
+        return res.status(400).json({
+          success: false,
+          message: result.msg,
+        });
+      }
+
+      res.json({
+        success: true,
+        message: result.msg,
+        ticketId: result.ticketId,
+      });
+    } catch (error: any) {
+      console.error("Support ticket error:", error?.message || error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to create support ticket. Please try again.",
+      });
+    }
   });
 
   const httpServer = createServer(app);

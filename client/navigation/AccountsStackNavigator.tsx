@@ -9,11 +9,13 @@ import { useTheme } from "@/hooks/useTheme";
 import AccountsScreen from "@/screens/AccountsScreen";
 import FamilyMembersScreen from "@/screens/FamilyMembersScreen";
 import ChangePasswordScreen from "@/screens/ChangePasswordScreen";
+import SupportTicketScreen from "@/screens/SupportTicketScreen";
 
 export type AccountsStackParamList = {
   Accounts: undefined;
   FamilyMembers: undefined;
   ChangePassword: undefined;
+  SupportTicket: undefined;
 };
 
 const Stack = createNativeStackNavigator<AccountsStackParamList>();
@@ -58,6 +60,13 @@ export default function AccountsStackNavigator() {
         component={ChangePasswordScreen}
         options={{
           headerTitle: () => <HeaderTitle icon="key" label="Change Password" />,
+        }}
+      />
+      <Stack.Screen
+        name="SupportTicket"
+        component={SupportTicketScreen}
+        options={{
+          headerTitle: () => <HeaderTitle icon="life-buoy" label="Raise a Ticket" />,
         }}
       />
     </Stack.Navigator>

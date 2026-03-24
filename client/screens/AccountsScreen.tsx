@@ -527,6 +527,7 @@ export default function AccountsScreen() {
       <AppearanceSection />
 
       <MenuSection title="Support">
+        <MenuItem icon="life-buoy" title="Raise a Ticket" subtitle="Report an issue or ask a question" onPress={() => navigation.navigate("SupportTicket")} />
         <MenuItem icon="message-circle" title="Contact Us" subtitle="Chat with support" onPress={() => setShowContactUs(true)} />
         <MenuItem icon="file-text" title="Terms & Privacy" onPress={() => Linking.openURL("https://portfolio.honeymoneydhani.com/finnsys/app/privacy.php")} />
         <MenuItem icon="alert-circle" title="Disclaimer" subtitle="Important notices" onPress={() => setShowDisclaimer(true)} />

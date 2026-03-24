@@ -1,0 +1,88 @@
+const CRM_BASE_URL = "https://team.honeymoneydhani.com/dfs-admin";
+const LOGIN_STATS_ENDPOINT = `${CRM_BASE_URL}/webhook/login-stats`;
+const SUPPORT_TICKET_ENDPOINT = `${CRM_BASE_URL}/webhook/support-ticket`;
+
+function getCrmApiKey(): string | undefined {
+  return process.env.SVN_CRM_API_KEY;
+}
+
+interface LoginStatsPayload {
+  userId: string;
+  loginTime?: string;
+  deviceType?: string;
+  platform?: string;
+  ipAddress?: string;
+  status?: "SUCCESS" | "FAILED";
+}
+
+interface SupportTicketPayload {
+  clientGroupApiId: number;
+  subject: string;
+  notes?: string;
+  clientId?: number;
+  mode?: string;
+  priority?: "HIGH" | "MEDIUM" | "LOW";
+  subType?: string;
+  dueDate?: string;
+}
+
+interface CrmResponse {
+  hasError: boolean;
+  msg: string;
+  ticketId?: number;
+}
+
+async function callCrmWebhook(
+  endpoint: string,
+  payload: any
+): Promise<CrmResponse> {
+  const apiKey = getCrmApiKey();
+  if (!apiKey) {
+    console.log("[CRM Webhook] SVN_CRM_API_KEY not configured, skipping webhook call");
+    return { hasError: true, msg: "CRM API key not configured" };
+  }
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-API-Key": apiKey,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (response.status === 429) {
+    console.warn("[CRM Webhook] Rate limit exceeded (429)");
+    return { hasError: true, msg: "Rate limit exceeded" };
+  }
+
+  if (response.status === 401) {
+    console.error("[CRM Webhook] Unauthorized - check API key");
+    return { hasError: true, msg: "Unauthorized" };
+  }
+
+  const data: CrmResponse = await response.json();
+
+  if (!response.ok || data.hasError) {
+    console.error(`[CRM Webhook] Error from ${endpoint}:`, data.msg);
+  }
+
+  return data;
+}
+
+export function pushLoginStats(payload: LoginStatsPayload): void {
+  callCrmWebhook(LOGIN_STATS_ENDPOINT, payload).catch((err) => {
+    console.error("[CRM Webhook] Login stats push failed:", err?.message || err);
+  });
+}
+
+export async function createSupportTicket(
+  payload: SupportTicketPayload
+): Promise<CrmResponse> {
+  try {
+    return await callCrmWebhook(SUPPORT_TICKET_ENDPOINT, payload);
+  } catch (err: any) {
+    console.error("[CRM Webhook] Support ticket creation failed:", err?.message || err);
+    return { hasError: true, msg: "Failed to connect to CRM" };
+  }
+}
