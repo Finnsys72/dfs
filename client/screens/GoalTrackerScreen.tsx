@@ -321,30 +321,64 @@ export default function GoalTrackerScreen() {
 
                     <View style={styles.infoBlock}>
                       <View style={styles.infoLine}>
-                        <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>FY Target Contribution:</ThemedText>
+                        <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>Total Goal Target:</ThemedText>
                         <ThemedText style={[styles.infoValue, { color: theme.text }]}>
-                          {"\u20B9"}{formatRupees(goal.annualContribTarget)}
+                          {"\u20B9"}{formatRupees(goal.targetAmount)}
                         </ThemedText>
                       </View>
-                      <View style={styles.infoLine}>
-                        <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>FY Actual Contribution:</ThemedText>
-                        <ThemedText style={[styles.infoValue, { color: achievedColor }]}>
-                          {"\u20B9"}{formatRupees(goal.annualContribActual)}
+                      {goal.targetYear > 0 ? (
+                        <ThemedText style={[styles.byYearLabel, { color: theme.textSecondary }]}>
+                          by the Year {goal.targetYear}
                         </ThemedText>
-                      </View>
-                      <View style={styles.infoLine}>
-                        <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>FY Target Fund Value:</ThemedText>
-                        <ThemedText style={[styles.infoValue, { color: theme.text }]}>
-                          {"\u20B9"}{formatRupees(goal.fundValueTarget)}
-                        </ThemedText>
-                      </View>
-                      <View style={styles.infoLine}>
-                        <ThemedText style={[styles.infoLabel, { color: theme.textSecondary }]}>FY Actual Fund Value:</ThemedText>
-                        <ThemedText style={[styles.infoValue, { color: achievedColor }]}>
-                          {"\u20B9"}{formatRupees(goal.fundValueActual)}
-                        </ThemedText>
-                      </View>
+                      ) : null}
                     </View>
+                  </View>
+
+                  <View style={[styles.fySectionDivider, { backgroundColor: theme.border }]} />
+
+                  <ThemedText style={[styles.fySectionTitle, { color: "#0A4D68" }]}>Annual Contribution Required</ThemedText>
+                  <View style={styles.fyMetricRow}>
+                    <View style={styles.fyMetricCell}>
+                      <ThemedText style={[styles.fyMetricLabel, { color: theme.textSecondary }]}>Target</ThemedText>
+                      <ThemedText style={[styles.fyMetricValue, { color: theme.text }]}>
+                        {"\u20B9"}{formatRupees(goal.annualContribTarget)}
+                      </ThemedText>
+                    </View>
+                    <View style={styles.fyMetricCell}>
+                      <ThemedText style={[styles.fyMetricLabel, { color: theme.textSecondary }]}>Actual</ThemedText>
+                      <ThemedText style={[styles.fyMetricValue, { color: goal.annualContribActual > 0 ? "#22C55E" : theme.text }]}>
+                        {"\u20B9"}{formatRupees(goal.annualContribActual)}
+                      </ThemedText>
+                    </View>
+                    <View style={styles.fyMetricCell}>
+                      <ThemedText style={[styles.fyMetricLabel, { color: theme.textSecondary }]}>{goal.annualContribDeficit >= 0 ? "Surplus" : "Deficit"}</ThemedText>
+                      <ThemedText style={[styles.fyMetricValue, { color: goal.annualContribDeficit >= 0 ? "#22C55E" : "#E63946" }]}>
+                        {"\u20B9"}{formatRupees(Math.abs(goal.annualContribDeficit))}
+                      </ThemedText>
+                    </View>
+                  </View>
+
+                  <ThemedText style={[styles.fySectionTitle, { color: "#0A4D68", marginTop: 10 }]}>Annual Fund Value Status</ThemedText>
+                  <View style={styles.fyMetricRow}>
+                    <View style={styles.fyMetricCell}>
+                      <ThemedText style={[styles.fyMetricLabel, { color: theme.textSecondary }]}>Target</ThemedText>
+                      <ThemedText style={[styles.fyMetricValue, { color: theme.text }]}>
+                        {"\u20B9"}{formatRupees(goal.fundValueTarget)}
+                      </ThemedText>
+                    </View>
+                    <View style={styles.fyMetricCell}>
+                      <ThemedText style={[styles.fyMetricLabel, { color: theme.textSecondary }]}>Actual</ThemedText>
+                      <ThemedText style={[styles.fyMetricValue, { color: goal.fundValueActual > 0 ? "#22C55E" : theme.text }]}>
+                        {"\u20B9"}{formatRupees(goal.fundValueActual)}
+                      </ThemedText>
+                    </View>
+                    <View style={styles.fyMetricCell}>
+                      <ThemedText style={[styles.fyMetricLabel, { color: theme.textSecondary }]}>{goal.fundValueDeficit >= 0 ? "Surplus" : "Deficit"}</ThemedText>
+                      <ThemedText style={[styles.fyMetricValue, { color: goal.fundValueDeficit >= 0 ? "#22C55E" : "#E63946" }]}>
+                        {"\u20B9"}{formatRupees(Math.abs(goal.fundValueDeficit))}
+                      </ThemedText>
+                    </View>
+                  </View>
                   </View>
                 </View>
               </View>
@@ -537,19 +571,37 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "700",
   },
-  achievedPct: {
+  byYearLabel: {
+    fontSize: 11,
+    fontStyle: "italic",
+    marginTop: -2,
+    marginBottom: 2,
+  },
+  fySectionDivider: {
+    height: 1,
+    marginVertical: 10,
+  },
+  fySectionTitle: {
     fontSize: 12,
-    fontWeight: "600",
-    marginTop: 2,
+    fontWeight: "700",
     marginBottom: 6,
   },
-  progressBarBg: {
-    height: 5,
-    borderRadius: 3,
+  fyMetricRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
-  progressBarFill: {
-    height: 5,
-    borderRadius: 3,
+  fyMetricCell: {
+    flex: 1,
+    alignItems: "center",
+  },
+  fyMetricLabel: {
+    fontSize: 10,
+    fontWeight: "500",
+    marginBottom: 2,
+  },
+  fyMetricValue: {
+    fontSize: 12,
+    fontWeight: "700",
   },
   summaryCard: {
     flex: 1,
