@@ -17,7 +17,7 @@ interface ButtonProps {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
-  variant?: "primary" | "success" | "flat";
+  variant?: "primary" | "secondary" | "tertiary" | "success";
 }
 
 const springConfig: WithSpringConfig = {
@@ -56,6 +56,58 @@ export function Button({
     }
   };
 
+  if (variant === "tertiary") {
+    return (
+      <AnimatedPressable
+        onPress={disabled ? undefined : onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        disabled={disabled}
+        style={[
+          styles.tertiaryButton,
+          { opacity: disabled ? 0.5 : 1 },
+          style,
+          animatedStyle,
+        ]}
+      >
+        <ThemedText
+          type="body"
+          style={[styles.tertiaryText, { color: theme.primary }]}
+        >
+          {children}
+        </ThemedText>
+      </AnimatedPressable>
+    );
+  }
+
+  if (variant === "secondary") {
+    return (
+      <AnimatedPressable
+        onPress={disabled ? undefined : onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        disabled={disabled}
+        style={[
+          styles.buttonInner,
+          styles.secondaryButton,
+          {
+            borderColor: theme.primary,
+            opacity: disabled ? 0.5 : 1,
+          },
+          style,
+          animatedStyle,
+        ]}
+      >
+        <ThemedText
+          type="body"
+          style={[styles.buttonText, { color: theme.primary }]}
+        >
+          {children}
+        </ThemedText>
+      </AnimatedPressable>
+    );
+  }
+
   const gradientColors = variant === "success"
     ? Gradients.success as [string, string]
     : Gradients.primary as [string, string];
@@ -72,28 +124,19 @@ export function Button({
         animatedStyle,
       ]}
     >
-      {variant === "flat" ? (
+      <LinearGradient
+        colors={gradientColors}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={styles.buttonInner}
+      >
         <ThemedText
           type="body"
-          style={[styles.buttonText, styles.buttonInner, { backgroundColor: theme.link, color: theme.buttonText }]}
+          style={[styles.buttonText, { color: "#FFFFFF" }]}
         >
           {children}
         </ThemedText>
-      ) : (
-        <LinearGradient
-          colors={gradientColors}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.buttonInner}
-        >
-          <ThemedText
-            type="body"
-            style={[styles.buttonText, { color: "#FFFFFF" }]}
-          >
-            {children}
-          </ThemedText>
-        </LinearGradient>
-      )}
+      </LinearGradient>
     </AnimatedPressable>
   );
 }
@@ -106,6 +149,18 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   buttonText: {
+    fontWeight: "600",
+  },
+  secondaryButton: {
+    borderWidth: 1.5,
+    backgroundColor: "transparent",
+  },
+  tertiaryButton: {
+    paddingVertical: Spacing.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tertiaryText: {
     fontWeight: "600",
   },
 });
