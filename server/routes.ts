@@ -7299,10 +7299,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       postBody.append("gid", String(gid));
       postBody.append("folio", cleanFolio);
       postBody.append("scheme_id", String(scheme_id));
-      postBody.append("tojson", "1");
-      if (invid && String(invid) !== "0" && String(invid) !== "") {
-        postBody.append("invid", String(invid));
-      }
 
       console.log(`Goal mapping POST: gid=${gid}, folio=${cleanFolio} (raw: ${folio}), scheme_id=${scheme_id}, invid=${invid || 'none'}`);
       const response = await fetchWithTimeout(mapUrl, {
@@ -7327,12 +7323,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log("Goal mapping parsed:", JSON.stringify(data));
 
       if (data.code === 1 || data.code === 0) {
-        const investCacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
-        const detailCacheKey = `goal-detail:${usr}:${gid}${invid ? ':' + invid : ''}`;
+        const invidSuffix = invid && String(invid) !== "0" && String(invid) !== "" ? ':' + invid : '';
         await Promise.all([
-          deleteFromCache(investCacheKey),
-          deleteFromCache(detailCacheKey),
+          deleteFromCache(`goal-investments:${usr}:${gid}${invidSuffix}`),
+          deleteFromCache(`goal-investments:${usr}:${gid}`),
+          deleteFromCache(`goal-detail:${usr}:${gid}${invidSuffix}`),
+          deleteFromCache(`goal-detail:${usr}:${gid}`),
         ]);
+        console.log(`Map: cleared all goal caches for gid=${gid}, usr=${usr}`);
 
         try {
           const existing = await db.select().from(goalMappings).where(
@@ -7352,22 +7350,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.error("Failed to save goal mapping locally:", dbErr);
         }
 
-        let mappedSchemes: any[] = [];
-        try {
-          const verifyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalinvestments&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&gid=${encodeURIComponent(gid)}&tojson=1${invid && String(invid) !== "0" && String(invid) !== "" ? '&invid=' + encodeURIComponent(invid) : ''}`;
-          const verifyRes = await fetchWithTimeout(verifyUrl);
-          const verifyData = await verifyRes.json();
-          console.log(`Post-map verification gid=${gid}: code=${verifyData.code}, results=${Array.isArray(verifyData.results) ? verifyData.results.length : 'none'}`);
-          if (verifyData.code === 1 && Array.isArray(verifyData.results)) {
-            mappedSchemes = verifyData.results;
-            const verifyCacheKey = `goal-investments:${usr}:${gid}${invid && String(invid) !== "0" ? ':' + invid : ''}`;
-            await setCache(verifyCacheKey, verifyData.results, CACHE_TTL.PORTFOLIO);
-          }
-        } catch (verifyErr) {
-          console.error("Post-map verification failed:", verifyErr);
-        }
-
-        return res.json({ success: true, message: "Scheme mapped to goal successfully", mappedSchemes });
+        return res.json({ success: true, message: data.code === 0 ? "Scheme already mapped to this goal" : "Scheme mapped to goal successfully" });
       }
 
       const errorMessages: Record<number, string> = {
@@ -7468,47 +7451,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const cleanFolio = String(folio).replace(/^CM_/i, '');
-      const invidParam = invid && String(invid) !== "0" && String(invid) !== "" ? `&invid=${encodeURIComponent(invid)}` : "";
 
-      let existingMappings: any[] = [];
-      try {
-        const fetchUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalinvestments&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&gid=${encodeURIComponent(gid)}&tojson=1${invidParam}`;
-        const fetchRes = await fetchWithTimeout(fetchUrl);
-        const fetchData = await fetchRes.json();
-        if (fetchData.code === 1 && Array.isArray(fetchData.results)) {
-          existingMappings = fetchData.results;
-        }
-      } catch (fetchErr) {
-        console.error("Failed to fetch existing mappings before unmap:", fetchErr);
-      }
-
-      if (existingMappings.length === 0) {
-        try {
-          const invidFilter = invid && String(invid) !== "0" && String(invid) !== ""
-            ? sql`AND ${goalMappings.investorId} = ${String(invid)}`
-            : sql`AND (${goalMappings.investorId} IS NULL OR ${goalMappings.investorId} = '')`;
-          const localMappings = await db.select().from(goalMappings).where(
-            sql`${goalMappings.userEmail} = ${usr} AND ${goalMappings.gid} = ${String(gid)} ${invidFilter}`
-          );
-          if (localMappings.length > 0) {
-            console.log(`Unmap: goalinvestments API empty, using ${localMappings.length} local DB records for re-mapping`);
-            existingMappings = localMappings.map(lm => ({
-              folio: lm.folio,
-              scheme_id: lm.schemeId,
-            }));
-          }
-        } catch (dbErr) {
-          console.error("Failed to fetch local mappings for unmap:", dbErr);
-        }
-      }
-
-      const schemesToRemap = existingMappings.filter((m: any) => {
-        const mFolio = String(m.folio || "").replace(/^CM_/i, '').trim();
-        const mSchemeId = String(m.scheme_id || m.schemeid || "").trim();
-        return !(mFolio === cleanFolio && mSchemeId === String(scheme_id));
-      });
-
-      console.log(`Goal unmapping: gid=${gid}, folio=${cleanFolio} (raw: ${folio}), scheme_id=${scheme_id}, existing=${existingMappings.length}, toRemap=${schemesToRemap.length}`);
+      console.log(`Goal unmapping: gid=${gid}, folio=${cleanFolio} (raw: ${folio}), scheme_id=${scheme_id}`);
 
       const unmapPostBody = new URLSearchParams();
       unmapPostBody.append("svc", "goalmapping");
@@ -7518,10 +7462,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       unmapPostBody.append("gid", String(gid));
       unmapPostBody.append("folio", cleanFolio);
       unmapPostBody.append("scheme_id", String(scheme_id));
-      unmapPostBody.append("tojson", "1");
-      if (invid && String(invid) !== "0" && String(invid) !== "") {
-        unmapPostBody.append("invid", String(invid));
-      }
 
       const unmapUrl = `${PORTFOLIO_API_BASE}/master.service.asp`;
       const response = await fetchWithTimeout(unmapUrl, {
@@ -7544,45 +7484,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.log("Goal unmapping response:", JSON.stringify(data));
 
-      if (data.code === 1 || data.status === 1 || data.success) {
-        if (schemesToRemap.length > 0) {
-          console.log(`Re-mapping ${schemesToRemap.length} remaining schemes after unmap for gid=${gid}`);
-          for (const m of schemesToRemap) {
-            const remapFolio = String(m.folio || "").replace(/^CM_/i, '').trim();
-            const remapSchemeId = String(m.scheme_id || m.schemeid || "").trim();
-            if (!remapFolio || !remapSchemeId) continue;
-            try {
-              const remapBody = new URLSearchParams();
-              remapBody.append("svc", "goalmapping");
-              remapBody.append("log", String(usr));
-              remapBody.append("pwd", String(pwd));
-              remapBody.append("todo", "1");
-              remapBody.append("gid", String(gid));
-              remapBody.append("folio", remapFolio);
-              remapBody.append("scheme_id", remapSchemeId);
-              remapBody.append("tojson", "1");
-              if (invid && String(invid) !== "0" && String(invid) !== "") {
-                remapBody.append("invid", String(invid));
-              }
-              const remapRes = await fetchWithTimeout(`${PORTFOLIO_API_BASE}/master.service.asp`, {
-                method: "POST",
-                headers: { "Content-Type": "application/x-www-form-urlencoded" },
-                body: remapBody.toString(),
-              });
-              const remapData = await remapRes.json();
-              console.log(`Re-mapped folio=${remapFolio}, scheme=${remapSchemeId}: code=${remapData.code}`);
-            } catch (remapErr) {
-              console.error(`Failed to re-map folio=${remapFolio}, scheme=${remapSchemeId}:`, remapErr);
-            }
-          }
-        }
-
-        const investCacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
-        const detailCacheKey = `goal-detail:${usr}:${gid}${invid ? ':' + invid : ''}`;
+      if (data.code === 1 || data.code === 0) {
+        const invidSuffix = invid && String(invid) !== "0" && String(invid) !== "" ? ':' + invid : '';
         await Promise.all([
-          deleteFromCache(investCacheKey),
-          deleteFromCache(detailCacheKey),
+          deleteFromCache(`goal-investments:${usr}:${gid}${invidSuffix}`),
+          deleteFromCache(`goal-investments:${usr}:${gid}`),
+          deleteFromCache(`goal-detail:${usr}:${gid}${invidSuffix}`),
+          deleteFromCache(`goal-detail:${usr}:${gid}`),
         ]);
+        console.log(`Unmap: cleared all goal caches for gid=${gid}, usr=${usr}`);
 
         try {
           await db.delete(goalMappings).where(
@@ -7591,18 +7501,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.log(`Goal mapping removed locally: gid=${gid}, folio=${cleanFolio}, scheme_id=${scheme_id}`);
         } catch (dbErr) {
           console.error("Failed to remove goal mapping locally:", dbErr);
-        }
-
-        try {
-          const verifyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalinvestments&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&gid=${encodeURIComponent(gid)}&tojson=1${invidParam}`;
-          const verifyRes = await fetchWithTimeout(verifyUrl);
-          const verifyData = await verifyRes.json();
-          console.log(`Post-unmap verification gid=${gid}: code=${verifyData.code}, results=${Array.isArray(verifyData.results) ? verifyData.results.length : 'none'}`);
-          if (verifyData.code === 1 && Array.isArray(verifyData.results) && verifyData.results.length > 0) {
-            await setCache(investCacheKey, verifyData.results, CACHE_TTL.PORTFOLIO);
-          }
-        } catch (verifyErr) {
-          console.error("Post-unmap verification failed:", verifyErr);
         }
 
         return res.json({ success: true, message: "Scheme unmapped from goal successfully" });

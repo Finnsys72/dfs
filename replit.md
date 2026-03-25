@@ -85,8 +85,15 @@ The app supports **dark/light/system mode** via `ThemeContext` with a toggle in 
       - **`gid` is NOT the same as `groupId`** from the family API
       - Backend `/api/goals` uses `mygoals` for listing; `/api/goals/:gid` uses `getgoal` for detail
       - Only pass `invid` for family group members, NOT for the main logged-in user
-    - Goal Mapping (`svc=goalmapping&todo=1&gid=xx&folio=xx&scheme_id=xx`): Map a portfolio folio+scheme to a goal
-    - Goal Investments (`svc=goalinvestments&gid=xx`): Returns mapped schemes for a goal. Response fields: `folio`, `scheme_id`, `scheme_name`, `bal_units`, `nav`, `nav_date`, `curr_val` (all snake_case). Also stored locally in `goal_mappings` PostgreSQL table as backup
+    - Goal Mapping (`svc=goalmapping`, HTTP POST): Map/unmap folio+scheme to a goal
+      - **Parameters**: `svc=goalmapping`, `log`, `pwd`, `todo` (1=map, 2=unmap), `gid`, `folio`, `scheme_id`
+      - **NO `tojson`** and **NO `invid`** in this API
+      - **Response**: code=1 success, code=0 already mapped (treat as success for map; treat as success for unmap)
+      - Unmap (todo=2) removes only the specific folio+scheme_id passed — no need to re-map remaining
+    - Goal Investments (`svc=goalinvestments&gid=xx`): Returns mapped schemes for a goal
+      - **`invid` is required** when the selected client is a family member (not group head)
+      - Response fields: `folio`, `scheme_id`, `scheme_name`, `bal_units`, `nav`, `nav_date`, `curr_val` (all snake_case)
+      - Also stored locally in `goal_mappings` PostgreSQL table as backup
     - Goal Tracking (`svc=goaltracking&gid=xx`, HTTP POST): Returns annual tracking data per goal. Response: `annual_contr {target/actual}` (contribution), `annual_value {target/actual}` (fund value). Code 0 = no active goals for current FY, 1 = success
     - **Goal API response fields**: `gid`, `goal_name`, `goal_type` (1=Child's Education, 2=Child's Marriage, 3=Retirement, 4=Wealth Building), `goal_item` (1=Car, 2=Home, 3=Vacation, 4=Celebration, 5=Other — only for goal_type 4), `start_date` (dd-mmm-yyyy), `target_date`, `roi`, `roi_post_retirement`, `inflation_rate`, `life_exp`, `net_future_value` (Float, in lakhs), `annual_invest` (Float, in lakhs), `monthly_invest` (Float, in lakhs), `lumpsum_invest` (Float, in lakhs), `goal_mapped` (1=Mapped, 0=Not Mapped)
 
