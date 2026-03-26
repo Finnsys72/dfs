@@ -54,14 +54,6 @@ function AccountCard({ account, index }: { account: TradingAccount; index: numbe
 
       <View style={styles.divider} />
 
-      <DetailRow label="Broker Code" value={account.brokerCode} />
-      <DetailRow label="Application ID" value={account.applicationId} />
-      <DetailRow label="EUIN" value={account.euin} />
-      <DetailRow label="Member Code" value={account.memberCode} />
-      {account.subBrokerArn ? <DetailRow label="Sub-Broker ARN" value={account.subBrokerArn} /> : null}
-
-      <View style={styles.divider} />
-
       <View style={styles.iinSection}>
         <View style={styles.iinHeader}>
           <Feather name="list" size={16} color="#0A4D68" />
