@@ -521,12 +521,6 @@ export default function AccountsScreen() {
 
       <MenuSection title="Account">
         <MenuItem 
-          icon="users" 
-          title="Family Members" 
-          subtitle="View linked accounts" 
-          onPress={() => navigation.navigate("FamilyMembers")}
-        />
-        <MenuItem 
           icon="briefcase" 
           title="MF Trading Acc(s)" 
           subtitle="Manage trading accounts" 
