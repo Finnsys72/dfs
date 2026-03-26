@@ -3,8 +3,7 @@ const LOGIN_STATS_ENDPOINT = `${CRM_BASE_URL}/webhook/login-stats`;
 const SUPPORT_TICKET_ENDPOINT = `${CRM_BASE_URL}/webhook/support-ticket`;
 
 function getCrmApiKey(): string {
-  const key = (process.env.SVN_CRM_API_KEY || "").trim();
-  console.log(`[CRM Webhook] API key length: ${key.length}, first 8 chars: ${key.substring(0, 8)}`);
+  const key = (process.env.SVN_CRM_API_KEY || "").replace(/\s/g, "");
   return key;
 }
 
