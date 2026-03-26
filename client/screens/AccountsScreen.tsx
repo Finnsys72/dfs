@@ -347,19 +347,35 @@ export default function AccountsScreen() {
             {formData.name ? getInitials(formData.name) : 'U'}
           </ThemedText>
         </View>
-        <View style={styles.profileInfo}>
-          <ThemedText style={[styles.profileName, { color: theme.text }]}>
-            {formData.name || user?.invname || 'Guest User'}
-          </ThemedText>
-          <ThemedText style={[styles.profileEmail, { color: theme.textSecondary }]}>
-            {formData.email || user?.usr || 'Sign in to access your account'}
-          </ThemedText>
-          {formData.joiningDate ? (
-            <ThemedText style={[styles.joiningDate, { color: theme.textTertiary }]}>
-              Member since {formData.joiningDate}
+        <View style={{ flex: 1 }}>
+          <View style={styles.profileInfo}>
+            <ThemedText style={[styles.profileName, { color: theme.text }]}>
+              {formData.name || user?.invname || 'Guest User'}
             </ThemedText>
-          ) : null}
+            <ThemedText style={[styles.profileEmail, { color: theme.textSecondary }]}>
+              {formData.email || user?.usr || 'Sign in to access your account'}
+            </ThemedText>
+            {formData.joiningDate ? (
+              <ThemedText style={[styles.joiningDate, { color: theme.textTertiary }]}>
+                Member since {formData.joiningDate}
+              </ThemedText>
+            ) : null}
+          </View>
         </View>
+        <Pressable
+          style={({ pressed }) => ({ alignItems: "center", opacity: pressed ? 0.6 : 1, paddingLeft: 8 })}
+          onPress={() => {
+            const msg = encodeURIComponent("Hi! I'd like to refer you to Durga Financial Services for expert mutual fund advisory. Download the app: https://apps.apple.com/app/id6759255581");
+            Linking.openURL(`whatsapp://send?text=${msg}`).catch(() => {
+              Linking.openURL(`sms:?body=${msg}`);
+            });
+          }}
+        >
+          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: theme.primary + "15", alignItems: "center", justifyContent: "center" }}>
+            <Feather name="gift" size={18} color={theme.primary} />
+          </View>
+          <ThemedText style={{ fontSize: 10, fontWeight: "600", color: theme.primary, marginTop: 4 }}>Refer Us</ThemedText>
+        </Pressable>
       </View>
 
       <View style={styles.menuSection}>
