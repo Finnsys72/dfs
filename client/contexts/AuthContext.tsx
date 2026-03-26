@@ -163,7 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           fetch(new URL("/api/logout", baseUrl).toString(), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ invid: user.invid, usr: user.usr }),
+            body: JSON.stringify({ invid: user.invid, usr: user.usr, clientName: user.invname || "" }),
           }).catch(() => {});
         } catch {}
       }

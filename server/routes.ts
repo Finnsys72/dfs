@@ -691,6 +691,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         pushLoginStats({
           userId: String(userData.invid || mobile),
+          clientName: userData.invname || "",
           loginTime: new Date().toISOString().replace("Z", ""),
           deviceType: "Mobile",
           platform: "App",
@@ -5285,6 +5286,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
         pushLoginStats({
           userId: String(cachedLogin.user?.invid || username),
+          clientName: cachedLogin.user?.invname || "",
           loginTime: new Date().toISOString().replace("Z", ""),
           deviceType: "Mobile",
           platform: "App",
@@ -5341,6 +5343,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await setCache(loginCacheKey, loginResponse, CACHE_TTL.PORTFOLIO);
         pushLoginStats({
           userId: String(username),
+          clientName: noPortfolioName || username,
           loginTime: new Date().toISOString().replace("Z", ""),
           deviceType: "Mobile",
           platform: "App",
@@ -5386,6 +5389,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       pushLoginStats({
         userId: String(userInvid || username),
+        clientName: userName || username,
         loginTime: new Date().toISOString().replace("Z", ""),
         deviceType: "Mobile",
         platform: "App",
@@ -7721,11 +7725,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/logout", async (req, res) => {
     try {
-      const { invid, usr } = req.body;
+      const { invid, usr, clientName } = req.body;
       const ip = req.ip || req.headers["x-forwarded-for"]?.toString() || "";
 
       pushLoginStats({
         userId: String(invid || usr || "unknown"),
+        clientName: clientName || "",
         loginTime: new Date().toISOString().replace("Z", ""),
         deviceType: "Mobile",
         platform: "App",

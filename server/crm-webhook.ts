@@ -8,6 +8,7 @@ function getCrmApiKey(): string {
 
 interface LoginStatsPayload {
   userId: string;
+  clientName?: string;
   loginTime?: string;
   deviceType?: string;
   platform?: string;
