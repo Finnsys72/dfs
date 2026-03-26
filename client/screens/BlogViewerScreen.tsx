@@ -28,7 +28,13 @@ export default function BlogViewerScreen() {
       headerTitle: title.length > 30 ? title.substring(0, 30) + "..." : title,
       headerRight: () => hasUrl ? (
         <Pressable
-          onPress={() => Linking.openURL(url)}
+          onPress={() => {
+            if (Platform.OS === 'web') {
+              window.open(url, '_blank');
+            } else {
+              Linking.openURL(url);
+            }
+          }}
           style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.6 : 1 }]}
         >
           <Feather name="external-link" size={20} color="#0A4D68" />
@@ -53,21 +59,20 @@ export default function BlogViewerScreen() {
 
   if (Platform.OS === "web") {
     return (
-      <View style={[styles.webFallback, { backgroundColor: theme.backgroundRoot }]}>
-        <View style={[styles.webCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-          <Feather name="globe" size={48} color={theme.primary} />
-          <ThemedText style={[styles.webTitle, { color: theme.text }]}>{title}</ThemedText>
-          <ThemedText style={[styles.webSubtitle, { color: theme.textSecondary }]}>
-            Open this article in your browser for the best reading experience.
-          </ThemedText>
-          <Pressable
-            style={[styles.openButton, { backgroundColor: theme.primary }]}
-            onPress={() => Linking.openURL(url)}
-          >
-            <Feather name="external-link" size={16} color="#FFFFFF" />
-            <ThemedText style={styles.openButtonText}>Open Article</ThemedText>
-          </Pressable>
-        </View>
+      <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
+        {loading ? (
+          <View style={styles.loadingOverlay}>
+            <ActivityIndicator size="large" color={theme.primary} />
+            <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>Loading article...</ThemedText>
+          </View>
+        ) : null}
+        <iframe
+          src={url}
+          style={{ flex: 1, width: '100%', height: '100%', border: 'none' } as any}
+          onLoad={() => setLoading(false)}
+          onError={() => { setLoading(false); setError(true); }}
+          title={title}
+        />
       </View>
     );
   }
