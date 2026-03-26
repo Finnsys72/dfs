@@ -460,8 +460,18 @@ export default function AssetwisePerformanceScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
+      {/* Client Name */}
+      <View style={{ paddingTop: Spacing.md, paddingHorizontal: Spacing.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', padding: Spacing.md, borderRadius: 8, borderWidth: 1, gap: Spacing.sm, backgroundColor: theme.cardBackground, borderColor: theme.border }}>
+          <Feather name="user" size={18} color="#0A4D68" />
+          <Text style={{ fontSize: 15, fontWeight: '600', color: theme.text }}>
+            {selectedMemberName || user?.invname || "Client"}
+          </Text>
+        </View>
+      </View>
+
       {/* Sticky Hero Card with Overall XIRR */}
-      <View style={{ paddingTop: headerHeight + Spacing.md, paddingHorizontal: Spacing.md }}>
+      <View style={{ paddingTop: Spacing.md, paddingHorizontal: Spacing.md }}>
         <LinearGradient
           colors={[theme.primary, '#0D6E8A']}
           start={{ x: 0, y: 0 }}
@@ -509,12 +519,6 @@ export default function AssetwisePerformanceScreen() {
           paddingHorizontal: Spacing.md,
         }}
       >
-      <View style={{ flexDirection: 'row', alignItems: 'center', padding: Spacing.md, borderRadius: 8, borderWidth: 1, gap: Spacing.sm, marginBottom: Spacing.md, backgroundColor: theme.cardBackground, borderColor: theme.border }}>
-        <Feather name="user" size={18} color="#0A4D68" />
-        <Text style={{ fontSize: 15, fontWeight: '600', color: theme.text }}>
-          {selectedMemberName || user?.invname || "Client"}
-        </Text>
-      </View>
       {/* Portfolio Summary (Loads with Portfolio Data) */}
       {portfolioLoading ? (
         <View style={styles.detailsLoading}>

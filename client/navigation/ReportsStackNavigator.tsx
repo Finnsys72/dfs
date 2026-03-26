@@ -41,6 +41,7 @@ const Stack = createNativeStackNavigator<ReportsStackParamList>();
 
 export default function ReportsStackNavigator() {
   const screenOptions = useScreenOptions({ transparent: true });
+  const opaqueScreenOptions = useScreenOptions({ transparent: false });
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>
@@ -68,6 +69,7 @@ export default function ReportsStackNavigator() {
         name="SIPReport"
         component={SIPDetailsScreen}
         options={{
+          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="repeat" size={18} color="#0A4D68" />
@@ -82,6 +84,7 @@ export default function ReportsStackNavigator() {
         name="STPReport"
         component={SIPDetailsScreen}
         options={{
+          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="shuffle" size={18} color="#0A4D68" />
@@ -96,6 +99,7 @@ export default function ReportsStackNavigator() {
         name="SWPLedger"
         component={SWPLedgerScreen}
         options={{
+          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="corner-up-right" size={18} color="#0A4D68" />
@@ -109,6 +113,7 @@ export default function ReportsStackNavigator() {
         name="AssetwisePerformance"
         component={AssetwisePerformanceScreen}
         options={{
+          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="pie-chart" size={18} color="#0A4D68" />
@@ -122,6 +127,7 @@ export default function ReportsStackNavigator() {
         name="PointToPointReturns"
         component={PointToPointReturnsScreen}
         options={{
+          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="trending-up" size={18} color="#0A4D68" />
@@ -135,6 +141,7 @@ export default function ReportsStackNavigator() {
         name="WhatIRedeemed"
         component={WhatIRedeemedScreen}
         options={{
+          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="download" size={18} color="#0A4D68" />
@@ -148,6 +155,7 @@ export default function ReportsStackNavigator() {
         name="UnitAgingReport"
         component={UnitAgingReportScreen}
         options={{
+          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="clock" size={18} color="#0A4D68" />
@@ -161,6 +169,7 @@ export default function ReportsStackNavigator() {
         name="FYLedgers"
         component={FYLedgersScreen}
         options={{
+          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="book" size={18} color="#0A4D68" />
@@ -174,6 +183,7 @@ export default function ReportsStackNavigator() {
         name="CapitalGainTaxReports"
         component={CapitalGainTaxScreen}
         options={{
+          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="percent" size={18} color="#0A4D68" />
@@ -187,6 +197,7 @@ export default function ReportsStackNavigator() {
         name="PortfolioXRay"
         component={PortfolioXRayScreen}
         options={{
+          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="activity" size={18} color="#0A4D68" />
@@ -200,6 +211,7 @@ export default function ReportsStackNavigator() {
         name="SchemeDetails"
         component={SchemeDetailsScreen}
         options={{
+          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="info" size={18} color="#0A4D68" />
@@ -213,6 +225,7 @@ export default function ReportsStackNavigator() {
         name="SOADetails"
         component={SOADetailsScreen}
         options={{
+          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="file-text" size={18} color="#0A4D68" />
@@ -226,6 +239,7 @@ export default function ReportsStackNavigator() {
         name="GoalMappedSchemes"
         component={GoalMappedSchemesScreen}
         options={{
+          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="target" size={18} color="#0A4D68" />
@@ -239,6 +253,7 @@ export default function ReportsStackNavigator() {
         name="GoalTracker"
         component={GoalTrackerScreen}
         options={{
+          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="crosshair" size={18} color="#0A4D68" />
@@ -246,7 +261,6 @@ export default function ReportsStackNavigator() {
             </View>
           ),
           headerBackVisible: true,
-          headerTransparent: false,
         }}
       />
     </Stack.Navigator>
