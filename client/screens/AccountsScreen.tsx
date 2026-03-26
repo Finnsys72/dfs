@@ -952,12 +952,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.xs,
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.sm,
     borderRadius: BorderRadius.xs,
     borderWidth: 1.5,
   },
   themeOptionLabel: {
-    ...Typography.caption,
+    fontSize: 12,
     fontWeight: "600",
   },
 });
