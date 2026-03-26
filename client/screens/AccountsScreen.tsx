@@ -371,10 +371,10 @@ export default function AccountsScreen() {
             });
           }}
         >
-          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: theme.primary + "15", alignItems: "center", justifyContent: "center" }}>
-            <Feather name="gift" size={18} color={theme.primary} />
+          <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: "#00C896", alignItems: "center", justifyContent: "center" }}>
+            <Feather name="gift" size={20} color="#FFFFFF" />
           </View>
-          <ThemedText style={{ fontSize: 10, fontWeight: "600", color: theme.primary, marginTop: 4 }}>Refer Us</ThemedText>
+          <ThemedText style={{ fontSize: 10, fontWeight: "700", color: "#00C896", marginTop: 4 }}>Refer Us</ThemedText>
         </Pressable>
       </View>
 
