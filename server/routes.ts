@@ -7723,6 +7723,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/trading-accounts", async (req, res) => {
+    try {
+      const { usr, pwd } = req.query as { usr: string; pwd: string };
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "Missing credentials" });
+      }
+
+      const url = `${BASE_URL}?svc=gettxngw&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
+      const response = await fetch(url);
+      const data = await response.json();
+
+      if (data.code === 1 && data.results) {
+        const accounts = data.results.map((r: any) => ({
+          arn: r.ARN || "",
+          gatewayName: r.GWNAME || "",
+          brokerCode: r.NSE_BROK_CODE || "",
+          applicationId: r.NSE_APPL_ID || "",
+          euin: r.NSE_EUIN || "",
+          subBrokerArn: r.SUB_BROK_ARN || "",
+          memberCode: r.NSE_MEMBER_CODE || "",
+          iinList: r.INV_IIN_LIST || "",
+        }));
+        return res.json({ success: true, accounts });
+      }
+
+      return res.json({ success: true, accounts: [] });
+    } catch (error) {
+      console.error("Trading Accounts API error:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch trading accounts" });
+    }
+  });
+
   app.post("/api/logout", async (req, res) => {
     try {
       const { invid, usr, clientName } = req.body;

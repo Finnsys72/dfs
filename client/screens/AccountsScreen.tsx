@@ -524,6 +524,7 @@ export default function AccountsScreen() {
           icon="briefcase" 
           title="MF Trading Acc(s)" 
           subtitle="Manage trading accounts" 
+          onPress={() => navigation.navigate("TradingAccounts")}
         />
       </MenuSection>
 

@@ -10,12 +10,14 @@ import AccountsScreen from "@/screens/AccountsScreen";
 import FamilyMembersScreen from "@/screens/FamilyMembersScreen";
 import ChangePasswordScreen from "@/screens/ChangePasswordScreen";
 import SupportTicketScreen from "@/screens/SupportTicketScreen";
+import TradingAccountsScreen from "@/screens/TradingAccountsScreen";
 
 export type AccountsStackParamList = {
   Accounts: undefined;
   FamilyMembers: undefined;
   ChangePassword: undefined;
   SupportTicket: undefined;
+  TradingAccounts: undefined;
 };
 
 const Stack = createNativeStackNavigator<AccountsStackParamList>();
@@ -67,6 +69,13 @@ export default function AccountsStackNavigator() {
         component={SupportTicketScreen}
         options={{
           headerTitle: () => <HeaderTitle icon="life-buoy" label="Raise a Ticket" />,
+        }}
+      />
+      <Stack.Screen
+        name="TradingAccounts"
+        component={TradingAccountsScreen}
+        options={{
+          headerTitle: () => <HeaderTitle icon="briefcase" label="MF Trading Acc(s)" />,
         }}
       />
     </Stack.Navigator>
