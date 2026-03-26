@@ -41,7 +41,6 @@ const Stack = createNativeStackNavigator<ReportsStackParamList>();
 
 export default function ReportsStackNavigator() {
   const screenOptions = useScreenOptions({ transparent: true });
-  const opaqueScreenOptions = useScreenOptions({ transparent: false });
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>
@@ -69,14 +68,12 @@ export default function ReportsStackNavigator() {
         name="SIPReport"
         component={SIPDetailsScreen}
         options={{
-          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="repeat" size={18} color="#0A4D68" />
               <Text style={styles.headerTitleText}>SIP Report</Text>
             </View>
           ),
-          headerBackVisible: true,
         }}
         initialParams={{ initialTab: 'SIP' }}
       />
@@ -84,14 +81,12 @@ export default function ReportsStackNavigator() {
         name="STPReport"
         component={SIPDetailsScreen}
         options={{
-          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="shuffle" size={18} color="#0A4D68" />
               <Text style={styles.headerTitleText}>STP Report</Text>
             </View>
           ),
-          headerBackVisible: true,
         }}
         initialParams={{ initialTab: 'STP' }}
       />
@@ -99,168 +94,144 @@ export default function ReportsStackNavigator() {
         name="SWPLedger"
         component={SWPLedgerScreen}
         options={{
-          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="corner-up-right" size={18} color="#0A4D68" />
               <Text style={styles.headerTitleText}>SWP Ledger</Text>
             </View>
           ),
-          headerBackVisible: true,
         }}
       />
       <Stack.Screen
         name="AssetwisePerformance"
         component={AssetwisePerformanceScreen}
         options={{
-          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="pie-chart" size={18} color="#0A4D68" />
               <Text style={styles.headerTitleText}>Assetwise Performance</Text>
             </View>
           ),
-          headerBackVisible: true,
         }}
       />
       <Stack.Screen
         name="PointToPointReturns"
         component={PointToPointReturnsScreen}
         options={{
-          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="trending-up" size={18} color="#0A4D68" />
               <Text style={styles.headerTitleText}>Point to Point Returns</Text>
             </View>
           ),
-          headerBackVisible: true,
         }}
       />
       <Stack.Screen
         name="WhatIRedeemed"
         component={WhatIRedeemedScreen}
         options={{
-          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="download" size={18} color="#0A4D68" />
               <Text style={styles.headerTitleText}>What I Redeemed?</Text>
             </View>
           ),
-          headerBackVisible: true,
         }}
       />
       <Stack.Screen
         name="UnitAgingReport"
         component={UnitAgingReportScreen}
         options={{
-          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="clock" size={18} color="#0A4D68" />
               <Text style={styles.headerTitleText}>Aging Report</Text>
             </View>
           ),
-          headerBackVisible: true,
         }}
       />
       <Stack.Screen
         name="FYLedgers"
         component={FYLedgersScreen}
         options={{
-          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="book" size={18} color="#0A4D68" />
               <Text style={styles.headerTitleText}>FY Ledgers</Text>
             </View>
           ),
-          headerBackVisible: true,
         }}
       />
       <Stack.Screen
         name="CapitalGainTaxReports"
         component={CapitalGainTaxScreen}
         options={{
-          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="percent" size={18} color="#0A4D68" />
               <Text style={styles.headerTitleText}>Capital Gain Tax Reports</Text>
             </View>
           ),
-          headerBackVisible: true,
         }}
       />
       <Stack.Screen
         name="PortfolioXRay"
         component={PortfolioXRayScreen}
         options={{
-          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="activity" size={18} color="#0A4D68" />
               <Text style={styles.headerTitleText}>Portfolio X-Ray</Text>
             </View>
           ),
-          headerBackVisible: true,
         }}
       />
       <Stack.Screen
         name="SchemeDetails"
         component={SchemeDetailsScreen}
         options={{
-          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="info" size={18} color="#0A4D68" />
               <Text style={styles.headerTitleText}>Scheme Details</Text>
             </View>
           ),
-          headerBackVisible: true,
         }}
       />
       <Stack.Screen
         name="SOADetails"
         component={SOADetailsScreen}
         options={{
-          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="file-text" size={18} color="#0A4D68" />
               <Text style={styles.headerTitleText}>Statement of Account</Text>
             </View>
           ),
-          headerBackVisible: true,
         }}
       />
       <Stack.Screen
         name="GoalMappedSchemes"
         component={GoalMappedSchemesScreen}
         options={{
-          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="target" size={18} color="#0A4D68" />
               <Text style={styles.headerTitleText}>Schemes Mapped to Goals</Text>
             </View>
           ),
-          headerBackVisible: true,
         }}
       />
       <Stack.Screen
         name="GoalTracker"
         component={GoalTrackerScreen}
         options={{
-          ...opaqueScreenOptions,
           headerTitle: () => (
             <View style={styles.headerTitleRow}>
               <Feather name="crosshair" size={18} color="#0A4D68" />
               <Text style={styles.headerTitleText}>Goal Tracker</Text>
             </View>
           ),
-          headerBackVisible: true,
         }}
       />
     </Stack.Navigator>
