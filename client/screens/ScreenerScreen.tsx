@@ -678,6 +678,7 @@ export default function ScreenerScreen() {
   const [selectedLongTermPeriod, setSelectedLongTermPeriod] = useState<LongTermPeriod>("5Y");
   const [currentPage, setCurrentPage] = useState(1);
   const [showDisclosure, setShowDisclosure] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
   const inputRef = useRef<TextInput>(null);
 
   // Get selected member ID for cart - use selectedMemberId from context, or user's own invid
@@ -940,40 +941,61 @@ export default function ScreenerScreen() {
 
       {selectedProductInfo?.available ? (
         <>
-          <View style={styles.filtersContainer}>
-            <View style={styles.filterRow}>
-              <FilterDropdown
-                label="Fund House"
-                value={selectedFundHouse}
-                options={fundHouseOptions}
-                onSelect={handleFundHouseChange}
-                testID="dropdown-fund-house"
-              />
-              <FilterDropdown
-                label="Asset Type"
-                value={selectedAssetType}
-                options={assetTypeOptions}
-                onSelect={handleAssetTypeChange}
-                testID="dropdown-asset-type"
-              />
+          <Pressable
+            style={[styles.filterToggleButton, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+            onPress={() => setShowFilters(!showFilters)}
+            testID="button-toggle-filters"
+          >
+            <View style={styles.filterToggleLeft}>
+              <Feather name="filter" size={18} color={theme.primary} />
+              <ThemedText style={[styles.filterToggleText, { color: theme.text }]}>Filters</ThemedText>
+              {(selectedFundHouse !== "all" || selectedAssetType !== "equity" || selectedCategory !== "all" || selectedFundStyle !== "active") ? (
+                <View style={[styles.filterBadge, { backgroundColor: theme.primary }]}>
+                  <Text style={styles.filterBadgeText}>
+                    {[selectedFundHouse !== "all", selectedAssetType !== "equity", selectedCategory !== "all", selectedFundStyle !== "active"].filter(Boolean).length}
+                  </Text>
+                </View>
+              ) : null}
             </View>
-            <View style={styles.filterRow}>
-              <FilterDropdown
-                label="Category"
-                value={selectedCategory}
-                options={categoryOptions}
-                onSelect={handleCategoryChange}
-                testID="dropdown-category"
-              />
-              <FilterDropdown
-                label="Fund Style"
-                value={selectedFundStyle}
-                options={fundStyleOptions}
-                onSelect={(id) => handleFundStyleChange(id as FundStyle)}
-                testID="dropdown-fund-style"
-              />
+            <Feather name={showFilters ? "chevron-up" : "chevron-down"} size={18} color={theme.textSecondary} />
+          </Pressable>
+
+          {showFilters ? (
+            <View style={styles.filtersContainer}>
+              <View style={styles.filterRow}>
+                <FilterDropdown
+                  label="Fund House"
+                  value={selectedFundHouse}
+                  options={fundHouseOptions}
+                  onSelect={handleFundHouseChange}
+                  testID="dropdown-fund-house"
+                />
+                <FilterDropdown
+                  label="Asset Type"
+                  value={selectedAssetType}
+                  options={assetTypeOptions}
+                  onSelect={handleAssetTypeChange}
+                  testID="dropdown-asset-type"
+                />
+              </View>
+              <View style={styles.filterRow}>
+                <FilterDropdown
+                  label="Category"
+                  value={selectedCategory}
+                  options={categoryOptions}
+                  onSelect={handleCategoryChange}
+                  testID="dropdown-category"
+                />
+                <FilterDropdown
+                  label="Fund Style"
+                  value={selectedFundStyle}
+                  options={fundStyleOptions}
+                  onSelect={(id) => handleFundStyleChange(id as FundStyle)}
+                  testID="dropdown-fund-style"
+                />
+              </View>
             </View>
-          </View>
+          ) : null}
 
           <View style={styles.viewTypeContainer}>
             <ScrollView 
@@ -1260,6 +1282,39 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     ...Typography.body,
+  },
+  filterToggleButton: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    justifyContent: "space-between" as const,
+    marginHorizontal: Spacing.lg,
+    marginTop: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  filterToggleLeft: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: Spacing.sm,
+  },
+  filterToggleText: {
+    fontSize: 14,
+    fontWeight: "600" as const,
+  },
+  filterBadge: {
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+    paddingHorizontal: 6,
+  },
+  filterBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "700" as const,
   },
   filtersContainer: {
     paddingHorizontal: Spacing.lg,
