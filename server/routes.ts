@@ -216,7 +216,7 @@ async function invalidateUserCache(usr: string): Promise<void> {
   await invalidateUserRedisCache(usr);
   
   for (const key of apiCache.keys()) {
-    if (key.includes(`usr=${usr}`) || key.includes(`log=${usr}`)) {
+    if (key.includes(`usr=${usr}`) || key.includes(`log=${usr}`) || key.includes(`:${usr}:`)) {
       apiCache.delete(key);
     }
   }
@@ -7458,7 +7458,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           postBody.append("gid", String(gid));
           postBody.append("tojson", "1");
           if (invid && String(invid) !== "0" && String(invid) !== "") {
-            postBody.append("invid", String(invid));
+            postBody.append("investor_id", String(invid));
           }
 
           const response = await fetchWithTimeout(`${PORTFOLIO_API_BASE}/master.service.asp`, {
@@ -7467,17 +7467,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
             body: postBody.toString(),
           });
           const data = await response.json();
-          console.log(`goaltracking API gid=${gid}: code=${data.code}, annual_contr_target=${data.annual_contr_target}, annual_value_actual=${data.annual_value_actual}`);
+          console.log(`goaltracking API gid=${gid}: code=${data.code}, raw keys=${JSON.stringify(Object.keys(data))}, raw=${JSON.stringify(data).substring(0, 800)}`);
 
-          if (data.code === 1) {
+          if (data.code === 1 && data.results) {
+            const results = data.results;
             const parseNum = (v: any) => { if (!v) return 0; const n = parseFloat(String(v).replace(/,/g, '')); return isNaN(n) ? 0 : n; };
             const trackingData = {
-              annualContrTarget: parseNum(data.annual_contr_target || data["annual_contr {target}"] || data.annual_contr_t),
-              annualContrActual: parseNum(data.annual_contr_actual || data["annual_contr {actual}"] || data.annual_contr_a),
-              annualValueTarget: parseNum(data.annual_value_target || data["annual_value {target}"] || data.annual_value_t),
-              annualValueActual: parseNum(data.annual_value_actual || data["annual_value {actual}"] || data.annual_value_a),
+              annualContrTarget: parseNum(results.annual_contr?.target),
+              annualContrActual: parseNum(results.annual_contr?.actual),
+              annualValueTarget: parseNum(results.annual_value?.target),
+              annualValueActual: parseNum(results.annual_value?.actual),
               raw: data,
             };
+            console.log(`goaltracking parsed gid=${gid}: contr target=${trackingData.annualContrTarget}, contr actual=${trackingData.annualContrActual}, value target=${trackingData.annualValueTarget}, value actual=${trackingData.annualValueActual}`);
             await setCache(cacheKey, trackingData, CACHE_TTL.PORTFOLIO);
             return { gid, data: trackingData };
           } else if (data.code === 0) {
