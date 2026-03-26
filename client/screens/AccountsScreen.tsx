@@ -540,8 +540,7 @@ export default function AccountsScreen() {
       <AppearanceSection />
 
       <MenuSection title="Support">
-        <MenuItem icon="life-buoy" title="Raise a Ticket" subtitle="Report an issue or ask a question" onPress={() => navigation.navigate("SupportTicket")} />
-        <MenuItem icon="message-circle" title="Contact Us" subtitle="Chat with support" onPress={() => setShowContactUs(true)} />
+        <MenuItem icon="life-buoy" title="Raise a Ticket" subtitle="Contact us or report an issue" onPress={() => setShowContactUs(true)} />
         <MenuItem icon="user-check" title="Grievance Officer" subtitle="Team DFS | Ph: 01294318844 | Email: durgafinplan@gmail.com" />
       </MenuSection>
 
