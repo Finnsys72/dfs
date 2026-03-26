@@ -68,7 +68,12 @@ export default function ReportsStackNavigator() {
         name="SIPReport"
         component={SIPDetailsScreen}
         options={{
-          headerTitle: "SIP Report",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="repeat" size={18} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>SIP Report</Text>
+            </View>
+          ),
           headerBackVisible: true,
         }}
         initialParams={{ initialTab: 'SIP' }}
@@ -77,7 +82,12 @@ export default function ReportsStackNavigator() {
         name="STPReport"
         component={SIPDetailsScreen}
         options={{
-          headerTitle: "STP Report",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="shuffle" size={18} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>STP Report</Text>
+            </View>
+          ),
           headerBackVisible: true,
         }}
         initialParams={{ initialTab: 'STP' }}
@@ -86,7 +96,12 @@ export default function ReportsStackNavigator() {
         name="SWPLedger"
         component={SWPLedgerScreen}
         options={{
-          headerTitle: "SWP Ledger",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="corner-up-right" size={18} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>SWP Ledger</Text>
+            </View>
+          ),
           headerBackVisible: true,
         }}
       />
@@ -94,7 +109,12 @@ export default function ReportsStackNavigator() {
         name="AssetwisePerformance"
         component={AssetwisePerformanceScreen}
         options={{
-          headerTitle: "Assetwise Performance",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="pie-chart" size={18} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Assetwise Performance</Text>
+            </View>
+          ),
           headerBackVisible: true,
         }}
       />
@@ -102,7 +122,12 @@ export default function ReportsStackNavigator() {
         name="PointToPointReturns"
         component={PointToPointReturnsScreen}
         options={{
-          headerTitle: "Point to Point Returns",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="trending-up" size={18} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Point to Point Returns</Text>
+            </View>
+          ),
           headerBackVisible: true,
         }}
       />
@@ -110,7 +135,12 @@ export default function ReportsStackNavigator() {
         name="WhatIRedeemed"
         component={WhatIRedeemedScreen}
         options={{
-          headerTitle: "What I Redeemed?",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="download" size={18} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>What I Redeemed?</Text>
+            </View>
+          ),
           headerBackVisible: true,
         }}
       />
@@ -118,7 +148,12 @@ export default function ReportsStackNavigator() {
         name="UnitAgingReport"
         component={UnitAgingReportScreen}
         options={{
-          headerTitle: "Aging Report",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="clock" size={18} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Aging Report</Text>
+            </View>
+          ),
           headerBackVisible: true,
         }}
       />
@@ -126,7 +161,12 @@ export default function ReportsStackNavigator() {
         name="FYLedgers"
         component={FYLedgersScreen}
         options={{
-          headerTitle: "FY Ledgers",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="book" size={18} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>FY Ledgers</Text>
+            </View>
+          ),
           headerBackVisible: true,
         }}
       />
@@ -134,7 +174,12 @@ export default function ReportsStackNavigator() {
         name="CapitalGainTaxReports"
         component={CapitalGainTaxScreen}
         options={{
-          headerTitle: "Capital Gain Tax Reports",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="percent" size={18} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Capital Gain Tax Reports</Text>
+            </View>
+          ),
           headerBackVisible: true,
         }}
       />
@@ -142,7 +187,12 @@ export default function ReportsStackNavigator() {
         name="PortfolioXRay"
         component={PortfolioXRayScreen}
         options={{
-          headerTitle: "Portfolio X-Ray",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="activity" size={18} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Portfolio X-Ray</Text>
+            </View>
+          ),
           headerBackVisible: true,
         }}
       />
@@ -150,7 +200,12 @@ export default function ReportsStackNavigator() {
         name="SchemeDetails"
         component={SchemeDetailsScreen}
         options={{
-          headerTitle: "Scheme Details",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="info" size={18} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Scheme Details</Text>
+            </View>
+          ),
           headerBackVisible: true,
         }}
       />
@@ -158,7 +213,12 @@ export default function ReportsStackNavigator() {
         name="SOADetails"
         component={SOADetailsScreen}
         options={{
-          headerTitle: "Statement of Account",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="file-text" size={18} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Statement of Account</Text>
+            </View>
+          ),
           headerBackVisible: true,
         }}
       />
@@ -166,7 +226,12 @@ export default function ReportsStackNavigator() {
         name="GoalMappedSchemes"
         component={GoalMappedSchemesScreen}
         options={{
-          headerTitle: "Schemes Mapped to Goals",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="target" size={18} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Schemes Mapped to Goals</Text>
+            </View>
+          ),
           headerBackVisible: true,
         }}
       />
@@ -174,7 +239,12 @@ export default function ReportsStackNavigator() {
         name="GoalTracker"
         component={GoalTrackerScreen}
         options={{
-          headerTitle: "Goal Tracker",
+          headerTitle: () => (
+            <View style={styles.headerTitleRow}>
+              <Feather name="crosshair" size={18} color="#0A4D68" />
+              <Text style={styles.headerTitleText}>Goal Tracker</Text>
+            </View>
+          ),
           headerBackVisible: true,
           headerTransparent: false,
         }}
