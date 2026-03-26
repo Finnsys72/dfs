@@ -23,12 +23,12 @@ interface BlogPost {
   id: number;
   title: string;
   description: string | null;
-  blog_url: string;
-  image_url: string | null;
+  blogUrl: string;
+  imageUrl: string | null;
   category: string;
-  is_active: boolean;
-  sort_order: number;
-  created_at: string;
+  isActive: boolean;
+  sortOrder: number;
+  createdAt: string;
 }
 
 type NavigationProp = NativeStackNavigationProp<MoneyMysteriesStackParamList>;
@@ -117,12 +117,12 @@ export default function MoneyMysteriesScreen() {
     : posts;
 
   const handlePostPress = (post: BlogPost) => {
-    if (!post.blog_url || post.blog_url.trim() === '') {
+    if (!post.blogUrl || post.blogUrl.trim() === '') {
       setNotPublishedMessage(post.title);
       setTimeout(() => setNotPublishedMessage(null), 3000);
       return;
     }
-    navigation.navigate("BlogViewer", { url: post.blog_url, title: post.title });
+    navigation.navigate("BlogViewer", { url: post.blogUrl, title: post.title });
   };
 
   return (
