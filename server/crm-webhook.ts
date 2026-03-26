@@ -1,4 +1,4 @@
-const CRM_BASE_URL = "https://team.honeymoneydhani.com/dfs-admin";
+const CRM_BASE_URL = "https://dfs.gamesnapps4u.com/dfs-admin";
 const LOGIN_STATS_ENDPOINT = `${CRM_BASE_URL}/webhook/login-stats`;
 const SUPPORT_TICKET_ENDPOINT = `${CRM_BASE_URL}/webhook/support-ticket`;
 
