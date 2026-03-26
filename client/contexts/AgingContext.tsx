@@ -51,6 +51,8 @@ interface AgingContextType {
 
 const AgingContext = createContext<AgingContextType | null>(null);
 
+let agingFetchCounter = 0;
+
 export function AgingProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { selectedMemberId, groupId } = useFamily();
@@ -69,7 +71,7 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
   
   const progressAnim = useRef(new Animated.Value(0)).current;
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const cancelledRef = useRef(false);
+  const activeFetchIdRef = useRef(0);
 
   const buildQueryParams = useCallback(() => {
     const params: Record<string, string> = {};
@@ -87,7 +89,6 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
   const fetchKey = `aging_${user?.usr}_${selectedMemberId}_${groupId}`;
 
   const cancelCurrentFetch = useCallback(() => {
-    cancelledRef.current = true;
     if (pollIntervalRef.current) {
       clearInterval(pollIntervalRef.current);
       pollIntervalRef.current = null;
@@ -98,7 +99,10 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
     if (!user?.usr || !user?.pwd) return;
 
     cancelCurrentFetch();
-    cancelledRef.current = false;
+    
+    agingFetchCounter += 1;
+    const myFetchId = agingFetchCounter;
+    activeFetchIdRef.current = myFetchId;
     
     setIsLoading(true);
     setIsError(false);
@@ -107,8 +111,6 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
     setFolioProgress({ total: 0, completed: 0, current: "", completedList: [] });
     progressAnim.setValue(0);
     setLastFetchKey(fetchKey);
-
-    const myCancelledRef = cancelledRef;
 
     try {
       const baseUrl = getApiUrl();
@@ -121,12 +123,12 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify(params),
       });
 
-      if (myCancelledRef.current) return;
+      if (activeFetchIdRef.current !== myFetchId) return;
       if (!startResponse.ok) throw new Error("Failed to start");
       const { sessionId } = await startResponse.json();
 
       const pollProgress = async () => {
-        if (myCancelledRef.current) {
+        if (activeFetchIdRef.current !== myFetchId) {
           if (pollIntervalRef.current) {
             clearInterval(pollIntervalRef.current);
             pollIntervalRef.current = null;
@@ -141,7 +143,7 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
           const progressResponse = await fetch(progressUrl.toString());
           const progress = await progressResponse.json();
 
-          if (myCancelledRef.current) return;
+          if (activeFetchIdRef.current !== myFetchId) return;
 
           if (progress.status === "not_found") {
             if (pollIntervalRef.current) {
@@ -198,7 +200,7 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
       pollIntervalRef.current = setInterval(pollProgress, 500);
       pollProgress();
     } catch (error) {
-      if (myCancelledRef.current) return;
+      if (activeFetchIdRef.current !== myFetchId) return;
       console.error("Start error:", error);
       setIsError(true);
       setStatusMessage("Failed to load data");

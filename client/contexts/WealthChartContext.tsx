@@ -43,6 +43,8 @@ interface WealthChartContextType {
 
 const WealthChartContext = createContext<WealthChartContextType | null>(null);
 
+let wealthFetchCounter = 0;
+
 export function WealthChartProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { selectedMemberId, groupId } = useFamily();
@@ -61,7 +63,7 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
   
   const progressAnim = useRef(new Animated.Value(0)).current;
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const cancelledRef = useRef(false);
+  const activeFetchIdRef = useRef(0);
 
   const buildQueryParams = useCallback(() => {
     const params: Record<string, string> = {};
@@ -79,7 +81,6 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
   const fetchKey = `wealthchart_${user?.usr}_${selectedMemberId}_${groupId}`;
 
   const cancelCurrentFetch = useCallback(() => {
-    cancelledRef.current = true;
     if (pollIntervalRef.current) {
       clearInterval(pollIntervalRef.current);
       pollIntervalRef.current = null;
@@ -90,7 +91,10 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
     if (!user?.usr || !user?.pwd) return;
 
     cancelCurrentFetch();
-    cancelledRef.current = false;
+    
+    wealthFetchCounter += 1;
+    const myFetchId = wealthFetchCounter;
+    activeFetchIdRef.current = myFetchId;
     
     setIsLoading(true);
     setIsError(false);
@@ -99,8 +103,6 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
     setFolioProgress({ total: 0, completed: 0, current: "", completedList: [] });
     progressAnim.setValue(0);
     setLastFetchKey(fetchKey);
-
-    const myCancelledRef = cancelledRef;
 
     try {
       const params = buildQueryParams();
@@ -111,7 +113,7 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
       
       const startResponse = await fetch(startUrl.toString(), { method: "POST" });
       
-      if (myCancelledRef.current) return;
+      if (activeFetchIdRef.current !== myFetchId) return;
       
       const startData = await startResponse.json();
       
@@ -126,7 +128,7 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
       }
       
       pollIntervalRef.current = setInterval(async () => {
-        if (myCancelledRef.current) {
+        if (activeFetchIdRef.current !== myFetchId) {
           if (pollIntervalRef.current) {
             clearInterval(pollIntervalRef.current);
             pollIntervalRef.current = null;
@@ -141,7 +143,7 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
           const progressResponse = await fetch(progressUrl.toString());
           const progressData = await progressResponse.json();
 
-          if (myCancelledRef.current) return;
+          if (activeFetchIdRef.current !== myFetchId) return;
 
           if (progressData.status === "not_found") {
             if (pollIntervalRef.current) {
@@ -194,7 +196,7 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
       }, 500);
       
     } catch (error) {
-      if (myCancelledRef.current) return;
+      if (activeFetchIdRef.current !== myFetchId) return;
       console.error("Wealth chart fetch error:", error);
       setIsError(true);
       setIsLoading(false);
