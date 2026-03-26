@@ -6979,10 +6979,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         goalsUrl += `&invid=${encodeURIComponent(invid as string)}`;
       }
 
-      console.log("Goals: Fetching via svc=mygoals...");
+      console.log(`Goals: Fetching via svc=mygoals (invid=${invid || 'none'})...`);
       const goalsResponse = await fetchWithTimeout(goalsUrl);
       const goalsData = await goalsResponse.json();
-      console.log(`Goals: mygoals response code=${goalsData.code}, results count=${Array.isArray(goalsData.results) ? goalsData.results.length : 'N/A'}`);
+      console.log(`Goals: mygoals response code=${goalsData.code}, results count=${Array.isArray(goalsData.results) ? goalsData.results.length : 'N/A'}, invid=${invid || 'none'}`);
 
       if (goalsData.code === -1) {
         return res.status(401).json({
