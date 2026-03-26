@@ -747,7 +747,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       if (data.code === 1) {
         const members = data.results || [];
-        const isGroupHead = members.length > 1;
+        const isGroupHead = members.length > 0;
         
         res.json({
           success: true,
@@ -5362,6 +5362,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }) || (familyResults.length > 0 ? familyResults[0] : null);
       const userInvid = groupHeadMember?.invid || 0;
       const userName = groupHeadMember?.invname || groupHeadName || username;
+      console.log(`Login: Group Head identified as "${userName}" (invid: ${userInvid}), group_name: "${groupHeadName}", members: ${familyResults.length}`);
       
       const loginResponse = {
         success: true,
