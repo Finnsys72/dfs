@@ -189,6 +189,7 @@ export default function AccountsScreen() {
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [showContactUs, setShowContactUs] = useState(false);
   const [showMore, setShowMore] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
 
   // Fetch investor details from getinvestordetails API
   const { data: detailsData, isLoading, refetch } = useQuery({
@@ -362,11 +363,17 @@ export default function AccountsScreen() {
       </View>
 
       <View style={styles.menuSection}>
-        <View style={styles.sectionHeader}>
-          <ThemedText style={[styles.sectionTitle, { color: theme.textSecondary }]}>
-            PROFILE DETAILS
-          </ThemedText>
-          {!isEditing ? (
+        <Pressable
+          style={styles.sectionHeader}
+          onPress={() => { if (!isEditing) setShowProfile(!showProfile); }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Feather name={showProfile ? "chevron-up" : "chevron-down"} size={16} color={theme.textSecondary} />
+            <ThemedText style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+              PROFILE DETAILS
+            </ThemedText>
+          </View>
+          {showProfile && !isEditing ? (
             <Pressable
               onPress={handleEdit}
               style={[styles.editButton, { backgroundColor: theme.primary + "15" }]}
@@ -376,7 +383,8 @@ export default function AccountsScreen() {
                 Edit
               </ThemedText>
             </Pressable>
-          ) : (
+          ) : null}
+          {isEditing ? (
             <View style={styles.actionButtons}>
               <Pressable
                 onPress={handleCancel}
@@ -400,123 +408,127 @@ export default function AccountsScreen() {
                 )}
               </Pressable>
             </View>
-          )}
-        </View>
+          ) : null}
+        </Pressable>
 
-        {errorMessage ? (
-          <View style={[styles.errorBox, { backgroundColor: theme.danger + "15", borderColor: theme.danger }]}>
-            <Feather name="alert-circle" size={16} color={theme.danger} />
-            <ThemedText style={[styles.errorText, { color: theme.danger }]}>
-              {errorMessage}
-            </ThemedText>
-          </View>
-        ) : null}
-        
-        <View style={[styles.detailsCard, { backgroundColor: theme.cardBackground }]}>
-          {isLoading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator color={theme.primary} />
-              <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
-                Loading profile...
-              </ThemedText>
-            </View>
-          ) : (
-            <>
-              <ProfileField
-                label="Full Name"
-                value={formData.name}
-                isEditing={isEditing}
-                onChangeText={updateField("name")}
-              />
-              <ProfileField
-                label="Email"
-                value={formData.email}
-                isEditing={isEditing}
-                onChangeText={updateField("email")}
-              />
-              <ProfileField
-                label="Mobile"
-                value={formData.mobile}
-                isEditing={isEditing}
-                editable={false}
-              />
-              <ProfileField
-                label="PAN"
-                value={formData.pan}
-                isEditing={isEditing}
-                onChangeText={updateField("pan")}
-              />
-              <ProfileField
-                label="Date of Birth"
-                value={formData.dob}
-                isEditing={isEditing}
-                onChangeText={updateField("dob")}
-                placeholder="DD-MMM-YYYY"
-              />
-              <ProfileField
-                label="Gender"
-                value={formData.gender}
-                isEditing={isEditing}
-                onChangeText={updateField("gender")}
-                placeholder="M or F"
-              />
-              {isEditing ? (
-                <>
-                  <ProfileField
-                    label="Address Line 1"
-                    value={formData.add1}
-                    isEditing={isEditing}
-                    onChangeText={updateField("add1")}
-                  />
-                  <ProfileField
-                    label="Address Line 2"
-                    value={formData.add2}
-                    isEditing={isEditing}
-                    onChangeText={updateField("add2")}
-                  />
-                  <ProfileField
-                    label="Address Line 3"
-                    value={formData.add3}
-                    isEditing={isEditing}
-                    onChangeText={updateField("add3")}
-                  />
-                  <ProfileField
-                    label="City"
-                    value={formData.city}
-                    isEditing={isEditing}
-                    onChangeText={updateField("city")}
-                  />
-                  <ProfileField
-                    label="State"
-                    value={formData.state}
-                    isEditing={isEditing}
-                    onChangeText={updateField("state")}
-                  />
-                  <ProfileField
-                    label="Pincode"
-                    value={formData.pincode}
-                    isEditing={isEditing}
-                    onChangeText={updateField("pincode")}
-                  />
-                </>
-              ) : (
-                <View style={{ borderBottomWidth: 1, borderBottomColor: "#E2E8F0", paddingVertical: 12 }}>
-                  <ThemedText style={{ fontSize: 13, color: "#64748B", marginBottom: 4 }}>Address</ThemedText>
-                  <ThemedText style={{ fontSize: 15, fontWeight: "600" }}>
-                    {[formData.add1, formData.add2, formData.add3]
-                      .filter(v => v && v !== "---")
-                      .join(", ") || "---"}
-                  </ThemedText>
-                  <ThemedText style={{ fontSize: 14, marginTop: 2 }}>
-                    {[formData.city, formData.state]
-                      .filter(v => v && v !== "---")
-                      .join(", ")}{formData.pincode && formData.pincode !== "---" ? ` - ${formData.pincode}` : ""}
+        {showProfile || isEditing ? (
+          <>
+            {errorMessage ? (
+              <View style={[styles.errorBox, { backgroundColor: theme.danger + "15", borderColor: theme.danger }]}>
+                <Feather name="alert-circle" size={16} color={theme.danger} />
+                <ThemedText style={[styles.errorText, { color: theme.danger }]}>
+                  {errorMessage}
+                </ThemedText>
+              </View>
+            ) : null}
+            
+            <View style={[styles.detailsCard, { backgroundColor: theme.cardBackground }]}>
+              {isLoading ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator color={theme.primary} />
+                  <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
+                    Loading profile...
                   </ThemedText>
                 </View>
+              ) : (
+                <>
+                  <ProfileField
+                    label="Full Name"
+                    value={formData.name}
+                    isEditing={isEditing}
+                    onChangeText={updateField("name")}
+                  />
+                  <ProfileField
+                    label="Email"
+                    value={formData.email}
+                    isEditing={isEditing}
+                    onChangeText={updateField("email")}
+                  />
+                  <ProfileField
+                    label="Mobile"
+                    value={formData.mobile}
+                    isEditing={isEditing}
+                    editable={false}
+                  />
+                  <ProfileField
+                    label="PAN"
+                    value={formData.pan}
+                    isEditing={isEditing}
+                    onChangeText={updateField("pan")}
+                  />
+                  <ProfileField
+                    label="Date of Birth"
+                    value={formData.dob}
+                    isEditing={isEditing}
+                    onChangeText={updateField("dob")}
+                    placeholder="DD-MMM-YYYY"
+                  />
+                  <ProfileField
+                    label="Gender"
+                    value={formData.gender}
+                    isEditing={isEditing}
+                    onChangeText={updateField("gender")}
+                    placeholder="M or F"
+                  />
+                  {isEditing ? (
+                    <>
+                      <ProfileField
+                        label="Address Line 1"
+                        value={formData.add1}
+                        isEditing={isEditing}
+                        onChangeText={updateField("add1")}
+                      />
+                      <ProfileField
+                        label="Address Line 2"
+                        value={formData.add2}
+                        isEditing={isEditing}
+                        onChangeText={updateField("add2")}
+                      />
+                      <ProfileField
+                        label="Address Line 3"
+                        value={formData.add3}
+                        isEditing={isEditing}
+                        onChangeText={updateField("add3")}
+                      />
+                      <ProfileField
+                        label="City"
+                        value={formData.city}
+                        isEditing={isEditing}
+                        onChangeText={updateField("city")}
+                      />
+                      <ProfileField
+                        label="State"
+                        value={formData.state}
+                        isEditing={isEditing}
+                        onChangeText={updateField("state")}
+                      />
+                      <ProfileField
+                        label="Pincode"
+                        value={formData.pincode}
+                        isEditing={isEditing}
+                        onChangeText={updateField("pincode")}
+                      />
+                    </>
+                  ) : (
+                    <View style={{ borderBottomWidth: 1, borderBottomColor: "#E2E8F0", paddingVertical: 12 }}>
+                      <ThemedText style={{ fontSize: 13, color: "#64748B", marginBottom: 4 }}>Address</ThemedText>
+                      <ThemedText style={{ fontSize: 15, fontWeight: "600" }}>
+                        {[formData.add1, formData.add2, formData.add3]
+                          .filter(v => v && v !== "---")
+                          .join(", ") || "---"}
+                      </ThemedText>
+                      <ThemedText style={{ fontSize: 14, marginTop: 2 }}>
+                        {[formData.city, formData.state]
+                          .filter(v => v && v !== "---")
+                          .join(", ")}{formData.pincode && formData.pincode !== "---" ? ` - ${formData.pincode}` : ""}
+                      </ThemedText>
+                    </View>
+                  )}
+                </>
               )}
-            </>
-          )}
-        </View>
+            </View>
+          </>
+        ) : null}
       </View>
 
       <MenuSection title="Account">
