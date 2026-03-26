@@ -90,11 +90,11 @@ export default function TradingAccountsScreen() {
   const { theme } = useTheme();
   const { user } = useAuth();
 
-  const tradingUrl = `/api/trading-accounts?usr=${encodeURIComponent(user?.username || "")}&pwd=${encodeURIComponent(user?.password || "")}`;
+  const tradingUrl = `/api/trading-accounts?usr=${encodeURIComponent(user?.usr || "")}&pwd=${encodeURIComponent(user?.pwd || "")}`;
 
   const { data, isLoading, error } = useQuery<{ success: boolean; accounts: TradingAccount[] }>({
     queryKey: [tradingUrl],
-    enabled: !!user?.username && !!user?.password,
+    enabled: !!user?.usr && !!user?.pwd,
     staleTime: 30 * 60 * 1000,
   });
 
