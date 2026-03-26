@@ -125,7 +125,7 @@ export default function TradingAccountsScreen() {
         <View style={styles.centerContainer}>
           <Feather name="briefcase" size={40} color="#64748B" />
           <ThemedText style={{ marginTop: 12, color: "#64748B", textAlign: "center" }}>
-            No trading accounts found
+            No MF Trade IDs available
           </ThemedText>
         </View>
       ) : (
