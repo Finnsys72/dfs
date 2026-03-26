@@ -542,9 +542,6 @@ export default function AccountsScreen() {
       <MenuSection title="Support">
         <MenuItem icon="life-buoy" title="Raise a Ticket" subtitle="Report an issue or ask a question" onPress={() => navigation.navigate("SupportTicket")} />
         <MenuItem icon="message-circle" title="Contact Us" subtitle="Chat with support" onPress={() => setShowContactUs(true)} />
-        <MenuItem icon="file-text" title="Terms & Privacy" onPress={() => Linking.openURL("https://portfolio.honeymoneydhani.com/finnsys/app/privacy.php")} />
-        <MenuItem icon="alert-circle" title="Disclaimer" subtitle="Important notices" onPress={() => setShowDisclaimer(true)} />
-        <MenuItem icon="book-open" title="Disclosures" subtitle="Regulatory information" onPress={() => Linking.openURL("https://www.honeymoneydhani.com/disclosure")} />
         <MenuItem icon="user-check" title="Grievance Officer" subtitle="Team DFS | Ph: 01294318844 | Email: durgafinplan@gmail.com" />
       </MenuSection>
 
@@ -558,18 +555,23 @@ export default function AccountsScreen() {
           <ThemedText style={[styles.moreBtnText, { color: theme.textSecondary }]}>More</ThemedText>
         </Pressable>
         {showMore ? (
-          <Pressable
-            style={({ pressed }) => [styles.deleteAccountBtn, { opacity: pressed ? 0.7 : 1, borderTopColor: theme.border }]}
-            onPress={() => {
-              const userName = user?.invname || "User";
-              const subject = encodeURIComponent("Pl delete my Accounts with DFS immediately");
-              const body = encodeURIComponent(`Dear Sir,\n\nKindly help me to uninstall the Durga Financial Services mobile app.\n\nThanks and Regards,\n${userName}`);
-              Linking.openURL(`mailto:durgafinplan@gmail.com?subject=${subject}&body=${body}`);
-            }}
-          >
-            <Feather name="trash-2" size={14} color="#DC3545" />
-            <ThemedText style={styles.deleteAccountText}>Delete Account</ThemedText>
-          </Pressable>
+          <View>
+            <MenuItem icon="file-text" title="Terms & Privacy" onPress={() => Linking.openURL("https://portfolio.honeymoneydhani.com/finnsys/app/privacy.php")} />
+            <MenuItem icon="alert-circle" title="Disclaimer" subtitle="Important notices" onPress={() => setShowDisclaimer(true)} />
+            <MenuItem icon="book-open" title="Disclosures" subtitle="Regulatory information" onPress={() => Linking.openURL("https://www.honeymoneydhani.com/disclosure")} />
+            <Pressable
+              style={({ pressed }) => [styles.deleteAccountBtn, { opacity: pressed ? 0.7 : 1, borderTopColor: theme.border }]}
+              onPress={() => {
+                const userName = user?.invname || "User";
+                const subject = encodeURIComponent("Pl delete my Accounts with DFS immediately");
+                const body = encodeURIComponent(`Dear Sir,\n\nKindly help me to uninstall the Durga Financial Services mobile app.\n\nThanks and Regards,\n${userName}`);
+                Linking.openURL(`mailto:durgafinplan@gmail.com?subject=${subject}&body=${body}`);
+              }}
+            >
+              <Feather name="trash-2" size={14} color="#DC3545" />
+              <ThemedText style={styles.deleteAccountText}>Delete Account</ThemedText>
+            </Pressable>
+          </View>
         ) : null}
       </View>
       <Modal
