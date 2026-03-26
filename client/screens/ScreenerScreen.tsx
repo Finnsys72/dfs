@@ -951,9 +951,9 @@ export default function ScreenerScreen() {
               <ThemedText style={[styles.filterToggleText, { color: theme.text }]}>Filters</ThemedText>
               {(selectedFundHouse !== "all" || selectedAssetType !== "equity" || selectedCategory !== "all" || selectedFundStyle !== "active") ? (
                 <View style={[styles.filterBadge, { backgroundColor: theme.primary }]}>
-                  <Text style={styles.filterBadgeText}>
+                  <ThemedText style={styles.filterBadgeText}>
                     {[selectedFundHouse !== "all", selectedAssetType !== "equity", selectedCategory !== "all", selectedFundStyle !== "active"].filter(Boolean).length}
-                  </Text>
+                  </ThemedText>
                 </View>
               ) : null}
             </View>
