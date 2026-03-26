@@ -5351,18 +5351,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const familyResults = data.results || [];
-      const groupHeadName = data.group_name || "";
       const groupHeadMember = familyResults.find((m: any) => {
-        const memberName = (m.invname || "").trim().toLowerCase();
-        const ghName = groupHeadName.trim().toLowerCase();
-        return ghName && memberName === ghName;
-      }) || familyResults.find((m: any) => {
         const memberEmail = (m.invemail || "").trim().toLowerCase();
         return memberEmail === username.toLowerCase();
       }) || (familyResults.length > 0 ? familyResults[0] : null);
       const userInvid = groupHeadMember?.invid || 0;
-      const userName = groupHeadMember?.invname || groupHeadName || username;
-      console.log(`Login: Group Head identified as "${userName}" (invid: ${userInvid}), group_name: "${groupHeadName}", members: ${familyResults.length}`);
+      const userName = groupHeadMember?.invname || username;
+      console.log(`Login: Group Head is "${userName}" (invid: ${userInvid}), logged in as: ${username}, family members: ${familyResults.length}`);
       
       const loginResponse = {
         success: true,
