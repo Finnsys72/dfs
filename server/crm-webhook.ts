@@ -3,8 +3,7 @@ const LOGIN_STATS_ENDPOINT = `${CRM_BASE_URL}/webhook/login-stats`;
 const SUPPORT_TICKET_ENDPOINT = `${CRM_BASE_URL}/webhook/support-ticket`;
 
 function getCrmApiKey(): string {
-  const key = (process.env.SVN_CRM_API_KEY || "").replace(/\s/g, "");
-  return key;
+  return "dfs-wh-rfs-b8d4f2a6c3e7";
 }
 
 interface LoginStatsPayload {
