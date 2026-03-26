@@ -557,11 +557,11 @@ export default function AccountsScreen() {
       <View style={[styles.menuCard, { backgroundColor: theme.cardBackground, marginTop: Spacing.xl }]}>
         <MenuItem icon="log-out" title="Sign Out" danger onPress={handleLogout} />
         <Pressable
-          style={({ pressed }) => [styles.moreBtn, { opacity: pressed ? 0.7 : 1, borderTopColor: theme.border }]}
+          style={({ pressed }) => [styles.moreBtn, { opacity: pressed ? 0.85 : 1, borderTopColor: theme.border, backgroundColor: theme.primary + "0A" }]}
           onPress={() => setShowMore((prev) => !prev)}
         >
-          <Feather name={showMore ? "chevron-up" : "more-horizontal"} size={16} color={theme.textSecondary} />
-          <ThemedText style={[styles.moreBtnText, { color: theme.textSecondary }]}>More</ThemedText>
+          <Feather name={showMore ? "chevron-up" : "chevron-down"} size={18} color={theme.primary} />
+          <ThemedText style={[styles.moreBtnText, { color: theme.primary }]}>More</ThemedText>
         </Pressable>
         {showMore ? (
           <View>
@@ -836,13 +836,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 8,
     borderTopWidth: 1,
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.md,
+    borderBottomLeftRadius: 12,
+    borderBottomRightRadius: 12,
   },
   moreBtnText: {
-    fontSize: 13,
-    fontWeight: "500",
+    fontSize: 15,
+    fontWeight: "600",
   },
   deleteAccountBtn: {
     flexDirection: "row",
