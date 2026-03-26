@@ -34,13 +34,7 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
   const setSelectedMemberId = useCallback((id: number | string | null) => {
     setSelectedMemberIdRaw(prev => {
       if (prev === id) return prev;
-      if (!isInitialMount.current && user?.usr && user?.pwd) {
-        fetch(new URL("/api/cache/invalidate", getApiUrl()).toString(), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ usr: user.usr, pwd: user.pwd }),
-        }).catch(() => {});
-
+      if (!isInitialMount.current) {
         queryClient.removeQueries({ queryKey: ["/api/portfolio"] });
         queryClient.removeQueries({ queryKey: ["/api/sip"] });
         queryClient.removeQueries({ queryKey: ["/api/xirr"] });
@@ -54,11 +48,11 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
         queryClient.removeQueries({ queryKey: ["/api/stp-report"] });
         queryClient.removeQueries({ queryKey: ["/api/swp-report"] });
         queryClient.removeQueries({ queryKey: ["/api/cart"] });
-        console.log(`[FamilyContext] Member switched from ${prev} to ${id} — caches cleared`);
+        console.log(`[FamilyContext] Member switched from ${prev} to ${id} — frontend caches cleared`);
       }
       return id;
     });
-  }, [user?.usr, user?.pwd, queryClient]);
+  }, [queryClient]);
 
   useEffect(() => {
     isInitialMount.current = false;
