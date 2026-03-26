@@ -1,4 +1,4 @@
-import { View, ScrollView, StyleSheet, Pressable, ActivityIndicator, TextInput, Platform } from "react-native";
+import { View, ScrollView, StyleSheet, Pressable, ActivityIndicator, TextInput, Platform, Modal, Linking } from "react-native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
@@ -27,7 +27,23 @@ export default function ReferUsScreen() {
 
   const [referrals, setReferrals] = useState<Referral[]>([emptyReferral()]);
   const [submitted, setSubmitted] = useState(false);
+  const [showEmailPreview, setShowEmailPreview] = useState(false);
+  const [currentPreviewIndex, setCurrentPreviewIndex] = useState(0);
   const [errorMsg, setErrorMsg] = useState("");
+
+  const clientName = user?.invname || "Your Friend";
+
+  const getEmailBody = (referral: Referral) => {
+    return `Hi ${referral.name},\n\nI have added your name as a reference to my Financial Advisor - Durga Financial Services Pvt. Ltd., an AMFI Registered Mutual Fund Distributor.\n\nThey are really good at their job and they have a robust process to handle your Financial Journey.\n\nTry to check their services by loading their mobile app "Durga Financial Services" from iOS or Android Stores, or call them freely at: 01294318844\n\nWebsite: https://www.honeymoneydhani.com/\n\nWarm Regards,\n${clientName}`;
+  };
+
+  const sendEmailForReferral = (referral: Referral) => {
+    const subject = encodeURIComponent(`${clientName} recommends Durga Financial Services`);
+    const body = encodeURIComponent(getEmailBody(referral));
+    const email = referral.email?.trim();
+    const mailto = email ? `mailto:${email}?subject=${subject}&body=${body}` : `mailto:?subject=${subject}&body=${body}`;
+    Linking.openURL(mailto);
+  };
 
   const updateReferral = (index: number, field: keyof Referral, value: string) => {
     setReferrals(prev => {
@@ -70,13 +86,18 @@ export default function ReferUsScreen() {
     onSuccess: () => {
       setSubmitted(true);
       setErrorMsg("");
+      setCurrentPreviewIndex(0);
+      setShowEmailPreview(true);
     },
     onError: (err: any) => {
       setErrorMsg(err.message || "Failed to submit referrals. Please try again.");
     },
   });
 
-  if (submitted) {
+  const validReferrals = referrals.filter(r => r.name.trim());
+  const currentReferral = validReferrals[currentPreviewIndex];
+
+  if (submitted && !showEmailPreview) {
     return (
       <View style={[styles.container, { paddingTop: headerHeight + Spacing.xl }]}>
         <View style={[styles.successCard, { backgroundColor: theme.cardBackground }]}>
@@ -87,7 +108,7 @@ export default function ReferUsScreen() {
             Thank You!
           </ThemedText>
           <ThemedText style={[styles.successSubtitle, { color: theme.textSecondary }]}>
-            Your {referrals.filter(r => r.name.trim()).length} referral(s) have been submitted successfully. We appreciate your trust in Durga Financial Services.
+            Your {validReferrals.length} referral(s) have been submitted successfully. We appreciate your trust in Durga Financial Services.
           </ThemedText>
           <Pressable
             style={({ pressed }) => [styles.doneBtn, { backgroundColor: theme.primary, opacity: pressed ? 0.8 : 1 }]}
@@ -216,6 +237,88 @@ export default function ReferUsScreen() {
           </>
         )}
       </Pressable>
+
+      <Modal
+        visible={showEmailPreview}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowEmailPreview(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.emailModal, { backgroundColor: theme.cardBackground }]}>
+            <View style={styles.emailModalHeader}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+                <Feather name="mail" size={20} color="#00C896" />
+                <ThemedText style={{ fontSize: 16, fontWeight: "700", color: theme.text }}>
+                  Email Preview
+                </ThemedText>
+              </View>
+              {validReferrals.length > 1 ? (
+                <ThemedText style={{ fontSize: 12, color: theme.textSecondary }}>
+                  {currentPreviewIndex + 1} of {validReferrals.length}
+                </ThemedText>
+              ) : null}
+              <Pressable onPress={() => setShowEmailPreview(false)} hitSlop={8}>
+                <Feather name="x" size={22} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+
+            {currentReferral ? (
+              <>
+                <View style={[styles.emailToRow, { borderColor: theme.border }]}>
+                  <ThemedText style={{ fontSize: 12, color: theme.textSecondary, fontWeight: "600" }}>TO:</ThemedText>
+                  <ThemedText style={{ fontSize: 14, color: theme.text, flex: 1 }}>
+                    {currentReferral.name}{currentReferral.email ? ` <${currentReferral.email}>` : ""}
+                  </ThemedText>
+                </View>
+
+                <ScrollView style={styles.emailBodyScroll} showsVerticalScrollIndicator={true}>
+                  <ThemedText style={[styles.emailBodyText, { color: theme.text }]}>
+                    {getEmailBody(currentReferral)}
+                  </ThemedText>
+                </ScrollView>
+
+                <View style={styles.emailActions}>
+                  {validReferrals.length > 1 && currentPreviewIndex > 0 ? (
+                    <Pressable
+                      style={({ pressed }) => [styles.emailNavBtn, { borderColor: theme.border, opacity: pressed ? 0.7 : 1 }]}
+                      onPress={() => setCurrentPreviewIndex(prev => prev - 1)}
+                    >
+                      <Feather name="chevron-left" size={16} color={theme.textSecondary} />
+                      <ThemedText style={{ color: theme.textSecondary, fontSize: 13 }}>Prev</ThemedText>
+                    </Pressable>
+                  ) : <View />}
+
+                  <Pressable
+                    style={({ pressed }) => [styles.sendEmailBtn, { opacity: pressed ? 0.8 : 1 }]}
+                    onPress={() => sendEmailForReferral(currentReferral)}
+                  >
+                    <Feather name="send" size={16} color="#FFFFFF" />
+                    <ThemedText style={{ color: "#FFFFFF", fontWeight: "600", fontSize: 14 }}>Send Email</ThemedText>
+                  </Pressable>
+
+                  {validReferrals.length > 1 && currentPreviewIndex < validReferrals.length - 1 ? (
+                    <Pressable
+                      style={({ pressed }) => [styles.emailNavBtn, { borderColor: theme.border, opacity: pressed ? 0.7 : 1 }]}
+                      onPress={() => setCurrentPreviewIndex(prev => prev + 1)}
+                    >
+                      <ThemedText style={{ color: theme.textSecondary, fontSize: 13 }}>Next</ThemedText>
+                      <Feather name="chevron-right" size={16} color={theme.textSecondary} />
+                    </Pressable>
+                  ) : <View />}
+                </View>
+
+                <Pressable
+                  style={({ pressed }) => ({ alignSelf: "center", paddingVertical: Spacing.sm, opacity: pressed ? 0.6 : 1 })}
+                  onPress={() => setShowEmailPreview(false)}
+                >
+                  <ThemedText style={{ color: theme.textSecondary, fontSize: 13 }}>Skip & Continue</ThemedText>
+                </Pressable>
+              </>
+            ) : null}
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -351,5 +454,63 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.xl * 2,
     borderRadius: BorderRadius.lg,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    paddingHorizontal: Spacing.md,
+  },
+  emailModal: {
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.md,
+    maxHeight: "85%",
+  },
+  emailModalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: Spacing.md,
+  },
+  emailToRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingBottom: Spacing.sm,
+    borderBottomWidth: 1,
+    marginBottom: Spacing.sm,
+  },
+  emailBodyScroll: {
+    maxHeight: 300,
+    marginBottom: Spacing.md,
+  },
+  emailBodyText: {
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  emailActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    marginBottom: Spacing.xs,
+  },
+  emailNavBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+  },
+  sendEmailBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: "#00C896",
   },
 });
