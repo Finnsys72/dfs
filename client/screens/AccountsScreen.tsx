@@ -549,8 +549,6 @@ export default function AccountsScreen() {
         />
       </MenuSection>
 
-      <AppearanceSection />
-
       <MenuSection title="Support">
         <MenuItem icon="life-buoy" title="Raise a Ticket" subtitle="Contact us or report an issue" onPress={() => setShowContactUs(true)} />
         <MenuItem icon="user-check" title="Grievance Officer" subtitle="Team DFS | Ph: 01294318844 | Email: durgafinplan@gmail.com" />
@@ -585,6 +583,9 @@ export default function AccountsScreen() {
           </View>
         ) : null}
       </View>
+
+      <AppearanceSection />
+
       <Modal
         visible={showDisclaimer}
         transparent
