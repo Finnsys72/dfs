@@ -7725,26 +7725,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/trading-accounts", async (req, res) => {
     try {
-      const { usr, pwd } = req.query as { usr: string; pwd: string };
+      const { usr, pwd, invid } = req.query as { usr: string; pwd: string; invid?: string };
       if (!usr || !pwd) {
         return res.status(400).json({ success: false, message: "Missing credentials" });
       }
 
-      const url = `https://portfolio.honeymoneydhani.com/finnsys/app/master.service.asp?svc=gettxngw&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
+      let url = `https://portfolio.honeymoneydhani.com/finnsys/app/master.service.asp?svc=gettxngw&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
+      if (invid) {
+        url += `&invid=${encodeURIComponent(invid)}`;
+      }
+
       const response = await fetch(url);
       const data = await response.json();
 
       if (data.code === 1 && data.results) {
-        const accounts = data.results.map((r: any) => ({
-          arn: r.ARN || "",
-          gatewayName: r.GWNAME || "",
-          brokerCode: r.NSE_BROK_CODE || "",
-          applicationId: r.NSE_APPL_ID || "",
-          euin: r.NSE_EUIN || "",
-          subBrokerArn: r.SUB_BROK_ARN || "",
-          memberCode: r.NSE_MEMBER_CODE || "",
-          iinList: r.INV_IIN_LIST || "",
-        }));
+        const accounts = data.results.map((r: any) => {
+          let iins: any[] = [];
+          if (Array.isArray(r.INV_IIN_LIST)) {
+            iins = r.INV_IIN_LIST.map((item: any) => ({
+              invId: item.INV_ID || "",
+              invName: item.INV_NAME || "",
+              pan: item.INV_PAN || "",
+              iin: item.IIN || "",
+              iinTag: item.IIN_TAG || "",
+              isActive: item.IS_IIN_ACTIVE === "Y",
+            }));
+          }
+          return {
+            arn: r.ARN || "",
+            gatewayName: r.GWNAME || "",
+            iins,
+          };
+        });
         return res.json({ success: true, accounts });
       }
 
