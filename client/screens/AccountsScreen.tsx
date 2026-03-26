@@ -501,17 +501,17 @@ export default function AccountsScreen() {
                 </>
               ) : (
                 <View style={{ borderBottomWidth: 1, borderBottomColor: "#E2E8F0", paddingVertical: 12 }}>
-                  <Text style={{ fontSize: 13, color: "#64748B", marginBottom: 4 }}>Address</Text>
-                  <Text style={{ fontSize: 15, fontWeight: "600", color: theme.text }}>
+                  <ThemedText style={{ fontSize: 13, color: "#64748B", marginBottom: 4 }}>Address</ThemedText>
+                  <ThemedText style={{ fontSize: 15, fontWeight: "600" }}>
                     {[formData.add1, formData.add2, formData.add3]
                       .filter(v => v && v !== "---")
                       .join(", ") || "---"}
-                  </Text>
-                  <Text style={{ fontSize: 14, color: theme.text, marginTop: 2 }}>
+                  </ThemedText>
+                  <ThemedText style={{ fontSize: 14, marginTop: 2 }}>
                     {[formData.city, formData.state]
                       .filter(v => v && v !== "---")
                       .join(", ")}{formData.pincode && formData.pincode !== "---" ? ` - ${formData.pincode}` : ""}
-                  </Text>
+                  </ThemedText>
                 </View>
               )}
             </>
