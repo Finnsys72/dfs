@@ -6980,7 +6980,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let goalsUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=mygoals&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
       if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
-        goalsUrl += `&invid=${encodeURIComponent(invid as string)}`;
+        goalsUrl += `&investor_id=${encodeURIComponent(invid as string)}`;
       }
 
       console.log(`Goals: Fetching via svc=mygoals (invid=${invid || 'self'}, cacheKey=${cacheKey})...`);
@@ -7043,7 +7043,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const cleanInvid = invid && String(invid) !== "0" && String(invid) !== "" ? String(invid) : '';
-      const invidParam = cleanInvid ? `&invid=${encodeURIComponent(cleanInvid)}` : '';
+      const invidParam = cleanInvid ? `&investor_id=${encodeURIComponent(cleanInvid)}` : '';
       const invidSuffix = cleanInvid ? `:${cleanInvid}` : ':self';
 
       console.log(`Goal mapped-investments: invid=${cleanInvid || 'self'}, gids=${gidList.join(',')}`);
@@ -7078,7 +7078,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         let detailUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=getgoal&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&gid=${encodeURIComponent(gid)}&tojson=1`;
         if (invid && String(invid) !== "0" && String(invid) !== "") {
-          detailUrl += `&invid=${encodeURIComponent(invid as string)}`;
+          detailUrl += `&investor_id=${encodeURIComponent(invid as string)}`;
         }
         try {
           const response = await fetchWithTimeout(detailUrl);
@@ -7300,7 +7300,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalinvestments&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&gid=${encodeURIComponent(gid as string)}&tojson=1`;
       if (invid && String(invid) !== "0" && String(invid) !== "") {
-        url += `&invid=${encodeURIComponent(invid as string)}`;
+        url += `&investor_id=${encodeURIComponent(invid as string)}`;
       }
 
       const response = await fetchWithTimeout(url);
@@ -7697,7 +7697,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=deletegoal&tojson=1&deletegoal=1&gid=${encodeURIComponent(String(gid))}`;
 
       if (invid && String(invid) !== "0" && String(invid) !== "") {
-        apiUrl += `&invid=${encodeURIComponent(String(invid))}`;
+        apiUrl += `&investor_id=${encodeURIComponent(String(invid))}`;
       }
 
       console.log("Delete Goal API URL:", apiUrl.replace(pwd, "***"));
@@ -7925,7 +7925,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=getgoal&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&gid=${encodeURIComponent(gid)}&tojson=1`;
 
       if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
-        apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
+        apiUrl += `&investor_id=${encodeURIComponent(invid as string)}`;
       }
 
       console.log("Get Goal by GID API URL:", apiUrl.replace(pwd as string, "***"));
