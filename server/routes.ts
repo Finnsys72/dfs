@@ -7730,7 +7730,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ success: false, message: "Missing credentials" });
       }
 
-      const url = `${BASE_URL}?svc=gettxngw&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
+      const url = `https://portfolio.honeymoneydhani.com/finnsys/app/master.service.asp?svc=gettxngw&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
       const response = await fetch(url);
       const data = await response.json();
 
