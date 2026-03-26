@@ -1,11 +1,11 @@
-import { View, ScrollView, StyleSheet, Pressable, ActivityIndicator, TextInput, Linking, Modal } from "react-native";
+import { View, ScrollView, StyleSheet, Pressable, ActivityIndicator, TextInput, Linking, Modal, Animated } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 
 import { useTheme } from "@/hooks/useTheme";
 import { ThemedText } from "@/components/ThemedText";
@@ -191,6 +191,18 @@ export default function AccountsScreen() {
   const [showMore, setShowMore] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
 
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 0.5, duration: 1200, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 1, duration: 1200, useNativeDriver: true }),
+      ])
+    );
+    pulse.start();
+    return () => pulse.stop();
+  }, []);
+
   // Fetch investor details from getinvestordetails API
   const { data: detailsData, isLoading, refetch } = useQuery({
     queryKey: ['/api/investor/details', user?.usr],
@@ -366,9 +378,9 @@ export default function AccountsScreen() {
           style={({ pressed }) => ({ alignItems: "center", opacity: pressed ? 0.6 : 1, paddingLeft: 8 })}
           onPress={() => navigation.navigate("ReferUs")}
         >
-          <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: "#00C896", alignItems: "center", justifyContent: "center" }}>
+          <Animated.View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: "#00C896", alignItems: "center", justifyContent: "center", opacity: pulseAnim }}>
             <Feather name="gift" size={20} color="#FFFFFF" />
-          </View>
+          </Animated.View>
           <ThemedText style={{ fontSize: 10, fontWeight: "700", color: "#00C896", marginTop: 4 }}>Refer Us</ThemedText>
         </Pressable>
       </View>
