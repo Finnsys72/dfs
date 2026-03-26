@@ -8,6 +8,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { ThemedText } from "@/components/ThemedText";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFamily } from "@/contexts/FamilyContext";
 
 interface IINItem {
   invId: string;
@@ -29,8 +30,10 @@ export default function TradingAccountsScreen() {
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const { user } = useAuth();
+  const { selectedMemberId, isGroupHead } = useFamily();
 
-  const invid = user?.invid || "";
+  const shouldPassInvid = !isGroupHead || (isGroupHead && selectedMemberId !== null);
+  const invid = shouldPassInvid ? (selectedMemberId || user?.invid || "") : "";
   const tradingUrl = `/api/trading-accounts?usr=${encodeURIComponent(user?.usr || "")}&pwd=${encodeURIComponent(user?.pwd || "")}${invid ? `&invid=${encodeURIComponent(invid)}` : ""}`;
 
   const { data, isLoading, error } = useQuery<{ success: boolean; accounts: TradingAccount[] }>({
