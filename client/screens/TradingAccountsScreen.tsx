@@ -20,17 +20,6 @@ interface TradingAccount {
   iinList: string;
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
-  const { theme } = useTheme();
-  if (!value || value === "") return null;
-  return (
-    <View style={styles.detailRow}>
-      <ThemedText style={[styles.detailLabel, { color: "#64748B" }]}>{label}</ThemedText>
-      <ThemedText style={[styles.detailValue, { color: theme.text }]}>{value}</ThemedText>
-    </View>
-  );
-}
-
 function AccountCard({ account, index }: { account: TradingAccount; index: number }) {
   const { theme } = useTheme();
   return (
