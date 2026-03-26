@@ -611,9 +611,7 @@ export default function AccountsScreen() {
       >
         <Pressable style={styles.modalOverlay} onPress={() => setShowContactUs(false)}>
           <View style={[styles.disclaimerModal, { backgroundColor: theme.cardBackground }]}>
-            <View style={styles.disclaimerHeader}>
-              <Feather name="phone" size={22} color="#0A4D68" />
-              <ThemedText style={[styles.disclaimerTitle, { color: theme.text }]}>Contact Us</ThemedText>
+            <View style={[styles.disclaimerHeader, { justifyContent: "flex-end" }]}>
               <Pressable onPress={() => setShowContactUs(false)} hitSlop={8}>
                 <Feather name="x" size={22} color={theme.textSecondary} />
               </Pressable>
