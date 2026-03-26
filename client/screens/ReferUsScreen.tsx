@@ -45,6 +45,16 @@ export default function ReferUsScreen() {
     Linking.openURL(mailto);
   };
 
+  const sendWhatsAppForReferral = (referral: Referral) => {
+    const text = encodeURIComponent(getEmailBody(referral));
+    const mobile = referral.mobile?.trim();
+    const phone = mobile ? `91${mobile}` : "";
+    const url = phone ? `whatsapp://send?phone=${phone}&text=${text}` : `whatsapp://send?text=${text}`;
+    Linking.openURL(url).catch(() => {
+      Linking.openURL(`https://wa.me/${phone}?text=${text}`);
+    });
+  };
+
   const updateReferral = (index: number, field: keyof Referral, value: string) => {
     setReferrals(prev => {
       const updated = [...prev];
@@ -278,35 +288,45 @@ export default function ReferUsScreen() {
                   </ThemedText>
                 </ScrollView>
 
-                <View style={styles.emailActions}>
-                  {validReferrals.length > 1 && currentPreviewIndex > 0 ? (
-                    <Pressable
-                      style={({ pressed }) => [styles.emailNavBtn, { borderColor: theme.border, opacity: pressed ? 0.7 : 1 }]}
-                      onPress={() => setCurrentPreviewIndex(prev => prev - 1)}
-                    >
-                      <Feather name="chevron-left" size={16} color={theme.textSecondary} />
-                      <ThemedText style={{ color: theme.textSecondary, fontSize: 13 }}>Prev</ThemedText>
-                    </Pressable>
-                  ) : <View />}
-
+                <View style={styles.sendBtnRow}>
                   <Pressable
                     style={({ pressed }) => [styles.sendEmailBtn, { opacity: pressed ? 0.8 : 1 }]}
                     onPress={() => sendEmailForReferral(currentReferral)}
                   >
-                    <Feather name="send" size={16} color="#FFFFFF" />
+                    <Feather name="mail" size={16} color="#FFFFFF" />
                     <ThemedText style={{ color: "#FFFFFF", fontWeight: "600", fontSize: 14 }}>Send Email</ThemedText>
                   </Pressable>
-
-                  {validReferrals.length > 1 && currentPreviewIndex < validReferrals.length - 1 ? (
-                    <Pressable
-                      style={({ pressed }) => [styles.emailNavBtn, { borderColor: theme.border, opacity: pressed ? 0.7 : 1 }]}
-                      onPress={() => setCurrentPreviewIndex(prev => prev + 1)}
-                    >
-                      <ThemedText style={{ color: theme.textSecondary, fontSize: 13 }}>Next</ThemedText>
-                      <Feather name="chevron-right" size={16} color={theme.textSecondary} />
-                    </Pressable>
-                  ) : <View />}
+                  <Pressable
+                    style={({ pressed }) => [styles.sendWhatsAppBtn, { opacity: pressed ? 0.8 : 1 }]}
+                    onPress={() => sendWhatsAppForReferral(currentReferral)}
+                  >
+                    <Feather name="message-circle" size={16} color="#FFFFFF" />
+                    <ThemedText style={{ color: "#FFFFFF", fontWeight: "600", fontSize: 14 }}>WhatsApp</ThemedText>
+                  </Pressable>
                 </View>
+
+                {validReferrals.length > 1 ? (
+                  <View style={styles.emailActions}>
+                    {currentPreviewIndex > 0 ? (
+                      <Pressable
+                        style={({ pressed }) => [styles.emailNavBtn, { borderColor: theme.border, opacity: pressed ? 0.7 : 1 }]}
+                        onPress={() => setCurrentPreviewIndex(prev => prev - 1)}
+                      >
+                        <Feather name="chevron-left" size={16} color={theme.textSecondary} />
+                        <ThemedText style={{ color: theme.textSecondary, fontSize: 13 }}>Prev</ThemedText>
+                      </Pressable>
+                    ) : <View />}
+                    {currentPreviewIndex < validReferrals.length - 1 ? (
+                      <Pressable
+                        style={({ pressed }) => [styles.emailNavBtn, { borderColor: theme.border, opacity: pressed ? 0.7 : 1 }]}
+                        onPress={() => setCurrentPreviewIndex(prev => prev + 1)}
+                      >
+                        <ThemedText style={{ color: theme.textSecondary, fontSize: 13 }}>Next</ThemedText>
+                        <Feather name="chevron-right" size={16} color={theme.textSecondary} />
+                      </Pressable>
+                    ) : <View />}
+                  </View>
+                ) : null}
 
                 <Pressable
                   style={({ pressed }) => ({ alignSelf: "center", paddingVertical: Spacing.sm, opacity: pressed ? 0.6 : 1 })}
@@ -504,13 +524,29 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
     borderWidth: 1,
   },
+  sendBtnRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: Spacing.sm,
+  },
   sendEmailBtn: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
+    paddingVertical: 12,
     borderRadius: BorderRadius.lg,
-    backgroundColor: "#00C896",
+    backgroundColor: "#0A4D68",
+  },
+  sendWhatsAppBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: "#25D366",
   },
 });
