@@ -460,42 +460,60 @@ export default function AccountsScreen() {
                 onChangeText={updateField("gender")}
                 placeholder="M or F"
               />
-              <ProfileField
-                label="Address Line 1"
-                value={formData.add1}
-                isEditing={isEditing}
-                onChangeText={updateField("add1")}
-              />
-              <ProfileField
-                label="Address Line 2"
-                value={formData.add2}
-                isEditing={isEditing}
-                onChangeText={updateField("add2")}
-              />
-              <ProfileField
-                label="Address Line 3"
-                value={formData.add3}
-                isEditing={isEditing}
-                onChangeText={updateField("add3")}
-              />
-              <ProfileField
-                label="City"
-                value={formData.city}
-                isEditing={isEditing}
-                onChangeText={updateField("city")}
-              />
-              <ProfileField
-                label="State"
-                value={formData.state}
-                isEditing={isEditing}
-                onChangeText={updateField("state")}
-              />
-              <ProfileField
-                label="Pincode"
-                value={formData.pincode}
-                isEditing={isEditing}
-                onChangeText={updateField("pincode")}
-              />
+              {isEditing ? (
+                <>
+                  <ProfileField
+                    label="Address Line 1"
+                    value={formData.add1}
+                    isEditing={isEditing}
+                    onChangeText={updateField("add1")}
+                  />
+                  <ProfileField
+                    label="Address Line 2"
+                    value={formData.add2}
+                    isEditing={isEditing}
+                    onChangeText={updateField("add2")}
+                  />
+                  <ProfileField
+                    label="Address Line 3"
+                    value={formData.add3}
+                    isEditing={isEditing}
+                    onChangeText={updateField("add3")}
+                  />
+                  <ProfileField
+                    label="City"
+                    value={formData.city}
+                    isEditing={isEditing}
+                    onChangeText={updateField("city")}
+                  />
+                  <ProfileField
+                    label="State"
+                    value={formData.state}
+                    isEditing={isEditing}
+                    onChangeText={updateField("state")}
+                  />
+                  <ProfileField
+                    label="Pincode"
+                    value={formData.pincode}
+                    isEditing={isEditing}
+                    onChangeText={updateField("pincode")}
+                  />
+                </>
+              ) : (
+                <View style={{ borderBottomWidth: 1, borderBottomColor: "#E2E8F0", paddingVertical: 12 }}>
+                  <Text style={{ fontSize: 13, color: "#64748B", marginBottom: 4 }}>Address</Text>
+                  <Text style={{ fontSize: 15, fontWeight: "600", color: colors.text }}>
+                    {[formData.add1, formData.add2, formData.add3]
+                      .filter(v => v && v !== "---")
+                      .join(", ") || "---"}
+                  </Text>
+                  <Text style={{ fontSize: 14, color: colors.text, marginTop: 2 }}>
+                    {[formData.city, formData.state]
+                      .filter(v => v && v !== "---")
+                      .join(", ")}{formData.pincode && formData.pincode !== "---" ? ` - ${formData.pincode}` : ""}
+                  </Text>
+                </View>
+              )}
             </>
           )}
         </View>
