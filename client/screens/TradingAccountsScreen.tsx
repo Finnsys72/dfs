@@ -1,8 +1,9 @@
-import { View, ScrollView, StyleSheet, ActivityIndicator } from "react-native";
+import { View, ScrollView, StyleSheet, ActivityIndicator, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useQuery } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
+import nseLogo from "../assets/images/nse-logo.png";
 
 import { useTheme } from "@/hooks/useTheme";
 import { ThemedText } from "@/components/ThemedText";
@@ -76,17 +77,7 @@ export default function TradingAccountsScreen() {
         accounts.map((account, index) => (
           <View key={`${account.arn}-${index}`} style={[styles.card, { backgroundColor: theme.card, borderColor: "#E2E8F0" }]}>
             <View style={styles.cardHeader}>
-              <View style={[styles.iconBg, { backgroundColor: "#0A4D6810" }]}>
-                <Feather name="briefcase" size={20} color="#0A4D68" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <ThemedText style={[styles.gatewayName, { color: theme.text }]}>
-                  {account.gatewayName || "Trading Gateway"}
-                </ThemedText>
-                <ThemedText style={[styles.arnText, { color: "#64748B" }]}>
-                  ARN: {account.arn}
-                </ThemedText>
-              </View>
+              <Image source={nseLogo} style={styles.gwLogo} resizeMode="contain" />
             </View>
 
             <View style={styles.divider} />
@@ -151,22 +142,10 @@ const styles = StyleSheet.create({
   cardHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
   },
-  iconBg: {
-    width: 40,
+  gwLogo: {
+    width: 180,
     height: 40,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  gatewayName: {
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  arnText: {
-    fontSize: 13,
-    marginTop: 2,
   },
   divider: {
     height: 1,
