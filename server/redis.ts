@@ -110,11 +110,16 @@ export async function invalidateUserRedisCache(usr: string, appPrefix: string = 
   if (!client) return;
 
   try {
-    const [keys, logKeys] = await Promise.all([
+    const [keys, logKeys, goalInvKeys, goalDetKeys, wealthKeys, agingKeys, goalsKeys] = await Promise.all([
       client.keys(`${appPrefix}:*usr=${usr}*`),
       client.keys(`${appPrefix}:*log=${usr}*`),
+      client.keys(`goal-investments:${usr}:*`),
+      client.keys(`goal-detail:${usr}:*`),
+      client.keys(`wealth-chart:${usr}*`),
+      client.keys(`aging:${usr}*`),
+      client.keys(`${appPrefix}:goals:*usr=${usr}*`),
     ]);
-    const allKeys = [...new Set([...keys, ...logKeys])];
+    const allKeys = [...new Set([...keys, ...logKeys, ...goalInvKeys, ...goalDetKeys, ...wealthKeys, ...agingKeys, ...goalsKeys])];
     
     if (allKeys.length > 0) {
       const pipeline = client.pipeline();

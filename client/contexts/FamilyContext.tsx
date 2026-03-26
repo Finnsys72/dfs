@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "./AuthContext";
 import { getApiUrl } from "@/lib/query-client";
 
@@ -27,7 +27,42 @@ const FamilyContext = createContext<FamilyContextType | undefined>(undefined);
 
 export function FamilyProvider({ children }: { children: ReactNode }) {
   const { user, isAuthenticated } = useAuth();
-  const [selectedMemberId, setSelectedMemberId] = useState<number | string | null>(null);
+  const [selectedMemberId, setSelectedMemberIdRaw] = useState<number | string | null>(null);
+  const queryClient = useQueryClient();
+  const isInitialMount = useRef(true);
+
+  const setSelectedMemberId = useCallback((id: number | string | null) => {
+    setSelectedMemberIdRaw(prev => {
+      if (prev === id) return prev;
+      if (!isInitialMount.current && user?.usr && user?.pwd) {
+        fetch(new URL("/api/cache/invalidate", getApiUrl()).toString(), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ usr: user.usr, pwd: user.pwd }),
+        }).catch(() => {});
+
+        queryClient.removeQueries({ queryKey: ["/api/portfolio"] });
+        queryClient.removeQueries({ queryKey: ["/api/sip"] });
+        queryClient.removeQueries({ queryKey: ["/api/xirr"] });
+        queryClient.removeQueries({ queryKey: ["/api/portfolio-summary"] });
+        queryClient.removeQueries({ queryKey: ["/api/goals"] });
+        queryClient.removeQueries({ queryKey: ["/api/goals/mapped-investments"] });
+        queryClient.removeQueries({ queryKey: ["/api/redemptions"] });
+        queryClient.removeQueries({ queryKey: ["/api/goal-investments"] });
+        queryClient.removeQueries({ queryKey: ["/api/capital-gain"] });
+        queryClient.removeQueries({ queryKey: ["/api/sip-report"] });
+        queryClient.removeQueries({ queryKey: ["/api/stp-report"] });
+        queryClient.removeQueries({ queryKey: ["/api/swp-report"] });
+        queryClient.removeQueries({ queryKey: ["/api/cart"] });
+        console.log(`[FamilyContext] Member switched from ${prev} to ${id} — caches cleared`);
+      }
+      return id;
+    });
+  }, [user?.usr, user?.pwd, queryClient]);
+
+  useEffect(() => {
+    isInitialMount.current = false;
+  }, []);
 
   const { data: familyData, isLoading } = useQuery({
     queryKey: ["/api/family", user?.usr],

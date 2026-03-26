@@ -467,11 +467,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Cache invalidation endpoint - call after transactions
   app.post("/api/cache/invalidate", async (req, res) => {
-    const { usr } = req.body;
-    if (usr) {
-      invalidateUserCache(usr);
-      console.log(`Cache invalidated for user: ${usr}`);
+    const { usr, pwd } = req.body;
+    if (!usr || !pwd) {
+      return res.status(400).json({ success: false, message: "Credentials required" });
     }
+    await invalidateUserCache(usr);
+    console.log(`Cache invalidated for user: ${usr} (member switch)`);
     res.json({ success: true, message: "Cache invalidated" });
   });
 
