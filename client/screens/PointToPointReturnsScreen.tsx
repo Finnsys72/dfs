@@ -111,7 +111,7 @@ export default function PointToPointReturnsScreen() {
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { selectedMemberId, groupId } = useFamily();
+  const { selectedMemberId, groupId, selectedMemberName } = useFamily();
   const navigation = useNavigation();
   
   // Use P2P context for background loading with progress
@@ -405,6 +405,13 @@ export default function PointToPointReturnsScreen() {
         contentContainerStyle={{ paddingTop: headerHeight + Spacing.md, paddingBottom: insets.bottom + Spacing.xl }}
         showsVerticalScrollIndicator={false}
       >
+        <View style={{ flexDirection: 'row', alignItems: 'center', padding: Spacing.md, borderRadius: 8, borderWidth: 1, gap: Spacing.sm, marginBottom: Spacing.md, marginHorizontal: Spacing.md, backgroundColor: theme.cardBackground, borderColor: theme.border }}>
+          <Feather name="user" size={18} color="#0A4D68" />
+          <Text style={{ fontSize: 15, fontWeight: '600', color: theme.text }}>
+            {selectedMemberName || user?.invname || "Client"}
+          </Text>
+        </View>
+
         {/* Date Range Selector - Native only */}
         {Platform.OS !== 'web' ? (
           <View style={styles.dateSection}>

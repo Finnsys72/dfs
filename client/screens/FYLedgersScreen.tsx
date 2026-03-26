@@ -113,7 +113,7 @@ export default function FYLedgersScreen({ swpOnly = false }: { swpOnly?: boolean
   const navigation = useNavigation();
   const { theme } = useTheme();
   const { user } = useAuth();
-  const { selectedMemberId, groupId } = useFamily();
+  const { selectedMemberId, groupId, selectedMemberName } = useFamily();
 
   const [selectedFY, setSelectedFY] = useState<string>(getCurrentFY());
   const [data, setData] = useState<LedgerResponse | null>(null);
@@ -321,6 +321,13 @@ export default function FYLedgersScreen({ swpOnly = false }: { swpOnly?: boolean
         }}
         showsVerticalScrollIndicator={false}
       >
+        <View style={{ flexDirection: 'row', alignItems: 'center', padding: Spacing.md, borderRadius: 8, borderWidth: 1, gap: Spacing.sm, marginBottom: Spacing.md, backgroundColor: theme.cardBackground, borderColor: theme.border }}>
+          <Feather name="user" size={18} color="#0A4D68" />
+          <Text style={{ fontSize: 15, fontWeight: '600', color: theme.text }}>
+            {selectedMemberName || user?.invname || "Client"}
+          </Text>
+        </View>
+
         {/* FY Selector */}
         <View style={[styles.selectorCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
           <Text style={[styles.selectorLabel, { color: theme.textSecondary }]}>Select Financial Year</Text>

@@ -16,6 +16,8 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
+import { useAuth } from "@/contexts/AuthContext";
+import { useFamily } from "@/contexts/FamilyContext";
 import { useRedemptions } from "@/contexts/RedemptionsContext";
 
 interface RedemptionTxn {
@@ -61,6 +63,8 @@ export default function WhatIRedeemedScreen() {
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
+  const { user } = useAuth();
+  const { selectedMemberName } = useFamily();
   const [expandedSchemes, setExpandedSchemes] = useState<Set<string>>(new Set());
 
   const { data, isLoading, isError, refresh } = useRedemptions();
@@ -226,6 +230,13 @@ export default function WhatIRedeemedScreen() {
         contentContainerStyle={{ paddingTop: headerHeight + Spacing.md, paddingBottom: insets.bottom + Spacing.xl }}
         showsVerticalScrollIndicator={false}
       >
+        <View style={{ flexDirection: 'row', alignItems: 'center', padding: Spacing.md, borderRadius: 8, borderWidth: 1, gap: Spacing.sm, marginBottom: Spacing.md, marginHorizontal: Spacing.md, backgroundColor: theme.cardBackground, borderColor: theme.border }}>
+          <Feather name="user" size={18} color="#0A4D68" />
+          <Text style={{ fontSize: 15, fontWeight: '600', color: theme.text }}>
+            {selectedMemberName || user?.invname || "Client"}
+          </Text>
+        </View>
+
         <View style={styles.sectionContainer}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>
             Redeemed Holdings ({schemes.length} Schemes)

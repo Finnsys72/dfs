@@ -13,9 +13,10 @@ import { useNavigation } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFamily } from "@/contexts/FamilyContext";
 import { useTheme } from "@/hooks/useTheme";
 import { getApiUrl } from "@/lib/query-client";
-import { Spacing } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { ThemedText } from "@/components/ThemedText";
 
 function parseNum(v: any): number {
@@ -128,17 +129,21 @@ interface GoalTrackerData {
 export default function GoalTrackerScreen() {
   const { user } = useAuth();
   const { theme } = useTheme();
+  const { selectedMemberId, selectedMemberName } = useFamily();
   const navigation = useNavigation<any>();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
 
   const { data: goalsData, isLoading: goalsLoading } = useQuery<any>({
-    queryKey: ["/api/goals", user?.usr],
+    queryKey: ["/api/goals", user?.usr, selectedMemberId],
     queryFn: async () => {
       if (!user?.usr || !user?.pwd) return null;
       const url = new URL("/api/goals", getApiUrl());
       url.searchParams.set("usr", user.usr);
       url.searchParams.set("pwd", user.pwd);
+      if (selectedMemberId !== null && selectedMemberId !== undefined && selectedMemberId !== 0 && String(selectedMemberId) !== "0") {
+        url.searchParams.set("invid", String(selectedMemberId));
+      }
       const response = await fetch(url.toString());
       if (!response.ok) return null;
       return response.json();
@@ -151,15 +156,17 @@ export default function GoalTrackerScreen() {
     return (goalsData?.goals || []).map((g: any) => g.gid).filter(Boolean);
   }, [goalsData]);
 
-
   const { data: trackingData, isLoading: trackingLoading } = useQuery<any>({
-    queryKey: ["/api/goals/tracking", user?.usr, gidList.join(",")],
+    queryKey: ["/api/goals/tracking", user?.usr, selectedMemberId, gidList.join(",")],
     queryFn: async () => {
       if (!user?.usr || !user?.pwd || gidList.length === 0) return null;
       const url = new URL("/api/goals/tracking", getApiUrl());
       url.searchParams.set("usr", user.usr);
       url.searchParams.set("pwd", user.pwd);
       url.searchParams.set("gids", gidList.join(","));
+      if (selectedMemberId !== null && selectedMemberId !== undefined && selectedMemberId !== 0 && String(selectedMemberId) !== "0") {
+        url.searchParams.set("invid", String(selectedMemberId));
+      }
       const response = await fetch(url.toString());
       if (!response.ok) return null;
       return response.json();
@@ -270,6 +277,13 @@ export default function GoalTrackerScreen() {
       }}
       showsVerticalScrollIndicator={false}
     >
+      <View style={[styles.investorHeader, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+        <Feather name="user" size={18} color="#0A4D68" />
+        <ThemedText style={[styles.investorHeaderText, { color: theme.text }]}>
+          {selectedMemberName || user?.invname || "Client"}
+        </ThemedText>
+      </View>
+
       <View style={styles.fyHeader}>
         <Feather name="calendar" size={16} color="#0A4D68" />
         <ThemedText style={[styles.fyHeaderText, { color: theme.text }]}>Goal Tracking FY {finYear}</ThemedText>
@@ -455,6 +469,19 @@ export default function GoalTrackerScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  investorHeader: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  investorHeaderText: {
+    fontSize: 15,
+    fontWeight: '600' as const,
   },
   fyHeader: {
     flexDirection: "row",

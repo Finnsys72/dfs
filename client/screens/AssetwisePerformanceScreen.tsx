@@ -135,7 +135,7 @@ export default function AssetwisePerformanceScreen() {
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { selectedMemberId, groupId } = useFamily();
+  const { selectedMemberId, groupId, selectedMemberName } = useFamily();
   const [expandedAssets, setExpandedAssets] = useState<Set<string>>(new Set());
   const scrollViewRef = useRef<ScrollView>(null);
 
@@ -509,6 +509,12 @@ export default function AssetwisePerformanceScreen() {
           paddingHorizontal: Spacing.md,
         }}
       >
+      <View style={{ flexDirection: 'row', alignItems: 'center', padding: Spacing.md, borderRadius: 8, borderWidth: 1, gap: Spacing.sm, marginBottom: Spacing.md, backgroundColor: theme.cardBackground, borderColor: theme.border }}>
+        <Feather name="user" size={18} color="#0A4D68" />
+        <Text style={{ fontSize: 15, fontWeight: '600', color: theme.text }}>
+          {selectedMemberName || user?.invname || "Client"}
+        </Text>
+      </View>
       {/* Portfolio Summary (Loads with Portfolio Data) */}
       {portfolioLoading ? (
         <View style={styles.detailsLoading}>
