@@ -68,11 +68,8 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
   const [lastFetchKey, setLastFetchKey] = useState("");
   
   const progressAnim = useRef(new Animated.Value(0)).current;
-  const isFetchingRef = useRef(false);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const sessionIdRef = useRef<string | null>(null);
-  const retryCountRef = useRef(0);
-  const MAX_RETRIES = 0;
+  const cancelledRef = useRef(false);
 
   const buildQueryParams = useCallback(() => {
     const params: Record<string, string> = {};
@@ -89,11 +86,20 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
 
   const fetchKey = `aging_${user?.usr}_${selectedMemberId}_${groupId}`;
 
+  const cancelCurrentFetch = useCallback(() => {
+    cancelledRef.current = true;
+    if (pollIntervalRef.current) {
+      clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = null;
+    }
+  }, []);
+
   const startFetch = useCallback(async () => {
     if (!user?.usr || !user?.pwd) return;
-    if (isFetchingRef.current) return;
+
+    cancelCurrentFetch();
+    cancelledRef.current = false;
     
-    isFetchingRef.current = true;
     setIsLoading(true);
     setIsError(false);
     setData(null);
@@ -101,6 +107,8 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
     setFolioProgress({ total: 0, completed: 0, current: "", completedList: [] });
     progressAnim.setValue(0);
     setLastFetchKey(fetchKey);
+
+    const myCancelledRef = cancelledRef;
 
     try {
       const baseUrl = getApiUrl();
@@ -113,16 +121,27 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify(params),
       });
 
+      if (myCancelledRef.current) return;
       if (!startResponse.ok) throw new Error("Failed to start");
       const { sessionId } = await startResponse.json();
 
       const pollProgress = async () => {
+        if (myCancelledRef.current) {
+          if (pollIntervalRef.current) {
+            clearInterval(pollIntervalRef.current);
+            pollIntervalRef.current = null;
+          }
+          return;
+        }
+
         try {
           const progressUrl = new URL("/api/aging-progress", baseUrl);
           progressUrl.searchParams.set("sessionId", sessionId);
           
           const progressResponse = await fetch(progressUrl.toString());
           const progress = await progressResponse.json();
+
+          if (myCancelledRef.current) return;
 
           if (progress.status === "not_found") {
             if (pollIntervalRef.current) {
@@ -132,7 +151,6 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
             setIsError(true);
             setStatusMessage("Session expired. Pull down to retry.");
             setIsLoading(false);
-            isFetchingRef.current = false;
             return;
           }
 
@@ -163,7 +181,6 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
             }
             setData(progress.data);
             setIsLoading(false);
-            isFetchingRef.current = false;
           } else if (progress.status === "error") {
             if (pollIntervalRef.current) {
               clearInterval(pollIntervalRef.current);
@@ -172,7 +189,6 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
             setIsError(true);
             setStatusMessage(progress.message || "Failed to load data");
             setIsLoading(false);
-            isFetchingRef.current = false;
           }
         } catch (e) {
           console.error("Poll error:", e);
@@ -182,39 +198,32 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
       pollIntervalRef.current = setInterval(pollProgress, 500);
       pollProgress();
     } catch (error) {
+      if (myCancelledRef.current) return;
       console.error("Start error:", error);
       setIsError(true);
       setStatusMessage("Failed to load data");
       setIsLoading(false);
-      isFetchingRef.current = false;
     }
-  }, [user?.usr, user?.pwd, buildQueryParams, fetchKey, progressAnim]);
+  }, [user?.usr, user?.pwd, buildQueryParams, fetchKey, progressAnim, cancelCurrentFetch]);
 
   const refresh = useCallback(() => {
-    if (pollIntervalRef.current) {
-      clearInterval(pollIntervalRef.current);
-      pollIntervalRef.current = null;
-    }
-    retryCountRef.current = 0;
-    isFetchingRef.current = false;
+    cancelCurrentFetch();
     setIsError(false);
-    startFetch();
-  }, [startFetch]);
+    setTimeout(() => {
+      startFetch();
+    }, 0);
+  }, [startFetch, cancelCurrentFetch]);
 
   useEffect(() => {
     return () => {
-      if (pollIntervalRef.current) {
-        clearInterval(pollIntervalRef.current);
-        pollIntervalRef.current = null;
-      }
+      cancelCurrentFetch();
     };
-  }, []);
+  }, [cancelCurrentFetch]);
 
   useEffect(() => {
     if (!user?.usr || !user?.pwd) return;
     
-    if (fetchKey !== lastFetchKey && !isFetchingRef.current) {
-      retryCountRef.current = 0;
+    if (fetchKey !== lastFetchKey) {
       startFetch();
     }
   }, [user?.usr, user?.pwd, fetchKey, lastFetchKey, startFetch]);
