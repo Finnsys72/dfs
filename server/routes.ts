@@ -8222,15 +8222,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/admin/money-mysteries", async (req, res) => {
     try {
       const { title, description, blogUrl, imageUrl, category, isActive, sortOrder } = req.body;
-      if (!title || !blogUrl) {
-        return res.status(400).json({ success: false, message: "Title and Blog URL are required" });
+      if (!title) {
+        return res.status(400).json({ success: false, message: "Title is required" });
       }
       const [post] = await db
         .insert(moneyMysteries)
         .values({
           title,
           description: description || null,
-          blogUrl,
+          blogUrl: blogUrl || '',
           imageUrl: imageUrl || null,
           category: category || "General",
           isActive: isActive !== false,

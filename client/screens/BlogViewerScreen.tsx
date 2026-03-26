@@ -21,19 +21,35 @@ export default function BlogViewerScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
+  const hasUrl = url && url.trim() !== '';
+
   useLayoutEffect(() => {
     navigation.setOptions({
       headerTitle: title.length > 30 ? title.substring(0, 30) + "..." : title,
-      headerRight: () => (
+      headerRight: () => hasUrl ? (
         <Pressable
           onPress={() => Linking.openURL(url)}
           style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.6 : 1 }]}
         >
           <Feather name="external-link" size={20} color="#0A4D68" />
         </Pressable>
-      ),
+      ) : null,
     });
-  }, [navigation, title, url]);
+  }, [navigation, title, url, hasUrl]);
+
+  if (!hasUrl) {
+    return (
+      <View style={[styles.webFallback, { backgroundColor: theme.backgroundRoot }]}>
+        <View style={[styles.webCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+          <Feather name="clock" size={48} color="#D97706" />
+          <ThemedText style={[styles.webTitle, { color: theme.text }]}>Not yet Published</ThemedText>
+          <ThemedText style={[styles.webSubtitle, { color: theme.textSecondary }]}>
+            This article is coming soon. Please check back later.
+          </ThemedText>
+        </View>
+      </View>
+    );
+  }
 
   if (Platform.OS === "web") {
     return (

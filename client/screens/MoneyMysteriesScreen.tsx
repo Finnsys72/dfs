@@ -110,11 +110,18 @@ export default function MoneyMysteriesScreen() {
   const categories = [...new Set(posts.map(p => p.category))];
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
+  const [notPublishedMessage, setNotPublishedMessage] = useState<string | null>(null);
+
   const filteredPosts = selectedCategory
     ? posts.filter(p => p.category === selectedCategory)
     : posts;
 
   const handlePostPress = (post: BlogPost) => {
+    if (!post.blog_url || post.blog_url.trim() === '') {
+      setNotPublishedMessage(post.title);
+      setTimeout(() => setNotPublishedMessage(null), 3000);
+      return;
+    }
     navigation.navigate("BlogViewer", { url: post.blog_url, title: post.title });
   };
 
@@ -148,6 +155,15 @@ export default function MoneyMysteriesScreen() {
         </View>
         <View style={[styles.heroDecor, { backgroundColor: 'rgba(0,200,150,0.15)' }]} />
       </View>
+
+      {notPublishedMessage ? (
+        <View style={[styles.notPublishedBanner, { backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}>
+          <Feather name="clock" size={16} color="#D97706" />
+          <ThemedText style={styles.notPublishedText}>
+            Not yet Published
+          </ThemedText>
+        </View>
+      ) : null}
 
       {categories.length > 1 ? (
         <ScrollView
@@ -406,5 +422,19 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 11,
     lineHeight: 16,
+  },
+  notPublishedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+  },
+  notPublishedText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#D97706',
   },
 });
