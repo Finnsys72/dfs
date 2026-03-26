@@ -8282,6 +8282,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.sendFile("money-mysteries-admin.html", { root: templatesDir });
   });
 
+  app.post("/api/referrals", async (req, res) => {
+    try {
+      const { referredBy, referredByEmail, referrals } = req.body;
+
+      if (!referrals || !Array.isArray(referrals) || referrals.length === 0) {
+        return res.status(400).json({ error: "At least one referral is required" });
+      }
+
+      if (referrals.length > 10) {
+        return res.status(400).json({ error: "Maximum 10 referrals allowed at a time" });
+      }
+
+      for (const r of referrals) {
+        if (!r.name?.trim() || !r.mobile?.trim()) {
+          return res.status(400).json({ error: "Name and mobile are required for each referral" });
+        }
+      }
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS referrals (
+          id SERIAL PRIMARY KEY,
+          referred_by VARCHAR(255),
+          referred_by_email VARCHAR(255),
+          name VARCHAR(255) NOT NULL,
+          mobile VARCHAR(15) NOT NULL,
+          email VARCHAR(255),
+          created_at TIMESTAMP DEFAULT NOW()
+        )
+      `);
+
+      const values: any[] = [];
+      const placeholders: string[] = [];
+      let paramIndex = 1;
+
+      for (const r of referrals) {
+        placeholders.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2}, $${paramIndex + 3}, $${paramIndex + 4})`);
+        values.push(referredBy || "", referredByEmail || "", r.name.trim(), r.mobile.trim(), r.email?.trim() || "");
+        paramIndex += 5;
+      }
+
+      await pool.query(
+        `INSERT INTO referrals (referred_by, referred_by_email, name, mobile, email) VALUES ${placeholders.join(", ")}`,
+        values
+      );
+
+      res.json({ success: true, count: referrals.length });
+    } catch (error: any) {
+      console.error("Error saving referrals:", error);
+      res.status(500).json({ error: "Failed to save referrals" });
+    }
+  });
+
   app.post("/api/support/create-ticket", async (req, res) => {
     try {
       const { clientGroupApiId, subject, notes, clientId, priority, subType, dueDate } = req.body;

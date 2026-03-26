@@ -364,12 +364,7 @@ export default function AccountsScreen() {
         </View>
         <Pressable
           style={({ pressed }) => ({ alignItems: "center", opacity: pressed ? 0.6 : 1, paddingLeft: 8 })}
-          onPress={() => {
-            const msg = encodeURIComponent("Hi! I'd like to refer you to Durga Financial Services for expert mutual fund advisory. Download the app: https://apps.apple.com/app/id6759255581");
-            Linking.openURL(`whatsapp://send?text=${msg}`).catch(() => {
-              Linking.openURL(`sms:?body=${msg}`);
-            });
-          }}
+          onPress={() => navigation.navigate("ReferUs")}
         >
           <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: "#00C896", alignItems: "center", justifyContent: "center" }}>
             <Feather name="gift" size={20} color="#FFFFFF" />
