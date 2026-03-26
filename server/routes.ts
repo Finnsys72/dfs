@@ -1371,8 +1371,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Get XIRR (Since Inception CAGR) - Fast endpoint using svc=xirr
   app.get("/api/xirr", async (req, res) => {
+    const { usr, pwd, invid, group_id } = req.query;
     try {
-      const { usr, pwd, invid, group_id } = req.query;
 
       if (!usr || !pwd) {
         return res.status(400).json({
@@ -1435,15 +1435,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(responseData);
     } catch (error) {
       console.error("XIRR fetch error:", error);
-      const summaryCacheKey = getCacheKey('portfolio-summary', { usr, invid, group_id });
-      const cachedSummary = await getFromCache(summaryCacheKey);
-      if (cachedSummary?.overallXirr && cachedSummary.overallXirr !== "0.00%") {
-        console.log("XIRR: Falling back to cached portfolio-summary XIRR:", cachedSummary.overallXirr);
-        return res.json({
-          success: true,
-          sinceInceptionCagr: cachedSummary.overallXirr,
-          assets: {},
-        });
+      try {
+        const summaryCacheKey = getCacheKey('portfolio-summary', { usr, invid, group_id });
+        const cachedSummary = await getFromCache(summaryCacheKey);
+        if (cachedSummary?.overallXirr && cachedSummary.overallXirr !== "0.00%") {
+          console.log("XIRR: Falling back to cached portfolio-summary XIRR:", cachedSummary.overallXirr);
+          return res.json({
+            success: true,
+            sinceInceptionCagr: cachedSummary.overallXirr,
+            assets: {},
+          });
+        }
+      } catch (fallbackErr) {
+        console.error("XIRR fallback error:", fallbackErr);
       }
       res.status(500).json({
         success: false,
