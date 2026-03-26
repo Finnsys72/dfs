@@ -12,7 +12,7 @@ interface LoginStatsPayload {
   deviceType?: string;
   platform?: string;
   ipAddress?: string;
-  status?: "SUCCESS" | "FAILED";
+  status?: "SUCCESS" | "FAILED" | "LOGOUT";
 }
 
 interface SupportTicketPayload {
@@ -71,6 +71,7 @@ async function callCrmWebhook(
 }
 
 export function pushLoginStats(payload: LoginStatsPayload): void {
+  console.log(`[CRM Webhook] Pushing login stats: userId=${payload.userId}, status=${payload.status}`);
   callCrmWebhook(LOGIN_STATS_ENDPOINT, payload).catch((err) => {
     console.error("[CRM Webhook] Login stats push failed:", err?.message || err);
   });

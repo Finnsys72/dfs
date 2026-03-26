@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getApiUrl } from "@/lib/query-client";
 
 export type UserData = {
   invid: number;
@@ -156,6 +157,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     try {
+      if (user) {
+        try {
+          const baseUrl = getApiUrl();
+          fetch(new URL("/api/logout", baseUrl).toString(), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ invid: user.invid, usr: user.usr }),
+          }).catch(() => {});
+        } catch {}
+      }
       await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
       await AsyncStorage.removeItem(PORTFOLIO_STATUS_KEY);
       await AsyncStorage.removeItem(MPIN_STATUS_KEY);

@@ -7719,6 +7719,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/logout", async (req, res) => {
+    try {
+      const { invid, usr } = req.body;
+      const ip = req.ip || req.headers["x-forwarded-for"]?.toString() || "";
+
+      pushLoginStats({
+        userId: String(invid || usr || "unknown"),
+        loginTime: new Date().toISOString().replace("Z", ""),
+        deviceType: "Mobile",
+        platform: "App",
+        ipAddress: ip,
+        status: "LOGOUT",
+      });
+
+      return res.json({ success: true });
+    } catch (error: any) {
+      console.error("Logout webhook error:", error?.message || error);
+      return res.json({ success: true });
+    }
+  });
+
   // ===== MPIN ENDPOINTS =====
 
   app.post("/api/mpin/set", async (req, res) => {
