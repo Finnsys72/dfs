@@ -137,12 +137,14 @@ The app supports **dark/light/system mode** via `ThemeContext` with a toggle in 
 
 ## Caching Strategy
 
-### Backend Redis Cache (server/db.ts)
+### Backend Redis Cache (server/routes.ts)
 - **Portfolio data**: 6 hours (NAV updates once daily, sufficient freshness)
 - **Transaction data**: 24 hours (historical data, rarely changes)
 - **Family/Investor data**: 24 hours (rarely changes)
 - **Scheme Master**: 7 days (static reference data)
 - **Cart/Notifications**: 5 minutes (dynamic, user-changing data)
+- **Daily auto-refresh**: All portfolio/transaction caches auto-cleared at 12:05 AM IST daily via `scheduleDailyCacheRefresh()`
+- **Manual refresh**: `POST /api/cache/refresh-all` (requires `usr` + `pwd` in body) clears all Redis + in-memory caches
 
 ### Frontend React Query Cache (client)
 - **staleTime**: 30 minutes for most queries (data considered fresh)

@@ -445,6 +445,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     next();
   });
 
+  function scheduleDailyCacheRefresh() {
+    const now = new Date();
+    const istOffset = 5.5 * 60 * 60 * 1000;
+    const istNow = new Date(now.getTime() + istOffset);
+    const nextMidnightIST = new Date(istNow);
+    nextMidnightIST.setHours(24, 5, 0, 0);
+    const msUntilMidnight = nextMidnightIST.getTime() - istNow.getTime();
+    const utcTarget = new Date(now.getTime() + msUntilMidnight);
+    console.log(`[Daily Cache Refresh] Next refresh scheduled at ${utcTarget.toISOString()} (12:05 AM IST), in ${Math.round(msUntilMidnight / 60000)} minutes`);
+    setTimeout(async () => {
+      console.log("[Daily Cache Refresh] Running midnight cache refresh...");
+      const { clearAllPortfolioCaches } = await import("./redis");
+      const deleted = await clearAllPortfolioCaches();
+      apiCache.clear();
+      console.log(`[Daily Cache Refresh] Cleared ${deleted} Redis keys + all in-memory cache`);
+      scheduleDailyCacheRefresh();
+    }, msUntilMidnight);
+  }
+  scheduleDailyCacheRefresh();
+
   // Cache invalidation endpoint - call after transactions
   app.post("/api/cache/invalidate", async (req, res) => {
     const { usr } = req.body;
@@ -453,6 +473,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`Cache invalidated for user: ${usr}`);
     }
     res.json({ success: true, message: "Cache invalidated" });
+  });
+
+  app.post("/api/cache/refresh-all", async (req, res) => {
+    const { usr, pwd } = req.body;
+    if (!usr || !pwd) {
+      return res.status(401).json({ success: false, message: "Credentials required" });
+    }
+    try {
+      const { clearAllPortfolioCaches } = await import("./redis");
+      const deleted = await clearAllPortfolioCaches();
+      apiCache.clear();
+      console.log(`[Manual Cache Refresh] Triggered by ${usr} - Cleared ${deleted} Redis keys + all in-memory cache`);
+      res.json({ success: true, message: `Cleared ${deleted} Redis keys + all in-memory cache` });
+    } catch (error) {
+      console.error("Manual cache refresh error:", error);
+      res.status(500).json({ success: false, message: "Cache refresh failed" });
+    }
   });
 
   // Cache stats endpoint (for debugging)
@@ -1418,9 +1455,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Get Consolidated Portfolio Summary (Net Investment, XIRR, Absolute Return)
   app.get("/api/portfolio-summary", async (req, res) => {
+    const { usr, pwd, invid, group_id } = req.query;
     try {
-      const { usr, pwd, invid, group_id } = req.query;
-
       if (!usr || !pwd) {
         return res.status(400).json({
           success: false,
@@ -1490,17 +1526,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(responseData);
     } catch (error) {
       console.error("Portfolio Summary fetch error:", error);
-      const xirrCacheKey = getCacheKey('xirr', { usr, invid, group_id });
-      const cachedXirr = await getFromCache(xirrCacheKey);
-      if (cachedXirr?.sinceInceptionCagr) {
-        console.log("Portfolio Summary: Falling back to cached XIRR data");
-        return res.json({
-          success: true,
-          netInvestment: 0,
-          totalCurrentValue: 0,
-          absoluteReturn: 0,
-          overallXirr: cachedXirr.sinceInceptionCagr,
-        });
+      try {
+        const xirrCacheKey = getCacheKey('xirr', { usr, invid, group_id });
+        const cachedXirr = await getFromCache(xirrCacheKey);
+        if (cachedXirr?.sinceInceptionCagr) {
+          console.log("Portfolio Summary: Falling back to cached XIRR data");
+          return res.json({
+            success: true,
+            netInvestment: 0,
+            totalCurrentValue: 0,
+            absoluteReturn: 0,
+            overallXirr: cachedXirr.sinceInceptionCagr,
+          });
+        }
+      } catch (fallbackErr) {
+        console.error("Portfolio Summary fallback error:", fallbackErr);
       }
       res.status(500).json({
         success: false,
@@ -5307,9 +5347,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const familyResults = data.results || [];
-      const firstMember = familyResults.length > 0 ? familyResults[0] : null;
-      const userInvid = firstMember?.invid || 0;
-      const userName = firstMember?.invname || username;
+      const groupHeadName = data.group_name || "";
+      const groupHeadMember = familyResults.find((m: any) => {
+        const memberName = (m.invname || "").trim().toLowerCase();
+        const ghName = groupHeadName.trim().toLowerCase();
+        return ghName && memberName === ghName;
+      }) || familyResults.find((m: any) => {
+        const memberEmail = (m.invemail || "").trim().toLowerCase();
+        return memberEmail === username.toLowerCase();
+      }) || (familyResults.length > 0 ? familyResults[0] : null);
+      const userInvid = groupHeadMember?.invid || 0;
+      const userName = groupHeadMember?.invname || groupHeadName || username;
       
       const loginResponse = {
         success: true,

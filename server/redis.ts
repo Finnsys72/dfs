@@ -59,6 +59,52 @@ export async function deleteFromRedis(key: string): Promise<boolean> {
   }
 }
 
+export async function clearAllPortfolioCaches(appPrefix: string = "durga-mobile"): Promise<number> {
+  const client = getRedisClient();
+  if (!client) return 0;
+
+  try {
+    const patterns = [
+      `${appPrefix}:portfolio:*`,
+      `${appPrefix}:portfolio-summary:*`,
+      `${appPrefix}:xirr:*`,
+      `${appPrefix}:sip:*`,
+      `${appPrefix}:family:*`,
+      `${appPrefix}:ledger:*`,
+      `${appPrefix}:auth-login:*`,
+      `${appPrefix}:goals:*`,
+      `${appPrefix}:goal-investments:*`,
+      `${appPrefix}:goal-detail:*`,
+      `${appPrefix}:all-txns:*`,
+      `${appPrefix}:assetwise-performance:*`,
+      `${appPrefix}:portfolio-xray:*`,
+      `${appPrefix}:capital-gains*`,
+      `${appPrefix}:redemptions*`,
+      `${appPrefix}:wealth-chart:*`,
+      `${appPrefix}:aging-report:*`,
+      `${appPrefix}:riskrating:*`,
+      `${appPrefix}:investor-details:*`,
+    ];
+    let totalDeleted = 0;
+    for (const pattern of patterns) {
+      const keys = await client.keys(pattern);
+      if (keys.length > 0) {
+        const pipeline = client.pipeline();
+        for (const key of keys) {
+          pipeline.del(key);
+        }
+        await pipeline.exec();
+        totalDeleted += keys.length;
+      }
+    }
+    console.log(`[Daily Cache Refresh] Cleared ${totalDeleted} Redis keys`);
+    return totalDeleted;
+  } catch (error) {
+    console.error("[Daily Cache Refresh] Redis error:", error);
+    return 0;
+  }
+}
+
 export async function invalidateUserRedisCache(usr: string, appPrefix: string = "durga-mobile"): Promise<void> {
   const client = getRedisClient();
   if (!client) return;
