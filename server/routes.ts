@@ -404,7 +404,7 @@ async function getAllTransactions(
   const cacheKey = getCacheKey('all-txns', { usr, invid, group_id });
   const cachedData = await getFromCache(cacheKey);
   if (cachedData) {
-    console.log(`getAllTransactions: Cache HIT for ${usr} (${cachedData.length} txns)`);
+    console.log(`getAllTransactions: Cache HIT for ${usr} (${cachedData.length} txns, invid=${invid || 'self'}, group_id=${group_id || 'none'})`);
     return cachedData;
   }
 
@@ -4238,7 +4238,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const wealthCacheKey = `wealth-chart:${usr}${invid ? ':' + invid : ''}${group_id ? ':g' + group_id : ''}`;
       const cachedResult = await getFromCache(wealthCacheKey);
       if (cachedResult) {
-        console.log(`Wealth Chart: Cache HIT for ${usr}`);
+        console.log(`Wealth Chart: Cache HIT for ${usr} (invid=${invid || 'self'}, group_id=${group_id || 'none'})`);
         updateProgress({
           total: 1, completed: 1,
           status: 'complete',
@@ -6983,10 +6983,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         goalsUrl += `&invid=${encodeURIComponent(invid as string)}`;
       }
 
-      console.log(`Goals: Fetching via svc=mygoals (invid=${invid || 'none'})...`);
+      console.log(`Goals: Fetching via svc=mygoals (invid=${invid || 'self'}, cacheKey=${cacheKey})...`);
       const goalsResponse = await fetchWithTimeout(goalsUrl);
       const goalsData = await goalsResponse.json();
-      console.log(`Goals: mygoals response code=${goalsData.code}, results count=${Array.isArray(goalsData.results) ? goalsData.results.length : 'N/A'}, invid=${invid || 'none'}`);
+      console.log(`Goals: mygoals response code=${goalsData.code}, results count=${Array.isArray(goalsData.results) ? goalsData.results.length : 'N/A'}, invid=${invid || 'self'}`);
 
       if (goalsData.code === -1) {
         return res.status(401).json({
@@ -7042,13 +7042,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json({ success: true, mappedByGoal: {} });
       }
 
-      const invidParam = invid && String(invid) !== "0" && String(invid) !== "" ? `&invid=${encodeURIComponent(invid as string)}` : '';
+      const cleanInvid = invid && String(invid) !== "0" && String(invid) !== "" ? String(invid) : '';
+      const invidParam = cleanInvid ? `&invid=${encodeURIComponent(cleanInvid)}` : '';
+      const invidSuffix = cleanInvid ? `:${cleanInvid}` : ':self';
+
+      console.log(`Goal mapped-investments: invid=${cleanInvid || 'self'}, gids=${gidList.join(',')}`);
 
       const goalInvestmentPromises = gidList.map(async (gid) => {
-        const cacheKey = `goal-investments:${usr}:${gid}${invid ? ':' + invid : ''}`;
+        const cacheKey = `goal-investments:${usr}:${gid}${invidSuffix}`;
         const cached = await getFromCache(cacheKey);
         if (cached && Array.isArray(cached) && cached.length > 0) {
-          console.log(`goalInvestments gid=${gid}: cache HIT with ${cached.length} folios`);
+          console.log(`goalInvestments gid=${gid}: cache HIT with ${cached.length} folios (invid=${cleanInvid || 'self'})`);
           return { gid, folios: cached };
         }
 
@@ -7056,7 +7060,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           const response = await fetchWithTimeout(url);
           const data = await response.json();
-          console.log(`goalinvestments API gid=${gid} code=${data.code}, results=${Array.isArray(data.results) ? data.results.length : 'none'}`);
+          console.log(`goalinvestments API gid=${gid} code=${data.code}, results=${Array.isArray(data.results) ? data.results.length : 'none'} (invid=${cleanInvid || 'self'})`);
           if (data.code === 1 && Array.isArray(data.results) && data.results.length > 0) {
             await setCache(cacheKey, data.results, CACHE_TTL.PORTFOLIO);
             return { gid, folios: data.results };
@@ -7068,7 +7072,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       const goalDetailPromises = gidList.map(async (gid) => {
-        const detailCacheKey = `goal-detail:${usr}:${gid}${invid ? ':' + invid : ''}`;
+        const detailCacheKey = `goal-detail:${usr}:${gid}${invidSuffix}`;
         const cached = await getFromCache(detailCacheKey);
         if (cached) return { gid, savings: cached.savings };
 
@@ -7102,15 +7106,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const isTruthy = (v: any) => v === true || v === "true" || v === "1" || v === 1 || v === "Y" || v === "Yes";
 
-      const portfolioCacheKey = getCacheKey('portfolio', { usr, invid, group_id: '' });
+      const effectiveInvid = invid && String(invid) !== "0" && String(invid) !== "" ? String(invid) : undefined;
+      const portfolioCacheKey = getCacheKey('portfolio', { usr, invid: effectiveInvid });
       let portfolioHoldings: any[] = [];
       const cachedPortfolio = await getFromCache(portfolioCacheKey);
       if (cachedPortfolio) {
+        console.log(`Goal mapped-investments: portfolio cache HIT for invid=${effectiveInvid || 'self'} (${(cachedPortfolio.holdings || []).length} holdings)`);
         portfolioHoldings = cachedPortfolio.holdings || [];
       } else {
         let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=`;
-        if (invid && String(invid) !== "0" && String(invid) !== "") {
-          portfolioUrl += `&invid=${encodeURIComponent(invid as string)}`;
+        if (effectiveInvid) {
+          portfolioUrl += `&invid=${encodeURIComponent(effectiveInvid)}`;
         }
         try {
           const portfolioResponse = await fetchWithTimeout(portfolioUrl);
@@ -7127,6 +7133,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               });
             }
           }
+          console.log(`Goal mapped-investments: portfolio fetched for invid=${effectiveInvid || 'self'} (${portfolioHoldings.length} holdings)`);
         } catch (e) {
           console.error("Failed to fetch portfolio for goal mapping:", e);
         }
@@ -7141,15 +7148,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
-      const sipCacheKey = getCacheKey('sip', { usr, invid, group_id: '' });
+      const sipCacheKey = getCacheKey('sip', { usr, invid: effectiveInvid });
       let sipItems: any[] = [];
       const cachedSip = await getFromCache(sipCacheKey);
       if (cachedSip) {
+        console.log(`Goal mapped-investments: SIP cache HIT for invid=${effectiveInvid || 'self'} (${(cachedSip.sipData || []).length} items)`);
         sipItems = cachedSip.sipData || [];
       } else {
         let sipUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=sipstp&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=`;
-        if (invid && String(invid) !== "0" && String(invid) !== "") {
-          sipUrl += `&invid=${encodeURIComponent(invid as string)}`;
+        if (effectiveInvid) {
+          sipUrl += `&invid=${encodeURIComponent(effectiveInvid)}`;
         }
         try {
           const sipResponse = await fetchWithTimeout(sipUrl);
@@ -7157,6 +7165,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (sipData.code === 1) {
             sipItems = sipData.sipdata || [];
           }
+          console.log(`Goal mapped-investments: SIP fetched for invid=${effectiveInvid || 'self'} (${sipItems.length} items)`);
         } catch (e) {
           console.error("Failed to fetch SIP data for goal mapping:", e);
         }
@@ -7186,7 +7195,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         transactions = await getAllTransactions(
           usr as string,
           pwd as string,
-          invid && String(invid) !== "0" && String(invid) !== "" ? String(invid) : undefined
+          effectiveInvid
         );
       } catch (e) {
         console.error("Failed to fetch transactions for goal corpus:", e);
