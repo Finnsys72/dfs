@@ -20,51 +20,6 @@ interface TradingAccount {
   iinList: string;
 }
 
-function AccountCard({ account, index }: { account: TradingAccount; index: number }) {
-  const { theme } = useTheme();
-  return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderColor: "#E2E8F0" }]}>
-      <View style={styles.cardHeader}>
-        <View style={[styles.iconBg, { backgroundColor: "#0A4D6810" }]}>
-          <Feather name="briefcase" size={20} color="#0A4D68" />
-        </View>
-        <View style={{ flex: 1 }}>
-          <ThemedText style={[styles.gatewayName, { color: theme.text }]}>
-            {account.gatewayName || "Trading Account"}
-          </ThemedText>
-          <ThemedText style={[styles.arnText, { color: "#64748B" }]}>
-            ARN: {account.arn}
-          </ThemedText>
-        </View>
-        <View style={[styles.badge, { backgroundColor: "#22C55E15" }]}>
-          <ThemedText style={{ fontSize: 11, fontWeight: "600", color: "#22C55E" }}>Active</ThemedText>
-        </View>
-      </View>
-
-      <View style={styles.divider} />
-
-      <View style={styles.iinSection}>
-        <View style={styles.iinHeader}>
-          <Feather name="list" size={16} color="#0A4D68" />
-          <ThemedText style={[styles.iinTitle, { color: theme.text }]}>Investor IIN(s)</ThemedText>
-        </View>
-        {account.iinList && account.iinList.trim() !== "" ? (
-          account.iinList.split(",").map((iin, i) => (
-            <View key={i} style={[styles.iinChip, { backgroundColor: "#0A4D6808" }]}>
-              <Feather name="user" size={14} color="#0A4D68" />
-              <ThemedText style={[styles.iinChipText, { color: theme.text }]}>{iin.trim()}</ThemedText>
-            </View>
-          ))
-        ) : (
-          <ThemedText style={{ fontSize: 13, color: "#94A3B8", fontStyle: "italic" }}>
-            No IIN linked
-          </ThemedText>
-        )}
-      </View>
-    </View>
-  );
-}
-
 export default function TradingAccountsScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -81,6 +36,54 @@ export default function TradingAccountsScreen() {
 
   const accounts = data?.accounts || [];
 
+  const renderAccount = (account: TradingAccount, index: number) => {
+    const iins = account.iinList && account.iinList.trim() !== ""
+      ? account.iinList.split(",").map(s => s.trim()).filter(Boolean)
+      : [];
+
+    return (
+      <View key={`${account.arn}-${index}`} style={[styles.card, { backgroundColor: theme.card, borderColor: "#E2E8F0" }]}>
+        <View style={styles.cardHeader}>
+          <View style={[styles.iconBg, { backgroundColor: "#0A4D6810" }]}>
+            <Feather name="briefcase" size={20} color="#0A4D68" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <ThemedText style={[styles.gatewayName, { color: theme.text }]}>
+              {account.gatewayName || "Trading Account"}
+            </ThemedText>
+            <ThemedText style={[styles.arnText, { color: "#64748B" }]}>
+              ARN: {account.arn}
+            </ThemedText>
+          </View>
+          <View style={[styles.badge, { backgroundColor: "#22C55E15" }]}>
+            <ThemedText style={{ fontSize: 11, fontWeight: "600", color: "#22C55E" }}>Active</ThemedText>
+          </View>
+        </View>
+
+        <View style={styles.divider} />
+
+        <View style={styles.iinSection}>
+          <View style={styles.iinHeader}>
+            <Feather name="list" size={16} color="#0A4D68" />
+            <ThemedText style={[styles.iinTitle, { color: theme.text }]}>Investor IIN(s)</ThemedText>
+          </View>
+          {iins.length > 0 ? (
+            iins.map((iin, i) => (
+              <View key={i} style={[styles.iinChip, { backgroundColor: "#0A4D6808" }]}>
+                <Feather name="user" size={14} color="#0A4D68" />
+                <ThemedText style={[styles.iinChipText, { color: theme.text }]}>{iin}</ThemedText>
+              </View>
+            ))
+          ) : (
+            <ThemedText style={{ fontSize: 13, color: "#94A3B8", fontStyle: "italic" }}>
+              No IIN linked
+            </ThemedText>
+          )}
+        </View>
+      </View>
+    );
+  };
+
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.background }}
@@ -93,7 +96,7 @@ export default function TradingAccountsScreen() {
       {isLoading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color="#0A4D68" />
-          <ThemedText style={{ marginTop: 12, color: "#64748B" }}>Loading trading accounts...</ThemedText>
+          <ThemedText style={{ marginTop: 12, color: "#64748B" }}>Loading...</ThemedText>
         </View>
       ) : error ? (
         <View style={styles.centerContainer}>
@@ -110,9 +113,7 @@ export default function TradingAccountsScreen() {
           </ThemedText>
         </View>
       ) : (
-        accounts.map((account, index) => (
-          <AccountCard key={`${account.arn}-${index}`} account={account} index={index} />
-        ))
+        accounts.map(renderAccount)
       )}
     </ScrollView>
   );
@@ -159,24 +160,6 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: "#E2E8F0",
     marginVertical: 12,
-  },
-  detailRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-  },
-  detailLabel: {
-    fontSize: 13,
-    flex: 1,
-  },
-  detailValue: {
-    fontSize: 14,
-    fontWeight: "600",
-    flex: 1,
-    textAlign: "right",
   },
   iinSection: {
     marginTop: 4,
