@@ -93,6 +93,8 @@ export function AgingProvider({ children }: { children: React.ReactNode }) {
       clearInterval(pollIntervalRef.current);
       pollIntervalRef.current = null;
     }
+    agingFetchCounter += 1;
+    activeFetchIdRef.current = agingFetchCounter;
   }, []);
 
   const startFetch = useCallback(async () => {

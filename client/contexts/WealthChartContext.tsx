@@ -85,6 +85,8 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
       clearInterval(pollIntervalRef.current);
       pollIntervalRef.current = null;
     }
+    wealthFetchCounter += 1;
+    activeFetchIdRef.current = wealthFetchCounter;
   }, []);
 
   const startFetch = useCallback(async () => {

@@ -16,6 +16,7 @@ import { useRoute } from "@react-navigation/native";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFamily } from "@/contexts/FamilyContext";
 import { getApiUrl, apiRequest } from "@/lib/query-client";
 
 function parseNum(v: any): number {
@@ -89,7 +90,8 @@ function getFolioField(f: MappedFolio) {
 
 export default function GoalMappedSchemesScreen() {
   const { theme } = useTheme();
-  const { user, selectedMemberId } = useAuth();
+  const { user } = useAuth();
+  const { selectedMemberId } = useFamily();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const route = useRoute<any>();

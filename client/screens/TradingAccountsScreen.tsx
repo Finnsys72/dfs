@@ -10,6 +10,8 @@ import { ThemedText } from "@/components/ThemedText";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFamily } from "@/contexts/FamilyContext";
+import { isConsolidatedView } from "@/lib/member-params";
+import { getApiUrl } from "@/lib/query-client";
 
 interface IINItem {
   invId: string;
@@ -31,15 +33,29 @@ export default function TradingAccountsScreen() {
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const { user } = useAuth();
-  const { selectedMemberId, isGroupHead } = useFamily();
+  const { selectedMemberId } = useFamily();
 
-  const shouldPassInvid = !isGroupHead || (isGroupHead && selectedMemberId !== null);
-  const invid = shouldPassInvid ? (selectedMemberId || user?.invid || "") : "";
-  const tradingUrl = `/api/trading-accounts?usr=${encodeURIComponent(user?.usr || "")}&pwd=${encodeURIComponent(user?.pwd || "")}${invid ? `&invid=${encodeURIComponent(invid)}` : ""}`;
+  const isConsolidated = isConsolidatedView(selectedMemberId);
+
+  const effectiveInvid = (() => {
+    if (isConsolidated) return null;
+    if (selectedMemberId !== null && selectedMemberId !== undefined) return String(selectedMemberId);
+    return user?.invid ? String(user.invid) : null;
+  })();
 
   const { data, isLoading, error } = useQuery<{ success: boolean; accounts: TradingAccount[] }>({
-    queryKey: [tradingUrl],
-    enabled: !!user?.usr && !!user?.pwd,
+    queryKey: ["/api/trading-accounts", user?.usr, effectiveInvid],
+    queryFn: async () => {
+      if (!user?.usr || !user?.pwd || !effectiveInvid) return { success: false, accounts: [] };
+      const url = new URL("/api/trading-accounts", getApiUrl());
+      url.searchParams.set("usr", user.usr);
+      url.searchParams.set("pwd", user.pwd);
+      url.searchParams.set("invid", effectiveInvid);
+      const res = await fetch(url.toString());
+      if (!res.ok) throw new Error("Failed to fetch trading accounts");
+      return res.json();
+    },
+    enabled: !!user?.usr && !!user?.pwd && !!effectiveInvid && !isConsolidated,
     staleTime: 30 * 60 * 1000,
   });
 
@@ -54,7 +70,17 @@ export default function TradingAccountsScreen() {
         paddingHorizontal: Spacing.md,
       }}
     >
-      {isLoading ? (
+      {isConsolidated ? (
+        <View style={styles.centerContainer}>
+          <Feather name="users" size={40} color="#64748B" />
+          <ThemedText style={{ marginTop: 12, color: "#64748B", textAlign: "center", fontSize: 15 }}>
+            Trading accounts are available for individual members only.
+          </ThemedText>
+          <ThemedText style={{ marginTop: 4, color: "#94A3B8", textAlign: "center", fontSize: 13 }}>
+            Please select a specific family member from the Dashboard.
+          </ThemedText>
+        </View>
+      ) : isLoading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color="#0A4D68" />
           <ThemedText style={{ marginTop: 12, color: "#64748B" }}>Loading...</ThemedText>
