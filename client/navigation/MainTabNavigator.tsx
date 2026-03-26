@@ -4,6 +4,7 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/hooks/useTheme";
+import { useFamily } from "@/contexts/FamilyContext";
 
 import DashboardStackNavigator from "@/navigation/DashboardStackNavigator";
 import TargetsStackNavigator from "@/navigation/TargetsStackNavigator";
@@ -26,6 +27,8 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 export default function MainTabNavigator() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const { selectedMemberId } = useFamily();
+  const isConsolidated = selectedMemberId === 0 || selectedMemberId === "0";
   const bottomPadding = Platform.OS === 'ios' ? Math.max(insets.bottom, 8) : 8;
 
   return (
@@ -71,6 +74,13 @@ export default function MainTabNavigator() {
           tabBarIcon: ({ color, size }) => (
             <Feather name="target" size={size} color={color} />
           ),
+        }}
+        listeners={{
+          tabPress: (e) => {
+            if (isConsolidated) {
+              e.preventDefault();
+            }
+          },
         }}
       />
       <Tab.Screen

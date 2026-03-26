@@ -734,7 +734,7 @@ export default function TargetsScreen() {
       if (!response.ok) throw new Error("Failed to fetch goals");
       return response.json();
     },
-    enabled: !!user?.usr,
+    enabled: !!user?.usr && selectedMemberId !== 0 && selectedMemberId !== "0",
     staleTime: 30 * 60 * 1000,
   });
 
@@ -759,7 +759,7 @@ export default function TargetsScreen() {
       if (!response.ok) return null;
       return response.json();
     },
-    enabled: !!user?.usr && goalGids.length > 0,
+    enabled: !!user?.usr && goalGids.length > 0 && selectedMemberId !== 0 && selectedMemberId !== "0",
     staleTime: 30 * 60 * 1000,
   });
 
@@ -989,6 +989,24 @@ export default function TargetsScreen() {
       return sum + (isNaN(num) ? 0 : num);
     }, 0);
   }, [goals]);
+
+  const isConsolidated = selectedMemberId === 0 || selectedMemberId === "0";
+
+  if (isConsolidated) {
+    return (
+      <ThemedView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <Feather name="users" size={48} color={theme.textSecondary} />
+          <ThemedText style={[styles.loadingText, { color: theme.textSecondary, marginTop: 16, fontSize: 16, fontWeight: "600" }]}>
+            Financial Targets are not available for Consolidated Group view
+          </ThemedText>
+          <ThemedText style={[styles.loadingText, { color: theme.textSecondary, fontSize: 13, marginTop: 8 }]}>
+            Please select an individual family member to view their goals
+          </ThemedText>
+        </View>
+      </ThemedView>
+    );
+  }
 
   if (isLoading) {
     return (
