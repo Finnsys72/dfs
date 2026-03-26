@@ -646,9 +646,9 @@ export default function AccountsScreen() {
             </View>
             <Pressable
               style={({ pressed }) => [styles.disclaimerCloseBtn, { backgroundColor: theme.primary, opacity: pressed ? 0.8 : 1 }]}
-              onPress={() => setShowContactUs(false)}
+              onPress={() => { setShowContactUs(false); navigation.navigate("SupportTicket"); }}
             >
-              <ThemedText style={styles.disclaimerCloseBtnText}>Close</ThemedText>
+              <ThemedText style={styles.disclaimerCloseBtnText}>Raise a Ticket</ThemedText>
             </Pressable>
           </View>
         </Pressable>
