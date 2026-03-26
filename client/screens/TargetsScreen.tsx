@@ -392,7 +392,9 @@ function TimelineGoalCard({
 
   const currentYear = new Date().getFullYear();
   const yearsRemaining = year > 0 ? year - currentYear : 0;
-  const progress = amount > 0 && currentValue > 0 ? Math.min((currentValue / amount) * 100, 100) : 0;
+  const actualCorpusInLakhs = actualCorpus / 100000;
+  const achievedValue = actualCorpusInLakhs > 0 ? actualCorpusInLakhs : currentValue;
+  const progress = amount > 0 && achievedValue > 0 ? Math.min((achievedValue / amount) * 100, 100) : 0;
 
   const startDateStr = displayGoal.start_date;
   const targetDateStr = displayGoal.target_date;
@@ -490,10 +492,10 @@ function TimelineGoalCard({
               <ThemedText style={[styles.tlInfoLabel, { color: theme.textSecondary }]}>Target:</ThemedText>
               <ThemedText style={[styles.tlInfoValue, { color: theme.text }]}>{formatAmountFull(amount)}</ThemedText>
             </View>
-            {currentValue > 0 ? (
+            {achievedValue > 0 ? (
               <View style={styles.tlInfoLine}>
                 <ThemedText style={[styles.tlInfoLabel, { color: theme.textSecondary }]}>Achieved:</ThemedText>
-                <ThemedText style={[styles.tlInfoValue, { color: achievedColor }]}>{formatAmountFull(currentValue)}</ThemedText>
+                <ThemedText style={[styles.tlInfoValue, { color: achievedColor }]}>{formatAmountFull(achievedValue)}</ThemedText>
               </View>
             ) : null}
             <ThemedText style={[styles.tlAchievedPct, { color: achievedColor }]}>
