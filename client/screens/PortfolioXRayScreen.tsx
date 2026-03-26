@@ -382,7 +382,7 @@ export default function PortfolioXRayScreen() {
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const { user } = useAuth();
-  const { selectedMemberId, groupId, members } = useFamily();
+  const { selectedMemberId, groupId, members, selectedMemberName } = useFamily();
   const [pdfLoading, setPdfLoading] = useState(false);
   const [riskModalVisible, setRiskModalVisible] = useState(false);
   const [riskAnswers, setRiskAnswers] = useState<RiskAnswers>({});
@@ -536,6 +536,13 @@ export default function PortfolioXRayScreen() {
       scrollIndicatorInsets={{ bottom: insets.bottom }}
       refreshControl={<RefreshControl refreshing={false} onRefresh={() => refetch()} tintColor="#0A4D68" />}
     >
+      <View style={{ flexDirection: 'row', alignItems: 'center', padding: Spacing.md, borderRadius: 8, borderWidth: 1, gap: Spacing.sm, marginBottom: Spacing.md, backgroundColor: theme.cardBackground, borderColor: theme.border }}>
+        <Feather name="user" size={18} color="#0A4D68" />
+        <ThemedText style={{ fontSize: 15, fontWeight: '600', color: theme.text }}>
+          {selectedMemberName || xrayData.investorName || user?.invname || "Client"}
+        </ThemedText>
+      </View>
+
       <View style={[styles.heroCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
         <ScoreRing score={xrayData.totalScore} maxScore={xrayData.maxScore} />
         <ThemedText style={{ fontSize: 22, fontWeight: "700", color: getScoreColor(xrayData.totalScore), marginTop: Spacing.sm }}>
@@ -544,11 +551,6 @@ export default function PortfolioXRayScreen() {
         <ThemedText style={{ fontSize: 13, fontWeight: "500", color: theme.textSecondary, marginTop: 2 }}>
           {getScoreLabel(xrayData.totalScore).subtitle}
         </ThemedText>
-        {xrayData.investorName ? (
-          <ThemedText style={[styles.investorName, { color: theme.text, marginTop: Spacing.md }]}>
-            {xrayData.investorName}{xrayData.investorAge > 0 ? ` (${xrayData.investorAge})` : ""}
-          </ThemedText>
-        ) : null}
         <View style={styles.riskProfileRow}>
           {riskData?.code === 1 && riskData.riskProfile ? (
             <>
