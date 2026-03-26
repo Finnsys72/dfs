@@ -2,8 +2,10 @@ const CRM_BASE_URL = "https://dfs.gamesnapps4u.com/dfs-admin";
 const LOGIN_STATS_ENDPOINT = `${CRM_BASE_URL}/webhook/login-stats`;
 const SUPPORT_TICKET_ENDPOINT = `${CRM_BASE_URL}/webhook/support-ticket`;
 
-function getCrmApiKey(): string | undefined {
-  return process.env.SVN_CRM_API_KEY;
+function getCrmApiKey(): string {
+  const key = (process.env.SVN_CRM_API_KEY || "").trim();
+  console.log(`[CRM Webhook] API key length: ${key.length}, first 8 chars: ${key.substring(0, 8)}`);
+  return key;
 }
 
 interface LoginStatsPayload {
@@ -57,8 +59,15 @@ async function callCrmWebhook(
   }
 
   if (response.status === 401) {
-    console.error("[CRM Webhook] Unauthorized - check API key");
+    const body = await response.text();
+    console.error(`[CRM Webhook] Unauthorized (401) - response: ${body.substring(0, 200)}`);
     return { hasError: true, msg: "Unauthorized" };
+  }
+
+  if (!response.ok) {
+    const body = await response.text();
+    console.error(`[CRM Webhook] HTTP ${response.status} from ${endpoint}: ${body.substring(0, 200)}`);
+    return { hasError: true, msg: `HTTP ${response.status}` };
   }
 
   const data: CrmResponse = await response.json();
