@@ -1,0 +1,50 @@
+# Dependencies (EAS installs these fresh)
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+/ios
+/android
+
+# Server (not needed for mobile builds)
+server/
+server_dist/
+shared/
+
+# Development files
+.local/
+attached_assets/
+.git/
+.cache/
+tmp/
+*.log
+
+# macOS
+.DS_Store
+*.pem
+
+# Metro
+.metro-health-check*
+
+# Debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# TypeScript build info
+*.tsbuildinfo
+
+# Documentation
+*.md
+app-example/
