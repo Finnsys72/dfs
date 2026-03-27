@@ -1,0 +1,46 @@
+?? "Library/Application Support/Google/Chrome/optimization_guide_model_store/9/A3BFD4A403A877EC/5D8FF98A16D201B3/model.tflite"
+?? "Library/Application Support/Granola/Local Storage/leveldb/000964.log"
+?? "Library/Application Support/Granola/Local Storage/leveldb/000966.ldb"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Cache/Cache_Data/039aecb5d87d4822_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Cache/Cache_Data/0f61353da9fe1973_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Cache/Cache_Data/2eddccb888b7857b_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Cache/Cache_Data/394790da44f6e6a9_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Cache/Cache_Data/5f6baf84d45e1256_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Cache/Cache_Data/6759cb057614ea04_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Cache/Cache_Data/9de0ea6cded0a3e5_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Cache/Cache_Data/b2b0c6f24e7b58d1_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Cache/Cache_Data/dff46f2551e7b03f_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Code Cache/js/0536c2a9a9b135e9_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Code Cache/js/229278fc29c74473_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Code Cache/js/508b847a25b2213a_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Code Cache/js/775dcb0a9a30d2fa_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Code Cache/js/dcdbddedb694af5b_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Local Storage/leveldb/000247.log"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Local Storage/leveldb/000248.ldb"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Service Worker/CacheStorage/53b563de69a8e9800e38f66c9c19e1e0dbd5106a/cdf71182-7f78-438a-8eb1-747963d50038/2644edfb0ad6ee04_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Service Worker/CacheStorage/53b563de69a8e9800e38f66c9c19e1e0dbd5106a/cdf71182-7f78-438a-8eb1-747963d50038/3d681ca67d89a3ff_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Service Worker/CacheStorage/53b563de69a8e9800e38f66c9c19e1e0dbd5106a/cdf71182-7f78-438a-8eb1-747963d50038/5dfd5b75c55539ba_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Service Worker/CacheStorage/53b563de69a8e9800e38f66c9c19e1e0dbd5106a/cdf71182-7f78-438a-8eb1-747963d50038/61377c1885644e00_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Service Worker/CacheStorage/53b563de69a8e9800e38f66c9c19e1e0dbd5106a/cdf71182-7f78-438a-8eb1-747963d50038/8b1a82c93eda0ab6_1"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Service Worker/CacheStorage/53b563de69a8e9800e38f66c9c19e1e0dbd5106a/cdf71182-7f78-438a-8eb1-747963d50038/bc278c06906df7c7_0"
+?? "Library/Application Support/Postman/Partitions/9db3d4ee-8053-471a-a5a8-92a68bcf1c2b/Service Worker/CacheStorage/53b563de69a8e9800e38f66c9c19e1e0dbd5106a/cdf71182-7f78-438a-8eb1-747963d50038/fc42d1324c4c39e7_0"
+?? Library/Assistant/SiriVocabulary/Modules/SEM/Default/SKIT/sv.ctx/SEM_SKIT.idx/index-00000007.dat
+?? Library/Assistant/SiriVocabulary/Modules/SEM/Default/SKIT/sv.ctx/SEM_SKIT.idx/index-00000007.ids
+?? Library/Assistant/SiriVocabulary/Modules/SEM/Default/SKIT/sv.ctx/SEM_SKIT.idx/index-00000007.ms
+?? Library/Assistant/SiriVocabulary/Modules/SEM/Default/SKIT/sv.ctx/SEM_SKIT.idx/index-00000007.tbl
+?? Library/Assistant/SiriVocabulary/Modules/SEM/Default/SKIT/sv.ctx/SEM_SKIT.idx/index-00000007.xid
+?? Library/Assistant/SiriVocabulary/Modules/SEM/Default/SKIT/sv.ctx/SEM_SKIT.idx/index-00000008.dat
+?? Library/Assistant/SiriVocabulary/Modules/SEM/Default/SKIT/sv.ctx/SEM_SKIT.idx/index-00000008.ids
+?? Library/Assistant/SiriVocabulary/Modules/SEM/Default/SKIT/sv.ctx/SEM_SKIT.idx/index-00000008.ms
+?? Library/Assistant/SiriVocabulary/Modules/SEM/Default/SKIT/sv.ctx/SEM_SKIT.idx/index-00000008.tbl
+?? Library/Assistant/SiriVocabulary/Modules/SEM/Default/SKIT/sv.ctx/SEM_SKIT.idx/index-00000008.xid
+?? Library/Assistant/sync_flagcom.apple.siri.applications
+?? "Library/Logs/NGL/NGLClient_CreativeCloud26.9.0.618.1 2026-03-27 22-04-56-653.log"
+?? Library/Mail/V10/17AAC7C2-CA37-4BAB-89BB-EE57C6A0DDF8/[Gmail].mbox/Bin.mbox/6252E684-24B4-480F-8083-04A54FBACDD9/Data/3/1/1/1/Messages/1113736.emlx
+?? Library/Mail/V10/17AAC7C2-CA37-4BAB-89BB-EE57C6A0DDF8/[Gmail].mbox/Bin.mbox/6252E684-24B4-480F-8083-04A54FBACDD9/Data/3/1/1/1/Messages/1113738.emlx
+?? "Library/Saved Application State/com.apple.finder.savedState/window_120.data"
+?? Library/Shortcuts/ToolKit/Tools-prod.v49-8563C3FE-E853-4CD8-BEF0-ABBAF1F0B6DA.sqlite.lock
+?? Library/com.apple.aiml.instrumentation/stagingStream/796323711.430778.segment
+Resolve filename casing inconsistencies before proceeding. Learn more: https://expo.fyi/macos-ignorecase
+    Error: build command failed.
+abhinesh@MacBook-Air-3 ~ % 
