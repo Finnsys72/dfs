@@ -314,15 +314,21 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
     const summaryCached = await getFromCache(summaryCacheKey);
     if (!summaryCached) {
       let summaryUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1&rep=f`;
+      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1&rep=f`;
       if (invid && String(invid) !== "0" && String(invid) !== "") {
         summaryUrl += `&invid=${encodedInvid}`;
+        pandlUrl += `&invid=${encodedInvid}`;
       } else if (encodedGroupId) {
         summaryUrl += `&group_id=${encodedGroupId}`;
+        pandlUrl += `&group_id=${encodedGroupId}`;
       }
       preloadTasks.push(
-        fetchWithTimeout(summaryUrl).then(async (res) => {
-          if (res.ok) {
-            const data = await res.json();
+        Promise.all([
+          fetchWithTimeout(summaryUrl),
+          fetchWithTimeout(pandlUrl),
+        ]).then(async ([portfolioRes, pandlRes]) => {
+          if (portfolioRes.ok) {
+            const data = await portfolioRes.json();
             const parseNum = (val: string | number | undefined): number => {
               if (val === undefined || val === null) return 0;
               if (typeof val === 'number') return val;
@@ -346,11 +352,28 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
                 }
               });
             }
-            const absoluteReturn = netInvestment > 0 ? ((totalCurrentValue - netInvestment) / netInvestment) * 100 : 0;
+
+            let totalCost = 0;
+            let totalValue = 0;
+            if (pandlRes.ok) {
+              const pandlData = await pandlRes.json();
+              const pandlResults = pandlData.data || pandlData.results;
+              if (pandlData.code === 1 && pandlResults && Array.isArray(pandlResults)) {
+                pandlResults.forEach((folio: any) => {
+                  (folio.subdata || []).forEach((scheme: any) => {
+                    totalCost += parseNum(scheme.purcost);
+                    totalValue += parseNum(scheme.currval);
+                  });
+                });
+              }
+            }
+            const absoluteReturn = totalCost > 0 ? ((totalValue - totalCost) / totalCost) * 100 : 0;
+
             const summaryResponse = {
               success: true,
               netInvestment,
-              totalCurrentValue,
+              totalCurrentValue: totalValue > 0 ? totalValue : totalCurrentValue,
+              totalCost,
               absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
               overallXirr: parseFloat(overallXirr).toFixed(2) + "%",
             };
@@ -1480,21 +1503,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(cachedData);
       }
 
-      let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
-
-      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
-        portfolioUrl += `&invid=${encodeURIComponent(invid as string)}`;
-      } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
-        portfolioUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
-      }
-
-      console.log("Portfolio Summary URL:", portfolioUrl);
-
-      const portfolioResponse = await fetchWithTimeout(portfolioUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
-      const portfolioData = await portfolioResponse.json();
-
-      console.log("Portfolio Summary response - totinvest:", portfolioData.totinvest, "totxirr:", portfolioData.totxirr, "consxirr:", portfolioData.consxirr);
-
       const parseNum = (val: string | number | undefined): number => {
         if (val === undefined || val === null) return 0;
         if (typeof val === 'number') return val;
@@ -1502,6 +1510,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const num = parseFloat(cleaned);
         return isNaN(num) ? 0 : num;
       };
+
+      let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
+      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
+
+      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+        portfolioUrl += `&invid=${encodeURIComponent(invid as string)}`;
+        pandlUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+        portfolioUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+        pandlUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      }
+
+      console.log("Portfolio Summary URL:", portfolioUrl);
+
+      const [portfolioResponse, pandlResponse] = await Promise.all([
+        fetchWithTimeout(portfolioUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }),
+        fetchWithTimeout(pandlUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }),
+      ]);
+      const portfolioData = await portfolioResponse.json();
+      const pandlData = await pandlResponse.json();
+
+      console.log("Portfolio Summary response - totinvest:", portfolioData.totinvest, "totxirr:", portfolioData.totxirr, "consxirr:", portfolioData.consxirr);
 
       const netInvestment = parseNum(portfolioData.totinvest) + parseNum(portfolioData.totdivr) - parseNum(portfolioData.totdivp) - parseNum(portfolioData.totred);
       const consXirr = portfolioData.consxirr ? String(portfolioData.consxirr).replace(/%/g, '').trim() : "";
@@ -1521,12 +1551,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const absoluteReturn = netInvestment > 0 ? ((totalCurrentValue - netInvestment) / netInvestment) * 100 : 0;
+      let totalCost = 0;
+      let totalValue = 0;
+      const pandlResults = pandlData.data || pandlData.results;
+      if (pandlData.code === 1 && pandlResults && Array.isArray(pandlResults)) {
+        pandlResults.forEach((folio: any) => {
+          (folio.subdata || []).forEach((scheme: any) => {
+            totalCost += parseNum(scheme.purcost);
+            totalValue += parseNum(scheme.currval);
+          });
+        });
+      }
+      const absoluteReturn = totalCost > 0 ? ((totalValue - totalCost) / totalCost) * 100 : 0;
 
       const responseData = {
         success: true,
         netInvestment,
-        totalCurrentValue,
+        totalCurrentValue: totalValue > 0 ? totalValue : totalCurrentValue,
+        totalCost,
         absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
         overallXirr: parseFloat(overallXirr).toFixed(2) + "%",
       };

@@ -998,7 +998,7 @@ export default function DashboardScreen() {
                   </View>
                   <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.2)' }} />
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>Absolute Return</ThemedText>
+                    <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>Absolute Return (Curr Units)</ThemedText>
                     <ThemedText style={[styles.metricValue, { color: absoluteReturn >= 0 ? "#A7F3D0" : "#FCA5A5" }]}>
                       {absoluteReturn >= 0 ? "+" : ""}{absoluteReturn.toFixed(2)}%
                     </ThemedText>
