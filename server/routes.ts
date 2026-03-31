@@ -1453,34 +1453,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const totalValue = summary.value || 0;
       const absoluteReturn = totalCost > 0 ? ((totalValue - totalCost) / totalCost) * 100 : 0;
 
-      let overallXirr = "0%";
-      const xirrCacheKey = getCacheKey('xirr', { usr, invid, group_id });
-      const cachedXirr = await getFromCache(xirrCacheKey);
-      if (cachedXirr?.sinceInceptionCagr) {
-        overallXirr = cachedXirr.sinceInceptionCagr;
-      } else {
-        try {
-          let xirrUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}`;
-          if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
-            xirrUrl += `&invid=${encodeURIComponent(invid as string)}`;
-          } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
-            xirrUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
-          }
-          const xirrRes = await fetchWithTimeout(xirrUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
-          const xirrData = await xirrRes.json();
-          if (xirrData.code === 1 && xirrData.xirr) {
-            overallXirr = xirrData.xirr;
-          }
-        } catch (_) {}
-      }
-
       const responseData = {
         success: true,
         netInvestment,
         totalCurrentValue: totalValue,
         totalCost,
         absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
-        overallXirr,
       };
 
       await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);

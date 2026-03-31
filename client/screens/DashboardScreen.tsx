@@ -992,8 +992,8 @@ export default function DashboardScreen() {
                   <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.2)' }} />
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                     <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>Overall XIRR (Since Inception)</ThemedText>
-                    <ThemedText style={[styles.metricValue, { color: parseFloat(xirrData?.sinceInceptionCagr || portfolioSummaryData?.overallXirr || "0") >= 0 ? "#A7F3D0" : "#FCA5A5" }]}>
-                      {(() => { const x = xirrData?.sinceInceptionCagr || portfolioSummaryData?.overallXirr || "0%"; const v = x.replace(/%/g, '').trim(); return (v === "0" || v === "0.00") ? "0%" : x; })()} p.a.
+                    <ThemedText style={[styles.metricValue, { color: parseFloat(xirrData?.sinceInceptionCagr || "0") >= 0 ? "#A7F3D0" : "#FCA5A5" }]}>
+                      {xirrData?.sinceInceptionCagr && xirrData.sinceInceptionCagr !== "0%" ? xirrData.sinceInceptionCagr : (isXirrLoading ? "Loading..." : "0%")} p.a.
                     </ThemedText>
                   </View>
                   <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.2)' }} />
