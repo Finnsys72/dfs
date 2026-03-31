@@ -331,7 +331,9 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
               return isNaN(num) ? 0 : num;
             };
             const netInvestment = parseNum(data.totinvest);
-            const overallXirr = data.totxirr ? String(data.totxirr).replace(/%/g, '').trim() : "0";
+            const consXirr = data.consxirr ? String(data.consxirr).replace(/%/g, '').trim() : "";
+            const totXirr = data.totxirr ? String(data.totxirr).replace(/%/g, '').trim() : "0";
+            const overallXirr = consXirr || totXirr;
             let totalCurrentValue = 0;
             if (data.code === 1 && data.results) {
               data.results.forEach((result: any) => {
@@ -1491,7 +1493,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const portfolioResponse = await fetchWithTimeout(portfolioUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
       const portfolioData = await portfolioResponse.json();
 
-      console.log("Portfolio Summary response - totinvest:", portfolioData.totinvest, "totxirr:", portfolioData.totxirr);
+      console.log("Portfolio Summary response - totinvest:", portfolioData.totinvest, "totxirr:", portfolioData.totxirr, "consxirr:", portfolioData.consxirr);
 
       const parseNum = (val: string | number | undefined): number => {
         if (val === undefined || val === null) return 0;
@@ -1502,7 +1504,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       const netInvestment = parseNum(portfolioData.totinvest);
-      const overallXirr = portfolioData.totxirr ? String(portfolioData.totxirr).replace(/%/g, '').trim() : "0";
+      const consXirr = portfolioData.consxirr ? String(portfolioData.consxirr).replace(/%/g, '').trim() : "";
+      const totXirr = portfolioData.totxirr ? String(portfolioData.totxirr).replace(/%/g, '').trim() : "0";
+      const overallXirr = consXirr || totXirr;
 
       let totalCurrentValue = 0;
       if (portfolioData.code === 1 && portfolioData.results) {
