@@ -49,7 +49,14 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
         }),
       });
       
-      const data = await response.json();
+      const responseText = await response.text();
+      let data: any;
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        setErrorMessage("Invalid username or password. Please try again.");
+        return;
+      }
       
       if (data.success) {
         const hasPortfolio = data.code === 1;

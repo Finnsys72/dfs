@@ -5315,7 +5315,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const data = await response.json();
+      const responseText = await response.text();
+      let data: any;
+      try {
+        data = JSON.parse(responseText);
+      } catch (parseErr) {
+        console.error("Login: Non-JSON response from family API:", responseText.substring(0, 200));
+        return res.status(401).json({ 
+          success: false,
+          code: -1,
+          message: "Invalid username or password" 
+        });
+      }
       const responseCode = data.code;
 
       if (responseCode === -1 || data.error || data.status === "error") {
