@@ -47,7 +47,7 @@ const AUTH_STORAGE_KEY = "@durga_user_data";
 const PORTFOLIO_STATUS_KEY = "@durga_has_portfolio";
 const MPIN_STATUS_KEY = "@durga_has_mpin";
 const MPIN_UNLOCK_TS_KEY = "@durga_mpin_unlock_ts";
-const MPIN_SESSION_DURATION = 30 * 60 * 1000;
+const MPIN_SESSION_DURATION = 7 * 24 * 60 * 60 * 1000;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserData | null>(null);
@@ -70,13 +70,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const mpinStatus = await AsyncStorage.getItem(MPIN_STATUS_KEY);
       const unlockTs = await AsyncStorage.getItem(MPIN_UNLOCK_TS_KEY);
       if (storedData) {
-        setUser(JSON.parse(storedData));
+        const parsedUser = JSON.parse(storedData);
+        setUser(parsedUser);
         setHasPortfolioState(portfolioStatus !== "false");
         const userHasMpin = mpinStatus === "true";
         setHasMpin(userHasMpin);
         if (userHasMpin) {
           const recentlyUnlocked = unlockTs && (Date.now() - parseInt(unlockTs, 10)) < MPIN_SESSION_DURATION;
           setIsMpinLocked(!recentlyUnlocked);
+
+          if (!recentlyUnlocked) {
+            try {
+              const baseUrl = getApiUrl();
+              const url = new URL("/api/mpin/check", baseUrl);
+              const resp = await fetch(url.toString(), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ usr: parsedUser.usr }),
+              });
+              const checkData = await resp.json();
+              if (checkData.success && !checkData.hasMpin) {
+                setHasMpin(false);
+                setIsMpinLocked(false);
+                setNeedsMpinSetup(true);
+                await AsyncStorage.setItem(MPIN_STATUS_KEY, "false");
+              }
+            } catch (_) {}
+          }
         }
       }
     } catch (error) {

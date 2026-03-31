@@ -7868,17 +7868,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const storedData = await getFromCache(mpinKey);
 
       if (!storedData || !storedData.mpin) {
-        return res.json({ success: false, message: "MPIN not set. Please login with your credentials." });
+        return res.json({ success: false, message: "MPIN not set. Please login with your credentials.", code: "MPIN_NOT_FOUND" });
       }
 
       if (String(storedData.mpin) === String(mpin)) {
         res.json({ success: true, message: "MPIN verified successfully" });
       } else {
-        res.json({ success: false, message: "Incorrect MPIN. Please try again." });
+        res.json({ success: false, message: "Incorrect MPIN. Please try again.", code: "MPIN_INCORRECT" });
       }
     } catch (error) {
       console.error("MPIN verify error:", error);
-      res.status(500).json({ success: false, message: "Failed to verify MPIN" });
+      res.status(500).json({ success: false, message: "Failed to verify MPIN", code: "MPIN_ERROR" });
     }
   });
 

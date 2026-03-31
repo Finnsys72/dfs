@@ -88,6 +88,17 @@ export default function MPINLockScreen() {
           invalidateAllCacheOnUnlock(user.usr);
         }
         unlockMpin();
+      } else if (data.code === "MPIN_NOT_FOUND") {
+        setErrorMessage("Your MPIN has expired. Please login again to set a new one.");
+        setMpin(["", "", "", ""]);
+        triggerShake();
+        setTimeout(async () => {
+          await logout();
+        }, 3000);
+      } else if (data.code === "MPIN_ERROR" || !response.ok) {
+        setErrorMessage("Server error. Please try again in a moment.");
+        setMpin(["", "", "", ""]);
+        inputRefs.current[0]?.focus();
       } else {
         const newAttempts = attempts + 1;
         setAttempts(newAttempts);
