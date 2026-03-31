@@ -14,6 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useThemeContext } from "@/contexts/ThemeContext";
 import { getApiUrl } from "@/lib/query-client";
 import { AccountsStackParamList } from "@/navigation/AccountsStackNavigator";
+import { pushCrmAction } from "@/lib/crm-actions";
 
 interface MenuItemProps {
   icon: keyof typeof Feather.glyphMap;
@@ -594,10 +595,8 @@ export default function AccountsScreen() {
             <Pressable
               style={({ pressed }) => [styles.deleteAccountBtn, { opacity: pressed ? 0.7 : 1, borderTopColor: theme.border }]}
               onPress={() => {
-                const userName = user?.invname || "User";
-                const subject = encodeURIComponent("Pl delete my Accounts with DFS immediately");
-                const body = encodeURIComponent(`Dear Sir,\n\nKindly help me to uninstall the Durga Financial Services mobile app.\n\nThanks and Regards,\n${userName}`);
-                Linking.openURL(`mailto:durgafinplan@gmail.com?subject=${subject}&body=${body}`);
+                pushCrmAction("DELETE_ACCOUNT_INITIATED", user?.invid || user?.usr || "", user?.invname || "");
+                navigation.navigate("DeleteAccount");
               }}
             >
               <Feather name="trash-2" size={14} color="#DC3545" />

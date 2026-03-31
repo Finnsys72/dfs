@@ -12,6 +12,7 @@ import ChangePasswordScreen from "@/screens/ChangePasswordScreen";
 import SupportTicketScreen from "@/screens/SupportTicketScreen";
 import TradingAccountsScreen from "@/screens/TradingAccountsScreen";
 import ReferUsScreen from "@/screens/ReferUsScreen";
+import DeleteAccountScreen from "@/screens/DeleteAccountScreen";
 
 export type AccountsStackParamList = {
   Accounts: undefined;
@@ -20,6 +21,7 @@ export type AccountsStackParamList = {
   SupportTicket: undefined;
   TradingAccounts: undefined;
   ReferUs: undefined;
+  DeleteAccount: undefined;
 };
 
 const Stack = createNativeStackNavigator<AccountsStackParamList>();
@@ -85,6 +87,13 @@ export default function AccountsStackNavigator() {
         component={ReferUsScreen}
         options={{
           headerTitle: () => <HeaderTitle icon="gift" label="Refer Us" />,
+        }}
+      />
+      <Stack.Screen
+        name="DeleteAccount"
+        component={DeleteAccountScreen}
+        options={{
+          headerTitle: () => <HeaderTitle icon="trash-2" label="Delete Account" />,
         }}
       />
     </Stack.Navigator>
