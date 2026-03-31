@@ -1,4 +1,4 @@
-import { View, ScrollView, StyleSheet, TextInput, Pressable, Linking } from "react-native";
+import { View, StyleSheet, TextInput, Pressable, Linking } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { Feather } from "@expo/vector-icons";
@@ -57,12 +57,8 @@ export default function DeleteAccountScreen() {
 
   if (submitted) {
     return (
-      <ScrollView
-        style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: headerHeight + Spacing.xl, paddingBottom: insets.bottom + Spacing.xl },
-        ]}
+      <View
+        style={[styles.container, { backgroundColor: theme.backgroundRoot, paddingTop: headerHeight + Spacing.xl, paddingHorizontal: Spacing.lg }]}
       >
         <View style={[styles.successCard, { backgroundColor: theme.cardBackground }]}>
           <View style={[styles.successIcon, { backgroundColor: "#00C89620" }]}>
@@ -86,7 +82,7 @@ export default function DeleteAccountScreen() {
             </ThemedText>
           </Pressable>
         </View>
-      </ScrollView>
+      </View>
     );
   }
 
