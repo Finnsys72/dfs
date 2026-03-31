@@ -330,7 +330,7 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
               const num = parseFloat(cleaned);
               return isNaN(num) ? 0 : num;
             };
-            const netInvestment = parseNum(data.totinvest);
+            const netInvestment = parseNum(data.totinvest) + parseNum(data.totdivr) - parseNum(data.totdivp) - parseNum(data.totred);
             const consXirr = data.consxirr ? String(data.consxirr).replace(/%/g, '').trim() : "";
             const totXirr = data.totxirr ? String(data.totxirr).replace(/%/g, '').trim() : "0";
             const overallXirr = consXirr || totXirr;
@@ -1503,7 +1503,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return isNaN(num) ? 0 : num;
       };
 
-      const netInvestment = parseNum(portfolioData.totinvest);
+      const netInvestment = parseNum(portfolioData.totinvest) + parseNum(portfolioData.totdivr) - parseNum(portfolioData.totdivp) - parseNum(portfolioData.totred);
       const consXirr = portfolioData.consxirr ? String(portfolioData.consxirr).replace(/%/g, '').trim() : "";
       const totXirr = portfolioData.totxirr ? String(portfolioData.totxirr).replace(/%/g, '').trim() : "0";
       const overallXirr = consXirr || totXirr;
