@@ -5,7 +5,7 @@ import { getFromRedis, setInRedis, invalidateUserRedisCache } from "./redis";
 import { db, pool } from "./db";
 import { schemeMaster, moneyMysteries, goalMappings } from "@shared/schema";
 import { sql, eq, desc, asc, inArray } from "drizzle-orm";
-import { pushLoginStats, createSupportTicket } from "./crm-webhook";
+import { pushLoginStats, createSupportTicket, pushUserAction, type UserActionType } from "./crm-webhook";
 
 const NSE_API_BASE = "http://api.finnsysonline.com:81";
 const PORTFOLIO_API_BASE = "https://portfolio.honeymoneydhani.com/finnsys/app";
@@ -4915,6 +4915,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const data = await response.json();
 
       if (data.code === 1) {
+        pushUserAction({
+          action: "CART_ADD",
+          userId: String(invid),
+          timestamp: new Date().toISOString().replace("Z", ""),
+          platform: "App",
+          ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+          metadata: { sub_txn_type, amc_code, prod_code, txn_amount, cartId: data.results?.id },
+        });
         res.json({
           success: true,
           message: "Item added to cart",
@@ -5053,6 +5061,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const data = await response.json();
 
       if (data.code === 1) {
+        pushUserAction({
+          action: "CART_CHECKOUT",
+          userId: String(invid),
+          timestamp: new Date().toISOString().replace("Z", ""),
+          platform: "App",
+          ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+          metadata: { cartIds, orderDetails: data.results },
+        });
         res.json({
           success: true,
           message: "Order placed successfully",
@@ -8350,6 +8366,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         values
       );
 
+      for (const r of referrals) {
+        pushUserAction({
+          action: "REFER_US",
+          userId: referredByEmail || referredBy || "Unknown",
+          clientName: referredBy || "",
+          timestamp: new Date().toISOString().replace("Z", ""),
+          platform: "App",
+          ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+          metadata: { referredName: r.name, referredMobile: r.mobile, referredEmail: r.email || "" },
+        });
+      }
+
       res.json({ success: true, count: referrals.length });
     } catch (error: any) {
       console.error("Error saving referrals:", error);
@@ -8396,6 +8424,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({
         success: false,
         message: "Unable to create support ticket. Please try again.",
+      });
+    }
+  });
+
+  app.post("/api/crm/user-action", async (req, res) => {
+    try {
+      const { action, userId, clientName, metadata } = req.body;
+
+      if (!action || !userId) {
+        return res.status(400).json({
+          success: false,
+          message: "Action and userId are required",
+        });
+      }
+
+      const validActions: UserActionType[] = [
+        "OPEN_MF_ACCOUNT",
+        "TALK_TO_EXPERT",
+        "DELETE_ACCOUNT_INITIATED",
+        "DELETE_ACCOUNT_CONFIRMED",
+        "REFER_US",
+        "CART_ADD",
+        "CART_REMOVE",
+        "CART_CHECKOUT",
+      ];
+
+      if (!validActions.includes(action)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid action. Must be one of: ${validActions.join(", ")}`,
+        });
+      }
+
+      pushUserAction({
+        action,
+        userId: String(userId),
+        clientName: clientName || "",
+        timestamp: new Date().toISOString().replace("Z", ""),
+        platform: "App",
+        ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+        metadata: metadata || undefined,
+      });
+
+      res.json({ success: true, message: "Action recorded" });
+    } catch (error: any) {
+      console.error("CRM user action error:", error?.message || error);
+      res.status(500).json({
+        success: false,
+        message: "Failed to record action",
       });
     }
   });

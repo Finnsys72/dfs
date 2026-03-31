@@ -1,6 +1,7 @@
 const CRM_BASE_URL = "https://dfs.gamesnapps4u.com/dfs-admin";
 const LOGIN_STATS_ENDPOINT = `${CRM_BASE_URL}/webhook/login-stats`;
 const SUPPORT_TICKET_ENDPOINT = `${CRM_BASE_URL}/webhook/support-ticket`;
+const USER_ACTION_ENDPOINT = `${CRM_BASE_URL}/webhook/user-action`;
 
 function getCrmApiKey(): string {
   return "dfs-wh-rfs-b8d4f2a6c3e7";
@@ -25,6 +26,26 @@ interface SupportTicketPayload {
   priority?: "HIGH" | "MEDIUM" | "LOW";
   subType?: string;
   dueDate?: string;
+}
+
+export type UserActionType =
+  | "OPEN_MF_ACCOUNT"
+  | "TALK_TO_EXPERT"
+  | "DELETE_ACCOUNT_INITIATED"
+  | "DELETE_ACCOUNT_CONFIRMED"
+  | "REFER_US"
+  | "CART_ADD"
+  | "CART_REMOVE"
+  | "CART_CHECKOUT";
+
+interface UserActionPayload {
+  action: UserActionType;
+  userId: string;
+  clientName?: string;
+  timestamp: string;
+  platform: string;
+  ipAddress?: string;
+  metadata?: Record<string, any>;
 }
 
 interface CrmResponse {
@@ -94,4 +115,11 @@ export async function createSupportTicket(
     console.error("[CRM Webhook] Support ticket creation failed:", err?.message || err);
     return { hasError: true, msg: "Failed to connect to CRM" };
   }
+}
+
+export function pushUserAction(payload: UserActionPayload): void {
+  console.log(`[CRM Webhook] Pushing user action: action=${payload.action}, userId=${payload.userId}`);
+  callCrmWebhook(USER_ACTION_ENDPOINT, payload).catch((err) => {
+    console.error("[CRM Webhook] User action push failed:", err?.message || err);
+  });
 }

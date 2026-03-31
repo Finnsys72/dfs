@@ -12,7 +12,15 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useFamily } from "@/contexts/FamilyContext";
 import { getApiUrl, apiRequest } from "@/lib/query-client";
 
-const CATEGORIES = ["Support", "Bug", "Query", "Feedback"] as const;
+const CATEGORIES = [
+  "Transaction Update Delay",
+  "NAV Update Delay",
+  "Portfolio Review & Discussion",
+  "Schedule a Call / Connect With Me",
+  "Non-Financial Transactions",
+  "Financial Transactions",
+  "Other Queries",
+] as const;
 const PRIORITIES = ["LOW", "MEDIUM", "HIGH"] as const;
 
 type Category = typeof CATEGORIES[number];
@@ -27,7 +35,7 @@ export default function SupportTicketScreen() {
 
   const [subject, setSubject] = useState("");
   const [notes, setNotes] = useState("");
-  const [category, setCategory] = useState<Category>("Support");
+  const [category, setCategory] = useState<Category>("Other Queries");
   const [priority, setPriority] = useState<Priority>("MEDIUM");
   const [submitted, setSubmitted] = useState(false);
   const [ticketId, setTicketId] = useState<number | null>(null);
@@ -77,7 +85,7 @@ export default function SupportTicketScreen() {
   const handleNewTicket = () => {
     setSubject("");
     setNotes("");
-    setCategory("Support");
+    setCategory("Other Queries");
     setPriority("MEDIUM");
     setSubmitted(false);
     setTicketId(null);
