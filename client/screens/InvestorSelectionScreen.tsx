@@ -5,7 +5,6 @@ import {
   Pressable,
   FlatList,
   ActivityIndicator,
-  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -28,12 +27,14 @@ export default function InvestorSelectionScreen({ navigation, route }: Props) {
   const { login } = useAuth();
   const [selectedId, setSelectedId] = useState<number>(users.length > 0 ? users[0].invid : 0);
   const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleContinue = async () => {
     const selectedUser = users.find(u => u.invid === selectedId);
     if (!selectedUser) return;
 
     setIsLoading(true);
+    setErrorMessage(null);
     
     try {
       const response = await apiRequest("POST", "/api/auth/verify-otp", {
@@ -52,10 +53,10 @@ export default function InvestorSelectionScreen({ navigation, route }: Props) {
           clientData: data.user,
         });
       } else {
-        Alert.alert("Error", "Unable to login. Please try again.");
+        setErrorMessage("Unable to login. Please try again.");
       }
     } catch (error) {
-      Alert.alert("Error", "Unable to complete login. Please try again.");
+      setErrorMessage("Unable to complete login. Please check your connection and try again.");
     } finally {
       setIsLoading(false);
     }
@@ -150,6 +151,12 @@ export default function InvestorSelectionScreen({ navigation, route }: Props) {
       </View>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.lg }]}>
+        {errorMessage ? (
+          <View style={styles.errorContainer}>
+            <Feather name="alert-circle" size={16} color="#E63946" />
+            <ThemedText style={styles.errorText}>{errorMessage}</ThemedText>
+          </View>
+        ) : null}
         <Pressable
           style={[
             styles.continueButton,
@@ -267,5 +274,22 @@ const styles = StyleSheet.create({
   continueButtonText: {
     fontSize: 16,
     fontWeight: "600",
+  },
+  errorContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FEF2F2",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    borderRadius: BorderRadius.sm,
+    padding: Spacing.md,
+    marginBottom: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  errorText: {
+    color: "#E63946",
+    fontSize: 13,
+    flex: 1,
+    lineHeight: 18,
   },
 });

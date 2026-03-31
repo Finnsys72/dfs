@@ -5,7 +5,6 @@ import {
   TextInput,
   Pressable,
   ActivityIndicator,
-  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -24,11 +23,13 @@ export default function MobileOTPLoginScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const [phoneNumber, setPhoneNumber] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleSendOTP = async () => {
     if (phoneNumber.length !== 10) return;
 
     setIsLoading(true);
+    setErrorMessage(null);
     try {
       const response = await apiRequest("POST", "/api/auth/send-otp", {
         mobile: phoneNumber,
@@ -39,10 +40,10 @@ export default function MobileOTPLoginScreen({ navigation }: Props) {
       if (data.success) {
         navigation.navigate("OTPVerification", { phoneNumber });
       } else {
-        Alert.alert("Error", data.message || "Failed to send OTP");
+        setErrorMessage(data.message || "Failed to send OTP. Please try again.");
       }
     } catch (error) {
-      Alert.alert("Error", "Unable to send OTP. Please try again.");
+      setErrorMessage("Unable to send OTP. Please check your connection and try again.");
     } finally {
       setIsLoading(false);
     }
@@ -116,6 +117,13 @@ export default function MobileOTPLoginScreen({ navigation }: Props) {
               />
             </View>
           </View>
+
+          {errorMessage ? (
+            <View style={styles.errorContainer}>
+              <Feather name="alert-circle" size={16} color="#E63946" />
+              <ThemedText style={styles.errorText}>{errorMessage}</ThemedText>
+            </View>
+          ) : null}
 
           <Pressable
             style={[
@@ -227,5 +235,22 @@ const styles = StyleSheet.create({
   continueButtonText: {
     fontSize: 16,
     fontWeight: "600",
+  },
+  errorContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FEF2F2",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    borderRadius: BorderRadius.sm,
+    padding: Spacing.md,
+    marginBottom: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  errorText: {
+    color: "#E63946",
+    fontSize: 13,
+    flex: 1,
+    lineHeight: 18,
   },
 });

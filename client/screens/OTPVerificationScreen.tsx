@@ -5,7 +5,6 @@ import {
   TextInput,
   Pressable,
   ActivityIndicator,
-  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -31,6 +30,8 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
   const [resendTimer, setResendTimer] = useState(30);
   const [isLoading, setIsLoading] = useState(false);
   const [isResending, setIsResending] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const inputRefs = useRef<(TextInput | null)[]>([]);
 
   useEffect(() => {
@@ -61,6 +62,8 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
     if (otpCode.length !== 4) return;
 
     setIsLoading(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
     try {
       const response = await apiRequest("POST", "/api/auth/verify-otp", {
         mobile: phoneNumber,
@@ -70,7 +73,7 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
       const data = await response.json();
       
       if (!data.success) {
-        Alert.alert("Error", data.message || "Invalid OTP");
+        setErrorMessage(data.message || "Invalid OTP. Please try again.");
         return;
       }
 
@@ -89,7 +92,7 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
         });
       }
     } catch (error) {
-      Alert.alert("Error", "Unable to verify OTP. Please try again.");
+      setErrorMessage("Unable to verify OTP. Please check your connection and try again.");
     } finally {
       setIsLoading(false);
     }
@@ -99,6 +102,8 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
     if (resendTimer > 0 || isResending) return;
 
     setIsResending(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
     try {
       const response = await apiRequest("POST", "/api/auth/send-otp", {
         mobile: phoneNumber,
@@ -109,12 +114,12 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
       if (data.success) {
         setResendTimer(30);
         setOtp(["", "", "", ""]);
-        Alert.alert("Success", "OTP sent successfully");
+        setSuccessMessage("OTP sent successfully");
       } else {
-        Alert.alert("Error", data.message || "Failed to resend OTP");
+        setErrorMessage(data.message || "Failed to resend OTP. Please try again.");
       }
     } catch (error) {
-      Alert.alert("Error", "Unable to resend OTP. Please try again.");
+      setErrorMessage("Unable to resend OTP. Please check your connection and try again.");
     } finally {
       setIsResending(false);
     }
@@ -208,6 +213,20 @@ export default function OTPVerificationScreen({ navigation, route }: Props) {
               </View>
             </View>
           </View>
+
+          {errorMessage ? (
+            <View style={styles.errorContainer}>
+              <Feather name="alert-circle" size={16} color="#E63946" />
+              <ThemedText style={styles.errorText}>{errorMessage}</ThemedText>
+            </View>
+          ) : null}
+
+          {successMessage ? (
+            <View style={styles.successContainer}>
+              <Feather name="check-circle" size={16} color="#22C55E" />
+              <ThemedText style={styles.successText}>{successMessage}</ThemedText>
+            </View>
+          ) : null}
 
           <Pressable
             style={[
@@ -354,5 +373,39 @@ const styles = StyleSheet.create({
   resendText: {
     fontSize: 14,
     textAlign: "center",
+  },
+  errorContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FEF2F2",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    borderRadius: BorderRadius.sm,
+    padding: Spacing.md,
+    marginBottom: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  errorText: {
+    color: "#E63946",
+    fontSize: 13,
+    flex: 1,
+    lineHeight: 18,
+  },
+  successContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F0FDF4",
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+    borderRadius: BorderRadius.sm,
+    padding: Spacing.md,
+    marginBottom: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  successText: {
+    color: "#22C55E",
+    fontSize: 13,
+    flex: 1,
+    lineHeight: 18,
   },
 });
