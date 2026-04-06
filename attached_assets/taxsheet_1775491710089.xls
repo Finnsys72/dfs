@@ -1,0 +1,1980 @@
+
+<!DOCTYPE html>
+<head>
+
+<title>Tax Sheet</title>
+
+<style>
+	.stdbackground{background-color:#EEEEEE; color:#000000; font-family: verdana,arial, helvetica, sans-serif; font-size: 11px; }
+	.menumainheads{background-color:#D2D2D3; color:#000000; font-family: verdana,arial, helvetica, sans-serif; font-size: 11px; }
+	
+	a.menumainheadslink:link {font-weight: bold; color: #000000; font-size: 11px;  text-decoration:none;line-height:18px; font-family: verdana, arial, helvetica, sans-serif}
+	a.menumainheadslink:visited {font-weight: bold; color: #000000; font-size: 11px;   text-decoration:none;line-height:18px; font-family: verdana, arial, helvetica, sans-serif} 
+	a.menumainheadslink:visited:hover {font-weight: bold; color: #000000; font-size: 11px;text-decoration:underline; line-height:18px; font-family: verdana, arial, helvetica, sans-serif}	
+	a.menumainheadslink:hover {font-weight: bold; color: #000000; font-size: 11px;text-decoration:underline;line-height:18px; font-family: verdana, arial, helvetica, sans-serif}
+	a.menumainheadslink:active {font-weight: bold; color: #000000; font-size: 11px;   text-decoration:none;line-height:18px; font-family: verdana, arial, helvetica, sans-serif}
+
+	a.menusubheadslink:link {font-weight: normal; color: #000000; font-size: 10px;  text-decoration:none;line-height:18px; font-family: verdana, arial, helvetica, sans-serif}
+	a.menusubheadslink:visited {font-weight: normal; color: #000000; font-size: 10px;   text-decoration:none;line-height:18px; font-family: verdana, arial, helvetica, sans-serif} 
+	a.menusubheadslink:visited:hover {font-weight: normal; color: #000000; font-size: 10px; text-decoration:underline;line-height:18px; font-family: verdana, arial, helvetica, sans-serif}	
+	a.menusubheadslink:hover {font-weight: normal; color: #000000; font-size: 10px; text-decoration:underline; line-height:18px; font-family: verdana, arial, helvetica, sans-serif}
+	a.menusubheadslink:active {font-weight: normal; color: #000000; font-size: 10px;   text-decoration:none;line-height:18px; font-family: verdana, arial, helvetica, sans-serif}
+
+	a.menuactivesubheadslink:link {font-weight: bold; color: #000000; font-size: 11px;  text-decoration:none;line-height:18px; font-family: verdana, arial, helvetica, sans-serif}
+	a.menuactivesubheadslink:visited {font-weight: bold; color: #000000; font-size: 11px;   text-decoration:none;line-height:18px; font-family: verdana, arial, helvetica, sans-serif} 
+	a.menuactivesubheadslink:visited:hover {font-weight: bold; color: #000000; font-size: 11px; text-decoration:underline;line-height:18px; font-family: verdana, arial, helvetica, sans-serif}	
+	a.menuactivesubheadslink:hover {font-weight: bold; color: #000000; font-size: 11px; text-decoration:underline; line-height:18px; font-family: verdana, arial, helvetica, sans-serif}
+	a.menuactivesubheadslink:active {font-weight: bold; color: #000000; font-size: 11px;   text-decoration:none;line-height:18px; font-family: verdana, arial, helvetica, sans-serif}
+
+</style>
+
+
+<link REL="stylesheet" HREF="https://portfolio.honeymoneydhani.com/FinnSys/includes/standard.css" TYPE="text/css">
+
+
+
+
+</head>
+<body style="padding:0px 2px 0px 2px;">
+<center>
+
+
+<form name="form1" method=get>
+
+
+
+<style>
+    .header .logo-right{float:right; }
+    .header b{color:#000000; font-weight:bold;}
+    .header{border-bottom:1px solid #000000; margin-bottom:10px;font-weight:normal;}
+</style>
+
+    <table border="0" cellpadding=4 cellspacing=0 width="100%" valign=top style="border:1px solid #000000;">
+    <tr >
+	    <td class=smaller width="2%" valign=top class=smaller>&nbsp;</td>
+	    <td class=smaller width="55%" valign=top class=smaller>
+		    <b>Investor: </b>
+            Preeti Garg
+                    <br><br>
+		            <b>Address: </b>H No 1201 Sec-19 Faridabad,<br>
+		            Faridabad&nbsp;--<br>
+                    Pincode: 121002<br><br>
+                    <b>PAN:</b> AOHPB5755Q
+	    </td>
+	    <TD ALIGN=left class=smaller rowspan="2">
+            <table width="100%" border="0" cellpadding="5" cellspacing="0">
+                 <tr>
+                    <td class="smaller" nowrap style="border-bottom:1px solid #000000;">
+                        <b> Report Option: </b>
+                    </td>
+                    <td class="smaller" nowrap style="border-bottom:1px solid #000000;">
+                         
+                                Detailed Tax Report
+                            
+                    </td>
+                </tr>
+                <tr>
+                    <td class="smaller" nowrap style="border-bottom:1px solid #000000;" valign="middle">
+                        <b>Report Type: </b>
+                    </td>
+                    <td class="smaller" style="border-bottom:1px solid #000000;">
+                         
+                                Actual Tax Report
+                            
+                    </td>
+                </tr>
+
+                <tr>
+                    <td class="smaller" nowrap >
+                        <b> For the Period: </b>
+                    </td>
+                    <td class="smaller" nowrap>
+                        
+                                Indian Fin. Year:
+                            
+                            &nbsp;01-Apr-2025-31-Mar-2026
+                    </td>
+                </tr>
+                
+            </table>
+		    
+            
+	    </TD>
+    </tr>
+    <tr>
+        <td >&nbsp;</td>
+        <td class="smaller" nowrap >
+            <b>Statement Date: </b>&nbsp;06-Apr-2026
+        </td>
+    </tr>
+    </table>
+    
+</form>
+
+    
+
+	
+	        <table width="100%" cellpadding=3 cellspacing=1 bordercolor="#000000" border=1 bgcolor="#ffffff" id="table-1">
+	        <thead>
+	        <tr>
+		        <td class=menumainheads align=center colspan=7 style="border-right:2px solid #000;"><b>Redemption / Switchout</b>
+                    
+		        </td>
+                <td class=menumainheads align=center colspan=7 style="border-right:2px solid #000;"><b>Purchase / Switchin</b></td>
+		        <td class=menumainheads align=center colspan=4 style="border-right:2px solid #000;"><b>Dividend / Interest</b></td>
+		        <td class=menumainheads align=center colspan=2 style="border-right:2px solid #000;"><b>Capital Gains</b></td>
+                <td class=menumainheads align=center rowspan="3" style="border-right:2px solid #000;" width="5%"><b>PnL</b><br /><small>(without indexation or adjustment)</small></td>
+	        </tr>
+            <tr>	
+                <td class=menumainheads align=center rowspan="2"><b>Type</b></td>
+		        <td class=menumainheads align=center rowspan="2"><b>Date</b></td>
+		        <td class=menumainheads align=center rowspan="2"><b>Units</b></td>
+		        <td class=menumainheads align=center rowspan="2"><b>Rate</b></td>
+		        <td class=menumainheads align=center rowspan="2"><b>Gross<br />Amount</b></td>
+		        <td class=menumainheads align=center rowspan="2"><b>STT</b></td>
+                <td class=menumainheads align=center rowspan=2 nowrap="nowrap" style="border-right:2px solid #000;"><b>No of<br>Days</b></td>
+		        <td class=menumainheads align=center rowspan="2"><b>Date</b></td>
+		        <td class=menumainheads align=center rowspan="2"><b>Actual<br />Rate</b></td>
+		        <td class=menumainheads align=center rowspan="2"><b>Actual<br />Cost</b></td>
+                <td class=menumainheads align=center rowspan="2"><b>Indexed<br />Cost</b></td>
+                <td class=menumainheads align=center colspan="2"><b>Grandfathered<br />Cost</b>&nbsp;<small>(as on 31-Jan-2018)</small></td>
+                <td class=menumainheads align=center rowspan="2" style="border-right:2px solid #000;"><b>Cost<br />Applied</b></td>
+		        <td class=menumainheads align=center rowspan="2"><b>Date</b></td>
+		        <td class=menumainheads align=center rowspan="2"><b>Div Reinv</b></td>
+		        <td class=menumainheads align=center rowspan="2"><b>Div Paid</b></td>
+		        <td class=menumainheads align=center rowspan="2" style="border-right:2px solid #000;"><b>Interest<br />Paid</b></td>
+                <td class=menumainheads align=center rowspan=2><b>STG</b></td>
+		        <td class=menumainheads align=center rowspan=2 style="border-right:2px solid #000;"><b>LTG</b></td>
+	        </tr>
+            <tr>
+                <td class=menumainheads align=center ><b>Rate</b></td>
+                <td class=menumainheads align=center ><b>Value</b></td>
+            </tr>
+	        </thead>
+	        <tbody>
+	        
+		        <tr>
+			        <td class=menumainheads colspan=21 align="center">
+				        <h3 style="display:inline">Equity</h3>
+			        </td>
+		        </tr>		
+	        
+                    <tr>
+			            <td class=stdbackground colspan=21>
+				            <h3 style="display:inline">
+                                Folio:&nbsp;
+                                3105500394
+                                &nbsp;|&nbsp;
+                                Product:&nbsp;
+                                TRUSTMF Flexi Cap Fund - Reg - Gr
+				            </h3>
+                            
+                            &nbsp;[ISIN: <span style="font-family:'Times New Roman';">INF0GCD01719</span>]
+                            
+                            &nbsp;(Flexi-cap Fund)
+			            </td>
+		            </tr>		
+                
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >02-Feb-2026</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >543.9760</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >11.0300</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >6,000.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.06</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">438</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    21-Nov-2024
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">11.33057</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">6,164.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    6,164.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        
+				        <font color=red>-164.00</font>
+			        
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        
+				        <font color=red>-164.00</font>
+			        
+		        </td>
+		        
+
+	        </tr>
+            
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >02-Mar-2026</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >539.0890</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >11.1300</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >6,000.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.06</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">466</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    21-Nov-2024
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">11.33057</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">6,108.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    6,108.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        
+				        <font color=red>-108.00</font>
+			        
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        
+				        <font color=red>-108.00</font>
+			        
+		        </td>
+		        
+
+	        </tr>
+            
+			        <tr class=stdbackground>
+				        <td class=stdbackground align=right colspan="2"><b>Total:</b>&nbsp;</td>
+                        <td class=stdbackground align=right nowrap="nowrap" ><b>1,083.0650</b></td>
+                        <td class=stdbackground align=center >&nbsp;</td>
+				        <td class=stdbackground align=right nowrap="nowrap"><b>12,000.00</b></td>
+				        <td class=stdbackground align=right nowrap="nowrap"><b>0.12</b></td>
+				        <td class=stdbackground align=center colspan="3">&nbsp;</td>
+
+                        <td class=stdbackground align=right nowrap="nowrap" ><b>12,272.00</b></td>
+                        <td class=stdbackground colspan="2">&nbsp;</td>
+                        <td class=stdbackground align=right nowrap="nowrap"><b>0.00</b></td>
+				        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;"><b>12,272.00</b></td>
+				        
+                        <td class=stdbackground align=center >&nbsp;</td>
+				        <td class=stdbackground align=right nowrap="nowrap"><b>0.00</b></td>
+				        <td class=stdbackground align=right nowrap="nowrap"><b>0.00</b></td>
+				        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;"><b>0.00</b></td>
+				
+				        <td class=stdbackground align=right nowrap="nowrap">
+				        
+					        <b>0.00</b>
+				        
+				        </td>
+				        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+				        
+					        <font color=red><b>-272.00</b></font>
+				        
+				        </td>
+
+                        <td class=stdbackground align=right nowrap="nowrap" >
+				        
+					        <font color=red><b>-272.00</b></font>
+				        
+				        </td>
+			        </tr>
+			        
+                    <tr>
+			            <td class=stdbackground colspan=21>
+				            <h3 style="display:inline">
+                                Folio:&nbsp;
+                                9102114963
+                                &nbsp;|&nbsp;
+                                Product:&nbsp;
+                                Edelweiss Flexi Cap Fund - Reg -Gr
+				            </h3>
+                            
+                            &nbsp;[ISIN: <span style="font-family:'Times New Roman';">INF843K01KN5</span>]
+                            
+                            &nbsp;(Flexi-cap Fund)
+			            </td>
+		            </tr>		
+                
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >01-Apr-2025</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >154.4680</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >34.4380</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >5,320.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.05</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">2490</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    07-Jun-2018
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">14.01000</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">2,164.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    2,164.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        3,156.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        3,156.00
+		        </td>
+		        
+
+	        </tr>
+            
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >01-Apr-2025</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >193.9880</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >34.4380</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >6,681.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.07</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">2462</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    05-Jul-2018
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">14.09700</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">2,735.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    2,735.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        3,946.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        3,946.00
+		        </td>
+		        
+
+	        </tr>
+            
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >02-May-2025</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >333.1610</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >36.0190</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >12,000.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.12</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">2493</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    05-Jul-2018
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">14.09700</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">4,697.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    4,697.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        7,303.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        7,303.00
+		        </td>
+		        
+
+	        </tr>
+            
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >02-Jun-2025</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >324.6000</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >36.9690</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >12,000.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.12</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">2524</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    05-Jul-2018
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">14.09700</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">4,576.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    4,576.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        7,424.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        7,424.00
+		        </td>
+		        
+
+	        </tr>
+            
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >01-Jul-2025</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >212.3070</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >38.6270</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >8,201.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.08</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">2553</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    05-Jul-2018
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">14.09700</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">2,993.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    2,993.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        5,208.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        5,208.00
+		        </td>
+		        
+
+	        </tr>
+            
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >01-Jul-2025</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >98.3600</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >38.6270</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >3,799.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.04</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">2542</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    16-Jul-2018
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">14.39800</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">1,416.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    1,416.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        2,383.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        2,383.00
+		        </td>
+		        
+
+	        </tr>
+            
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >01-Aug-2025</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >323.3230</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >37.1150</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >12,000.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.12</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">2573</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    16-Jul-2018
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">14.39800</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">4,655.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    4,655.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        7,345.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        7,345.00
+		        </td>
+		        
+
+	        </tr>
+            
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >01-Sep-2025</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >272.8580</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >37.6410</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >10,271.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.10</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">2604</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    16-Jul-2018
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">14.39800</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">3,929.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    3,929.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        6,342.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        6,342.00
+		        </td>
+		        
+
+	        </tr>
+            
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >01-Sep-2025</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >45.9460</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >37.6410</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >1,729.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.02</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">2583</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    06-Aug-2018
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">14.75200</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">678.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    678.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        1,051.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        1,051.00
+		        </td>
+		        
+
+	        </tr>
+            
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >01-Oct-2025</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >317.0440</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >37.8500</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >12,000.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.12</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">2613</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    06-Aug-2018
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">14.75200</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">4,677.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    4,677.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        7,323.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        7,323.00
+		        </td>
+		        
+
+	        </tr>
+            
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >03-Nov-2025</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >303.9010</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >39.4870</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >12,000.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.12</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">2646</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    06-Aug-2018
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">14.75200</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">4,483.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    4,483.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        7,517.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        7,517.00
+		        </td>
+		        
+
+	        </tr>
+            
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >01-Dec-2025</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >302.2550</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >39.7020</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >12,000.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.12</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">2674</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    06-Aug-2018
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">14.75200</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">4,459.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    4,459.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        7,541.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        7,541.00
+		        </td>
+		        
+
+	        </tr>
+            
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >01-Jan-2026</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >47.6650</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >39.9830</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >1,906.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.02</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">2705</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    06-Aug-2018
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">14.75200</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">703.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    703.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        1,203.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        1,203.00
+		        </td>
+		        
+
+	        </tr>
+            
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >01-Jan-2026</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >252.4660</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >39.9830</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >10,094.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.10</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">2695</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    16-Aug-2018
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">14.78000</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">3,731.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    3,731.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        6,363.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        6,363.00
+		        </td>
+		        
+
+	        </tr>
+            
+			        <tr class=stdbackground>
+				        <td class=stdbackground align=right colspan="2"><b>Total:</b>&nbsp;</td>
+                        <td class=stdbackground align=right nowrap="nowrap" ><b>3,182.3420</b></td>
+                        <td class=stdbackground align=center >&nbsp;</td>
+				        <td class=stdbackground align=right nowrap="nowrap"><b>120,001.00</b></td>
+				        <td class=stdbackground align=right nowrap="nowrap"><b>1.20</b></td>
+				        <td class=stdbackground align=center colspan="3">&nbsp;</td>
+
+                        <td class=stdbackground align=right nowrap="nowrap" ><b>45,896.00</b></td>
+                        <td class=stdbackground colspan="2">&nbsp;</td>
+                        <td class=stdbackground align=right nowrap="nowrap"><b>0.00</b></td>
+				        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;"><b>45,896.00</b></td>
+				        
+                        <td class=stdbackground align=center >&nbsp;</td>
+				        <td class=stdbackground align=right nowrap="nowrap"><b>0.00</b></td>
+				        <td class=stdbackground align=right nowrap="nowrap"><b>0.00</b></td>
+				        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;"><b>0.00</b></td>
+				
+				        <td class=stdbackground align=right nowrap="nowrap">
+				        
+					        <b>0.00</b>
+				        
+				        </td>
+				        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+				        
+					        <b>74,105.00</b>
+				        
+				        </td>
+
+                        <td class=stdbackground align=right nowrap="nowrap" >
+				        
+					        <b>74,105.00</b>
+				        
+				        </td>
+			        </tr>
+			        
+		        <tr height=30>
+			        <td class=stdbackground align=right colspan="4" style="border-bottom:1px solid #000000;">
+				        <b><i>Equity Total:</i></b>
+			        </td>
+                    <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;"><b><i>132,001.00</i></b></td>	
+			        <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;"><b><i>1.32</i></b></td>
+                    <td class=stdbackground colspan=3 style="border-bottom:1px solid #000000;">&nbsp;</td>
+                    <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;"><b><i>58,168.00</i></b></td>
+                    <td class=stdbackground colspan="3" style="border-bottom:1px solid #000000;">&nbsp;</td>
+			        <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;border-right:2px solid #000;"><b><i>58,168.00</i></b></td>
+			        <td class=stdbackground style="border-bottom:1px solid #000000;">&nbsp;</td>
+			        <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;"><b><i>0.00</i></b></td>		
+			        <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;"><b><i>0.00</i></b></td>		
+			        <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;border-right:2px solid #000;"><b><i>0.00</i></b></td>		
+			        <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;">
+				        	
+					        <b><i>0.00</i></b>
+				        
+			        </td>
+			        <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;border-right:2px solid #000;">
+				        	
+					        <b><i>73,833.00</i></b>
+				        
+			        </td>
+                    <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;">
+				        	
+					        <b><i>73,833.00</i></b>
+				        
+			        </td>			
+		        </tr>
+		        
+		        <tr>
+			        <td class=menumainheads colspan=21 align="center">
+				        <h3 style="display:inline">Hybrid</h3>
+			        </td>
+		        </tr>		
+	        
+                    <tr>
+			            <td class=stdbackground colspan=21>
+				            <h3 style="display:inline">
+                                Folio:&nbsp;
+                                51050051453
+                                &nbsp;|&nbsp;
+                                Product:&nbsp;
+                                Quant Dynamic Asset Allocation Fund - Reg - Gr
+				            </h3>
+                            
+                            &nbsp;[ISIN: <span style="font-family:'Times New Roman';">INF966L01BO9</span>]
+                            
+                            &nbsp;(Dynamic Asset Allocation Fund)
+			            </td>
+		            </tr>		
+                
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >02-Feb-2026</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >382.9500</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >15.6680</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >6,000.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.06</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">753</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    11-Jan-2024
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">13.64238</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">5,224.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    5,224.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        776.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        776.00
+		        </td>
+		        
+
+	        </tr>
+            
+
+            <tr>
+		    
+
+		        
+		
+                <td class=stdbackground align=center nowrap>
+                    SWP
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >02-Mar-2026</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" >375.9460</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >15.9599</td>
+		
+                <td class=stdbackground align=right nowrap="nowrap" >6,000.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.06</td>
+		        
+
+                <td class=stdbackground align=center nowrap="nowrap" style="border-right:2px solid #000;">781</td>
+
+		        
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    11-Jan-2024
+		        </td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">13.64238</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">5,129.00</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">
+                    -</td>
+                
+		        <td class=stdbackground align=right nowrap="nowrap">-</td>
+                
+
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+                    5,129.00
+                </td>
+                
+		        <td class=stdbackground align=center nowrap="nowrap" >
+                    
+                        -
+                    
+		        </td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+
+		        <td class=stdbackground align=right nowrap="nowrap" >0.00</td>
+		        
+		
+                <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">0.00</td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        0.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+			        871.00
+		        </td>
+		        
+		        <td class=stdbackground align=right nowrap="nowrap" >
+			        871.00
+		        </td>
+		        
+
+	        </tr>
+            
+	
+	        <tr class=stdbackground>
+	        <td class=stdbackground align=right colspan="2" ><b>Total:</b>&nbsp;</td>
+            <td class=stdbackground align=right nowrap="nowrap" ><b>758.8960</b></td>
+            <td class=stdbackground >&nbsp;</td>
+            <td class=stdbackground align=right nowrap="nowrap"><b>12,000.00</b></td>
+	        <td class=stdbackground align=right nowrap="nowrap"><b>0.12</b></td>
+            <td class=stdbackground align=center colspan="3">&nbsp;</td>
+            <td class=stdbackground align=right nowrap="nowrap"><b>10,353.00</b></td>
+            <td class=stdbackground colspan="2">&nbsp;</td>
+            <td class=stdbackground align=right nowrap="nowrap"><b>0.00</b></td>
+	        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;"><b>10,353.00</b></td>
+	        <td class=stdbackground align=center >&nbsp;</td>
+	        <td class=stdbackground align=right nowrap="nowrap"><b>0.00</b></td>
+	        <td class=stdbackground align=right nowrap="nowrap"><b>0.00</b></td>
+	        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;"><b>0.00</b></td>
+	        <td class=stdbackground align=right nowrap="nowrap">
+	            
+		            <b>0.00</b>
+	            
+	        </td>
+	        <td class=stdbackground align=right nowrap="nowrap" style="border-right:2px solid #000;">
+	            
+		            <b>1,647.00</b>
+	            
+	        </td>
+            <td class=stdbackground align=right nowrap="nowrap" >
+	            
+		            <b>1,647.00</b>
+	            
+	        </td>
+	        </tr>
+	
+            
+	        <tr height=50>
+		        <td class=stdbackground align=right colspan="4" style="border-bottom:1px solid #000000;">
+			        <b><i>Hybrid Total:</i></b>
+		        </td>
+                <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;"><b><i>12,000.00</i></b></td>	
+                <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;"><b><i>0.12</i></b></td>
+                <td class=stdbackground colspan=3 style="border-bottom:1px solid #000000;">&nbsp;</td>
+                <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;"><b><i>10,353.00</i></b></td>
+                <td class=stdbackground colspan="3" style="border-bottom:1px solid #000000;">&nbsp;</td>
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;border-right:2px solid #000;"><b><i>10,353.00</i></b></td>
+		        <td class=stdbackground style="border-bottom:1px solid #000000;">&nbsp;</td>
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;"><b><i>0.00</i></b></td>		
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;"><b><i>0.00</i></b></td>		
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;border-right:2px solid #000;"><b><i>0.00</i></b></td>			
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;">
+			        	
+				        <b><i>0.00</i></b>
+			        
+		        </td>
+		        <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;border-right:2px solid #000;">
+			        	
+				        <b><i>1,647.00</i></b>
+			        
+		        </td>
+                <td class=stdbackground align=right nowrap="nowrap" style="border-bottom:1px solid #000000;">
+			        	
+				        <b><i>1,647.00</i></b>
+			        
+		        </td>                		
+	        </tr>
+	        
+	        </tbody>	
+	        </table>
+        
+
+            <br>&nbsp;
+            <table align=center width="70%" cellpadding=3 cellspacing=1 bordercolor="#000000" border=1>
+	        <tr height="40" class=menumainheads align="center">
+		        <td colspan=9 class=menumainheads>
+                    
+                        <b>Tax Summary for the Period 01-Apr-2025 - 31-Mar-2026</b>
+                    
+		        </td>
+	        </tr>
+            <tr height="40" class=menumainheads>
+		        <td class=menumainheads align=center valign=middle rowspan="2"><b>Tax Treatment</b></td>
+                <td class=menumainheads align=center valign=middle colspan="2"><b>Cost Value</b></td>
+                
+                    <td class=menumainheads align=center valign=middle colspan="3">
+                        <b>Redemption Value</b>
+		            </td>
+                
+                <td class=menumainheads align=center valign=middle rowspan="2"><b>Remarks</b></td>
+		        <td class=menumainheads align=center valign=middle rowspan="2" width="15%"><b>Income</b><br /><small>(LT/ST/Dividend etc)</small></td>
+		        <td class=menumainheads align=center valign=middle rowspan="2" width="15%"><b>PnL</b><br /><small>(without indexation or adjustment; not for tax purpose)</small></td>
+	        </tr>
+	        <tr height="40" class=menumainheads>
+                <td class=menumainheads align=center valign=middle nowrap="nowrap"><b>Actual</b></td>
+                <td class=menumainheads align=center valign=middle nowrap="nowrap"><b>Adjusted</b></td>
+		        <td class=menumainheads align=center valign=middle nowrap="nowrap"><b>Gross Amount</b></td>
+		        <td class=menumainheads align=center valign=middle nowrap="nowrap"><b>STT</b></td>
+                <td class=menumainheads align=center valign=middle nowrap="nowrap"><b>Net Amount</b></td>
+	        </tr>
+            
+                <tr>
+                    <td class=stdbackground align=center valign=middle nowrap="nowrap">Equity</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">68,521.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">68,521.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">144,001.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">1.44</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">143,999.56</td>                    
+                    
+                    <td class=stdbackground align=center valign=middle nowrap="nowrap">
+                        Long Term
+                                <br />[&nbsp;<a href="#" onclick="window.open('/FinnSys/reports/main/tax_sheet.asp?toexcelitr=2&toexcel=1&invid=3332&repOption=1&repType=1&finyrtype=1&FINYR=2025&SHOWRPT=Show','SYSREPORTXLS','top=0,left=0,height=500,width=780,header=no,resizable=yes,scrollbars=1,status=1,menubar=1'); return false;"><b>112A</b></a>&nbsp;]
+                            
+                    </td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">
+                        75,480.00
+                        </td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">75,480.00</td>
+                </tr>
+                
+                <tr>
+                    <td class=stdbackground align=center valign=middle nowrap="nowrap">Equity</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>                    
+                    
+                    <td class=stdbackground align=center valign=middle nowrap="nowrap">
+                        Short Term
+                    </td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">
+                        0.00
+                        </td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                </tr>
+                
+                <tr>
+                    <td class=stdbackground align=center valign=middle nowrap="nowrap">Debt</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>                    
+                    
+                    <td class=stdbackground align=center valign=middle nowrap="nowrap">
+                        Long Term
+                    </td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">
+                        0.00
+                        </td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                </tr>
+                
+                <tr>
+                    <td class=stdbackground align=center valign=middle nowrap="nowrap">Debt</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>                    
+                    
+                    <td class=stdbackground align=center valign=middle nowrap="nowrap">
+                        Short Term
+                    </td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">
+                        0.00
+                        </td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                </tr>
+                
+                <tr>
+                    <td class=stdbackground align=center valign=middle nowrap="nowrap">Dividend</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>                    
+                    
+                    <td class=stdbackground align=center valign=middle nowrap="nowrap">
+                        Income
+                    </td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">
+                        0.00
+                        </td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                </tr>
+                
+                <tr>
+                    <td class=stdbackground align=center valign=middle nowrap="nowrap">Interest</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>                    
+                    
+                    <td class=stdbackground align=center valign=middle nowrap="nowrap">
+                        Income
+                    </td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">
+                        0.00
+                        </td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap">0.00</td>
+                </tr>
+                
+
+                <tr class=stdbackground>
+		            <td class=stdbackground align=right valign=middle nowrap="nowrap" ><b>Total:&nbsp;</b></td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap"><b>68,521.00</b></td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap"><b>68,521.00</b></td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap"><b>144,001.00</b></td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap"><b>1.44</b></td>
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap"><b>143,999.56</b></td>
+                    
+                    <td class=stdbackground align=right valign=middle nowrap="nowrap" colspan="3">&nbsp;</td>
+                    
+                </tr>
+            </table>
+            
+
+            
+                <!--
+                <table align=center width="80%" cellpadding=6 cellspacing=1  bordercolor="#000000" border=1>
+	            <tr height="40" align="center">
+		            <td colspan=3 class=menumainheads><b>Tax Treatment of various asset classes and their sub classes (From the F.Y. Apr 2018- Mar 2019)</b></td>
+	            </tr>
+                <tr>
+                    <td class="menumainheads" width="20%"  align="center"><b>Asset Type</b></td>
+                    <td class="menumainheads" width="40%"  align="center"><b>Product Type</b></td>
+                    <td class="menumainheads"  align="center"><b>Treatment</b></td>
+                </tr>
+                <tr>
+                    <td class="stdbackground" align="left" rowspan="2" nowrap>Equity and <br />Hybrid (> 65% equity)</td>
+                    <td class="stdbackground" >Equity : All Equity Products including Stocks</td>
+                    <td class="stdbackground" rowspan="2" >All STCG will be taxed at a special rate @15%. All LTCG will be taxed @10% over and above Rs 1 Lac. Dividends will attract DDT of 10%.</td>
+                </tr>
+                <tr>
+                    <td class="stdbackground" width="15%" >Hybrid (> 65% equity) : Balanced Funds, Balanced Advantage Funds, Arbitrage Funds, etc</td>
+                </tr>
+
+                <tr>
+                    <td class="smallest" align="left" rowspan="2" nowrap>Debt and <br />Hybrid  (< 65% equity)</td>
+                    <td class="smallest" >Debt: All Debt Products (like FMPs, Precious Metal, Liquid / Money Market Products, Commodities, Currencies, etc) but excluding Fixed Income Products (like FDs, RDs, KVPs, etc)</td>
+                    <td class="smallest"  rowspan="2">
+                        STCG: Debt Fund held for less than 3 years will be added to the annual Income and taxed as per the IT Slab of the Investor.<br /><br />
+                        LTCG: Debt Fund held for more than 3 years will be taxed @20% on gain after indexed cost.
+                </tr>
+                <tr>
+                    <td class="smallest" >Hybrid (< 65% equity) : Conservative Funds, Aggressive Funds, Multi Asset Allocation Funds, Dynamic Asset Allocation Funds, etc</td>
+                </tr>
+                
+                <tr>
+                    <td class="stdbackground" align="left" >Debt</td>
+                    <td class="stdbackground" >All Fixed Income Products (like FDs, RDs, KVPs, etc)</td>
+                    <td class="stdbackground" >All gains to be added to the Investor's annual income and taxed as per the slab; interest income will also be added to the Annual Income.</td>
+                </tr>
+                
+                </table>
+                -->
+            
+        <table align=center width="80%" cellpadding=6 cellspacing=1  bordercolor="#000000" border=0>
+        <tr><td></td></tr>
+        </table>    
+
+    
+
+</center>
+</body>
+</html>
+<script>ShowPopup(false);</script>
+    

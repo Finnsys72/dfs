@@ -3385,8 +3385,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           }
 
-          const costValue = unitsToUse * costPerUnit;
-          const redemptionValue = unitsToUse * saleNav;
+          const costValue = Math.round(unitsToUse * costPerUnit);
+          const redemptionValue = Math.round(unitsToUse * saleNav);
           const holdingDays = Math.max(0, Math.floor((txnDate.getTime() - lot.date.getTime()) / (1000 * 60 * 60 * 24)));
           const holdingYears = Math.floor(holdingDays / 365);
           const holdingMonths = Math.floor((holdingDays % 365) / 30);
@@ -3403,7 +3403,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             holdingDays, holdingPeriod,
             fundCategory: taxRule.taxTreatment as 'equity' | 'debt', gainType, taxRate,
             txnType: txn.txntype || lot.txnType || '',
-            grandfathered, fmvNav, originalCostValue: unitsToUse * originalCostPerUnit
+            grandfathered, fmvNav, originalCostValue: Math.round(unitsToUse * originalCostPerUnit)
           });
 
           redemptionUnits -= unitsToUse;
