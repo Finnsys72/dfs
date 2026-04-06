@@ -59,7 +59,7 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
       }
       
       if (data.success) {
-        const hasPortfolio = data.code === 1;
+        const hasPortfolio = data.hasPortfolio === true;
         setErrorMessage(null);
         // Pass portfolioData from login response to avoid double API call
         await login(data.user, hasPortfolio, true, data.portfolioData);
