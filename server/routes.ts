@@ -5248,135 +5248,90 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(cachedLogin);
       }
 
-      const encodedUsername = encodeURIComponent(username);
-      const encodedPassword = encodeURIComponent(password);
-      const familyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
-      
-      console.log("Login attempt (cache MISS) via family API:", { username });
+      console.log("Login attempt (cache MISS) for:", username);
 
-      const response = await fetchWithTimeout(familyUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }, FINNSYS_LOGIN_TIMEOUT);
-      
-      if (!response.ok) {
-        console.error("Family API error:", response.status);
-        return res.status(401).json({ 
-          success: false,
-          code: -1,
-          message: "Invalid credentials" 
-        });
-      }
+      // Step 1: Authenticate via master.login.asp — get investor credentials (invid, invname)
+      const loginParams = new URLSearchParams({
+        ...DEVICE_INFO,
+        usr: username,
+        pwd: password,
+      });
+      const loginApiUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${loginParams.toString()}`;
+      const loginApiRes = await fetchWithTimeout(loginApiUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }, FINNSYS_LOGIN_TIMEOUT);
+      const loginApiData = await loginApiRes.json();
 
-      const responseText = await response.text();
-      let data: any;
-      try {
-        data = JSON.parse(responseText);
-      } catch (parseErr) {
-        console.error("Login: Non-JSON response from family API:", responseText.substring(0, 200));
+      if (loginApiData.code !== 1 || !loginApiData.results?.length) {
+        console.error("Login failed via master.login.asp:", JSON.stringify(loginApiData));
         return res.status(401).json({ 
           success: false,
           code: -1,
           message: "Invalid username or password" 
         });
       }
-      const responseCode = data.code;
 
-      if (responseCode === -1 || data.error || data.status === "error") {
-        return res.status(401).json({ 
-          success: false,
-          code: -1,
-          message: data.message || "Invalid username or password" 
-        });
-      }
+      const investor = loginApiData.results[0];
+      const userInvid = investor.invid || 0;
+      const userName = investor.invname || username;
+      console.log(`Step 1 - Authenticated: "${userName}" (invid: ${userInvid})`);
 
-      if (responseCode === 0) {
-        let investorInvid = 0;
-        let investorName = "";
-        try {
-          const loginParams = new URLSearchParams({
-            ...DEVICE_INFO,
-            usr: username,
-            pwd: password,
-          });
-          const loginUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${loginParams.toString()}`;
-          const loginRes = await fetchWithTimeout(loginUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
-          const loginData = await loginRes.json();
-          if (loginData.code === 1 && loginData.results?.length > 0) {
-            investorInvid = loginData.results[0].invid || 0;
-            investorName = loginData.results[0].invname || "";
-          }
-        } catch (_) {}
-        if (!investorName) {
-          investorName = data.invname || data.investor_name || data.name || "";
-        }
+      const encodedUsername = encodeURIComponent(username);
+      const encodedPassword = encodeURIComponent(password);
 
-        const hasPortfolio = investorInvid > 0;
-        const loginResponse = {
-          success: true,
-          code: 0,
-          hasPortfolio,
-          message: hasPortfolio ? "Login successful" : "Login successful - No portfolio found",
-          user: {
-            invid: investorInvid,
-            invname: investorName || username,
-            usr: username,
-            pwd: password,
-          },
-        };
-        console.log(`Individual investor login: "${investorName}" (invid: ${investorInvid}), hasPortfolio: ${hasPortfolio}`);
-        await setCache(loginCacheKey, loginResponse, CACHE_TTL.PORTFOLIO);
-        pushLoginStats({
-          userId: String(username),
-          clientName: investorName || username,
-          loginTime: new Date().toISOString().replace("Z", ""),
-          deviceType: "Mobile",
-          platform: "App",
-          ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
-          status: "SUCCESS",
-        });
-        return res.json(loginResponse);
-      }
-
-      const familyResults = data.results || [];
-
-      let userInvid = 0;
-      let userName = username;
+      // Step 2: Check portfolio via svc=pandl — code=1 means has portfolio, code=0 means no portfolio
+      let hasPortfolio = false;
       try {
-        const loginParams = new URLSearchParams({
-          ...DEVICE_INFO,
-          usr: username,
-          pwd: password,
-        });
-        const loginUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${loginParams.toString()}`;
-        const loginRes = await fetchWithTimeout(loginUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
-        const loginData = await loginRes.json();
-        if (loginData.code === 1 && loginData.results?.length > 0) {
-          userInvid = loginData.results[0].invid || 0;
-          userName = loginData.results[0].invname || username;
+        const pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
+        const pandlRes = await fetchWithTimeout(pandlUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
+        const pandlData = await pandlRes.json();
+        hasPortfolio = pandlData.code === 1;
+        console.log(`Step 2 - Portfolio check (svc=pandl): code=${pandlData.code}, hasPortfolio=${hasPortfolio}`);
+      } catch (e) {
+        console.error("Step 2 - svc=pandl failed:", e);
+      }
+
+      // Step 3: Check family via svc=family — code=1 means has family members, code=0 means no members
+      let familyCode = 0;
+      let familyResults: any[] = [];
+      let groupId: any = undefined;
+      let groupName: string = "";
+      try {
+        const familyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
+        const familyRes = await fetchWithTimeout(familyUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
+        const familyData = await familyRes.json();
+        familyCode = familyData.code;
+        if (familyCode === 1 && familyData.results) {
+          familyResults = familyData.results;
+          groupId = familyData.group_id;
+          groupName = familyData.group_name || "";
+        }
+        console.log(`Step 3 - Family check (svc=family): code=${familyCode}, members=${familyResults.length}`);
+
+        if (familyCode === 1) {
+          const familyCacheKey = getCacheKey('family', { usr: username });
+          await setCache(familyCacheKey, familyData, CACHE_TTL.FAMILY);
         }
       } catch (e) {
-        console.error("Login: master.login.asp call failed, using fallback:", e);
+        console.error("Step 3 - svc=family failed:", e);
       }
-      console.log(`Login: User "${userName}" (invid: ${userInvid}), isGroupHead: true, family members: ${familyResults.length}`);
-      
-      const loginResponse = {
+
+      const loginResponse: any = {
         success: true,
-        code: 1,
-        hasPortfolio: true,
-        message: "Login successful",
+        code: familyCode,
+        hasPortfolio,
+        message: hasPortfolio ? "Login successful" : "Login successful - No portfolio found",
         user: {
           invid: userInvid,
           invname: userName,
           usr: username,
           pwd: password,
-          group_id: data.group_id,
-          group_name: data.group_name,
+          ...(familyCode === 1 ? { group_id: groupId, group_name: groupName } : {}),
         },
-        familyMembers: familyResults,
+        ...(familyCode === 1 ? { familyMembers: familyResults } : {}),
       };
 
-      await setCache(loginCacheKey, loginResponse, CACHE_TTL.PORTFOLIO);
+      console.log(`Login complete: "${userName}" (invid: ${userInvid}), hasPortfolio: ${hasPortfolio}, familyCode: ${familyCode}, members: ${familyResults.length}`);
 
-      const familyCacheKey = getCacheKey('family', { usr: username });
-      await setCache(familyCacheKey, data, CACHE_TTL.FAMILY);
+      await setCache(loginCacheKey, loginResponse, CACHE_TTL.PORTFOLIO);
 
       backgroundPreloadUserData(username, password, userInvid).catch(err => {
         console.error("Background pre-load error:", err);
