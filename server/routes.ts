@@ -5288,7 +5288,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       if (responseCode === 0) {
-        let noPortfolioName = "";
+        let investorInvid = 0;
+        let investorName = "";
         try {
           const loginParams = new URLSearchParams({
             ...DEVICE_INFO,
@@ -5299,29 +5300,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const loginRes = await fetchWithTimeout(loginUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
           const loginData = await loginRes.json();
           if (loginData.code === 1 && loginData.results?.length > 0) {
-            noPortfolioName = loginData.results[0].invname || "";
+            investorInvid = loginData.results[0].invid || 0;
+            investorName = loginData.results[0].invname || "";
           }
         } catch (_) {}
-        if (!noPortfolioName) {
-          noPortfolioName = data.invname || data.investor_name || data.name || "";
+        if (!investorName) {
+          investorName = data.invname || data.investor_name || data.name || "";
         }
+
+        const hasPortfolio = investorInvid > 0;
         const loginResponse = {
           success: true,
           code: 0,
-          hasPortfolio: false,
-          message: "Login successful - No portfolio found",
+          hasPortfolio,
+          message: hasPortfolio ? "Login successful" : "Login successful - No portfolio found",
           user: {
-            invid: 0,
-            invname: noPortfolioName || username,
+            invid: investorInvid,
+            invname: investorName || username,
             usr: username,
             pwd: password,
           },
         };
-        console.log("No portfolio login - resolved name from getinvestordetails:", noPortfolioName || username);
+        console.log(`Individual investor login: "${investorName}" (invid: ${investorInvid}), hasPortfolio: ${hasPortfolio}`);
         await setCache(loginCacheKey, loginResponse, CACHE_TTL.PORTFOLIO);
         pushLoginStats({
           userId: String(username),
-          clientName: noPortfolioName || username,
+          clientName: investorName || username,
           loginTime: new Date().toISOString().replace("Z", ""),
           deviceType: "Mobile",
           platform: "App",
