@@ -5316,16 +5316,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const familyResults = data.results || [];
+      const groupHeadName = data.group_name || "";
       const groupHeadMember = familyResults.find((m: any) => {
-        const memberEmail = (m.invemail || "").trim().toLowerCase();
-        return memberEmail === username.toLowerCase();
-      }) || familyResults.find((m: any) => {
-        const memberMobile = (m.invmob || "").trim();
-        return memberMobile === username;
+        const memberName = (m.invname || "").trim().toLowerCase();
+        const ghName = groupHeadName.trim().toLowerCase();
+        return ghName && memberName === ghName;
       }) || null;
       const userInvid = groupHeadMember?.invid || 0;
-      const userName = groupHeadMember?.invname || (data.group_name || username);
-      console.log(`Login: Resolved user "${userName}" (invid: ${userInvid}), logged in as: ${username}, family members: ${familyResults.length}, matched: ${groupHeadMember ? 'yes' : 'no - using group_name fallback'}`);
+      const userName = groupHeadMember?.invname || groupHeadName || username;
+      console.log(`Login: Group Head identified as "${userName}" (invid: ${userInvid}), group_name: "${groupHeadName}", members: ${familyResults.length}`);
       
       const loginResponse = {
         success: true,
