@@ -5319,10 +5319,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const groupHeadMember = familyResults.find((m: any) => {
         const memberEmail = (m.invemail || "").trim().toLowerCase();
         return memberEmail === username.toLowerCase();
-      }) || (familyResults.length > 0 ? familyResults[0] : null);
+      }) || familyResults.find((m: any) => {
+        const memberMobile = (m.invmob || "").trim();
+        return memberMobile === username;
+      }) || null;
       const userInvid = groupHeadMember?.invid || 0;
-      const userName = groupHeadMember?.invname || username;
-      console.log(`Login: Group Head is "${userName}" (invid: ${userInvid}), logged in as: ${username}, family members: ${familyResults.length}`);
+      const userName = groupHeadMember?.invname || (data.group_name || username);
+      console.log(`Login: Resolved user "${userName}" (invid: ${userInvid}), logged in as: ${username}, family members: ${familyResults.length}, matched: ${groupHeadMember ? 'yes' : 'no - using group_name fallback'}`);
       
       const loginResponse = {
         success: true,
