@@ -5290,11 +5290,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (responseCode === 0) {
         let noPortfolioName = "";
         try {
-          const detUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=getinvestordetails&log=${encodedUsername}&pwd=${encodedPassword}`;
-          const detRes = await fetchWithTimeout(detUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
-          const detData = await detRes.json();
-          if (detData.code === 1 && detData.results?.length > 0) {
-            noPortfolioName = detData.results[0].name || "";
+          const loginParams = new URLSearchParams({
+            ...DEVICE_INFO,
+            usr: username,
+            pwd: password,
+          });
+          const loginUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${loginParams.toString()}`;
+          const loginRes = await fetchWithTimeout(loginUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
+          const loginData = await loginRes.json();
+          if (loginData.code === 1 && loginData.results?.length > 0) {
+            noPortfolioName = loginData.results[0].invname || "";
           }
         } catch (_) {}
         if (!noPortfolioName) {
@@ -5328,24 +5333,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const familyResults = data.results || [];
 
-      let investorName = "";
+      let userInvid = 0;
+      let userName = username;
       try {
-        const detailsUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=getinvestordetails&log=${encodedUsername}&pwd=${encodedPassword}`;
-        const detailsRes = await fetchWithTimeout(detailsUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
-        const detailsData = await detailsRes.json();
-        if (detailsData.code === 1 && detailsData.results?.length > 0) {
-          investorName = detailsData.results[0].name || "";
+        const loginParams = new URLSearchParams({
+          ...DEVICE_INFO,
+          usr: username,
+          pwd: password,
+        });
+        const loginUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${loginParams.toString()}`;
+        const loginRes = await fetchWithTimeout(loginUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
+        const loginData = await loginRes.json();
+        if (loginData.code === 1 && loginData.results?.length > 0) {
+          userInvid = loginData.results[0].invid || 0;
+          userName = loginData.results[0].invname || username;
         }
       } catch (e) {
-        console.error("Login: getinvestordetails failed, continuing with fallback:", e);
+        console.error("Login: master.login.asp call failed, using fallback:", e);
       }
-
-      const groupHeadMember = investorName
-        ? familyResults.find((m: any) => (m.invname || "").trim().toLowerCase() === investorName.trim().toLowerCase()) || null
-        : null;
-      const userInvid = groupHeadMember?.invid || 0;
-      const userName = investorName || username;
-      console.log(`Login: Group Head is "${userName}" (invid: ${userInvid}), from getinvestordetails: "${investorName}", family members: ${familyResults.length}`);
+      console.log(`Login: User "${userName}" (invid: ${userInvid}), isGroupHead: true, family members: ${familyResults.length}`);
       
       const loginResponse = {
         success: true,
