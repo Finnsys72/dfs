@@ -36,6 +36,9 @@ type Holding = {
   invid?: string;
   invname?: string;
   red?: string;
+  divr?: string;
+  divp?: string;
+  sout?: string;
   status?: string;
 };
 
@@ -110,11 +113,15 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
   const [isAdding, setIsAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const [addSuccess, setAddSuccess] = useState(false);
+  const [showCostModal, setShowCostModal] = useState(false);
 
   const isRedeemed = holding.status === 'redeemed';
   const currentValue = parseNumber(holding.cval);
   const purValue = parseNumber(holding.pur);
   const redValue = parseNumber(holding.red);
+  const divrValue = parseNumber(holding.divr);
+  const divpValue = parseNumber(holding.divp);
+  const costValue = (purValue + divrValue) - (redValue + divpValue);
   const pl = isRedeemed ? (redValue - purValue) : parseNumber(holding.pl);
   const isPositive = pl >= 0;
   
@@ -315,11 +322,14 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
         
         <View style={styles.metricsRow}>
           <View style={styles.metricItemHalf}>
-            <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-              {isRedeemed ? 'Invested' : 'Cost Value'}
-            </ThemedText>
+            <Pressable onPress={() => setShowCostModal(true)} style={styles.metricLabelRow}>
+              <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                {isRedeemed ? 'Invested' : 'Cost Value'}
+              </ThemedText>
+              <Feather name="info" size={13} color={theme.textSecondary} style={{ marginLeft: 4 }} />
+            </Pressable>
             <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-              {formatCurrency(purValue)}
+              {isRedeemed ? formatCurrency(purValue) : formatCurrency(costValue)}
             </ThemedText>
           </View>
           <View style={styles.metricItemHalf}>
@@ -534,6 +544,48 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
                 </Pressable>
               </View>
             </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <Modal visible={showCostModal} transparent animationType="fade" onRequestClose={() => setShowCostModal(false)}>
+        <Pressable style={styles.cartModalOverlay} onPress={() => setShowCostModal(false)}>
+          <Pressable style={[styles.costModalContent, { backgroundColor: theme.cardBackground }]} onPress={(e) => e.stopPropagation()}>
+            <View style={[styles.cartModalHeader, { borderBottomColor: theme.border }]}>
+              <ThemedText style={[styles.cartModalTitle, { color: theme.text }]}>
+                Cost Breakdown
+              </ThemedText>
+              <Pressable onPress={() => setShowCostModal(false)}>
+                <Feather name="x" size={24} color={theme.text} />
+              </Pressable>
+            </View>
+            <View style={styles.costFormulaSection}>
+              <ThemedText style={[styles.costFormulaTitle, { color: theme.primary }]}>
+                Cost = (Purchase + Div. Reinvested) - (Redemption + Div. Payout)
+              </ThemedText>
+              <View style={[styles.costDivider, { backgroundColor: theme.border }]} />
+              <View style={styles.costRow}>
+                <ThemedText style={[styles.costLabel, { color: theme.text }]}>Purchase (pur)</ThemedText>
+                <ThemedText style={[styles.costAmount, { color: theme.text }]}>{formatCurrency(purValue)}</ThemedText>
+              </View>
+              <View style={styles.costRow}>
+                <ThemedText style={[styles.costLabel, { color: '#22C55E' }]}>+ Div. Reinvested (divr)</ThemedText>
+                <ThemedText style={[styles.costAmount, { color: '#22C55E' }]}>{formatCurrency(divrValue)}</ThemedText>
+              </View>
+              <View style={styles.costRow}>
+                <ThemedText style={[styles.costLabel, { color: theme.danger }]}>- Redemption (red)</ThemedText>
+                <ThemedText style={[styles.costAmount, { color: theme.danger }]}>{formatCurrency(redValue)}</ThemedText>
+              </View>
+              <View style={styles.costRow}>
+                <ThemedText style={[styles.costLabel, { color: theme.danger }]}>- Div. Payout (divp)</ThemedText>
+                <ThemedText style={[styles.costAmount, { color: theme.danger }]}>{formatCurrency(divpValue)}</ThemedText>
+              </View>
+              <View style={[styles.costDivider, { backgroundColor: theme.border }]} />
+              <View style={styles.costRow}>
+                <ThemedText style={[styles.costTotalLabel, { color: theme.primary }]}>Net Cost</ThemedText>
+                <ThemedText style={[styles.costTotalAmount, { color: theme.primary }]}>{formatCurrency(costValue)}</ThemedText>
+              </View>
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
@@ -1064,5 +1116,50 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "600",
+  },
+  metricLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  costModalContent: {
+    width: "100%",
+    maxWidth: 380,
+    borderRadius: BorderRadius.md,
+    overflow: "hidden",
+  },
+  costFormulaSection: {
+    padding: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  costFormulaTitle: {
+    fontSize: 13,
+    fontWeight: "600",
+    textAlign: "center",
+    marginBottom: Spacing.xs,
+  },
+  costDivider: {
+    height: 1,
+    marginVertical: Spacing.xs,
+  },
+  costRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 4,
+  },
+  costLabel: {
+    fontSize: 14,
+  },
+  costAmount: {
+    fontSize: 14,
+    fontWeight: "500",
+  },
+  costTotalLabel: {
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  costTotalAmount: {
+    fontSize: 15,
+    fontWeight: "700",
   },
 });
