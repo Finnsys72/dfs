@@ -1589,15 +1589,6 @@ export default function SchemeDetailsScreen() {
           
           <View style={styles.snapshotItem}>
             <ThemedText style={[styles.snapshotLabel, { color: theme.textSecondary }]}>
-              Expense Ratio
-            </ThemedText>
-            <ThemedText style={[styles.snapshotValue, { color: theme.text }]}>
-              {scheme?.expenseRatio ? `${scheme.expenseRatio}%` : "Not Available"}
-            </ThemedText>
-          </View>
-          
-          <View style={styles.snapshotItem}>
-            <ThemedText style={[styles.snapshotLabel, { color: theme.textSecondary }]}>
               Risk Degree
             </ThemedText>
             <ThemedText style={[styles.snapshotValue, { color: getRiskColor(scheme?.riskName || "", theme) }]}>

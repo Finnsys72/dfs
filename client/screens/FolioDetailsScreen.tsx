@@ -1,4 +1,4 @@
-import React, { useState, useLayoutEffect } from "react";
+import React, { useState, useMemo, useLayoutEffect } from "react";
 import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, Modal, TextInput } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -540,12 +540,21 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
   );
 }
 
+type FolioFilter = 'active' | 'redeemed' | 'all';
+const FOLIO_FILTER_OPTIONS: { value: FolioFilter; label: string }[] = [
+  { value: 'active', label: 'Active Folios' },
+  { value: 'redeemed', label: 'Redeemed Folios' },
+  { value: 'all', label: 'All Folios' },
+];
+
 export default function FolioDetailsScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const { user } = useAuth();
   const { selectedMemberId, groupId, selectedMemberName } = useFamily();
   const navigation = useNavigation<any>();
+  const [folioFilter, setFolioFilter] = useState<FolioFilter>('active');
+  const [showFilterPicker, setShowFilterPicker] = useState(false);
 
   const { data, isLoading, isError } = useQuery<{ holdings: Holding[] }>({
     queryKey: ['/api/portfolio', user?.usr, selectedMemberId, groupId, 'folios'],
@@ -575,14 +584,27 @@ export default function FolioDetailsScreen() {
     enabled: !!user?.usr && !!user?.pwd,
   });
 
-  const holdings = data?.holdings || [];
+  const allHoldings = data?.holdings || [];
+
+  const filteredHoldings = useMemo(() => {
+    switch (folioFilter) {
+      case 'active':
+        return allHoldings.filter(h => parseNumber(h.cval) > 0 || parseNumber(h.balunits) > 0);
+      case 'redeemed':
+        return allHoldings.filter(h => parseNumber(h.cval) <= 0 && parseNumber(h.balunits) <= 0);
+      case 'all':
+        return allHoldings;
+    }
+  }, [allHoldings, folioFilter]);
+
+  const currentFilterLabel = FOLIO_FILTER_OPTIONS.find(o => o.value === folioFilter)?.label || 'Active Folios';
 
   useLayoutEffect(() => {
     const nameLabel = selectedMemberName && selectedMemberName !== "All Members" ? ` : ${selectedMemberName}` : "";
     navigation.setOptions({
-      headerTitle: `Folio Details (${holdings.length})${nameLabel}`,
+      headerTitle: `${currentFilterLabel} (${filteredHoldings.length})${nameLabel}`,
     });
-  }, [navigation, holdings.length, selectedMemberName]);
+  }, [navigation, filteredHoldings.length, selectedMemberName, currentFilterLabel]);
 
   const userCredentials = user?.usr && user?.pwd ? { login: user.usr, pwd: user.pwd } : null;
   const effectiveMemberId = selectedMemberId !== null && selectedMemberId !== 0 ? String(selectedMemberId) : user?.invid ? String(user.invid) : null;
@@ -598,6 +620,56 @@ export default function FolioDetailsScreen() {
         },
       ]}
     >
+      <Pressable
+        style={[styles.filterDropdown, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+        onPress={() => setShowFilterPicker(true)}
+      >
+        <Feather name="filter" size={16} color={theme.primary} />
+        <ThemedText style={[styles.filterDropdownText, { color: theme.text }]}>
+          {currentFilterLabel}
+        </ThemedText>
+        <Feather name="chevron-down" size={18} color={theme.textSecondary} />
+      </Pressable>
+
+      <Modal
+        visible={showFilterPicker}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowFilterPicker(false)}
+      >
+        <Pressable
+          style={styles.filterModalOverlay}
+          onPress={() => setShowFilterPicker(false)}
+        >
+          <View style={[styles.filterPickerContainer, { backgroundColor: theme.cardBackground }]}>
+            {FOLIO_FILTER_OPTIONS.map((option) => (
+              <Pressable
+                key={option.value}
+                style={({ pressed }) => [
+                  styles.filterPickerOption,
+                  { backgroundColor: pressed ? theme.backgroundSecondary : 'transparent' },
+                  folioFilter === option.value ? { backgroundColor: theme.backgroundSecondary } : undefined,
+                ]}
+                onPress={() => {
+                  setFolioFilter(option.value);
+                  setShowFilterPicker(false);
+                }}
+              >
+                <ThemedText style={[
+                  styles.filterPickerOptionText,
+                  { color: folioFilter === option.value ? theme.primary : theme.text }
+                ]}>
+                  {option.label}
+                </ThemedText>
+                {folioFilter === option.value ? (
+                  <Feather name="check" size={18} color={theme.primary} />
+                ) : null}
+              </Pressable>
+            ))}
+          </View>
+        </Pressable>
+      </Modal>
+
       {isLoading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={theme.primary} />
@@ -612,15 +684,15 @@ export default function FolioDetailsScreen() {
             Unable to load folios
           </ThemedText>
         </View>
-      ) : holdings.length === 0 ? (
+      ) : filteredHoldings.length === 0 ? (
         <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
           <Feather name="folder" size={48} color={theme.textTertiary} />
           <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
-            No folios found
+            {folioFilter === 'redeemed' ? 'No redeemed folios found' : folioFilter === 'active' ? 'No active folios found' : 'No folios found'}
           </ThemedText>
         </View>
       ) : (
-        holdings.map((holding, index) => (
+        filteredHoldings.map((holding, index) => (
           <FolioCard
             key={`${holding.folio}-${index}`}
             holding={holding}
@@ -646,6 +718,42 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.lg,
     gap: Spacing.md,
+  },
+  filterDropdown: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    alignSelf: "flex-start",
+  },
+  filterDropdownText: {
+    ...Typography.body,
+    fontWeight: "500",
+  },
+  filterModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  filterPickerContainer: {
+    width: "80%",
+    borderRadius: BorderRadius.lg,
+    overflow: "hidden",
+    paddingVertical: Spacing.sm,
+  },
+  filterPickerOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+  },
+  filterPickerOptionText: {
+    ...Typography.body,
   },
   loadingContainer: {
     flex: 1,
