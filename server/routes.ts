@@ -1586,33 +1586,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(cachedData);
       }
 
-      // Read from svc=pandl cache for portfolio summary
-      const pandlCacheKey = getCacheKey('pandl', { usr, invid, group_id });
-      let cachedPortfolio = await getFromCache(pandlCacheKey);
+      // Use svc=portfolio (rep=s) which includes both active + redeemed folios
+      const parseNum = (val: any): number => {
+        if (typeof val === 'number') return val;
+        if (typeof val === 'string') return parseFloat(val.replace(/,/g, '')) || 0;
+        return 0;
+      };
 
-      if (!cachedPortfolio) {
-        const baseUrl = `http://localhost:5000/api/portfolio?usr=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}`;
-        let fetchUrl = baseUrl;
-        if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
-          fetchUrl += `&invid=${encodeURIComponent(invid as string)}`;
-        } else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
-          fetchUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
-        }
-        const portfolioRes = await fetchWithTimeout(fetchUrl);
-        cachedPortfolio = await portfolioRes.json();
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=s`;
+      if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      } else if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+        apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
       }
 
-      const summary = cachedPortfolio?.summary || {};
-      const netInvestment = summary.investedNet || 0;
-      const totalCost = summary.cost || 0;
-      const totalValue = summary.value || 0;
-      const absoluteReturn = totalCost > 0 ? ((totalValue - totalCost) / totalCost) * 100 : 0;
+      const portfolioRes = await fetchWithTimeout(apiUrl);
+      const portfolioData = await portfolioRes.json();
+
+      if (portfolioData.code !== 1 || !portfolioData.results) {
+        throw new Error("Failed to fetch portfolio data");
+      }
+
+      let totalInvest = 0, totalRed = 0, totalDivr = 0, totalDivp = 0, totalCval = 0;
+      portfolioData.results.forEach((r: any) => {
+        (r.data || []).forEach((d: any) => {
+          totalInvest += parseNum(d.totinvest);
+          totalRed += parseNum(d.totred);
+          totalDivr += parseNum(d.totdivr);
+          totalDivp += parseNum(d.totdivp);
+          totalCval += parseNum(d.totcval);
+        });
+      });
+
+      const netInvestment = totalInvest + totalDivr - totalRed - totalDivp;
+      const absoluteReturn = netInvestment > 0 ? ((totalCval - netInvestment) / netInvestment) * 100 : 0;
 
       const responseData = {
         success: true,
         netInvestment,
-        totalCurrentValue: totalValue,
-        totalCost,
+        totalCurrentValue: totalCval,
+        totalCost: totalInvest,
         absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
       };
 
