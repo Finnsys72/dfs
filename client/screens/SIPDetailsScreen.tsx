@@ -613,10 +613,23 @@ export default function SIPDetailsScreen() {
   const currentData = activeTab === 'SIP' ? sipData : stpData;
 
   useLayoutEffect(() => {
+    const today = new Date();
+    const dateStr = today.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    const memberDisplay = selectedMemberName || '';
     navigation.setOptions({
-      headerTitle: `${activeTab} Report (${currentData.length})`,
+      headerTitle: `${activeTab} Report`,
+      headerRight: () => (
+        <View style={{ alignItems: 'flex-end', paddingRight: 8 }}>
+          <ThemedText style={{ fontSize: 11, color: '#666', fontWeight: '500' }}>
+            {memberDisplay}
+          </ThemedText>
+          <ThemedText style={{ fontSize: 10, color: '#999' }}>
+            as on {dateStr}
+          </ThemedText>
+        </View>
+      ),
     });
-  }, [navigation, activeTab, currentData.length]);
+  }, [navigation, activeTab, currentData.length, selectedMemberName]);
 
   const uniqueAMCs = useMemo(() => {
     const amcs = [...new Set(currentData.map(s => s.amc).filter(Boolean))];

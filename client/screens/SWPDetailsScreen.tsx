@@ -286,10 +286,23 @@ export default function SWPDetailsScreen() {
   }, [data?.holdings]);
 
   useLayoutEffect(() => {
+    const today = new Date();
+    const dateStr = today.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    const memberDisplay = selectedMemberName || '';
     navigation.setOptions({
-      headerTitle: `SWP Report (${swpHoldings.length})`,
+      headerTitle: `SWP Report`,
+      headerRight: () => (
+        <View style={{ alignItems: 'flex-end', paddingRight: 8 }}>
+          <ThemedText style={{ fontSize: 11, color: '#666', fontWeight: '500' }}>
+            {memberDisplay}
+          </ThemedText>
+          <ThemedText style={{ fontSize: 10, color: '#999' }}>
+            as on {dateStr}
+          </ThemedText>
+        </View>
+      ),
     });
-  }, [navigation, swpHoldings.length]);
+  }, [navigation, swpHoldings.length, selectedMemberName]);
 
   const uniqueAMCs = useMemo(() => {
     const amcs = [...new Set(swpHoldings.map(s => s.amc_name).filter(Boolean))];
