@@ -881,6 +881,15 @@ export default function SIPDetailsScreen() {
           />
         ))
       )}
+
+      {currentData.length > 0 ? (
+        <View style={[styles.reportFooterNote, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+          <Feather name="info" size={14} color={theme.textSecondary} style={{ marginTop: 2 }} />
+          <ThemedText style={[styles.reportFooterText, { color: theme.textSecondary }]}>
+            If you have restructured / changed anything in your {activeTab} amount or Date, then exact data change will reflect in next month's report view. Meanwhile you can connect your RM if you find any discrepancy in the report.
+          </ThemedText>
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
@@ -1293,5 +1302,20 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "600",
+  },
+  reportFooterNote: {
+    flexDirection: "row",
+    gap: 8,
+    padding: 12,
+    marginTop: 8,
+    marginBottom: 16,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  reportFooterText: {
+    flex: 1,
+    fontSize: 11,
+    lineHeight: 16,
+    fontStyle: "italic",
   },
 });
