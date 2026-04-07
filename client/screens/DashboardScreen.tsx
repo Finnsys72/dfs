@@ -495,6 +495,52 @@ export default function DashboardScreen() {
     staleTime: 30 * 60 * 1000,
   });
 
+  const { data: sipDataForProjection } = useQuery<{ sipData?: { installment?: string; status?: string }[] }>({
+    queryKey: ['/api/sip', user?.usr, selectedMemberId, groupId, 'projection'],
+    queryFn: async () => {
+      if (!user?.usr || !user?.pwd) throw new Error("No credentials");
+      const url = new URL("/api/sip", getApiUrl());
+      url.searchParams.set("usr", user.usr);
+      url.searchParams.set("pwd", user.pwd);
+      if (selectedMemberId === 0 || selectedMemberId === "0") {
+        if (groupId) url.searchParams.set("group_id", String(groupId));
+      } else if (selectedMemberId !== null && selectedMemberId !== undefined) {
+        url.searchParams.set("invid", String(selectedMemberId));
+      }
+      const response = await fetch(url.toString());
+      if (!response.ok) throw new Error("Failed to fetch SIP data");
+      return response.json();
+    },
+    enabled: !!user?.usr && !!user?.pwd,
+    staleTime: 30 * 60 * 1000,
+  });
+
+  const monthlySipAmount = useMemo(() => {
+    const sips = sipDataForProjection?.sipData || [];
+    return sips
+      .filter(s => s.status === 'Active')
+      .reduce((sum, s) => sum + parseNumber(s.installment), 0);
+  }, [sipDataForProjection]);
+
+  const wealthProjections = useMemo(() => {
+    const currentValue = value || 0;
+    const annualRate = Math.abs(cagrValue) > 0 ? cagrValue / 100 : 0.10;
+    const monthlyRate = annualRate / 12;
+    const years = [5, 10, 15, 20];
+
+    return years.map(n => {
+      const lumpsumFV = currentValue * Math.pow(1 + annualRate, n);
+      let sipFV = 0;
+      if (monthlySipAmount > 0 && monthlyRate > 0) {
+        const months = n * 12;
+        sipFV = monthlySipAmount * ((Math.pow(1 + monthlyRate, months) - 1) / monthlyRate) * (1 + monthlyRate);
+      }
+      return { year: n, total: lumpsumFV + sipFV };
+    });
+  }, [value, cagrValue, monthlySipAmount]);
+
+  const [showWealthProjection, setShowWealthProjection] = useState(false);
+
   const onRefresh = useCallback(() => {
     refetch();
   }, [refetch]);
@@ -1064,6 +1110,45 @@ export default function DashboardScreen() {
             </Pressable>
           </Modal>
 
+          {value > 0 ? (
+            <View style={[styles.chartCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+              <Pressable
+                style={styles.dropdownHeader}
+                onPress={() => setShowWealthProjection(!showWealthProjection)}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Feather name="trending-up" size={18} color={theme.primary} />
+                  <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
+                    Wealth Projection
+                  </ThemedText>
+                </View>
+                <Feather name={showWealthProjection ? "chevron-up" : "chevron-down"} size={20} color={theme.textSecondary} />
+              </Pressable>
+              {showWealthProjection ? (
+                <View style={{ marginTop: Spacing.sm }}>
+                  <ThemedText style={{ fontSize: 11, color: theme.textTertiary, marginBottom: Spacing.sm }}>
+                    Based on current portfolio ({formatCurrency(value)}) + monthly SIP ({formatCurrency(monthlySipAmount)}) at {cagrValue.toFixed(2)}% CAGR
+                  </ThemedText>
+                  <View style={styles.projectionGrid}>
+                    {wealthProjections.map(p => (
+                      <View key={p.year} style={[styles.projectionCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+                        <ThemedText style={[styles.projectionYear, { color: theme.textSecondary }]}>
+                          {p.year}Y
+                        </ThemedText>
+                        <ThemedText style={[styles.projectionValue, { color: theme.primary }]}>
+                          {formatCurrency(p.total)}
+                        </ThemedText>
+                      </View>
+                    ))}
+                  </View>
+                  <ThemedText style={{ fontSize: 10, color: theme.textTertiary, marginTop: Spacing.sm, fontStyle: 'italic' }}>
+                    Projections are indicative and based on assumed constant returns. Actual returns may vary.
+                  </ThemedText>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
           <View style={[styles.chartCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <View style={styles.chartTitleRow}>
               <Pressable 
@@ -1350,6 +1435,29 @@ const styles = StyleSheet.create({
   },
   chartTitle: {
     ...Typography.h4,
+  },
+  projectionGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+  },
+  projectionCard: {
+    flex: 1,
+    minWidth: "45%",
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+  },
+  projectionYear: {
+    fontSize: 12,
+    fontWeight: "600",
+    marginBottom: 4,
+  },
+  projectionValue: {
+    fontSize: 15,
+    fontWeight: "700",
   },
   chartStatsRow: {
     flexDirection: "row",
