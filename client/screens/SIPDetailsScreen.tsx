@@ -619,8 +619,8 @@ export default function SIPDetailsScreen() {
     navigation.setOptions({
       headerTitle: `${activeTab} Report`,
       headerRight: () => (
-        <View style={{ alignItems: 'flex-end', paddingRight: 8 }}>
-          <ThemedText style={{ fontSize: 11, color: '#666', fontWeight: '500' }}>
+        <View style={{ alignItems: 'flex-end', marginRight: 12, maxWidth: 140 }}>
+          <ThemedText style={{ fontSize: 11, color: '#666', fontWeight: '500' }} numberOfLines={1}>
             {memberDisplay}
           </ThemedText>
           <ThemedText style={{ fontSize: 10, color: '#999' }}>
