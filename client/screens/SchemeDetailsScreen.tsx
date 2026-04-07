@@ -30,7 +30,8 @@ const CALCULATOR_TYPES: { id: CalculatorType; label: string }[] = [
   { id: "swp", label: "SWP" },
 ];
 
-const ALL_YEAR_OPTIONS = Array.from({ length: 30 }, (_, i) => i + 1);
+const ALL_YEAR_OPTIONS = Array.from({ length: 40 }, (_, i) => i + 1);
+const SIP_YEAR_OPTIONS = [1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 35, 40];
 
 const CHART_CATEGORIES: { id: ChartCategory; label: string }[] = [
   { id: "short_term", label: "Short Term" },
@@ -832,7 +833,7 @@ export default function SchemeDetailsScreen() {
               </ThemedText>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.yearScroll}>
                 <View style={styles.yearOptions}>
-                  {(availableYearOptions.length > 0 ? availableYearOptions : [1, 2, 3, 4, 5]).map(year => (
+                  {SIP_YEAR_OPTIONS.map(year => (
                     <Pressable
                       key={year}
                       style={[
@@ -950,7 +951,7 @@ export default function SchemeDetailsScreen() {
               </ThemedText>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.yearScroll}>
                 <View style={styles.yearOptions}>
-                  {(availableYearOptions.length > 0 ? availableYearOptions : [1, 2, 3, 4, 5]).map(year => (
+                  {SIP_YEAR_OPTIONS.map(year => (
                     <Pressable
                       key={year}
                       style={[
@@ -1112,7 +1113,7 @@ export default function SchemeDetailsScreen() {
               </ThemedText>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.yearScroll}>
                 <View style={styles.yearOptions}>
-                  {(availableYearOptions.length > 0 ? availableYearOptions : [1, 2, 3, 4, 5]).map(year => (
+                  {SIP_YEAR_OPTIONS.map(year => (
                     <Pressable
                       key={year}
                       style={[
