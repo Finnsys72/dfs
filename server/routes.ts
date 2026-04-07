@@ -3487,6 +3487,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/capital-gains-pdf", async (req, res) => {
+    try {
+      const { usr, pwd, invid, fy } = req.query;
+      if (!usr || !pwd || !invid) {
+        return res.status(400).json({ success: false, message: "Credentials and investor ID required" });
+      }
+
+      const fyYear = fy ? String(fy).split('-')[0] : String(new Date().getFullYear());
+      const pdfUrl = `${PORTFOLIO_API_BASE}/api.pdf.php?log=${encodeURIComponent(String(usr))}&pwd=${encodeURIComponent(String(pwd))}&usrtyp=I&repname=tax&year=${fyYear}&investor_id=${invid}`;
+
+      console.log("Capital Gains PDF request for FY:", fyYear, "invid:", invid);
+      const response = await fetchWithTimeout(pdfUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
+      const data = await response.json();
+
+      if (data.code === 1 && data.result) {
+        console.log("Capital Gains PDF generated:", data.result);
+        res.json({ success: true, pdfUrl: data.result });
+      } else {
+        console.error("Capital Gains PDF failed:", JSON.stringify(data));
+        res.status(400).json({ success: false, message: "Failed to generate PDF report" });
+      }
+    } catch (error) {
+      console.error("Capital Gains PDF error:", error);
+      res.status(500).json({ success: false, message: "Failed to generate PDF report" });
+    }
+  });
+
   // Capital Gains Excel Download
   app.get("/api/capital-gains-excel", async (req, res) => {
     try {
