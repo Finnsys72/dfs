@@ -147,7 +147,7 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
 
           if (activeFetchIdRef.current !== myFetchId) return;
 
-          if (progressData.status === "not_found") {
+          if (!progressResponse.ok || progressData.status === "not_found") {
             if (pollIntervalRef.current) {
               clearInterval(pollIntervalRef.current);
               pollIntervalRef.current = null;
