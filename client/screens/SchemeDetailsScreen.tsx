@@ -531,16 +531,13 @@ export default function SchemeDetailsScreen() {
             <ThemedText style={[styles.bottomInfoValue, { color: theme.text }]}>
               {scheme.nav ? `₹${parseFloat(scheme.nav).toFixed(2)}` : "-"}
             </ThemedText>
-            <ThemedText style={[styles.bottomInfoSubLabel, { color: theme.textTertiary }]}>
-              as on {scheme.navDate ? formatNavDate(scheme.navDate) : "-"}
-            </ThemedText>
           </View>
         </View>
       </View>
 
       <View style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
         <ThemedText style={[styles.cardTitle, { color: theme.text }]}>
-          Returns Performance
+          Returns Performance{scheme.navDate ? ` (as on ${formatNavDate(scheme.navDate)})` : ""}
         </ThemedText>
         
         <View style={styles.categoryTabs}>
