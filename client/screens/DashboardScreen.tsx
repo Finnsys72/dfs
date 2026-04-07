@@ -508,12 +508,13 @@ export default function DashboardScreen() {
 
   const [showSavingsChart, setShowSavingsChart] = useState(false);
 
-  // Wealth chart data from context (lazy-loaded only when user expands)
   const { 
     data: wealthChartData, 
     isLoading: isWealthChartLoading, 
+    isError: isWealthChartError,
     folioProgress: chartFolioProgress,
     enable: enableWealthChart,
+    refresh: refreshWealthChart,
   } = useWealthChart();
 
   const getChartDates = useMemo(() => {
@@ -1091,14 +1092,26 @@ export default function DashboardScreen() {
             </View>
             {showSavingsChart ? (
               <>
-                <PerformanceLineChart 
-                  theme={theme} 
-                  chartData={wealthChartData?.chartData || []}
-                  isLoading={isWealthChartLoading}
-                  startDate={getChartDates.startDate}
-                  endDate={getChartDates.endDate}
-                  folioProgress={chartFolioProgress}
-                />
+                {isWealthChartError ? (
+                  <Pressable
+                    onPress={() => refreshWealthChart()}
+                    style={{ width: Dimensions.get('window').width - Spacing.lg * 4 - 8, height: 140, justifyContent: 'center', alignItems: 'center' }}
+                  >
+                    <Feather name="refresh-cw" size={20} color={theme.primary} />
+                    <Text style={{ color: theme.textSecondary, fontSize: 12, marginTop: 8 }}>
+                      Tap to retry
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <PerformanceLineChart 
+                    theme={theme} 
+                    chartData={wealthChartData?.chartData || []}
+                    isLoading={isWealthChartLoading}
+                    startDate={getChartDates.startDate}
+                    endDate={getChartDates.endDate}
+                    folioProgress={chartFolioProgress}
+                  />
+                )}
                 <View style={styles.chartStatsRow}>
                   <View style={styles.chartStatItem}>
                     <ThemedText style={[styles.chartStatLabel, { color: theme.textSecondary }]}>
