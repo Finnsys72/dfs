@@ -40,7 +40,7 @@ const generateFYOptions = (): string[] => {
 export default function CapitalGainTaxScreen() {
   const { theme } = useTheme();
   const { user } = useAuth();
-  const { selectedMemberId } = useFamily();
+  const { selectedMemberId, members } = useFamily();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
 
@@ -128,12 +128,27 @@ export default function CapitalGainTaxScreen() {
 
   const investorName = useMemo(() => {
     if (selectedMemberId && selectedMemberId !== user?.invid) {
-      return '';
+      const member = members.find((m) => m.invid === selectedMemberId);
+      return member?.invname || '';
     }
     return user?.invname || '';
-  }, [user, selectedMemberId]);
+  }, [user, selectedMemberId, members]);
 
-  const userEmail = useMemo(() => user?.usr || '', [user]);
+  const userEmail = useMemo(() => {
+    if (selectedMemberId && selectedMemberId !== user?.invid) {
+      const member = members.find((m) => m.invid === selectedMemberId);
+      return member?.invemail || user?.usr || '';
+    }
+    return user?.usr || '';
+  }, [user, selectedMemberId, members]);
+
+  const clientMobile = useMemo(() => {
+    if (selectedMemberId && selectedMemberId !== user?.invid) {
+      const member = members.find((m) => m.invid === selectedMemberId);
+      return member?.invmob || '';
+    }
+    return user?.invmobile || '';
+  }, [user, selectedMemberId, members]);
 
   const handleShare = useCallback(async (method: 'email' | 'whatsapp') => {
     if (!pdfUrl) return;
@@ -148,18 +163,18 @@ export default function CapitalGainTaxScreen() {
       const mailUrl = `mailto:${encodeURIComponent(userEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
       Linking.openURL(mailUrl).catch(() => setError('Unable to open email app'));
     } else {
-      const whatsappMsg = `${subject}\n\n${body}`;
-      const whatsappUrl = `whatsapp://send?text=${encodeURIComponent(whatsappMsg)}`;
-      Linking.canOpenURL(whatsappUrl).then((supported) => {
-        if (supported) {
-          Linking.openURL(whatsappUrl);
-        } else {
-          const webUrl = `https://wa.me/?text=${encodeURIComponent(whatsappMsg)}`;
-          Linking.openURL(webUrl).catch(() => setError('Unable to open WhatsApp'));
-        }
-      });
+      const whatsappMsg = body;
+      const phone = clientMobile.replace(/[^0-9]/g, '');
+      const phoneParam = phone.startsWith('91') ? phone : `91${phone}`;
+      if (phone) {
+        const webUrl = `https://wa.me/${phoneParam}?text=${encodeURIComponent(whatsappMsg)}`;
+        Linking.openURL(webUrl).catch(() => setError('Unable to open WhatsApp'));
+      } else {
+        const webUrl = `https://wa.me/?text=${encodeURIComponent(whatsappMsg)}`;
+        Linking.openURL(webUrl).catch(() => setError('Unable to open WhatsApp'));
+      }
     }
-  }, [pdfUrl, selectedFY, investorName, userEmail]);
+  }, [pdfUrl, selectedFY, investorName, userEmail, clientMobile]);
 
   const handlePreview = useCallback(() => {
     if (!pdfUrl) return;
