@@ -48,10 +48,8 @@ function formatAmount(value: number): string {
     return `${(absValue / 10000000).toFixed(2)} Cr`;
   } else if (absValue >= 100000) {
     return `${(absValue / 100000).toFixed(2)} L`;
-  } else if (absValue >= 1000) {
-    return `${(absValue / 1000).toFixed(2)} K`;
   }
-  return absValue.toFixed(2);
+  return absValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function formatIndianNumber(value: number): string {

@@ -17,6 +17,7 @@ import { useFamily } from "@/contexts/FamilyContext";
 import { useWealthChart } from "@/contexts/WealthChartContext";
 import { getApiUrl } from "@/lib/query-client";
 import { pushCrmAction } from "@/lib/crm-actions";
+import { formatCurrency } from "@/lib/format-currency";
 
 import authBgTexture from "../../assets/images/auth-bg-texture.png";
 
@@ -101,20 +102,6 @@ function parseNumber(value: string | number | undefined): number {
   const cleaned = value.replace(/,/g, '').replace(/%/g, '').trim();
   const num = parseFloat(cleaned);
   return isNaN(num) ? 0 : num;
-}
-
-function formatCurrency(value: number): string {
-  const prefix = value < 0 ? '-' : '';
-  const absValue = Math.abs(value);
-  
-  if (absValue >= 10000000) {
-    return `${prefix}₹${(absValue / 10000000).toFixed(2)} Cr`;
-  } else if (absValue >= 100000) {
-    return `${prefix}₹${(absValue / 100000).toFixed(2)} L`;
-  } else if (absValue >= 1000) {
-    return `${prefix}₹${(absValue / 1000).toFixed(2)} K`;
-  }
-  return `${prefix}₹${absValue.toFixed(0)}`;
 }
 
 function formatPercent(value: number): string {
@@ -311,9 +298,9 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate,
 
   // Compact format for axis labels
   const formatAxisLabel = (val: number): string => {
+    if (Math.abs(val) >= 10000000) return `${(val / 10000000).toFixed(1)}Cr`;
     if (Math.abs(val) >= 100000) return `${(val / 100000).toFixed(1)}L`;
-    if (Math.abs(val) >= 1000) return `${(val / 1000).toFixed(0)}K`;
-    return val.toFixed(0);
+    return val.toLocaleString('en-IN', { maximumFractionDigits: 0 });
   };
 
   // Y-axis values - show positive for Ins and negative for Outs
@@ -622,8 +609,7 @@ export default function DashboardScreen() {
       const sign = n < 0 ? '-' : '';
       if (abs >= 10000000) return sign + '\u20B9' + (abs / 10000000).toFixed(2) + ' Cr';
       if (abs >= 100000) return sign + '\u20B9' + (abs / 100000).toFixed(2) + ' L';
-      if (abs >= 1000) return sign + '\u20B9' + (abs / 1000).toFixed(2) + ' K';
-      return sign + '\u20B9' + abs.toFixed(2);
+      return sign + '\u20B9' + abs.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     };
 
     const totalAdded = filtered.reduce((s, d) => s + (d.amountAdded || 0), 0);

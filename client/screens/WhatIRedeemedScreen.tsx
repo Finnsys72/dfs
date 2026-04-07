@@ -13,6 +13,7 @@ import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import * as Print from "expo-print";
+import { formatCurrency } from "@/lib/format-currency";
 import * as Sharing from "expo-sharing";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
@@ -40,23 +41,6 @@ interface RedemptionScheme {
   assetType: string;
   transactions: RedemptionTxn[];
 }
-
-const formatCurrency = (num: number): string => {
-  if (num === 0) return "0.00";
-  const isNegative = num < 0;
-  const absNum = Math.abs(num);
-  let formatted: string;
-  if (absNum >= 10000000) {
-    formatted = (absNum / 10000000).toFixed(2) + " Cr";
-  } else if (absNum >= 100000) {
-    formatted = (absNum / 100000).toFixed(2) + " L";
-  } else if (absNum >= 1000) {
-    formatted = (absNum / 1000).toFixed(2) + " K";
-  } else {
-    formatted = absNum.toFixed(2);
-  }
-  return (isNegative ? "-" : "") + formatted;
-};
 
 export default function WhatIRedeemedScreen() {
   const { theme } = useTheme();

@@ -29,8 +29,7 @@ function formatRupees(val: number): string {
   const abs = Math.abs(val);
   if (abs >= 10000000) return `${(val / 10000000).toFixed(2)} Cr`;
   if (abs >= 100000) return `${(val / 100000).toFixed(2)} L`;
-  if (abs >= 1000) return `${(val / 1000).toFixed(2)} K`;
-  return val.toFixed(0);
+  return val.toLocaleString('en-IN', { maximumFractionDigits: 0 });
 }
 
 const GOAL_ICON_MAP: Record<string, { icon: string; bg: string; color: string }> = {

@@ -10,6 +10,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 import { getApiUrl } from "@/lib/query-client";
+import { formatCurrency as formatCurrencyValue } from "@/lib/format-currency";
 
 type ChartPeriod = "1M" | "3M" | "6M" | "1Y" | "3Y" | "5Y" | "10Y" | "15Y" | "20Y" | "YTD" | "ALL";
 type ChartCategory = "short_term" | "long_term" | "ytd" | "all";
@@ -30,19 +31,6 @@ const CALCULATOR_TYPES: { id: CalculatorType; label: string }[] = [
 ];
 
 const ALL_YEAR_OPTIONS = Array.from({ length: 30 }, (_, i) => i + 1);
-
-function formatCurrencyValue(value: number): string {
-  const prefix = value < 0 ? '-' : '';
-  const absValue = Math.abs(value);
-  if (absValue >= 10000000) {
-    return `${prefix}₹${(absValue / 10000000).toFixed(2)} Cr`;
-  } else if (absValue >= 100000) {
-    return `${prefix}₹${(absValue / 100000).toFixed(2)} L`;
-  } else if (absValue >= 1000) {
-    return `${prefix}₹${(absValue / 1000).toFixed(2)} K`;
-  }
-  return `${prefix}₹${absValue.toFixed(0)}`;
-}
 
 const CHART_CATEGORIES: { id: ChartCategory; label: string }[] = [
   { id: "short_term", label: "Short Term" },

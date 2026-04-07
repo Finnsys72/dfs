@@ -14,6 +14,7 @@ import { useFamily } from "@/contexts/FamilyContext";
 import { getApiUrl } from "@/lib/query-client";
 import { ThemedText } from "@/components/ThemedText";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
+import { formatCurrency } from "@/lib/format-currency";
 
 type Criterion = {
   id: string;
@@ -78,15 +79,6 @@ function getStatusIcon(status: string): "check-circle" | "alert-circle" | "x-cir
   if (status === "pass") return "check-circle";
   if (status === "partial") return "alert-circle";
   return "x-circle";
-}
-
-function formatCurrency(value: number): string {
-  const prefix = value < 0 ? "-" : "";
-  const absValue = Math.abs(value);
-  if (absValue >= 10000000) return `${prefix}\u20B9${(absValue / 10000000).toFixed(2)} Cr`;
-  if (absValue >= 100000) return `${prefix}\u20B9${(absValue / 100000).toFixed(2)} L`;
-  if (absValue >= 1000) return `${prefix}\u20B9${(absValue / 1000).toFixed(2)} K`;
-  return `${prefix}\u20B9${absValue.toFixed(0)}`;
 }
 
 function ScoreRing({ score, maxScore, size = 180 }: { score: number; maxScore: number; size?: number }) {
@@ -209,8 +201,7 @@ function generatePdfHtml(data: XRayData): string {
     const abs = Math.abs(v);
     if (abs >= 10000000) return `\u20B9${(abs / 10000000).toFixed(2)} Cr`;
     if (abs >= 100000) return `\u20B9${(abs / 100000).toFixed(2)} L`;
-    if (abs >= 1000) return `\u20B9${(abs / 1000).toFixed(2)} K`;
-    return `\u20B9${abs.toFixed(0)}`;
+    return `\u20B9${abs.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
   };
 
   return `

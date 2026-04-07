@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useFamily } from "@/contexts/FamilyContext";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 import { getApiUrl } from "@/lib/query-client";
+import { formatCurrency } from "@/lib/format-currency";
 
 type Scheme = {
   folio?: string;
@@ -67,20 +68,6 @@ function parseNumber(value: string | number | undefined): number {
   const cleaned = value.replace(/,/g, '').replace(/%/g, '').trim();
   const num = parseFloat(cleaned);
   return isNaN(num) ? 0 : num;
-}
-
-function formatCurrency(value: number): string {
-  const prefix = value < 0 ? '-' : '';
-  const absValue = Math.abs(value);
-  
-  if (absValue >= 10000000) {
-    return `${prefix}₹${(absValue / 10000000).toFixed(3)} Cr`;
-  } else if (absValue >= 100000) {
-    return `${prefix}₹${(absValue / 100000).toFixed(3)} L`;
-  } else if (absValue >= 1000) {
-    return `${prefix}₹${(absValue / 1000).toFixed(2)} K`;
-  }
-  return `${prefix}₹${absValue.toFixed(0)}`;
 }
 
 export default function InvestmentLedgerScreen() {

@@ -13,6 +13,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useQuery } from "@tanstack/react-query";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { formatCurrency } from "@/lib/format-currency";
 import { useNavigation } from "@react-navigation/native";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -87,26 +88,8 @@ const formatIndianNumber = (num: number): string => {
     return (isNegative ? "-" : "") + (absNum / 10000000).toFixed(2) + " Cr";
   } else if (absNum >= 100000) {
     return (isNegative ? "-" : "") + (absNum / 100000).toFixed(2) + " L";
-  } else if (absNum >= 1000) {
-    return (isNegative ? "-" : "") + (absNum / 1000).toFixed(2) + " K";
   }
-  return (isNegative ? "-" : "") + absNum.toFixed(0);
-};
-
-const formatCurrency = (num: number): string => {
-  const isNegative = num < 0;
-  const absNum = Math.abs(num);
-  let formatted: string;
-  if (absNum >= 10000000) {
-    formatted = (absNum / 10000000).toFixed(2) + " Cr";
-  } else if (absNum >= 100000) {
-    formatted = (absNum / 100000).toFixed(2) + " L";
-  } else if (absNum >= 1000) {
-    formatted = (absNum / 1000).toFixed(2) + " K";
-  } else {
-    formatted = absNum.toFixed(2);
-  }
-  return (isNegative ? "-" : "") + formatted;
+  return (isNegative ? "-" : "") + absNum.toLocaleString('en-IN', { maximumFractionDigits: 0 });
 };
 
 const parseNum = (val: any): number => {
@@ -276,10 +259,8 @@ export default function AssetwisePerformanceScreen() {
           return (isNegative ? "-" : "") + (absNum / 10000000).toFixed(2) + " Cr";
         } else if (absNum >= 100000) {
           return (isNegative ? "-" : "") + (absNum / 100000).toFixed(2) + " L";
-        } else if (absNum >= 1000) {
-          return (isNegative ? "-" : "") + (absNum / 1000).toFixed(2) + " K";
         }
-        return (isNegative ? "-" : "") + absNum.toFixed(2);
+        return (isNegative ? "-" : "") + absNum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       };
 
       let assetRowsHtml = '';

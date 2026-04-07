@@ -80,12 +80,12 @@ function formatMonthly(val: string | number | undefined): string {
   const num = typeof val === "string" ? parseFloat(val) : val;
   if (isNaN(num)) return "\u20B90";
   const inThousands = num * 1000;
-  if (inThousands >= 100000) {
+  if (inThousands >= 10000000) {
+    return `\u20B9${(inThousands / 10000000).toFixed(2)} Cr`;
+  } else if (inThousands >= 100000) {
     return `\u20B9${(inThousands / 100000).toFixed(2)} L`;
-  } else if (inThousands >= 1000) {
-    return `\u20B9${(inThousands / 1000).toFixed(1)} K`;
   }
-  return `\u20B9${inThousands.toFixed(0)}`;
+  return `\u20B9${inThousands.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 }
 
 export default function CreateGoalScreen({ navigation }: any) {

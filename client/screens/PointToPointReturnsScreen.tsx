@@ -21,6 +21,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFamily } from "@/contexts/FamilyContext";
 import { useP2P } from "@/contexts/P2PContext";
+import { formatCurrency } from "@/lib/format-currency";
 
 interface PointToPointResponse {
   success: boolean;
@@ -36,23 +37,6 @@ interface PointToPointResponse {
   folioCount: number;
 }
 
-const formatCurrency = (num: number): string => {
-  if (num === 0) return "0";
-  const isNegative = num < 0;
-  const absNum = Math.abs(num);
-  let formatted: string;
-  if (absNum >= 10000000) {
-    formatted = (absNum / 10000000).toFixed(2) + " Cr";
-  } else if (absNum >= 100000) {
-    formatted = (absNum / 100000).toFixed(2) + " L";
-  } else if (absNum >= 1000) {
-    formatted = (absNum / 1000).toFixed(2) + " K";
-  } else {
-    formatted = absNum.toFixed(0);
-  }
-  return (isNegative ? "-" : "") + formatted;
-};
-
 const formatFullCurrency = (num: number): string => {
   if (num === 0) return "0.00";
   const isNegative = num < 0;
@@ -61,10 +45,8 @@ const formatFullCurrency = (num: number): string => {
     return (isNegative ? "-" : "") + (absNum / 10000000).toFixed(2) + " Cr";
   } else if (absNum >= 100000) {
     return (isNegative ? "-" : "") + (absNum / 100000).toFixed(2) + " L";
-  } else if (absNum >= 1000) {
-    return (isNegative ? "-" : "") + (absNum / 1000).toFixed(2) + " K";
   }
-  return (isNegative ? "-" : "") + absNum.toFixed(2);
+  return (isNegative ? "-" : "") + absNum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
 const formatDate = (date: Date): string => {

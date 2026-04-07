@@ -30,8 +30,7 @@ const formatAmount = (amount: number): string => {
   const abs = Math.abs(amount);
   if (abs >= 10000000) return `${(amount / 10000000).toFixed(2)} Cr`;
   if (abs >= 100000) return `${(amount / 100000).toFixed(2)} L`;
-  if (abs >= 1000) return `${(amount / 1000).toFixed(2)} K`;
-  return amount.toFixed(2);
+  return amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
 const formatUnits = (units: number): string => {
