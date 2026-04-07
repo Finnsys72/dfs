@@ -477,9 +477,23 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
             <ThemedText style={[styles.metricLabel, { color: theme.textSecondary, marginBottom: 0, marginTop: -2 }]}>
               (Since Inception)
             </ThemedText>
-            <ThemedText style={[styles.metricValue, { color: parseNumber(holding.xirr) >= 0 ? theme.success : theme.danger, marginTop: 4 }]}>
-              {holding.xirr ? `${parseNumber(holding.xirr).toFixed(2)}%` : '-'}
-            </ThemedText>
+            {(() => {
+              let xirrDisplay: string | null = null;
+              let xirrNum = 0;
+              if (holding.xirr) {
+                xirrNum = parseNumber(holding.xirr);
+                xirrDisplay = `${xirrNum.toFixed(2)}%`;
+              } else if (holding.abs && holding.days && holding.days > 0) {
+                const absReturn = parseNumber(holding.abs) / 100;
+                xirrNum = (Math.pow(1 + absReturn, 365 / holding.days) - 1) * 100;
+                xirrDisplay = `${xirrNum.toFixed(2)}%`;
+              }
+              return (
+                <ThemedText style={[styles.metricValue, { color: xirrDisplay ? (xirrNum >= 0 ? theme.success : theme.danger) : theme.textSecondary, marginTop: 4 }]}>
+                  {xirrDisplay || '-'}
+                </ThemedText>
+              );
+            })()}
           </View>
         </View>
 
