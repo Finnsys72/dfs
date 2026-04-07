@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useLayoutEffect } from "react";
+import React, { useState, useMemo, useLayoutEffect, useCallback } from "react";
 import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, Modal, TextInput } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -18,6 +18,7 @@ type Holding = {
   schemename?: string;
   schemeid?: string;
   amc_name?: string;
+  amc_id?: string;
   amc?: string;
   assettype?: string;
   schemetype?: string;
@@ -26,6 +27,7 @@ type Holding = {
   pl?: string;
   abs?: string;
   xirr?: string;
+  cagr?: string;
   balunits?: number;
   currnav?: string;
   sip?: string;
@@ -89,6 +91,106 @@ function getDefaultEndDate(): Date {
   return new Date(2099, 11, 31);
 }
 
+function NavRangeIndicator({ schemeid, currnav }: { schemeid?: string; currnav?: string }) {
+  const { theme } = useTheme();
+  const navValue = parseNumber(currnav);
+
+  const { data: navRange } = useQuery<{ success: boolean; low52w: number; high52w: number }>({
+    queryKey: ['/api/nav-range', schemeid],
+    queryFn: async () => {
+      const baseUrl = getApiUrl();
+      const url = new URL("/api/nav-range", baseUrl);
+      url.searchParams.set("schemeid", schemeid || "");
+      const response = await fetch(url.toString());
+      return response.json();
+    },
+    enabled: !!schemeid,
+    staleTime: 1000 * 60 * 60 * 24,
+  });
+
+  if (!navRange?.success || !navRange.low52w || !navRange.high52w) {
+    return null;
+  }
+
+  const { low52w, high52w } = navRange;
+  const range = high52w - low52w;
+  const position = range > 0 ? ((navValue - low52w) / range) * 100 : 50;
+  const clampedPosition = Math.max(0, Math.min(100, position));
+
+  return (
+    <View style={[styles.navSection, { borderColor: theme.border }]}>
+      <ThemedText style={[styles.sectionTitle, { color: theme.text }]}>NAV</ThemedText>
+      <View style={styles.navRangeRow}>
+        <View style={styles.navEndpoint}>
+          <ThemedText style={[styles.navRangeLabel, { color: theme.textSecondary }]}>52W Low</ThemedText>
+          <ThemedText style={[styles.navRangeValue, { color: theme.danger }]}>{low52w.toFixed(2)}</ThemedText>
+        </View>
+        <View style={styles.navEndpoint}>
+          <ThemedText style={[styles.navRangeLabel, { color: theme.textSecondary }]}>52W High</ThemedText>
+          <ThemedText style={[styles.navRangeValue, { color: theme.success }]}>{high52w.toFixed(2)}</ThemedText>
+        </View>
+      </View>
+      <View style={[styles.navTrack, { backgroundColor: theme.border }]}>
+        <View style={[styles.navTrackFill, { width: `${clampedPosition}%`, backgroundColor: theme.primary }]} />
+        <View style={[styles.navIndicator, { left: `${clampedPosition}%`, backgroundColor: theme.primary }]}>
+          <ThemedText style={styles.navIndicatorText}>{navValue.toFixed(2)}</ThemedText>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function FilterDropdown({ label, options, selected, onSelect, theme }: {
+  label: string;
+  options: string[];
+  selected: string;
+  onSelect: (val: string) => void;
+  theme: any;
+}) {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <>
+      <Pressable
+        style={[styles.filterChip, { backgroundColor: selected !== 'All' ? theme.primary + '15' : theme.cardBackground, borderColor: selected !== 'All' ? theme.primary : theme.border }]}
+        onPress={() => setVisible(true)}
+      >
+        <ThemedText style={[styles.filterChipText, { color: selected !== 'All' ? theme.primary : theme.text }]} numberOfLines={1}>
+          {selected === 'All' ? label : selected}
+        </ThemedText>
+        <Feather name="chevron-down" size={14} color={selected !== 'All' ? theme.primary : theme.textSecondary} />
+      </Pressable>
+      <Modal visible={visible} transparent animationType="fade" onRequestClose={() => setVisible(false)}>
+        <Pressable style={styles.filterModalOverlay} onPress={() => setVisible(false)}>
+          <View style={[styles.filterPickerContainer, { backgroundColor: theme.cardBackground }]}>
+            <ThemedText style={[styles.filterPickerTitle, { color: theme.primary, borderBottomColor: theme.border }]}>
+              {label}
+            </ThemedText>
+            <ScrollView style={{ maxHeight: 350 }}>
+              {['All', ...options].map((option) => (
+                <Pressable
+                  key={option}
+                  style={({ pressed }) => [
+                    styles.filterPickerOption,
+                    { backgroundColor: pressed ? theme.backgroundSecondary : 'transparent' },
+                    selected === option ? { backgroundColor: theme.backgroundSecondary } : undefined,
+                  ]}
+                  onPress={() => { onSelect(option); setVisible(false); }}
+                >
+                  <ThemedText style={[styles.filterPickerOptionText, { color: selected === option ? theme.primary : theme.text }]} numberOfLines={1}>
+                    {option}
+                  </ThemedText>
+                  {selected === option ? <Feather name="check" size={18} color={theme.primary} /> : null}
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
 interface FolioCardProps {
   holding: Holding & { status?: string };
   userCredentials: { login: string; pwd: string } | null;
@@ -124,6 +226,10 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
   const costValue = (purValue + divrValue) - (redValue + divpValue);
   const pl = isRedeemed ? (redValue - purValue) : parseNumber(holding.pl);
   const isPositive = pl >= 0;
+  const balunits = holding.balunits || 0;
+  const currnav = parseNumber(holding.currnav);
+  const unitCost = balunits > 0 ? costValue / balunits : 0;
+  const valueOfBalUnits = balunits * currnav;
   
   const handleCartPress = () => {
     setShowCartModal(true);
@@ -307,8 +413,8 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
         </View>
         
         <View style={styles.assetFolioRow}>
-          <ThemedText style={[styles.assetTypeLabel, { color: theme.text }]}>
-            {holding.assettype || 'Other'} - {holding.schemetype ? holding.schemetype.replace(/^MF-/i, '').replace(/-/g, ' ') : ''}
+          <ThemedText style={[styles.assetTypeLabel, { color: theme.textSecondary }]}>
+            {holding.assettype || 'Other'}{holding.schemetype ? ` - ${holding.schemetype.replace(/^MF-/i, '').replace(/-/g, ' ')}` : ''}
           </ThemedText>
           <Pressable onPress={onFolioPress} style={styles.folioLinkButton}>
             <ThemedText style={[styles.folioLabel, { color: theme.primary }]}>
@@ -317,6 +423,12 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
             <Feather name="chevron-right" size={16} color={theme.primary} />
           </Pressable>
         </View>
+
+        {holding.amc_name ? (
+          <ThemedText style={[styles.amcNameText, { color: theme.textTertiary }]} numberOfLines={1}>
+            {holding.amc_name}
+          </ThemedText>
+        ) : null}
         
         <View style={[styles.divider, { backgroundColor: theme.border }]} />
         
@@ -324,7 +436,7 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
           <View style={styles.metricItemHalf}>
             <Pressable onPress={() => setShowCostModal(true)} style={styles.metricLabelRow}>
               <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-                {isRedeemed ? 'Invested' : 'Cost Value'}
+                {isRedeemed ? 'Invested' : 'Net Invested Value'}
               </ThemedText>
               <Feather name="info" size={13} color={theme.textSecondary} style={{ marginLeft: 4 }} />
             </Pressable>
@@ -341,31 +453,61 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
             </ThemedText>
           </View>
         </View>
+
+        {!isRedeemed ? (
+          <NavRangeIndicator schemeid={holding.schemeid} currnav={holding.currnav} />
+        ) : null}
+
         <View style={styles.metricsRow}>
           <View style={styles.metricItemHalf}>
             <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-              Gain/Loss
+              Absolute Returns
             </ThemedText>
-            <ThemedText style={[styles.metricValue, { color: isPositive ? theme.success : theme.danger }]}>
-              {formatCurrency(pl)}
+            <ThemedText style={[styles.metricValue, { color: parseNumber(holding.abs) >= 0 ? theme.success : theme.danger }]}>
+              {holding.abs ? `${parseNumber(holding.abs).toFixed(2)}%` : '-'}
             </ThemedText>
           </View>
           <View style={styles.metricItemHalf}>
             <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-              Abs. Return
+              XIRR p.a (Since Inception)
             </ThemedText>
-            <ThemedText style={[styles.metricValue, { color: parseNumber(holding.abs) >= 0 ? theme.success : theme.danger }]}>
-              {holding.abs || '-'}
+            <ThemedText style={[styles.metricValue, { color: parseNumber(holding.xirr) >= 0 ? theme.success : theme.danger }]}>
+              {holding.xirr ? `${parseNumber(holding.xirr).toFixed(2)}%` : '-'}
             </ThemedText>
           </View>
         </View>
-        {holding.xirr ? (
-          <View style={[styles.xirrRow, { backgroundColor: theme.backgroundSecondary }]}>
-            <Feather name="trending-up" size={14} color={theme.primary} />
-            <ThemedText style={[styles.xirrLabel, { color: theme.textSecondary }]}>XIRR (Since Inception)</ThemedText>
-            <ThemedText style={[styles.xirrValue, { color: parseNumber(holding.xirr) >= 0 ? theme.success : theme.danger }]}>
-              {parseNumber(holding.xirr).toFixed(2)}%
-            </ThemedText>
+
+        {!isRedeemed && balunits > 0 ? (
+          <View style={[styles.unrealisedSection, { borderColor: theme.border }]}>
+            <ThemedText style={[styles.sectionTitle, { color: theme.text }]}>Details of Unrealised Units</ThemedText>
+            <View style={styles.metricsRow}>
+              <View style={styles.metricItemHalf}>
+                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>Unit Balance</ThemedText>
+                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                  {balunits.toLocaleString('en-IN', { maximumFractionDigits: 3 })}
+                </ThemedText>
+              </View>
+              <View style={styles.metricItemHalf}>
+                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>Unit Cost</ThemedText>
+                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                  {unitCost.toFixed(4)}
+                </ThemedText>
+              </View>
+            </View>
+            <View style={styles.metricsRow}>
+              <View style={styles.metricItemHalf}>
+                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>Value of Bal Units</ThemedText>
+                <ThemedText style={[styles.metricValue, { color: theme.text }]}>
+                  {formatCurrency(valueOfBalUnits)}
+                </ThemedText>
+              </View>
+              <View style={styles.metricItemHalf}>
+                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>CAGR of Bal Units</ThemedText>
+                <ThemedText style={[styles.metricValue, { color: parseNumber(holding.cagr) >= 0 ? theme.success : theme.danger }]}>
+                  {holding.cagr ? `${parseNumber(holding.cagr).toFixed(2)}%` : '-'}
+                </ThemedText>
+              </View>
+            </View>
           </View>
         ) : null}
         
@@ -445,7 +587,7 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
                   />
                 </View>
                 
-                {investmentType === 'sip' && (
+                {investmentType === 'sip' ? (
                   <>
                     <ThemedText style={[styles.sipFieldLabel, { color: theme.text }]}>
                       SIP Installment Amount (Min ₹500)
@@ -522,7 +664,7 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
                       />
                     </View>
                   </>
-                )}
+                ) : null}
                 
                 {addError ? (
                   <View style={[styles.errorBox, { backgroundColor: theme.danger + '15', borderColor: theme.danger }]}>
@@ -617,6 +759,11 @@ export default function FolioDetailsScreen() {
   const navigation = useNavigation<any>();
   const [folioFilter, setFolioFilter] = useState<FolioFilter>('active');
   const [showFilterPicker, setShowFilterPicker] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const [amcFilter, setAmcFilter] = useState('All');
+  const [assetFilter, setAssetFilter] = useState('All');
+  const [schemeTypeFilter, setSchemeTypeFilter] = useState('All');
+  const [schemeNameFilter, setSchemeNameFilter] = useState('All');
 
   const { data, isLoading, isError } = useQuery<{ holdings: (Holding & { status?: string })[] }>({
     queryKey: ['/api/all-folios', user?.usr, selectedMemberId, groupId],
@@ -648,7 +795,7 @@ export default function FolioDetailsScreen() {
 
   const allHoldings = data?.holdings || [];
 
-  const filteredHoldings = useMemo(() => {
+  const statusFiltered = useMemo(() => {
     switch (folioFilter) {
       case 'active':
         return allHoldings.filter(h => h.status === 'active');
@@ -659,17 +806,68 @@ export default function FolioDetailsScreen() {
     }
   }, [allHoldings, folioFilter]);
 
+  const amcOptions = useMemo(() => [...new Set(statusFiltered.map(h => h.amc_name).filter(Boolean) as string[])].sort(), [statusFiltered]);
+  const assetOptions = useMemo(() => [...new Set(statusFiltered.map(h => h.assettype).filter(Boolean) as string[])].sort(), [statusFiltered]);
+  const schemeTypeOptions = useMemo(() => [...new Set(statusFiltered.map(h => h.schemetype).filter(Boolean) as string[])].sort(), [statusFiltered]);
+  const schemeNameOptions = useMemo(() => [...new Set(statusFiltered.map(h => h.schemename).filter(Boolean) as string[])].sort(), [statusFiltered]);
+
+  const filteredHoldings = useMemo(() => {
+    let result = statusFiltered;
+    if (searchText.trim()) {
+      const q = searchText.trim().toLowerCase();
+      result = result.filter(h => (h.folio || '').toLowerCase().includes(q) || (h.schemename || '').toLowerCase().includes(q));
+    }
+    if (amcFilter !== 'All') result = result.filter(h => h.amc_name === amcFilter);
+    if (assetFilter !== 'All') result = result.filter(h => h.assettype === assetFilter);
+    if (schemeTypeFilter !== 'All') result = result.filter(h => h.schemetype === schemeTypeFilter);
+    if (schemeNameFilter !== 'All') result = result.filter(h => h.schemename === schemeNameFilter);
+    return result;
+  }, [statusFiltered, searchText, amcFilter, assetFilter, schemeTypeFilter, schemeNameFilter]);
+
+  const exposure = useMemo(() => {
+    const activeHoldings = filteredHoldings.filter(h => h.status === 'active');
+    if (activeHoldings.length === 0) return null;
+    const totalCval = activeHoldings.reduce((sum, h) => sum + parseNumber(h.cval), 0);
+    if (totalCval === 0) return null;
+
+    let highest = activeHoldings[0];
+    let lowest = activeHoldings[0];
+    let highestPct = 0;
+    let lowestPct = 100;
+
+    activeHoldings.forEach(h => {
+      const pct = (parseNumber(h.cval) / totalCval) * 100;
+      if (pct > highestPct) { highestPct = pct; highest = h; }
+      if (pct < lowestPct) { lowestPct = pct; lowest = h; }
+    });
+
+    return {
+      highest: { name: highest.schemename || '', pct: highestPct },
+      lowest: { name: lowest.schemename || '', pct: lowestPct },
+    };
+  }, [filteredHoldings]);
+
   const currentFilterLabel = FOLIO_FILTER_OPTIONS.find(o => o.value === folioFilter)?.label || 'Active Folios';
 
   useLayoutEffect(() => {
     const nameLabel = selectedMemberName && selectedMemberName !== "All Members" ? ` : ${selectedMemberName}` : "";
     navigation.setOptions({
-      headerTitle: `${currentFilterLabel} (${filteredHoldings.length})${nameLabel}`,
+      headerTitle: `Portfolio Details (${filteredHoldings.length})${nameLabel}`,
     });
   }, [navigation, filteredHoldings.length, selectedMemberName, currentFilterLabel]);
 
   const userCredentials = user?.usr && user?.pwd ? { login: user.usr, pwd: user.pwd } : null;
   const effectiveMemberId = selectedMemberId !== null && selectedMemberId !== 0 ? String(selectedMemberId) : user?.invid ? String(user.invid) : null;
+
+  const activeFilterCount = [amcFilter, assetFilter, schemeTypeFilter, schemeNameFilter].filter(f => f !== 'All').length + (searchText.trim() ? 1 : 0);
+
+  const clearFilters = useCallback(() => {
+    setSearchText('');
+    setAmcFilter('All');
+    setAssetFilter('All');
+    setSchemeTypeFilter('All');
+    setSchemeNameFilter('All');
+  }, []);
 
   return (
     <ScrollView
@@ -682,16 +880,47 @@ export default function FolioDetailsScreen() {
         },
       ]}
     >
-      <Pressable
-        style={[styles.filterDropdown, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
-        onPress={() => setShowFilterPicker(true)}
-      >
-        <Feather name="filter" size={16} color={theme.primary} />
-        <ThemedText style={[styles.filterDropdownText, { color: theme.text }]}>
-          {currentFilterLabel}
-        </ThemedText>
-        <Feather name="chevron-down" size={18} color={theme.textSecondary} />
-      </Pressable>
+      <View style={[styles.searchContainer, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+        <Feather name="search" size={18} color={theme.textSecondary} />
+        <TextInput
+          style={[styles.searchInput, { color: theme.text }]}
+          placeholder="Search by Folio or Scheme Name"
+          placeholderTextColor={theme.textTertiary}
+          value={searchText}
+          onChangeText={setSearchText}
+        />
+        {searchText ? (
+          <Pressable onPress={() => setSearchText('')}>
+            <Feather name="x" size={18} color={theme.textSecondary} />
+          </Pressable>
+        ) : null}
+      </View>
+
+      <View style={styles.filtersRow}>
+        <Pressable
+          style={[styles.filterChip, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+          onPress={() => setShowFilterPicker(true)}
+        >
+          <Feather name="filter" size={14} color={theme.primary} />
+          <ThemedText style={[styles.filterChipText, { color: theme.text }]} numberOfLines={1}>
+            {currentFilterLabel}
+          </ThemedText>
+          <Feather name="chevron-down" size={14} color={theme.textSecondary} />
+        </Pressable>
+      </View>
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScrollRow} contentContainerStyle={styles.filterScrollContent}>
+        <FilterDropdown label="AMC" options={amcOptions} selected={amcFilter} onSelect={setAmcFilter} theme={theme} />
+        <FilterDropdown label="Assets" options={assetOptions} selected={assetFilter} onSelect={setAssetFilter} theme={theme} />
+        <FilterDropdown label="Scheme Type" options={schemeTypeOptions} selected={schemeTypeFilter} onSelect={setSchemeTypeFilter} theme={theme} />
+        <FilterDropdown label="Scheme Name" options={schemeNameOptions} selected={schemeNameFilter} onSelect={setSchemeNameFilter} theme={theme} />
+        {activeFilterCount > 0 ? (
+          <Pressable style={[styles.clearFiltersBtn, { borderColor: theme.danger }]} onPress={clearFilters}>
+            <Feather name="x" size={14} color={theme.danger} />
+            <ThemedText style={[styles.clearFiltersBtnText, { color: theme.danger }]}>Clear</ThemedText>
+          </Pressable>
+        ) : null}
+      </ScrollView>
 
       <Modal
         visible={showFilterPicker}
@@ -732,6 +961,24 @@ export default function FolioDetailsScreen() {
         </Pressable>
       </Modal>
 
+      {exposure ? (
+        <View style={[styles.exposureCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+          <View style={styles.exposureRow}>
+            <View style={styles.exposureItem}>
+              <ThemedText style={[styles.exposureLabel, { color: theme.success }]}>Highest Exposure</ThemedText>
+              <ThemedText style={[styles.exposureName, { color: theme.text }]} numberOfLines={1}>{exposure.highest.name}</ThemedText>
+              <ThemedText style={[styles.exposurePct, { color: theme.success }]}>{exposure.highest.pct.toFixed(2)}%</ThemedText>
+            </View>
+            <View style={[styles.exposureDivider, { backgroundColor: theme.border }]} />
+            <View style={styles.exposureItem}>
+              <ThemedText style={[styles.exposureLabel, { color: theme.danger }]}>Lowest Exposure</ThemedText>
+              <ThemedText style={[styles.exposureName, { color: theme.text }]} numberOfLines={1}>{exposure.lowest.name}</ThemedText>
+              <ThemedText style={[styles.exposurePct, { color: theme.danger }]}>{exposure.lowest.pct.toFixed(2)}%</ThemedText>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
       {isLoading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={theme.primary} />
@@ -750,8 +997,13 @@ export default function FolioDetailsScreen() {
         <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
           <Feather name="folder" size={48} color={theme.textTertiary} />
           <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
-            {folioFilter === 'redeemed' ? 'No redeemed folios found' : folioFilter === 'active' ? 'No active folios found' : 'No folios found'}
+            {activeFilterCount > 0 ? 'No folios match your filters' : folioFilter === 'redeemed' ? 'No redeemed folios found' : folioFilter === 'active' ? 'No active folios found' : 'No folios found'}
           </ThemedText>
+          {activeFilterCount > 0 ? (
+            <Pressable style={[styles.clearFiltersInline, { borderColor: theme.primary }]} onPress={clearFilters}>
+              <ThemedText style={[styles.clearFiltersInlineText, { color: theme.primary }]}>Clear All Filters</ThemedText>
+            </Pressable>
+          ) : null}
         </View>
       ) : (
         filteredHoldings.map((holding, index) => (
@@ -781,25 +1033,103 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     gap: Spacing.md,
   },
-  redeemedBadge: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1,
-  },
-  filterDropdown: {
+  searchContainer: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
     paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    gap: Spacing.sm,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    paddingVertical: 2,
+  },
+  filtersRow: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  filterScrollRow: {
+    marginHorizontal: -Spacing.lg,
+  },
+  filterScrollContent: {
+    paddingHorizontal: Spacing.lg,
+    gap: 8,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  filterChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+    maxWidth: 160,
+  },
+  filterChipText: {
+    fontSize: 12,
+    fontWeight: "500",
+    flexShrink: 1,
+  },
+  clearFiltersBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  clearFiltersBtnText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  clearFiltersInline: {
+    paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.sm,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
-    alignSelf: "flex-start",
   },
-  filterDropdownText: {
-    ...Typography.body,
+  clearFiltersInlineText: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  exposureCard: {
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    padding: Spacing.md,
+  },
+  exposureRow: {
+    flexDirection: "row",
+    alignItems: "stretch",
+  },
+  exposureItem: {
+    flex: 1,
+    alignItems: "center",
+    gap: 4,
+  },
+  exposureDivider: {
+    width: 1,
+    marginHorizontal: Spacing.sm,
+  },
+  exposureLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  exposureName: {
+    fontSize: 12,
     fontWeight: "500",
+    textAlign: "center",
+  },
+  exposurePct: {
+    fontSize: 16,
+    fontWeight: "700",
   },
   filterModalOverlay: {
     flex: 1,
@@ -813,6 +1143,13 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     paddingVertical: Spacing.sm,
   },
+  filterPickerTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderBottomWidth: 1,
+  },
   filterPickerOption: {
     flexDirection: "row",
     alignItems: "center",
@@ -822,6 +1159,7 @@ const styles = StyleSheet.create({
   },
   filterPickerOptionText: {
     ...Typography.body,
+    flex: 1,
   },
   loadingContainer: {
     flex: 1,
@@ -844,6 +1182,12 @@ const styles = StyleSheet.create({
     ...Typography.h3,
     textAlign: "center",
   },
+  redeemedBadge: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+  },
   folioCard: {
     padding: Spacing.lg,
     borderRadius: BorderRadius.sm,
@@ -856,11 +1200,6 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     gap: Spacing.sm,
   },
-  headerRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
   cartIconButton: {
     padding: Spacing.xs,
   },
@@ -869,9 +1208,12 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     flex: 1,
   },
-  schemeTagsDescription: {
-    ...Typography.caption,
-    marginTop: 2,
+  schemeNamePressable: {
+    flex: 1,
+  },
+  schemeNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   tagsRow: {
     flexDirection: 'row' as const,
@@ -888,27 +1230,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700' as const,
   },
-  schemeNamePressable: {
-    flex: 1,
-  },
-  schemeNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  assetBadge: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.xs,
-  },
-  assetBadgeText: {
-    ...Typography.small,
-    fontWeight: "500",
-  },
-  folioRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
   assetFolioRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -923,29 +1244,13 @@ const styles = StyleSheet.create({
   folioLabel: {
     ...Typography.small,
   },
-  assetTypeRow: {
-    marginTop: Spacing.xs,
-  },
   assetTypeLabel: {
     ...Typography.small,
+    flex: 1,
   },
-  folioWithTags: {
-    flexDirection: "column",
-    gap: Spacing.xs,
-  },
-  folioTagsRow: {
-    flexDirection: "row",
-    gap: Spacing.xs,
-  },
-  folioTag: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 2,
-    borderRadius: BorderRadius.xs,
-    borderWidth: 1,
-  },
-  folioTagText: {
-    fontSize: 10,
-    fontWeight: "600",
+  amcNameText: {
+    fontSize: 11,
+    marginTop: -2,
   },
   divider: {
     height: 1,
@@ -954,7 +1259,7 @@ const styles = StyleSheet.create({
   metricsRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.xs,
   },
   metricItemHalf: {
     alignItems: "center",
@@ -968,6 +1273,71 @@ const styles = StyleSheet.create({
   metricValue: {
     ...Typography.body,
     fontWeight: "700",
+  },
+  metricLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  navSection: {
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    paddingVertical: Spacing.md,
+    marginVertical: Spacing.xs,
+    gap: Spacing.sm,
+  },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    textAlign: "center",
+    marginBottom: 4,
+  },
+  navRangeRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingHorizontal: Spacing.sm,
+  },
+  navEndpoint: {
+    alignItems: "center",
+    gap: 2,
+  },
+  navRangeLabel: {
+    fontSize: 11,
+    fontWeight: "500",
+  },
+  navRangeValue: {
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  navTrack: {
+    height: 6,
+    borderRadius: 3,
+    marginHorizontal: Spacing.sm,
+    marginTop: Spacing.sm,
+    position: "relative",
+  },
+  navTrackFill: {
+    height: 6,
+    borderRadius: 3,
+  },
+  navIndicator: {
+    position: "absolute",
+    top: -10,
+    transform: [{ translateX: -20 }],
+    backgroundColor: "#0A4D68",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  navIndicatorText: {
+    fontSize: 9,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  unrealisedSection: {
+    borderTopWidth: 1,
+    paddingTop: Spacing.md,
+    marginTop: Spacing.xs,
+    gap: Spacing.sm,
   },
   folioAgeRow: {
     flexDirection: "row",
@@ -1125,28 +1495,6 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "600",
-  },
-  xirrRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.sm,
-    marginHorizontal: Spacing.md,
-    marginBottom: Spacing.xs,
-    gap: Spacing.sm,
-  },
-  xirrLabel: {
-    fontSize: 13,
-    flex: 1,
-  },
-  xirrValue: {
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  metricLabelRow: {
-    flexDirection: "row",
-    alignItems: "center",
   },
   costModalContent: {
     width: "100%",

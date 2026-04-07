@@ -1232,17 +1232,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const portfolioCacheKey = getCacheKey('portfolio', { usr, invid, group_id });
         const portfolioCached = await getFromCache(portfolioCacheKey);
         if (portfolioCached && portfolioCached.holdings) {
-          const xirrMap = new Map<string, string>();
+          const pandlMap = new Map<string, any>();
           portfolioCached.holdings.forEach((ph: any) => {
-            if (ph.xirr && ph.schemeid) {
+            if (ph.schemeid) {
               const key = `${ph.schemeid}_${ph.folio}`;
-              xirrMap.set(key, ph.xirr);
+              pandlMap.set(key, {
+                xirr: ph.xirr,
+                cagr: ph.cagr,
+                balunits: ph.balunits,
+                currnav: ph.currnav,
+              });
             }
           });
           holdings.forEach((h: any) => {
-            if (!h.xirr && h.schemeid) {
+            if (h.schemeid) {
               const key = `${h.schemeid}_${h.folio}`;
-              h.xirr = xirrMap.get(key) || null;
+              const pandlData = pandlMap.get(key);
+              if (pandlData) {
+                if (!h.xirr) h.xirr = pandlData.xirr || null;
+                h.cagr = pandlData.cagr || null;
+                h.balunits = pandlData.balunits || null;
+                h.currnav = pandlData.currnav || null;
+              }
             }
           });
         }
@@ -6190,6 +6201,71 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get scheme details with NAV history for Scheme Details page
+  app.get("/api/nav-range", async (req, res) => {
+    try {
+      const { schemeid } = req.query;
+      if (!schemeid) {
+        return res.status(400).json({ success: false, message: "schemeid is required" });
+      }
+
+      const cacheKey = `nav_range_${schemeid}`;
+      const cached = await getFromCache(cacheKey);
+      if (cached) {
+        res.set('X-Cache', 'HIT');
+        return res.json(cached);
+      }
+
+      const result = await db.execute(
+        sql`SELECT mapping_code FROM scheme_master WHERE schm_id = ${String(schemeid)} LIMIT 1`
+      );
+
+      if (!result.rows.length || !(result.rows[0] as any).mapping_code) {
+        return res.json({ success: false, message: "Scheme not found in master" });
+      }
+
+      const mappingCode = String((result.rows[0] as any).mapping_code);
+      const today = new Date();
+      const oneYearAgo = new Date();
+      oneYearAgo.setFullYear(today.getFullYear() - 1);
+      const fmtD = (d: Date) => `${d.getDate().toString().padStart(2, '0')}-${(d.getMonth() + 1).toString().padStart(2, '0')}-${d.getFullYear()}`;
+
+      const navRes = await fetch(`https://api.mfapi.in/mf/${mappingCode}?startDate=${fmtD(oneYearAgo)}&endDate=${fmtD(today)}`);
+      if (!navRes.ok) {
+        return res.json({ success: false, message: "Failed to fetch NAV data" });
+      }
+      const navData = await navRes.json();
+      const dataPoints = navData?.data || [];
+
+      if (dataPoints.length === 0) {
+        return res.json({ success: false, message: "No NAV data available" });
+      }
+
+      let low52w = Infinity;
+      let high52w = -Infinity;
+      for (const point of dataPoints) {
+        const nav = parseFloat(point.nav);
+        if (!isNaN(nav)) {
+          if (nav < low52w) low52w = nav;
+          if (nav > high52w) high52w = nav;
+        }
+      }
+
+      const responseData = {
+        success: true,
+        low52w: low52w === Infinity ? null : low52w,
+        high52w: high52w === -Infinity ? null : high52w,
+        dataPoints: dataPoints.length,
+      };
+
+      await setCache(cacheKey, responseData, CACHE_TTL.SCHEME_MASTER);
+      res.set('X-Cache', 'MISS');
+      res.json(responseData);
+    } catch (error: any) {
+      console.error("NAV range error:", error.message);
+      res.status(500).json({ success: false, message: "Failed to fetch NAV range" });
+    }
+  });
+
   app.get("/api/screener/scheme-details", async (req, res) => {
     try {
       const { schmId } = req.query;
