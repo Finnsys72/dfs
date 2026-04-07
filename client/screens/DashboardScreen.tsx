@@ -522,9 +522,11 @@ export default function DashboardScreen() {
       .reduce((sum, s) => sum + parseNumber(s.installment), 0);
   }, [sipDataForProjection]);
 
+  const PROJECTION_ROI = 0.12;
+
   const wealthProjections = useMemo(() => {
     const currentValue = value || 0;
-    const annualRate = Math.abs(cagrValue) > 0 ? cagrValue / 100 : 0.10;
+    const annualRate = PROJECTION_ROI;
     const monthlyRate = annualRate / 12;
     const years = [5, 10, 15, 20];
 
@@ -537,7 +539,7 @@ export default function DashboardScreen() {
       }
       return { year: n, total: lumpsumFV + sipFV };
     });
-  }, [value, cagrValue, monthlySipAmount]);
+  }, [value, monthlySipAmount]);
 
   const [showWealthProjection, setShowWealthProjection] = useState(false);
 
@@ -1127,7 +1129,7 @@ export default function DashboardScreen() {
               {showWealthProjection ? (
                 <View style={{ marginTop: Spacing.sm }}>
                   <ThemedText style={{ fontSize: 11, color: theme.textTertiary, marginBottom: Spacing.sm }}>
-                    Based on current portfolio ({formatCurrency(value)}) + monthly SIP ({formatCurrency(monthlySipAmount)}) at {cagrValue.toFixed(2)}% CAGR
+                    Based on current portfolio ({formatCurrency(value)}) + monthly SIP ({formatCurrency(monthlySipAmount)})
                   </ThemedText>
                   <View style={styles.projectionGrid}>
                     {wealthProjections.map(p => (
@@ -1142,7 +1144,7 @@ export default function DashboardScreen() {
                     ))}
                   </View>
                   <ThemedText style={{ fontSize: 10, color: theme.textTertiary, marginTop: Spacing.sm, fontStyle: 'italic' }}>
-                    Projections are indicative and based on assumed constant returns. Actual returns may vary.
+                    Default projected ROI is 12% p.a. Projections are indicative and based on assumed constant returns. Actual returns may vary.
                   </ThemedText>
                 </View>
               ) : null}
