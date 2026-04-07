@@ -197,6 +197,26 @@ export default function SchemeDetailsScreen() {
 
   const scheme = data?.data;
 
+  const { data: navRangeData } = useQuery<{ success: boolean; low52w: number; high52w: number }>({
+    queryKey: ['/api/nav-range', scheme?.mappingCode],
+    queryFn: async () => {
+      const url = new URL("/api/nav-range", getApiUrl());
+      url.searchParams.set("mapping_code", scheme!.mappingCode);
+      const response = await fetch(url.toString());
+      return response.json();
+    },
+    enabled: !!scheme?.mappingCode,
+    staleTime: 1000 * 60 * 60 * 24,
+  });
+
+  const navRangePosition = useMemo(() => {
+    if (!navRangeData?.success || !navRangeData.low52w || !navRangeData.high52w || !scheme?.nav) return 50;
+    const navValue = parseFloat(scheme.nav);
+    const range = navRangeData.high52w - navRangeData.low52w;
+    if (range <= 0) return 50;
+    return Math.max(0, Math.min(100, ((navValue - navRangeData.low52w) / range) * 100));
+  }, [navRangeData, scheme?.nav]);
+
   const chartData = useMemo(() => {
     if (!scheme?.navHistory || scheme.navHistory.length === 0) return null;
 
@@ -531,6 +551,33 @@ export default function SchemeDetailsScreen() {
             </ThemedText>
           </View>
         </View>
+
+        {navRangeData?.success && navRangeData.low52w && navRangeData.high52w ? (
+          <View style={styles.navRangeSection}>
+            <View style={styles.navRangeRow}>
+              <View style={styles.navEndpoint}>
+                <ThemedText style={[styles.navRangeLabel, { color: theme.textSecondary }]}>52W Low</ThemedText>
+                <ThemedText style={[styles.navRangeValue, { color: theme.danger || '#E63946' }]}>
+                  {navRangeData.low52w.toFixed(2)}
+                </ThemedText>
+              </View>
+              <View style={styles.navEndpoint}>
+                <ThemedText style={[styles.navRangeLabel, { color: theme.textSecondary }]}>52W High</ThemedText>
+                <ThemedText style={[styles.navRangeValue, { color: theme.success || '#22C55E' }]}>
+                  {navRangeData.high52w.toFixed(2)}
+                </ThemedText>
+              </View>
+            </View>
+            <View style={[styles.navTrack, { backgroundColor: theme.border }]}>
+              <View style={[styles.navTrackFill, { width: `${navRangePosition}%`, backgroundColor: theme.primary || '#0A4D68' }]} />
+              <View style={[styles.navIndicator, { left: `${navRangePosition}%`, backgroundColor: theme.primary || '#0A4D68' }]}>
+                <ThemedText style={styles.navIndicatorText}>
+                  {scheme.nav ? parseFloat(scheme.nav).toFixed(2) : ''}
+                </ThemedText>
+              </View>
+            </View>
+          </View>
+        ) : null}
       </View>
 
       <View style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
@@ -1824,6 +1871,50 @@ const styles = StyleSheet.create({
   bottomInfoValue: {
     ...Typography.body,
     fontWeight: "700",
+  },
+  navRangeSection: {
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.sm,
+  },
+  navRangeRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: Spacing.xs,
+  },
+  navEndpoint: {
+    alignItems: "center",
+  },
+  navRangeLabel: {
+    ...Typography.caption,
+    fontSize: 11,
+  },
+  navRangeValue: {
+    ...Typography.body,
+    fontWeight: "700",
+    fontSize: 14,
+  },
+  navTrack: {
+    height: 6,
+    borderRadius: 3,
+    marginTop: 4,
+    position: "relative" as const,
+  },
+  navTrackFill: {
+    height: 6,
+    borderRadius: 3,
+  },
+  navIndicator: {
+    position: "absolute" as const,
+    top: -10,
+    marginLeft: -24,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  navIndicatorText: {
+    color: "#fff",
+    fontSize: 10,
+    fontWeight: "700" as const,
   },
   bottomInfoSubLabel: {
     ...Typography.caption,

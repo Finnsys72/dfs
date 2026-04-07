@@ -6341,27 +6341,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get scheme details with NAV history for Scheme Details page
   app.get("/api/nav-range", async (req, res) => {
     try {
-      const { schemeid } = req.query;
-      if (!schemeid) {
-        return res.status(400).json({ success: false, message: "schemeid is required" });
+      const { schemeid, mapping_code: qMappingCode } = req.query;
+      if (!schemeid && !qMappingCode) {
+        return res.status(400).json({ success: false, message: "schemeid or mapping_code is required" });
       }
 
-      const cacheKey = `nav_range_${schemeid}`;
+      const cacheKey = `nav_range_${schemeid || qMappingCode}`;
       const cached = await getFromCache(cacheKey);
       if (cached) {
         res.set('X-Cache', 'HIT');
         return res.json(cached);
       }
 
-      const result = await db.execute(
-        sql`SELECT mapping_code FROM scheme_master WHERE schm_id = ${String(schemeid)} LIMIT 1`
-      );
+      let mappingCode = qMappingCode ? String(qMappingCode) : "";
 
-      if (!result.rows.length || !(result.rows[0] as any).mapping_code) {
-        return res.json({ success: false, message: "Scheme not found in master" });
+      if (!mappingCode && schemeid) {
+        const result = await db.execute(
+          sql`SELECT mapping_code FROM scheme_master WHERE schm_id = ${String(schemeid)} LIMIT 1`
+        );
+
+        if (!result.rows.length || !(result.rows[0] as any).mapping_code) {
+          return res.json({ success: false, message: "Scheme not found in master" });
+        }
+        mappingCode = String((result.rows[0] as any).mapping_code);
       }
-
-      const mappingCode = String((result.rows[0] as any).mapping_code);
       const today = new Date();
       const oneYearAgo = new Date();
       oneYearAgo.setFullYear(today.getFullYear() - 1);
