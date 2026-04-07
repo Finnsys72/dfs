@@ -39,14 +39,17 @@ type Holding = {
   status?: string;
 };
 
+function isTruthyFlag(val: any): boolean {
+  if (val === true || val === 1) return true;
+  const s = String(val || '').toLowerCase();
+  return s === 'y' || s === 'yes' || s === 'true' || s === '1';
+}
+
 function getFolioTags(holding: Holding): string[] {
   const tags: string[] = [];
-  const sipVal = String(holding.sip || '').toLowerCase();
-  const stpVal = String(holding.stp || '').toLowerCase();
-  const swpVal = String(holding.swp || '').toLowerCase();
-  if (sipVal === 'y' || sipVal === 'yes' || sipVal === 'true') tags.push('SIP');
-  if (stpVal === 'y' || stpVal === 'yes' || stpVal === 'true') tags.push('STP');
-  if (swpVal === 'y' || swpVal === 'yes' || swpVal === 'true') tags.push('SWP');
+  if (isTruthyFlag(holding.sip)) tags.push('SIP');
+  if (isTruthyFlag(holding.stp)) tags.push('STP');
+  if (isTruthyFlag(holding.swp)) tags.push('SWP');
   return tags;
 }
 
