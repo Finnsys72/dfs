@@ -461,9 +461,12 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
         <View style={styles.metricsRow}>
           <View style={styles.metricItemHalf}>
             <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-              Absolute Returns
+              Absolute
             </ThemedText>
-            <ThemedText style={[styles.metricValue, { color: parseNumber(holding.abs) >= 0 ? theme.success : theme.danger }]}>
+            <ThemedText style={[styles.metricLabel, { color: theme.textSecondary, marginBottom: 0, marginTop: -2 }]}>
+              Returns
+            </ThemedText>
+            <ThemedText style={[styles.metricValue, { color: parseNumber(holding.abs) >= 0 ? theme.success : theme.danger, marginTop: 4 }]}>
               {holding.abs ? `${parseNumber(holding.abs).toFixed(2)}%` : '-'}
             </ThemedText>
           </View>
