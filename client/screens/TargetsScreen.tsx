@@ -467,14 +467,9 @@ function TimelineGoalCard({
           </ThemedText>
           <View style={styles.tlActionIcons}>
             {goal.gid ? (
-              <>
-                <Pressable onPress={() => onEdit?.(goal.gid!)} style={styles.tlIconBtn} testID={`button-edit-goal-${index}`}>
-                  <Feather name="edit-2" size={14} color="#0A4D68" />
-                </Pressable>
-                <Pressable onPress={() => setShowDeleteModal(true)} style={styles.tlIconBtn} testID={`button-delete-goal-${index}`}>
-                  <Feather name="trash-2" size={14} color="#EF4444" />
-                </Pressable>
-              </>
+              <Pressable onPress={() => setShowDeleteModal(true)} style={styles.tlIconBtn} testID={`button-delete-goal-${index}`}>
+                <Feather name="trash-2" size={14} color="#EF4444" />
+              </Pressable>
             ) : null}
           </View>
         </View>
