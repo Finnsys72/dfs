@@ -77,4 +77,9 @@ This strategy leverages the daily update cycle of NAV data for aggressive cachin
 - `sub_asset_type_master` (72 records)
 - `transaction_type_master` (50 records)
 - `scheme_master` (2,996 Growth schemes, linked to MFAPI via `mapping_code`)
+- `mfapi_nav_data` (PostgreSQL): Local copy of MFAPI scheme NAV data. Populated via admin panel (`/admin/nav-data`). Used as primary source for screener; falls back to `scheme_master` if empty. Refresh daily via admin endpoint `POST /api/admin/refresh-nav-data`.
 - `goal_mappings` table (PostgreSQL): Stores mapped schemes for goals due to Finnsys API limitations.
+
+### Admin Panel Pages
+- `/admin/money-mysteries` — Manage Money Mysteries blog entries
+- `/admin/nav-data` — Manage MFAPI NAV data (view status, trigger daily refresh)

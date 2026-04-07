@@ -162,6 +162,28 @@ export const insertGoalMappingSchema = createInsertSchema(goalMappings).omit({
 export type InsertGoalMapping = z.infer<typeof insertGoalMappingSchema>;
 export type GoalMapping = typeof goalMappings.$inferSelect;
 
+export const mfapiNavData = pgTable("mfapi_nav_data", {
+  id: serial("id").primaryKey(),
+  schemeCode: text("scheme_code").notNull().unique(),
+  schemeName: text("scheme_name").notNull(),
+  nav: text("nav"),
+  navDate: text("nav_date"),
+  fundHouse: text("fund_house"),
+  schemeCategory: text("scheme_category"),
+  schemeType: text("scheme_type"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertMfapiNavDataSchema = createInsertSchema(mfapiNavData).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertMfapiNavData = z.infer<typeof insertMfapiNavDataSchema>;
+export type MfapiNavData = typeof mfapiNavData.$inferSelect;
+
 export const users = pgTable("users", {
   id: varchar("id")
     .primaryKey()

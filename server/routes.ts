@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import path from "node:path";
 import { getFromRedis, setInRedis, invalidateUserRedisCache } from "./redis";
 import { db, pool } from "./db";
-import { schemeMaster, moneyMysteries, goalMappings } from "@shared/schema";
+import { schemeMaster, moneyMysteries, goalMappings, mfapiNavData } from "@shared/schema";
 import { sql, eq, desc, asc, inArray } from "drizzle-orm";
 import { pushLoginStats, createSupportTicket, pushUserAction, type UserActionType } from "./crm-webhook";
 
@@ -5843,27 +5843,85 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Screener schemes endpoint - primary source is MFAPI /mf/latest
   let mfapiLatestCache: { data: any[]; timestamp: number } | null = null;
-  const MFAPI_LATEST_CACHE_TTL = 6 * 60 * 60 * 1000; // 6 hours
+  const MFAPI_LATEST_CACHE_TTL = 6 * 60 * 60 * 1000;
+  const MFAPI_REDIS_KEY = 'durga-mobile:mfapi-latest';
+
+  async function fetchMfapiLatestWithRetry(maxRetries = 3): Promise<any[]> {
+    if (mfapiLatestCache && Date.now() - mfapiLatestCache.timestamp < MFAPI_LATEST_CACHE_TTL) {
+      return mfapiLatestCache.data;
+    }
+    const redisCached = await getFromCache(MFAPI_REDIS_KEY);
+    if (redisCached) {
+      console.log("Screener: MFAPI data loaded from Redis cache");
+      mfapiLatestCache = { data: redisCached, timestamp: Date.now() };
+      return redisCached;
+    }
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        console.log(`Screener: Fetching MFAPI /mf/latest (attempt ${attempt}/${maxRetries})...`);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 30000);
+        const mfapiResp = await fetch("https://api.mfapi.in/mf/latest", { signal: controller.signal });
+        clearTimeout(timeout);
+        if (!mfapiResp.ok) throw new Error(`MFAPI responded ${mfapiResp.status}`);
+        const data = await mfapiResp.json();
+        mfapiLatestCache = { data, timestamp: Date.now() };
+        await setInCache(MFAPI_REDIS_KEY, data, 6 * 60 * 60);
+        console.log(`Screener: Fetched ${data.length} schemes from MFAPI /mf/latest`);
+        return data;
+      } catch (err: any) {
+        console.error(`Screener: MFAPI fetch attempt ${attempt} failed:`, err.message);
+        if (attempt === maxRetries) break;
+        await new Promise(r => setTimeout(r, 1000 * attempt));
+      }
+    }
+    console.log("Screener: MFAPI unavailable, falling back to local mfapi_nav_data DB");
+    try {
+      const dbSchemes = await db.select().from(mfapiNavData);
+      if (dbSchemes.length > 0) {
+        const data = dbSchemes.map((s: any) => ({
+          schemeCode: s.schemeCode,
+          schemeName: s.schemeName,
+          fundHouse: s.fundHouse || '',
+          schemeCategory: s.schemeCategory || '',
+          schemeType: s.schemeType || '',
+          nav: s.nav || '',
+          date: s.navDate || '',
+        }));
+        mfapiLatestCache = { data, timestamp: Date.now() };
+        console.log(`Screener: Loaded ${data.length} schemes from mfapi_nav_data DB`);
+        return data;
+      }
+      console.log("Screener: mfapi_nav_data empty, falling back to scheme_master");
+      const smSchemes = await db.select().from(schemeMaster);
+      const data = smSchemes.map((s: any) => ({
+        schemeCode: s.mappingCode || s.schmId,
+        schemeName: s.schemeName,
+        fundHouse: s.amcName || '',
+        schemeCategory: s.schemeType || '',
+        schemeType: s.assetType || '',
+        nav: s.nav || '',
+        date: s.navDate || '',
+      }));
+      mfapiLatestCache = { data, timestamp: Date.now() };
+      console.log(`Screener: Loaded ${data.length} schemes from scheme_master fallback`);
+      return data;
+    } catch (dbErr: any) {
+      console.error("Screener: DB fallback also failed:", dbErr.message);
+      throw new Error("Both MFAPI and DB fallback failed");
+    }
+  }
 
   app.get("/api/screener/schemes", async (req, res) => {
     try {
       const { fundHouse, schemeCategory, fundStyle } = req.query;
 
-      // Fetch all schemes with latest NAV from MFAPI (cached)
       let mfapiSchemes: any[];
-      if (mfapiLatestCache && Date.now() - mfapiLatestCache.timestamp < MFAPI_LATEST_CACHE_TTL) {
-        mfapiSchemes = mfapiLatestCache.data;
-      } else {
-        console.log("Screener: Fetching all schemes from MFAPI /mf/latest...");
-        const mfapiResp = await fetch("https://api.mfapi.in/mf/latest");
-        if (!mfapiResp.ok) {
-          return res.status(502).json({ success: false, message: "Failed to fetch schemes from MFAPI" });
-        }
-        mfapiSchemes = await mfapiResp.json();
-        mfapiLatestCache = { data: mfapiSchemes, timestamp: Date.now() };
-        console.log(`Screener: Fetched ${mfapiSchemes.length} schemes from MFAPI /mf/latest`);
+      try {
+        mfapiSchemes = await fetchMfapiLatestWithRetry();
+      } catch {
+        return res.status(502).json({ success: false, message: "Failed to fetch schemes from MFAPI. Please try again." });
       }
 
       // Exclude Direct, Dividend, Div, IDCW, Distribution, Institutional
@@ -5882,8 +5940,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let filtered = mfapiSchemes.filter((s: any) => {
         if (excludePatterns.some(p => p.test(s.schemeName))) return false;
         if (excludeSchemeNamePatterns.some(p => p.test(s.schemeName))) return false;
-        const navDate = parseNavDate(s.date);
-        if (!navDate || navDate < sevenDaysAgo) return false;
+        if (s.date) {
+          const navDate = parseNavDate(s.date);
+          if (navDate && navDate < sevenDaysAgo) return false;
+        }
         return true;
       });
 
@@ -5929,15 +5989,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/screener/filters", async (req, res) => {
     try {
       let mfapiSchemes: any[];
-      if (mfapiLatestCache && Date.now() - mfapiLatestCache.timestamp < MFAPI_LATEST_CACHE_TTL) {
-        mfapiSchemes = mfapiLatestCache.data;
-      } else {
-        const mfapiResp = await fetch("https://api.mfapi.in/mf/latest");
-        if (!mfapiResp.ok) {
-          return res.status(502).json({ success: false, message: "Failed to fetch from MFAPI" });
-        }
-        mfapiSchemes = await mfapiResp.json();
-        mfapiLatestCache = { data: mfapiSchemes, timestamp: Date.now() };
+      try {
+        mfapiSchemes = await fetchMfapiLatestWithRetry();
+      } catch {
+        return res.status(502).json({ success: false, message: "Failed to fetch from MFAPI. Please try again." });
       }
 
       const excludePatterns = [/Direct/i, /\bDir\b/i, /IDCW/i, /Dividend/i, /\bDiv\b/i, /Distribution/i, /Institutional/i];
@@ -5954,8 +6009,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const filtered = mfapiSchemes.filter((s: any) => {
         if (excludePatterns.some(p => p.test(s.schemeName))) return false;
         if (excludeSchemeNamePatterns.some(p => p.test(s.schemeName))) return false;
-        const navDate = parseNavDateF(s.date);
-        if (!navDate || navDate < sevenDaysAgoF) return false;
+        if (s.date) {
+          const navDate = parseNavDateF(s.date);
+          if (navDate && navDate < sevenDaysAgoF) return false;
+        }
         return true;
       });
 
@@ -8250,6 +8307,101 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/admin/refresh-nav-data", async (req, res) => {
+    try {
+      console.log("Admin: NAV refresh triggered");
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 60000);
+      let mfapiData: any[];
+      try {
+        const resp = await fetch("https://api.mfapi.in/mf/latest", { signal: controller.signal });
+        clearTimeout(timeout);
+        if (!resp.ok) throw new Error(`MFAPI responded ${resp.status}`);
+        mfapiData = await resp.json();
+      } catch (fetchErr: any) {
+        clearTimeout(timeout);
+        console.error("Admin: MFAPI fetch failed:", fetchErr.message);
+        return res.status(502).json({ success: false, message: `MFAPI fetch failed: ${fetchErr.message}. Try again later.` });
+      }
+
+      console.log(`Admin: Got ${mfapiData.length} schemes from MFAPI, upserting to DB...`);
+
+      const excludePatterns = [/Direct/i, /\bDir\b/i, /IDCW/i, /Dividend/i, /\bDiv\b/i, /Distribution/i, /Institutional/i];
+      const excludeSchemeNamePatterns = [/^Birla Sun ?Life/i];
+      const filtered = mfapiData.filter((s: any) => {
+        if (!s.schemeName || !s.schemeCode) return false;
+        if (excludePatterns.some(p => p.test(s.schemeName))) return false;
+        if (excludeSchemeNamePatterns.some(p => p.test(s.schemeName))) return false;
+        return true;
+      });
+
+      let upserted = 0;
+      const batchSize = 500;
+      for (let i = 0; i < filtered.length; i += batchSize) {
+        const batch = filtered.slice(i, i + batchSize);
+        const values = batch.map((s: any) => ({
+          schemeCode: String(s.schemeCode),
+          schemeName: s.schemeName,
+          nav: s.nav || null,
+          navDate: s.date || null,
+          fundHouse: s.fundHouse || null,
+          schemeCategory: s.schemeCategory || null,
+          schemeType: s.schemeType || null,
+        }));
+        await db.insert(mfapiNavData)
+          .values(values)
+          .onConflictDoUpdate({
+            target: mfapiNavData.schemeCode,
+            set: {
+              schemeName: sql`EXCLUDED.scheme_name`,
+              nav: sql`EXCLUDED.nav`,
+              navDate: sql`EXCLUDED.nav_date`,
+              fundHouse: sql`EXCLUDED.fund_house`,
+              schemeCategory: sql`EXCLUDED.scheme_category`,
+              schemeType: sql`EXCLUDED.scheme_type`,
+              updatedAt: sql`NOW()`,
+            },
+          });
+        upserted += batch.length;
+      }
+
+      mfapiLatestCache = { data: filtered.map((s: any) => ({
+        schemeCode: String(s.schemeCode),
+        schemeName: s.schemeName,
+        fundHouse: s.fundHouse || '',
+        schemeCategory: s.schemeCategory || '',
+        schemeType: s.schemeType || '',
+        nav: s.nav || '',
+        date: s.date || '',
+      })), timestamp: Date.now() };
+      await setInCache(MFAPI_REDIS_KEY, mfapiLatestCache.data, 6 * 60 * 60);
+
+      console.log(`Admin: NAV refresh complete - ${upserted} schemes upserted`);
+      res.json({ success: true, message: `NAV data refreshed: ${upserted} schemes updated`, totalSchemes: upserted });
+    } catch (error: any) {
+      console.error("Admin: NAV refresh error:", error);
+      res.status(500).json({ success: false, message: error.message || "NAV refresh failed" });
+    }
+  });
+
+  app.get("/api/admin/nav-data-status", async (req, res) => {
+    try {
+      const countResult = await db.execute(sql`SELECT COUNT(*) as count FROM mfapi_nav_data`);
+      const lastUpdated = await db.execute(sql`SELECT MAX(updated_at) as last_updated FROM mfapi_nav_data`);
+      const sampleCategories = await db.execute(sql`SELECT DISTINCT scheme_category FROM mfapi_nav_data WHERE scheme_category IS NOT NULL ORDER BY scheme_category LIMIT 50`);
+      const sampleFundHouses = await db.execute(sql`SELECT DISTINCT fund_house FROM mfapi_nav_data WHERE fund_house IS NOT NULL ORDER BY fund_house LIMIT 60`);
+      res.json({
+        success: true,
+        totalSchemes: Number(countResult.rows[0]?.count || 0),
+        lastUpdated: lastUpdated.rows[0]?.last_updated || null,
+        categories: sampleCategories.rows.map((r: any) => r.scheme_category),
+        fundHouses: sampleFundHouses.rows.map((r: any) => r.fund_house),
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
   app.post("/api/admin/seed-master-data", async (req, res) => {
     try {
       const { amcMaster, assetTypeMaster, subAssetTypeMaster, transactionTypeMaster, schemeMaster } = await import("@shared/schema");
@@ -8577,6 +8729,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/admin/money-mysteries", (req, res) => {
     const templatesDir = path.resolve(process.cwd(), "server", "templates");
     res.sendFile("money-mysteries-admin.html", { root: templatesDir });
+  });
+
+  app.get("/admin/nav-data", (req, res) => {
+    const templatesDir = path.resolve(process.cwd(), "server", "templates");
+    res.sendFile("nav-admin.html", { root: templatesDir });
   });
 
   app.post("/api/referrals", async (req, res) => {
