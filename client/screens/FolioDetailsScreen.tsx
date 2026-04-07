@@ -830,29 +830,6 @@ export default function FolioDetailsScreen() {
     return result;
   }, [statusFiltered, searchText, amcFilter, assetFilter, schemeTypeFilter, schemeNameFilter]);
 
-  const exposure = useMemo(() => {
-    const activeHoldings = filteredHoldings.filter(h => h.status === 'active');
-    if (activeHoldings.length < 2) return null;
-    const totalCval = activeHoldings.reduce((sum, h) => sum + parseNumber(h.cval), 0);
-    if (totalCval === 0) return null;
-
-    let highest = activeHoldings[0];
-    let lowest = activeHoldings[0];
-    let highestPct = 0;
-    let lowestPct = 100;
-
-    activeHoldings.forEach(h => {
-      const pct = (parseNumber(h.cval) / totalCval) * 100;
-      if (pct > highestPct) { highestPct = pct; highest = h; }
-      if (pct < lowestPct) { lowestPct = pct; lowest = h; }
-    });
-
-    return {
-      highest: { name: highest.schemename || '', pct: highestPct },
-      lowest: { name: lowest.schemename || '', pct: lowestPct },
-    };
-  }, [filteredHoldings]);
-
   const currentFilterLabel = FOLIO_FILTER_OPTIONS.find(o => o.value === folioFilter)?.label || 'Active Folios';
 
   useLayoutEffect(() => {
@@ -966,24 +943,6 @@ export default function FolioDetailsScreen() {
           </View>
         </Pressable>
       </Modal>
-
-      {exposure ? (
-        <View style={[styles.exposureCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-          <View style={styles.exposureRow}>
-            <View style={styles.exposureItem}>
-              <ThemedText style={[styles.exposureLabel, { color: theme.success }]}>Highest Exposure</ThemedText>
-              <ThemedText style={[styles.exposureName, { color: theme.text }]} numberOfLines={1}>{exposure.highest.name}</ThemedText>
-              <ThemedText style={[styles.exposurePct, { color: theme.success }]}>{exposure.highest.pct.toFixed(2)}%</ThemedText>
-            </View>
-            <View style={[styles.exposureDivider, { backgroundColor: theme.border }]} />
-            <View style={styles.exposureItem}>
-              <ThemedText style={[styles.exposureLabel, { color: theme.danger }]}>Lowest Exposure</ThemedText>
-              <ThemedText style={[styles.exposureName, { color: theme.text }]} numberOfLines={1}>{exposure.lowest.name}</ThemedText>
-              <ThemedText style={[styles.exposurePct, { color: theme.danger }]}>{exposure.lowest.pct.toFixed(2)}%</ThemedText>
-            </View>
-          </View>
-        </View>
-      ) : null}
 
       {isLoading ? (
         <View style={styles.loadingContainer}>
@@ -1103,39 +1062,6 @@ const styles = StyleSheet.create({
   clearFiltersInlineText: {
     fontSize: 14,
     fontWeight: "600",
-  },
-  exposureCard: {
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1,
-    padding: Spacing.md,
-  },
-  exposureRow: {
-    flexDirection: "row",
-    alignItems: "stretch",
-  },
-  exposureItem: {
-    flex: 1,
-    alignItems: "center",
-    gap: 4,
-  },
-  exposureDivider: {
-    width: 1,
-    marginHorizontal: Spacing.sm,
-  },
-  exposureLabel: {
-    fontSize: 11,
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  exposureName: {
-    fontSize: 12,
-    fontWeight: "500",
-    textAlign: "center",
-  },
-  exposurePct: {
-    fontSize: 16,
-    fontWeight: "700",
   },
   filterModalOverlay: {
     flex: 1,
