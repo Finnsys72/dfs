@@ -1153,8 +1153,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      // svc=portfolio with retperc=0: all units/folios including redemptions
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=0`;
+      // svc=portfolio with rep=f: all units/folios including redemptions, with XIRR
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f`;
 
       if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
         apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
