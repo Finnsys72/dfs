@@ -34,6 +34,8 @@ type Holding = {
   stdt?: string;
   invid?: string;
   invname?: string;
+  red?: string;
+  status?: string;
 };
 
 function getFolioTags(holding: Holding): string[] {
@@ -95,7 +97,7 @@ function getDefaultEndDate(): Date {
 }
 
 interface FolioCardProps {
-  holding: Holding;
+  holding: Holding & { status?: string };
   userCredentials: { login: string; pwd: string } | null;
   selectedMemberId: string | null;
   onFolioPress: () => void;
@@ -119,8 +121,11 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
   const [addError, setAddError] = useState<string | null>(null);
   const [addSuccess, setAddSuccess] = useState(false);
 
+  const isRedeemed = holding.status === 'redeemed';
   const currentValue = parseNumber(holding.cval);
-  const pl = parseNumber(holding.pl);
+  const purValue = parseNumber(holding.pur);
+  const redValue = parseNumber(holding.red);
+  const pl = isRedeemed ? (redValue - purValue) : parseNumber(holding.pl);
   const isPositive = pl >= 0;
   
   const handleCartPress = () => {
@@ -293,9 +298,15 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
               </View>
             ) : null}
           </Pressable>
-          <Pressable onPress={handleCartPress} style={styles.cartIconButton}>
-            <Feather name="shopping-cart" size={20} color={theme.primary} />
-          </Pressable>
+          {isRedeemed ? (
+            <View style={[styles.redeemedBadge, { backgroundColor: '#FFF3E0', borderColor: '#E65100' }]}>
+              <ThemedText style={{ fontSize: 11, fontWeight: '600', color: '#BF360C' }}>Redeemed</ThemedText>
+            </View>
+          ) : (
+            <Pressable onPress={handleCartPress} style={styles.cartIconButton}>
+              <Feather name="shopping-cart" size={20} color={theme.primary} />
+            </Pressable>
+          )}
         </View>
         
         <View style={styles.assetFolioRow}>
@@ -315,18 +326,18 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
         <View style={styles.metricsRow}>
           <View style={styles.metricItemHalf}>
             <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-              Cost Value
+              {isRedeemed ? 'Invested' : 'Cost Value'}
             </ThemedText>
             <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-              {formatCurrency(parseNumber(holding.pur))}
+              {formatCurrency(purValue)}
             </ThemedText>
           </View>
           <View style={styles.metricItemHalf}>
             <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-              Current Value
+              {isRedeemed ? 'Redeemed' : 'Current Value'}
             </ThemedText>
             <ThemedText style={[styles.metricValue, { color: theme.text }]}>
-              {formatCurrency(currentValue)}
+              {isRedeemed ? formatCurrency(redValue) : formatCurrency(currentValue)}
             </ThemedText>
           </View>
         </View>
@@ -341,10 +352,10 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
           </View>
           <View style={styles.metricItemHalf}>
             <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-              CAGR (Since Starting)
+              Abs. Return
             </ThemedText>
-            <ThemedText style={[styles.metricValue, { color: parseNumber(holding.xirr) >= 0 ? theme.success : theme.danger }]}>
-              {holding.xirr || '-'}
+            <ThemedText style={[styles.metricValue, { color: parseNumber(holding.abs) >= 0 ? theme.success : theme.danger }]}>
+              {holding.abs || '-'}
             </ThemedText>
           </View>
         </View>
@@ -556,14 +567,14 @@ export default function FolioDetailsScreen() {
   const [folioFilter, setFolioFilter] = useState<FolioFilter>('active');
   const [showFilterPicker, setShowFilterPicker] = useState(false);
 
-  const { data, isLoading, isError } = useQuery<{ holdings: Holding[] }>({
-    queryKey: ['/api/portfolio', user?.usr, selectedMemberId, groupId, 'folios'],
+  const { data, isLoading, isError } = useQuery<{ holdings: (Holding & { status?: string })[] }>({
+    queryKey: ['/api/all-folios', user?.usr, selectedMemberId, groupId],
     queryFn: async () => {
       if (!user?.usr || !user?.pwd) {
         throw new Error("User credentials not available");
       }
       const baseUrl = getApiUrl();
-      const url = new URL("/api/portfolio", baseUrl);
+      const url = new URL("/api/all-folios", baseUrl);
       url.searchParams.set("usr", user.usr);
       url.searchParams.set("pwd", user.pwd);
       
@@ -577,7 +588,7 @@ export default function FolioDetailsScreen() {
       
       const response = await fetch(url.toString());
       if (!response.ok) {
-        throw new Error("Failed to fetch portfolio");
+        throw new Error("Failed to fetch folios");
       }
       return response.json();
     },
@@ -589,9 +600,9 @@ export default function FolioDetailsScreen() {
   const filteredHoldings = useMemo(() => {
     switch (folioFilter) {
       case 'active':
-        return allHoldings.filter(h => parseNumber(h.cval) > 0 || parseNumber(h.balunits) > 0);
+        return allHoldings.filter(h => h.status === 'active');
       case 'redeemed':
-        return allHoldings.filter(h => parseNumber(h.cval) <= 0 && parseNumber(h.balunits) <= 0);
+        return allHoldings.filter(h => h.status === 'redeemed');
       case 'all':
         return allHoldings;
     }
@@ -718,6 +729,12 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.lg,
     gap: Spacing.md,
+  },
+  redeemedBadge: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
   },
   filterDropdown: {
     flexDirection: "row",

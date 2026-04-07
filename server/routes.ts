@@ -1134,6 +1134,124 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/all-folios", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "User credentials required" });
+      }
+
+      const cacheKey = getCacheKey('all-folios', { usr, invid, group_id });
+      const forceRefresh = req.query.refresh === '1';
+      if (!forceRefresh) {
+        const cachedData = await getFromCache(cacheKey);
+        if (cachedData) {
+          console.log("All-Folios API: Returning cached data");
+          res.set('X-Cache', 'HIT');
+          return res.json(cachedData);
+        }
+      }
+
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=0`;
+
+      if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+        apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      } else if (invid !== undefined && String(invid) !== "0" && String(invid) !== "" && String(invid) !== "undefined") {
+        apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      }
+
+      console.log("All-Folios API URL:", apiUrl.replace(/pwd=[^&]+/, 'pwd=***'));
+
+      const response = await fetchWithTimeout(apiUrl);
+      const data = await response.json();
+
+      console.log("All-Folios API response code:", data.code);
+
+      const parseNum = (val: string | number | undefined): number => {
+        if (val === undefined || val === null) return 0;
+        if (typeof val === 'number') return val;
+        const cleaned = val.replace(/,/g, '').replace(/%/g, '').trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+
+      if (data.code === 1 && data.results) {
+        let amcMap = new Map<string, string>();
+        try {
+          const amcResult = await pool.query('SELECT finnsys_amc_id, amc_name FROM amc_master');
+          amcResult.rows.forEach((r: any) => amcMap.set(String(r.finnsys_amc_id), r.amc_name));
+        } catch (e) { /* ignore */ }
+
+        const holdings: any[] = [];
+
+        data.results.forEach((result: any) => {
+          if (result.data && Array.isArray(result.data)) {
+            result.data.forEach((folioItem: any) => {
+              (folioItem.subdata || []).forEach((item: any) => {
+                const cvalVal = parseNum(item.cval);
+                const purVal = parseNum(item.pur);
+                const redVal = parseNum(item.red);
+                const soutVal = parseNum(item.sout);
+                const isRedeemed = cvalVal <= 0;
+                const computedPl = isRedeemed ? (redVal + soutVal - purVal) : (cvalVal - purVal);
+
+                holdings.push({
+                  folio: item.folio || folioItem.folio,
+                  actualfolio: item.actualfolio,
+                  assettype: item.assettype,
+                  schemetype: item.schemetype,
+                  invname: item.invname || item.inv_name,
+                  schemename: item.schemename,
+                  schemeid: item.schemeid,
+                  amc_id: item.amc_id,
+                  amc_name: amcMap.get(String(item.amc_id || '')) || 'Other',
+                  pur: item.pur,
+                  sin: item.sin,
+                  days: item.days ? parseNum(item.days) : 0,
+                  stdt: item.stdt,
+                  red: item.red,
+                  sout: item.sout,
+                  divr: item.divr,
+                  divp: item.divp,
+                  cval: item.cval,
+                  abs: item.abs,
+                  pl: String(computedPl.toFixed(2)),
+                  sip: item.sip,
+                  stp: item.stp,
+                  swp: item.swp,
+                  status: isRedeemed ? 'redeemed' : 'active',
+                });
+              });
+            });
+          }
+        });
+
+        const activeCount = holdings.filter(h => h.status === 'active').length;
+        const redeemedCount = holdings.filter(h => h.status === 'redeemed').length;
+
+        const responseData = {
+          success: true,
+          holdings,
+          activeCount,
+          redeemedCount,
+          totalCount: holdings.length,
+        };
+
+        await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
+        res.set('X-Cache', 'MISS');
+        res.json(responseData);
+      } else if (data.code === 0) {
+        res.json({ success: true, holdings: [], activeCount: 0, redeemedCount: 0, totalCount: 0 });
+      } else {
+        res.status(400).json({ success: false, message: "Failed to fetch folio data" });
+      }
+    } catch (error) {
+      console.error("All-Folios fetch error:", error);
+      res.status(500).json({ success: false, message: "Unable to fetch folio data" });
+    }
+  });
+
   // Get P&L by folio (detailed view)
   app.get("/api/portfolio/folio", async (req, res) => {
     try {
