@@ -520,24 +520,7 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
         <View style={[styles.folioAgeRow, { backgroundColor: theme.backgroundSecondary }]}>
           <Feather name="calendar" size={16} color={theme.primary} />
           <ThemedText style={[styles.folioAgeText, { color: theme.text }]}>
-            Age of this Folio: {(() => {
-              if (!holding.stdt) return '0.00';
-              const parts = holding.stdt.includes('/') ? holding.stdt.split('/') : holding.stdt.split('-');
-              let startDate: Date;
-              if (parts.length === 3) {
-                if (parts[0].length === 4) {
-                  startDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-                } else {
-                  startDate = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
-                }
-              } else {
-                startDate = new Date(holding.stdt);
-              }
-              if (isNaN(startDate.getTime())) return '0.00';
-              const diffMs = Date.now() - startDate.getTime();
-              const years = diffMs / (1000 * 60 * 60 * 24 * 365.25);
-              return years.toFixed(2);
-            })()} Yrs
+            Age of this Folio: {holding.days ? (holding.days / 365).toFixed(2) : '0.00'} Yrs
           </ThemedText>
         </View>
       </View>
