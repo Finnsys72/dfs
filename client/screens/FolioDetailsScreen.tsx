@@ -469,9 +469,12 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
           </View>
           <View style={styles.metricItemHalf}>
             <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>
-              XIRR p.a (Since Inception)
+              XIRR p.a
             </ThemedText>
-            <ThemedText style={[styles.metricValue, { color: parseNumber(holding.xirr) >= 0 ? theme.success : theme.danger }]}>
+            <ThemedText style={[styles.metricLabel, { color: theme.textSecondary, marginBottom: 0, marginTop: -2 }]}>
+              (Since Inception)
+            </ThemedText>
+            <ThemedText style={[styles.metricValue, { color: parseNumber(holding.xirr) >= 0 ? theme.success : theme.danger, marginTop: 4 }]}>
               {holding.xirr ? `${parseNumber(holding.xirr).toFixed(2)}%` : '-'}
             </ThemedText>
           </View>
@@ -488,7 +491,7 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
                 </ThemedText>
               </View>
               <View style={styles.metricItemHalf}>
-                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>Unit Cost</ThemedText>
+                <ThemedText style={[styles.metricLabel, { color: theme.textSecondary }]}>Per Unit Cost</ThemedText>
                 <ThemedText style={[styles.metricValue, { color: theme.text }]}>
                   {unitCost.toFixed(4)}
                 </ThemedText>
