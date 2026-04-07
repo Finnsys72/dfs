@@ -8403,6 +8403,83 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   const navRefreshProgressStore = new Map<string, { total: number; completed: number; failed: number; status: string; message: string }>();
 
+  async function runBatchNavRefresh(onProgress?: (completed: number, failed: number, total: number) => void): Promise<{ completed: number; failed: number; total: number }> {
+    const allSchemes = await db.execute(sql`SELECT scheme_code FROM mfapi_nav_data`);
+    const schemeCodes = allSchemes.rows.map((r: any) => r.scheme_code);
+    if (schemeCodes.length === 0) return { completed: 0, failed: 0, total: 0 };
+
+    const concurrency = 5;
+    let completed = 0;
+    let failed = 0;
+    const total = schemeCodes.length;
+
+    const updateScheme = async (code: string) => {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10000);
+        const resp = await fetch(`https://api.mfapi.in/mf/${code}/latest`, { signal: controller.signal });
+        clearTimeout(timeout);
+        if (!resp.ok) { failed++; return; }
+        const data = await resp.json();
+        if (data.status !== 'SUCCESS' || !data.meta) { failed++; return; }
+
+        const meta = data.meta;
+        const latestNav = data.data?.[0];
+        await db.execute(sql`
+          UPDATE mfapi_nav_data SET
+            scheme_name = ${meta.scheme_name || ''},
+            isin_growth = COALESCE(${meta.isin_growth || null}, isin_growth),
+            isin_div_reinvestment = COALESCE(${meta.isin_div_reinvestment || null}, isin_div_reinvestment),
+            fund_house = COALESCE(${meta.fund_house || null}, fund_house),
+            scheme_category = COALESCE(${meta.scheme_category || null}, scheme_category),
+            scheme_type = COALESCE(${meta.scheme_type || null}, scheme_type),
+            nav = COALESCE(${latestNav?.nav || null}, nav),
+            nav_date = COALESCE(${latestNav?.date || null}, nav_date),
+            updated_at = NOW()
+          WHERE scheme_code = ${code}
+        `);
+        completed++;
+      } catch {
+        failed++;
+      }
+      onProgress?.(completed, failed, total);
+    };
+
+    for (let i = 0; i < schemeCodes.length; i += concurrency) {
+      const batch = schemeCodes.slice(i, i + concurrency);
+      await Promise.all(batch.map(updateScheme));
+      await new Promise(r => setTimeout(r, 200));
+    }
+
+    mfapiLatestCache = null;
+    return { completed, failed, total };
+  }
+
+  function scheduleDailyNavRefresh() {
+    const now = new Date();
+    const istOffset = 5.5 * 60 * 60 * 1000;
+    const istNow = new Date(now.getTime() + istOffset);
+    const next4amIST = new Date(istNow);
+    next4amIST.setHours(4, 0, 0, 0);
+    if (next4amIST.getTime() <= istNow.getTime()) {
+      next4amIST.setDate(next4amIST.getDate() + 1);
+    }
+    const msUntil4am = next4amIST.getTime() - istNow.getTime();
+    const utcTarget = new Date(now.getTime() + msUntil4am);
+    console.log(`[Daily NAV Refresh] Next refresh scheduled at ${utcTarget.toISOString()} (4:00 AM IST), in ${Math.round(msUntil4am / 60000)} minutes`);
+    setTimeout(async () => {
+      console.log("[Daily NAV Refresh] Starting scheduled 4 AM IST NAV refresh...");
+      try {
+        const result = await runBatchNavRefresh();
+        console.log(`[Daily NAV Refresh] Complete - ${result.completed} updated, ${result.failed} failed out of ${result.total}`);
+      } catch (err: any) {
+        console.error("[Daily NAV Refresh] Failed:", err.message);
+      }
+      scheduleDailyNavRefresh();
+    }, msUntil4am);
+  }
+  scheduleDailyNavRefresh();
+
   app.post("/api/admin/refresh-nav-batch", async (req, res) => {
     try {
       const allSchemes = await db.execute(sql`SELECT scheme_code FROM mfapi_nav_data`);
@@ -8416,60 +8493,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true, sessionId, total: schemeCodes.length });
 
       (async () => {
-        const concurrency = 5;
-        let completed = 0;
-        let failed = 0;
-
-        const updateScheme = async (code: string) => {
-          try {
-            const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), 10000);
-            const resp = await fetch(`https://api.mfapi.in/mf/${code}/latest`, { signal: controller.signal });
-            clearTimeout(timeout);
-            if (!resp.ok) { failed++; return; }
-            const data = await resp.json();
-            if (data.status !== 'SUCCESS' || !data.meta) { failed++; return; }
-
-            const meta = data.meta;
-            const latestNav = data.data?.[0];
-            await db.execute(sql`
-              UPDATE mfapi_nav_data SET
-                scheme_name = ${meta.scheme_name || ''},
-                isin_growth = COALESCE(${meta.isin_growth || null}, isin_growth),
-                isin_div_reinvestment = COALESCE(${meta.isin_div_reinvestment || null}, isin_div_reinvestment),
-                fund_house = COALESCE(${meta.fund_house || null}, fund_house),
-                scheme_category = COALESCE(${meta.scheme_category || null}, scheme_category),
-                scheme_type = COALESCE(${meta.scheme_type || null}, scheme_type),
-                nav = COALESCE(${latestNav?.nav || null}, nav),
-                nav_date = COALESCE(${latestNav?.date || null}, nav_date),
-                updated_at = NOW()
-              WHERE scheme_code = ${code}
-            `);
-            completed++;
-          } catch {
-            failed++;
-          }
+        const result = await runBatchNavRefresh((completed, failed, total) => {
           const progress = navRefreshProgressStore.get(sessionId);
           if (progress) {
             progress.completed = completed;
             progress.failed = failed;
-            progress.message = `Updated ${completed}/${progress.total} (${failed} failed)`;
+            progress.message = `Updated ${completed}/${total} (${failed} failed)`;
           }
-        };
-
-        for (let i = 0; i < schemeCodes.length; i += concurrency) {
-          const batch = schemeCodes.slice(i, i + concurrency);
-          await Promise.all(batch.map(updateScheme));
-          await new Promise(r => setTimeout(r, 200));
-        }
+        });
 
         const progress = navRefreshProgressStore.get(sessionId);
         if (progress) {
           progress.status = 'complete';
-          progress.message = `Done! Updated ${completed} schemes, ${failed} failed`;
+          progress.completed = result.completed;
+          progress.failed = result.failed;
+          progress.message = `Done! Updated ${result.completed} schemes, ${result.failed} failed`;
         }
-        mfapiLatestCache = null;
-        console.log(`Admin: Batch NAV refresh complete - ${completed} updated, ${failed} failed out of ${schemeCodes.length}`);
+        console.log(`Admin: Batch NAV refresh complete - ${result.completed} updated, ${result.failed} failed out of ${result.total}`);
         setTimeout(() => navRefreshProgressStore.delete(sessionId), 300000);
       })();
     } catch (error: any) {
