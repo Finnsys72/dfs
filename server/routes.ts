@@ -234,23 +234,24 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
     
     const preloadTasks: Promise<any>[] = [];
     
-    const portfolioCacheKey = getCacheKey('portfolio', { usr, invid, group_id: group_id || '' });
-    const portfolioCached = await getFromCache(portfolioCacheKey);
-    if (!portfolioCached) {
-      const portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsr}&pwd=${encodedPwd}&invid=${encodedInvid}&tojson=1`;
+    // svc=pandl: returns only available/active units with P&L, XIRR, CAGR, balunits, currnav
+    const pandlCacheKey = getCacheKey('pandl', { usr, invid, group_id: group_id || '' });
+    const pandlCached = await getFromCache(pandlCacheKey);
+    if (!pandlCached) {
+      const pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsr}&pwd=${encodedPwd}&invid=${encodedInvid}&tojson=1`;
       preloadTasks.push(
-        fetchWithTimeout(portfolioUrl).then(async (res) => {
+        fetchWithTimeout(pandlUrl).then(async (res) => {
           if (res.ok) {
             const data = await res.json();
             if (data.code === 1) {
-              await setCache(portfolioCacheKey, { success: true, results: data.results }, CACHE_TTL.PORTFOLIO);
-              console.log(`[Pre-load] Portfolio cached for ${usr} (${Date.now() - startTime}ms)`);
+              await setCache(pandlCacheKey, { success: true, results: data.results }, CACHE_TTL.PORTFOLIO);
+              console.log(`[Pre-load] P&L (svc=pandl) cached for ${usr} (${Date.now() - startTime}ms)`);
             }
           }
-        }).catch(err => console.error(`[Pre-load] Portfolio error: ${err.message}`))
+        }).catch(err => console.error(`[Pre-load] P&L (svc=pandl) error: ${err.message}`))
       );
     } else {
-      console.log(`[Pre-load] Portfolio already cached for ${usr}`);
+      console.log(`[Pre-load] P&L (svc=pandl) already cached for ${usr}`);
     }
     
     const sipCacheKey = getCacheKey('sip', { usr, invid, group_id: group_id || '' });
@@ -856,32 +857,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Check cache first
-      const cacheKey = getCacheKey('portfolio', { usr, invid, group_id });
+      // svc=pandl: returns only available/active units with P&L, XIRR, CAGR, balunits, currnav
+      const cacheKey = getCacheKey('pandl', { usr, invid, group_id });
       const forceRefresh = req.query.refresh === '1';
       if (!forceRefresh) {
         const cachedData = await getFromCache(cacheKey);
         if (cachedData) {
-          console.log("Portfolio API: Returning cached data");
+          console.log("P&L API (svc=pandl): Returning cached data");
           res.set('X-Cache', 'HIT');
           return res.json(cachedData);
         }
       }
 
-      // Use retperc= (blank) to get XIRR for all schemes
+      // svc=pandl with retperc= (blank) to get XIRR for all schemes
       let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=`;
       
-      // If invid is provided and not 0, get specific member's P&L
       if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
         apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
       }
-      // If group_id is provided, get consolidated group P&L
       else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
         apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
       }
-      // Otherwise (no invid/group_id), get group head's own P&L
       
-      console.log("Portfolio API URL:", apiUrl);
+      console.log("P&L API (svc=pandl) URL:", apiUrl);
       
       const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
@@ -1134,6 +1132,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // svc=portfolio: gives ALL units/folios including redemptions (pur, red, divr, divp, cval, abs, days)
+  // Merges XIRR, CAGR, balunits, currnav from svc=pandl cache
   app.get("/api/all-folios", async (req, res) => {
     try {
       const { usr, pwd, invid, group_id } = req.query;
@@ -1147,12 +1147,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!forceRefresh) {
         const cachedData = await getFromCache(cacheKey);
         if (cachedData) {
-          console.log("All-Folios API: Returning cached data");
+          console.log("All-Folios API (svc=portfolio): Returning cached data");
           res.set('X-Cache', 'HIT');
           return res.json(cachedData);
         }
       }
 
+      // svc=portfolio with retperc=0: all units/folios including redemptions
       let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=0`;
 
       if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
@@ -1229,11 +1230,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         });
 
-        const portfolioCacheKey = getCacheKey('portfolio', { usr, invid, group_id });
-        const portfolioCached = await getFromCache(portfolioCacheKey);
-        if (portfolioCached && portfolioCached.holdings) {
+        // Merge data from svc=pandl cache (XIRR, CAGR, balunits, currnav)
+        // svc=portfolio (above) gives all units/folios including redemptions
+        // svc=pandl gives only available/active units with P&L metrics
+        const pandlCacheKey = getCacheKey('pandl', { usr, invid, group_id });
+        const pandlCached = await getFromCache(pandlCacheKey);
+        if (pandlCached && pandlCached.holdings) {
           const pandlMap = new Map<string, any>();
-          portfolioCached.holdings.forEach((ph: any) => {
+          pandlCached.holdings.forEach((ph: any) => {
             if (ph.schemeid) {
               const key = `${ph.schemeid}_${ph.folio}`;
               pandlMap.set(key, {
@@ -1582,8 +1586,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(cachedData);
       }
 
-      const portfolioCacheKey = getCacheKey('portfolio', { usr, invid, group_id });
-      let cachedPortfolio = await getFromCache(portfolioCacheKey);
+      // Read from svc=pandl cache for portfolio summary
+      const pandlCacheKey = getCacheKey('pandl', { usr, invid, group_id });
+      let cachedPortfolio = await getFromCache(pandlCacheKey);
 
       if (!cachedPortfolio) {
         const baseUrl = `http://localhost:5000/api/portfolio?usr=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}`;
@@ -7301,12 +7306,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const isTruthy = (v: any) => v === true || v === "true" || v === "1" || v === 1 || v === "Y" || v === "Yes";
 
       const effectiveInvid = invid && String(invid) !== "0" && String(invid) !== "" ? String(invid) : undefined;
-      const portfolioCacheKey = getCacheKey('portfolio', { usr, invid: effectiveInvid });
+      // Read from svc=pandl cache for goal mapped investments
+      const pandlCacheKey = getCacheKey('pandl', { usr, invid: effectiveInvid });
       let portfolioHoldings: any[] = [];
-      const cachedPortfolio = await getFromCache(portfolioCacheKey);
-      if (cachedPortfolio) {
-        console.log(`Goal mapped-investments: portfolio cache HIT for invid=${effectiveInvid || 'self'} (${(cachedPortfolio.holdings || []).length} holdings)`);
-        portfolioHoldings = cachedPortfolio.holdings || [];
+      const cachedPandl = await getFromCache(pandlCacheKey);
+      if (cachedPandl) {
+        console.log(`Goal mapped-investments: pandl cache HIT for invid=${effectiveInvid || 'self'} (${(cachedPandl.holdings || []).length} holdings)`);
+        portfolioHoldings = cachedPandl.holdings || [];
       } else {
         let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=`;
         if (effectiveInvid) {
