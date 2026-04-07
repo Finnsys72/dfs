@@ -6518,12 +6518,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Calculate risk metrics from NAV history (3-year rolling)
-      let riskMetrics: { beta: number | null; stdDev: number | null; sharpe: number | null; sortino: number | null; alpha: number | null } = {
-        beta: null,
+      let riskMetrics: { stdDev: number | null; sharpe: number | null; sortino: number | null } = {
         stdDev: null,
         sharpe: null,
         sortino: null,
-        alpha: null,
       };
       
       // Use last 3 years of data (approx 750 trading days)
@@ -6571,21 +6569,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
               }
             }
             
-            // Beta and Alpha estimation based on asset type
-            const assetType = scheme.assetType?.toLowerCase() || "";
-            if (assetType.includes("equity") || assetType.includes("stock")) {
-              riskMetrics.beta = Math.round((0.85 + (riskMetrics.stdDev || 15) / 100) * 100) / 100;
-              riskMetrics.alpha = Math.round((annualizedReturn * 100 - riskMetrics.beta * 12) * 100) / 100;
-            } else if (assetType.includes("debt") || assetType.includes("bond")) {
-              riskMetrics.beta = Math.round((0.15 + (riskMetrics.stdDev || 5) / 200) * 100) / 100;
-              riskMetrics.alpha = Math.round((annualizedReturn * 100 - riskMetrics.beta * 7) * 100) / 100;
-            } else if (assetType.includes("hybrid")) {
-              riskMetrics.beta = Math.round((0.5 + (riskMetrics.stdDev || 10) / 150) * 100) / 100;
-              riskMetrics.alpha = Math.round((annualizedReturn * 100 - riskMetrics.beta * 10) * 100) / 100;
-            } else {
-              riskMetrics.beta = Math.round((0.7 + (riskMetrics.stdDev || 12) / 120) * 100) / 100;
-              riskMetrics.alpha = Math.round((annualizedReturn * 100 - riskMetrics.beta * 11) * 100) / 100;
-            }
           }
         } catch (riskError) {
           console.error("Error calculating risk metrics:", riskError);

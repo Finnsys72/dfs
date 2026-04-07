@@ -48,11 +48,9 @@ const PERIODS_BY_CATEGORY: Record<ChartCategory, ChartPeriod[]> = {
 };
 
 interface RiskMetrics {
-  beta: number | null;
   stdDev: number | null;
   sharpe: number | null;
   sortino: number | null;
-  alpha: number | null;
 }
 
 interface SchemeData {
@@ -1461,18 +1459,6 @@ export default function SchemeDetailsScreen() {
         <View style={styles.riskMetricsGrid}>
           <View style={[styles.riskMetricItem, { borderColor: theme.border }]}>
             <ThemedText style={[styles.riskMetricLabel, { color: theme.textSecondary }]}>
-              Beta
-            </ThemedText>
-            <ThemedText style={[styles.riskMetricValue, { color: theme.text }]}>
-              {scheme?.riskMetrics?.beta?.toFixed(2) ?? "-"}
-            </ThemedText>
-            <ThemedText style={[styles.riskMetricDesc, { color: theme.textTertiary }]}>
-              Market sensitivity
-            </ThemedText>
-          </View>
-          
-          <View style={[styles.riskMetricItem, { borderColor: theme.border }]}>
-            <ThemedText style={[styles.riskMetricLabel, { color: theme.textSecondary }]}>
               Std Dev
             </ThemedText>
             <ThemedText style={[styles.riskMetricValue, { color: theme.text }]}>
@@ -1495,7 +1481,7 @@ export default function SchemeDetailsScreen() {
             </ThemedText>
           </View>
           
-          <View style={[styles.riskMetricItem, { borderColor: theme.border }]}>
+          <View style={[styles.riskMetricItem, styles.riskMetricItemFull, { borderColor: theme.border }]}>
             <ThemedText style={[styles.riskMetricLabel, { color: theme.textSecondary }]}>
               Sortino
             </ThemedText>
@@ -1506,23 +1492,11 @@ export default function SchemeDetailsScreen() {
               Downside risk-adjusted
             </ThemedText>
           </View>
-          
-          <View style={[styles.riskMetricItem, styles.riskMetricItemFull, { borderColor: theme.border }]}>
-            <ThemedText style={[styles.riskMetricLabel, { color: theme.textSecondary }]}>
-              Alpha
-            </ThemedText>
-            <ThemedText style={[styles.riskMetricValue, { color: theme.text }]}>
-              {scheme?.riskMetrics?.alpha ? `${scheme.riskMetrics.alpha >= 0 ? "+" : ""}${scheme.riskMetrics.alpha.toFixed(2)}%` : "-"}
-            </ThemedText>
-            <ThemedText style={[styles.riskMetricDesc, { color: theme.textTertiary }]}>
-              Excess return over benchmark
-            </ThemedText>
-          </View>
         </View>
         
         <View style={[styles.dataSourceRow, { borderTopColor: theme.border }]}>
           <ThemedText style={[styles.dataSourceText, { color: theme.textTertiary }]}>
-            Based on 3-year rolling data vs Nifty 50
+            Based on 3-year rolling data
           </ThemedText>
         </View>
         </>
