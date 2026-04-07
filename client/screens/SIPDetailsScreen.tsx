@@ -617,7 +617,7 @@ export default function SIPDetailsScreen() {
     const dateStr = today.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
     const memberDisplay = selectedMemberName || '';
     navigation.setOptions({
-      headerTitle: `${activeTab} Report (${currentData.length})`,
+      headerTitle: `${activeTab} Report`,
       headerRight: () => (
         <View style={{ alignItems: 'flex-end', marginRight: 12, maxWidth: 140 }}>
           <ThemedText style={{ fontSize: 11, color: '#666', fontWeight: '500' }} numberOfLines={1}>
