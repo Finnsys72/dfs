@@ -198,37 +198,9 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate,
     return (
       <View style={{ width, height, justifyContent: 'center', alignItems: 'center' }}>
         <ActivityIndicator size="small" color={theme.primary} />
-        {folioProgress && folioProgress.total > 0 ? (
-          <View style={{ alignItems: 'center', marginTop: 8 }}>
-            <View style={{ 
-              width: width - 40, 
-              height: 6, 
-              backgroundColor: theme.border, 
-              borderRadius: 3,
-              overflow: 'hidden',
-              marginBottom: 6,
-            }}>
-              <View style={{ 
-                width: progressWidth, 
-                height: 6, 
-                backgroundColor: theme.primary,
-                borderRadius: 3,
-              }} />
-            </View>
-            <Text style={{ color: theme.textSecondary, fontSize: 11, marginBottom: 2 }}>
-              Processing folios: {folioProgress.completed}/{folioProgress.total} ({progressPercent}%)
-            </Text>
-            {folioProgress.current ? (
-              <Text style={{ color: theme.textSecondary, fontSize: 10 }}>
-                Current: {folioProgress.current}
-              </Text>
-            ) : null}
-          </View>
-        ) : (
-          <Text style={{ color: theme.textSecondary, fontSize: 12, marginTop: 8 }}>
-            Loading chart data...
-          </Text>
-        )}
+        <Text style={{ color: theme.textSecondary, fontSize: 12, marginTop: 8 }}>
+          Loading chart data...
+        </Text>
       </View>
     );
   }
