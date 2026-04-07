@@ -359,6 +359,15 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
             </ThemedText>
           </View>
         </View>
+        {holding.xirr ? (
+          <View style={[styles.xirrRow, { backgroundColor: theme.backgroundSecondary }]}>
+            <Feather name="trending-up" size={14} color={theme.primary} />
+            <ThemedText style={[styles.xirrLabel, { color: theme.textSecondary }]}>XIRR (Since Inception)</ThemedText>
+            <ThemedText style={[styles.xirrValue, { color: parseNumber(holding.xirr) >= 0 ? theme.success : theme.danger }]}>
+              {parseNumber(holding.xirr).toFixed(2)}%
+            </ThemedText>
+          </View>
+        ) : null}
         
         <View style={[styles.folioAgeRow, { backgroundColor: theme.backgroundSecondary }]}>
           <Feather name="calendar" size={16} color={theme.primary} />
@@ -1116,6 +1125,24 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "600",
+  },
+  xirrRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    marginHorizontal: Spacing.md,
+    marginBottom: Spacing.xs,
+    gap: Spacing.sm,
+  },
+  xirrLabel: {
+    fontSize: 13,
+    flex: 1,
+  },
+  xirrValue: {
+    fontSize: 14,
+    fontWeight: "700",
   },
   metricLabelRow: {
     flexDirection: "row",
