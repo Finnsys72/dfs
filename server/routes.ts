@@ -8451,8 +8451,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await new Promise(r => setTimeout(r, 200));
     }
 
+    await normalizeFundHouseNames();
     mfapiLatestCache = null;
     return { completed, failed, total };
+  }
+
+  async function normalizeFundHouseNames() {
+    const allFundHouses = await db.execute(sql`
+      SELECT fund_house, COUNT(*) as cnt 
+      FROM mfapi_nav_data 
+      WHERE fund_house IS NOT NULL 
+      GROUP BY fund_house
+    `);
+
+    const groups = new Map<string, { name: string; count: number }[]>();
+    for (const row of allFundHouses.rows as any[]) {
+      const firstWord = row.fund_house.split(/[\s\-]/)[0].toLowerCase();
+      if (!groups.has(firstWord)) groups.set(firstWord, []);
+      groups.get(firstWord)!.push({ name: row.fund_house, count: Number(row.cnt) });
+    }
+
+    for (const [, entries] of groups) {
+      if (entries.length <= 1) continue;
+      entries.sort((a, b) => b.count - a.count);
+      const canonical = entries[0].name;
+      for (let i = 1; i < entries.length; i++) {
+        if (entries[i].name !== canonical) {
+          console.log(`[NAV Normalize] "${entries[i].name}" → "${canonical}"`);
+          await db.execute(sql`UPDATE mfapi_nav_data SET fund_house = ${canonical} WHERE fund_house = ${entries[i].name}`);
+        }
+      }
+    }
   }
 
   function scheduleDailyNavRefresh() {
