@@ -926,7 +926,7 @@ export default function DashboardScreen() {
             <View style={styles.metricsGrid}>
               <View style={[styles.metricCard, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)' }]}>
                 <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>
-                  Avg Age
+                  Units Avg Age
                 </ThemedText>
                 <ThemedText style={[styles.metricValue, { color: "#FFFFFF" }]}>
                   {(wtAvgDays / 365).toFixed(2)} Yrs
