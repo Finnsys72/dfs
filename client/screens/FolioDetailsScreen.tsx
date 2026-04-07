@@ -517,12 +517,14 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
           </View>
         ) : null}
         
-        <View style={[styles.folioAgeRow, { backgroundColor: theme.backgroundSecondary }]}>
-          <Feather name="calendar" size={16} color={theme.primary} />
-          <ThemedText style={[styles.folioAgeText, { color: theme.text }]}>
-            Age of this Folio: {holding.days ? (holding.days / 365).toFixed(2) : '0.00'} Yrs
-          </ThemedText>
-        </View>
+        {!isRedeemed ? (
+          <View style={[styles.folioAgeRow, { backgroundColor: theme.backgroundSecondary }]}>
+            <Feather name="calendar" size={16} color={theme.primary} />
+            <ThemedText style={[styles.folioAgeText, { color: theme.text }]}>
+              Age of this Folio: {holding.days ? (holding.days / 365).toFixed(2) : '0.00'} Yrs
+            </ThemedText>
+          </View>
+        ) : null}
       </View>
       
       <Modal visible={showCartModal} transparent animationType="fade" onRequestClose={() => setShowCartModal(false)}>
