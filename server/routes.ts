@@ -1217,6 +1217,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   divp: item.divp,
                   cval: item.cval,
                   abs: item.abs,
+                  xirr: item.xirr,
                   pl: String(computedPl.toFixed(2)),
                   sip: item.sip,
                   stp: item.stp,
@@ -1227,6 +1228,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
             });
           }
         });
+
+        const portfolioCacheKey = getCacheKey('portfolio', { usr, invid, group_id });
+        const portfolioCached = await getFromCache(portfolioCacheKey);
+        if (portfolioCached && portfolioCached.holdings) {
+          const xirrMap = new Map<string, string>();
+          portfolioCached.holdings.forEach((ph: any) => {
+            if (ph.xirr && ph.schemeid) {
+              const key = `${ph.schemeid}_${ph.folio}`;
+              xirrMap.set(key, ph.xirr);
+            }
+          });
+          holdings.forEach((h: any) => {
+            if (!h.xirr && h.schemeid) {
+              const key = `${h.schemeid}_${h.folio}`;
+              h.xirr = xirrMap.get(key) || null;
+            }
+          });
+        }
 
         const activeCount = holdings.filter(h => h.status === 'active').length;
         const redeemedCount = holdings.filter(h => h.status === 'redeemed').length;
