@@ -311,8 +311,81 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
       );
     }
 
-    // Portfolio summary will be built on-demand from cached portfolio + xirr data
-    // No separate preload needed — it reads from the portfolio and xirr caches above
+    // Pre-load svc=gettxns for Savings Pattern chart
+    const txnsCacheKey = getCacheKey('all-txns', { usr, invid, group_id: group_id || '' });
+    const txnsCached = await getFromCache(txnsCacheKey);
+    if (!txnsCached) {
+      let txnsUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=gettxns&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1&sort=D`;
+      if (group_id && String(group_id) !== "" && String(group_id) !== "0") {
+        txnsUrl += `&group_id=${encodedGroupId}`;
+      } else if (invid && String(invid) !== "0" && String(invid) !== "") {
+        txnsUrl += `&invid=${encodedInvid}`;
+      }
+      preloadTasks.push(
+        fetchWithTimeout(txnsUrl).then(async (res) => {
+          if (res.ok) {
+            const data = await res.json();
+            if (data.code === 1 && data.results) {
+              await setCache(txnsCacheKey, data.results, CACHE_TTL.TRANSACTIONS);
+              console.log(`[Pre-load] Transactions (svc=gettxns) cached for ${usr} - ${data.results.length} txns (${Date.now() - startTime}ms)`);
+            } else {
+              await setCache(txnsCacheKey, [], CACHE_TTL.TRANSACTIONS);
+            }
+          }
+        }).catch(err => console.error(`[Pre-load] Transactions (svc=gettxns) error: ${err.message}`))
+      );
+    } else {
+      console.log(`[Pre-load] Transactions (svc=gettxns) already cached for ${usr}`);
+    }
+
+    // Pre-load svc=portfolio (rep=s) for portfolio-summary (Net Investment)
+    const portfolioSummaryCacheKey = getCacheKey('portfolio-summary', { usr, invid, group_id: group_id || '' });
+    const portfolioSummaryCached = await getFromCache(portfolioSummaryCacheKey);
+    if (!portfolioSummaryCached) {
+      let portfolioSummaryUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1&rep=s`;
+      if (group_id && String(group_id) !== "" && String(group_id) !== "0") {
+        portfolioSummaryUrl += `&group_id=${encodedGroupId}`;
+      } else if (invid && String(invid) !== "0" && String(invid) !== "") {
+        portfolioSummaryUrl += `&invid=${encodedInvid}`;
+      }
+      preloadTasks.push(
+        fetchWithTimeout(portfolioSummaryUrl).then(async (res) => {
+          if (res.ok) {
+            const data = await res.json();
+            if (data.code === 1 && data.results) {
+              const pn = (v: any): number => {
+                if (typeof v === 'number') return v;
+                if (typeof v === 'string') return parseFloat(v.replace(/,/g, '')) || 0;
+                return 0;
+              };
+              let totalInvest = 0, totalRed = 0, totalDivr = 0, totalDivp = 0, totalCval = 0;
+              data.results.forEach((r: any) => {
+                (r.data || []).forEach((d: any) => {
+                  totalInvest += pn(d.totinvest);
+                  totalRed += pn(d.totred);
+                  totalDivr += pn(d.totdivr);
+                  totalDivp += pn(d.totdivp);
+                  totalCval += pn(d.totcval);
+                });
+              });
+              const netInvestment = totalInvest + totalDivr - totalRed - totalDivp;
+              const absoluteReturn = netInvestment > 0 ? ((totalCval - netInvestment) / netInvestment) * 100 : 0;
+              const summaryData = {
+                success: true,
+                netInvestment,
+                totalCurrentValue: totalCval,
+                totalCost: totalInvest,
+                absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
+              };
+              await setCache(portfolioSummaryCacheKey, summaryData, CACHE_TTL.PORTFOLIO);
+              console.log(`[Pre-load] Portfolio Summary cached for ${usr} (${Date.now() - startTime}ms)`);
+            }
+          }
+        }).catch(err => console.error(`[Pre-load] Portfolio Summary error: ${err.message}`))
+      );
+    } else {
+      console.log(`[Pre-load] Portfolio Summary already cached for ${usr}`);
+    }
 
     if (preloadTasks.length > 0) {
       await Promise.allSettled(preloadTasks);
