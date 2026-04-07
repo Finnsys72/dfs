@@ -932,20 +932,14 @@ export default function DashboardScreen() {
                   {(wtAvgDays / 365).toFixed(2)} Yrs
                 </ThemedText>
               </View>
-              <Pressable 
-                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)' }]}
-                onPress={() => navigation.navigate('InvestedNetBreakdown')}
-              >
-                <View style={styles.metricCardContent}>
-                  <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>
-                    Cost Value
-                  </ThemedText>
-                  <ThemedText style={[styles.metricValue, { color: "#FFFFFF" }]}>
-                    {formatCurrency(costValue)}
-                  </ThemedText>
-                </View>
-                <Feather name="chevron-right" size={20} color="rgba(255,255,255,0.7)" />
-              </Pressable>
+              <View style={[styles.metricCard, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)' }]}>
+                <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>
+                  Cost Value
+                </ThemedText>
+                <ThemedText style={[styles.metricValue, { color: "#FFFFFF" }]}>
+                  {formatCurrency(costValue)}
+                </ThemedText>
+              </View>
               <View style={[styles.metricCard, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)' }]}>
                 <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>
                   Unrealised CAGR
@@ -969,12 +963,15 @@ export default function DashboardScreen() {
             {showConsolidated ? (
               <View style={[styles.metricCard, styles.metricCardFull, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)', marginHorizontal: 0 }]}>
                 <View style={{ gap: Spacing.sm }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Pressable style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }} onPress={() => navigation.navigate('InvestedNetBreakdown')}>
                     <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>Total Net Investment</ThemedText>
-                    <ThemedText style={[styles.metricValue, { color: "#FFFFFF" }]}>
-                      {formatCurrency(netInvestment)}
-                    </ThemedText>
-                  </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <ThemedText style={[styles.metricValue, { color: "#FFFFFF" }]}>
+                        {formatCurrency(netInvestment)}
+                      </ThemedText>
+                      <Feather name="chevron-right" size={16} color="rgba(255,255,255,0.7)" />
+                    </View>
+                  </Pressable>
                   <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.2)' }} />
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                     <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>Overall XIRR (Since Inception)</ThemedText>
