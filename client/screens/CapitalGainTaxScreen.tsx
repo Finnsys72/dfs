@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from '@react-navigation/elements';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import * as MailComposer from 'expo-mail-composer';
 import { WebView } from 'react-native-webview';
 import { Spacing, BorderRadius } from '@/constants/theme';
 
@@ -160,8 +161,21 @@ export default function CapitalGainTaxScreen() {
     const body = `Dear ${name},\n\nPlease find the PDF link for your Tax Report for ${fyLabel}.\n\n${pdfUrl}\n\nYou can download, share or print this report to be used in your Tax Filing.\n\nPlease let me know in case you need any clarifications related to this report.\n\nWarm Regards,\nSajal Garg\ndurgafinplan@gmail.com | 9560420999\n\nDisclaimer: This report is generated for information and tax computation purposes only. It is not legal or tax advice. We disclaim liability for errors or omissions. Investors are advised to verify the data against their own records (bank statements/contract notes) before filing Income Tax Returns (ITR). Tax rates (LTCG/STCG) and rules are subject to change by the government (e.g., Budget 2024 changes), and the report reflects the law as of the transaction date.`;
 
     if (method === 'email') {
-      const mailUrl = `mailto:${encodeURIComponent(userEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      Linking.openURL(mailUrl).catch(() => setError('Unable to open email app'));
+      try {
+        const isAvailable = await MailComposer.isAvailableAsync();
+        if (isAvailable) {
+          await MailComposer.composeAsync({
+            recipients: userEmail ? [userEmail] : [],
+            subject,
+            body,
+          });
+        } else {
+          const mailUrl = `mailto:${encodeURIComponent(userEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+          Linking.openURL(mailUrl).catch(() => setError('Email is not available on this device. Please use the app on your phone.'));
+        }
+      } catch {
+        setError('Unable to open email app');
+      }
     } else {
       const whatsappMsg = body;
       const phone = clientMobile.replace(/[^0-9]/g, '');
