@@ -364,10 +364,10 @@ async function getAllTransactions(
 
   console.log(`getAllTransactions: Cache MISS, fetching via gettxns for ${usr}`);
   let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=gettxns&tojson=1&sort=D`;
-  if (invid && String(invid) !== "0" && String(invid) !== "" && String(invid) !== "undefined") {
-    apiUrl += `&invid=${encodeURIComponent(invid)}`;
-  } else if (group_id && String(group_id) !== "" && String(group_id) !== "0" && String(group_id) !== "undefined") {
+  if (group_id && String(group_id) !== "" && String(group_id) !== "0") {
     apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
+  } else if (invid && String(invid) !== "0" && String(invid) !== "") {
+    apiUrl += `&invid=${encodeURIComponent(invid)}`;
   }
 
   console.log(`getAllTransactions: API URL = ${apiUrl}`);
@@ -4167,7 +4167,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     res.json({ success: true, sessionId });
 
-    processWealthChartInBackground(sessionId, usr as string, pwd as string, invid ? String(invid) : undefined, group_id ? String(group_id) : undefined);
+    const effectiveGroupId = group_id ? String(group_id) : undefined;
+    const effectiveInvid = effectiveGroupId ? undefined : (invid ? String(invid) : undefined);
+    processWealthChartInBackground(sessionId, usr as string, pwd as string, effectiveInvid, effectiveGroupId);
   });
 
   app.get("/api/wealth-chart-progress", (req, res) => {
