@@ -38,6 +38,8 @@ interface WealthChartContextType {
   folioProgress: FolioProgress;
   progressAnim: Animated.Value;
   refresh: () => void;
+  enable: () => void;
+  enabled: boolean;
   lastFetchKey: string;
 }
 
@@ -214,13 +216,19 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
     }, 0);
   }, [startFetch, cancelCurrentFetch]);
 
+  const [enabled, setEnabled] = useState(false);
+
+  const enable = useCallback(() => {
+    setEnabled(true);
+  }, []);
+
   useEffect(() => {
-    if (!user?.usr || !user?.pwd) return;
+    if (!enabled || !user?.usr || !user?.pwd) return;
     
     if (fetchKey !== lastFetchKey) {
       startFetch();
     }
-  }, [user?.usr, user?.pwd, fetchKey, lastFetchKey, startFetch]);
+  }, [enabled, user?.usr, user?.pwd, fetchKey, lastFetchKey, startFetch]);
 
   useEffect(() => {
     return () => {
@@ -237,6 +245,8 @@ export function WealthChartProvider({ children }: { children: React.ReactNode })
       folioProgress,
       progressAnim,
       refresh,
+      enable,
+      enabled,
       lastFetchKey,
     }}>
       {children}

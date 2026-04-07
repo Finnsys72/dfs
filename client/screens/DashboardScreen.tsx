@@ -506,11 +506,14 @@ export default function DashboardScreen() {
   
   const currentChartPeriodLabel = CHART_PERIOD_OPTIONS.find(o => o.value === chartPeriod)?.label || 'YTD';
 
-  // Wealth chart data from context (background loading with progress)
+  const [showSavingsChart, setShowSavingsChart] = useState(false);
+
+  // Wealth chart data from context (lazy-loaded only when user expands)
   const { 
     data: wealthChartData, 
     isLoading: isWealthChartLoading, 
-    folioProgress: chartFolioProgress 
+    folioProgress: chartFolioProgress,
+    enable: enableWealthChart,
   } = useWealthChart();
 
   const getChartDates = useMemo(() => {
@@ -1064,63 +1067,76 @@ export default function DashboardScreen() {
             <View style={styles.chartTitleRow}>
               <Pressable 
                 style={[styles.dropdownHeader, { flex: 1 }]}
-                onPress={() => setShowChartPeriodPicker(true)}
+                onPress={() => {
+                  const next = !showSavingsChart;
+                  setShowSavingsChart(next);
+                  if (next) enableWealthChart();
+                }}
               >
                 <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
                   Your Savings Pattern ({currentChartPeriodLabel})
                 </ThemedText>
-                <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+                <Feather name={showSavingsChart ? "chevron-up" : "chevron-down"} size={20} color={theme.textSecondary} />
               </Pressable>
-              <Pressable onPress={generateSavingsPatternPDF} style={styles.pdfIconButton}>
-                <Feather name="download" size={18} color={theme.primary} />
-              </Pressable>
+              {showSavingsChart ? (
+                <>
+                  <Pressable onPress={() => setShowChartPeriodPicker(true)} style={styles.pdfIconButton}>
+                    <Feather name="calendar" size={18} color={theme.primary} />
+                  </Pressable>
+                  <Pressable onPress={generateSavingsPatternPDF} style={styles.pdfIconButton}>
+                    <Feather name="download" size={18} color={theme.primary} />
+                  </Pressable>
+                </>
+              ) : null}
             </View>
-            <PerformanceLineChart 
-              theme={theme} 
-              chartData={wealthChartData?.chartData || []}
-              isLoading={isWealthChartLoading}
-              startDate={getChartDates.startDate}
-              endDate={getChartDates.endDate}
-              folioProgress={chartFolioProgress}
-            />
-            <View style={styles.chartStatsRow}>
-              <View style={styles.chartStatItem}>
-                <ThemedText style={[styles.chartStatLabel, { color: theme.textSecondary }]}>
-                  Start Date
-                </ThemedText>
-                <ThemedText style={[styles.chartStatValue, { color: theme.text }]}>
-                  {getChartDates.startDateFormatted}
-                </ThemedText>
-              </View>
-              <View style={[styles.chartStatItem, styles.chartStatCenter]}>
-                <ThemedText style={[styles.chartStatLabel, { color: theme.textSecondary }]}>
-                  Net Invested
-                </ThemedText>
-                <ThemedText style={[styles.chartStatValue, { color: theme.success }]}>
-                  {(() => {
-                    // For "All" period, use accurate investedNet from portfolio API
-                    if (chartPeriod === 'all' && wealthChartData?.summary?.investedNet !== undefined) {
-                      return formatCurrency(wealthChartData.summary.investedNet);
-                    }
-                    // For other periods, calculate from chart data
-                    const chartData = wealthChartData?.chartData || [];
-                    const startTs = getChartDates.startDate.getTime();
-                    const endTs = getChartDates.endDate.getTime();
-                    const filtered = chartData.filter(d => d.dateTimestamp >= startTs && d.dateTimestamp <= endTs);
-                    const totalNetInvested = filtered.reduce((sum, d) => sum + (d.netChange || 0), 0);
-                    return formatCurrency(totalNetInvested);
-                  })()}
-                </ThemedText>
-              </View>
-              <View style={[styles.chartStatItem, styles.chartStatRight]}>
-                <ThemedText style={[styles.chartStatLabel, { color: theme.textSecondary }]}>
-                  Curr Date
-                </ThemedText>
-                <ThemedText style={[styles.chartStatValue, { color: theme.text }]}>
-                  {getChartDates.endDateFormatted}
-                </ThemedText>
-              </View>
-            </View>
+            {showSavingsChart ? (
+              <>
+                <PerformanceLineChart 
+                  theme={theme} 
+                  chartData={wealthChartData?.chartData || []}
+                  isLoading={isWealthChartLoading}
+                  startDate={getChartDates.startDate}
+                  endDate={getChartDates.endDate}
+                  folioProgress={chartFolioProgress}
+                />
+                <View style={styles.chartStatsRow}>
+                  <View style={styles.chartStatItem}>
+                    <ThemedText style={[styles.chartStatLabel, { color: theme.textSecondary }]}>
+                      Start Date
+                    </ThemedText>
+                    <ThemedText style={[styles.chartStatValue, { color: theme.text }]}>
+                      {getChartDates.startDateFormatted}
+                    </ThemedText>
+                  </View>
+                  <View style={[styles.chartStatItem, styles.chartStatCenter]}>
+                    <ThemedText style={[styles.chartStatLabel, { color: theme.textSecondary }]}>
+                      Net Invested
+                    </ThemedText>
+                    <ThemedText style={[styles.chartStatValue, { color: theme.success }]}>
+                      {(() => {
+                        if (chartPeriod === 'all' && wealthChartData?.summary?.investedNet !== undefined) {
+                          return formatCurrency(wealthChartData.summary.investedNet);
+                        }
+                        const chartData = wealthChartData?.chartData || [];
+                        const startTs = getChartDates.startDate.getTime();
+                        const endTs = getChartDates.endDate.getTime();
+                        const filtered = chartData.filter(d => d.dateTimestamp >= startTs && d.dateTimestamp <= endTs);
+                        const totalNetInvested = filtered.reduce((sum, d) => sum + (d.netChange || 0), 0);
+                        return formatCurrency(totalNetInvested);
+                      })()}
+                    </ThemedText>
+                  </View>
+                  <View style={[styles.chartStatItem, styles.chartStatRight]}>
+                    <ThemedText style={[styles.chartStatLabel, { color: theme.textSecondary }]}>
+                      Curr Date
+                    </ThemedText>
+                    <ThemedText style={[styles.chartStatValue, { color: theme.text }]}>
+                      {getChartDates.endDateFormatted}
+                    </ThemedText>
+                  </View>
+                </View>
+              </>
+            ) : null}
           </View>
 
           <Modal
