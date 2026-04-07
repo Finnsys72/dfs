@@ -537,7 +537,8 @@ export default function SchemeDetailsScreen() {
 
       <View style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
         <ThemedText style={[styles.cardTitle, { color: theme.text }]}>
-          Returns Performance{scheme.navDate ? ` (as on ${formatNavDate(scheme.navDate)})` : ""}
+          Returns Performance{scheme.navDate ? " " : ""}
+          {scheme.navDate ? <ThemedText style={{ fontSize: 12, color: theme.textTertiary, fontWeight: "400" }}>(as on {formatNavDate(scheme.navDate)})</ThemedText> : null}
         </ThemedText>
         
         <View style={styles.categoryTabs}>
