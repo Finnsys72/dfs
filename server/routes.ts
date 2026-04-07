@@ -364,12 +364,13 @@ async function getAllTransactions(
 
   console.log(`getAllTransactions: Cache MISS, fetching via gettxns for ${usr}`);
   let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=gettxns&tojson=1&sort=D`;
-  if (invid && String(invid) !== "0" && String(invid) !== "") {
+  if (invid && String(invid) !== "0" && String(invid) !== "" && String(invid) !== "undefined") {
     apiUrl += `&invid=${encodeURIComponent(invid)}`;
-  } else if (group_id && String(group_id) !== "" && String(group_id) !== "0") {
+  } else if (group_id && String(group_id) !== "" && String(group_id) !== "0" && String(group_id) !== "undefined") {
     apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
   }
 
+  console.log(`getAllTransactions: API URL = ${apiUrl}`);
   const response = await fetchWithTimeout(apiUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
   const data = await response.json();
 
@@ -4166,7 +4167,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     res.json({ success: true, sessionId });
 
-    processWealthChartInBackground(sessionId, usr as string, pwd as string, invid as string, group_id as string);
+    processWealthChartInBackground(sessionId, usr as string, pwd as string, invid ? String(invid) : undefined, group_id ? String(group_id) : undefined);
   });
 
   app.get("/api/wealth-chart-progress", (req, res) => {

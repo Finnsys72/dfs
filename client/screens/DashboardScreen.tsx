@@ -1393,13 +1393,13 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   donutContainer: {
-    flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.lg,
+    gap: Spacing.md,
   },
   legendContainer: {
-    flex: 1,
+    width: "100%",
     gap: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
   },
   legendItem: {
     flexDirection: "row",
