@@ -75,22 +75,6 @@ const menuItems: MenuItem[] = [
     color: "#00C896",
   },
   {
-    id: "redeemed",
-    title: "What I Redeemed?",
-    icon: "arrow-down-circle",
-    screen: "WhatIRedeemed",
-    description: "View redemption history",
-    color: "#E67E22",
-  },
-  {
-    id: "aging",
-    title: "Unit Aging Report",
-    icon: "clock",
-    screen: "UnitAgingReport",
-    description: "View unit holding periods",
-    color: "#9B59B6",
-  },
-  {
     id: "fyLedgers",
     title: "FY Ledgers",
     icon: "book",
