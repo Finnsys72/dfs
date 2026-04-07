@@ -290,7 +290,7 @@ export default function SWPDetailsScreen() {
     const dateStr = today.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
     const memberDisplay = selectedMemberName || '';
     navigation.setOptions({
-      headerTitle: `SWP Report`,
+      headerTitle: `SWP Report (${swpHoldings.length})`,
       headerRight: () => (
         <View style={{ alignItems: 'flex-end', marginRight: 12, maxWidth: 140 }}>
           <ThemedText style={{ fontSize: 11, color: '#666', fontWeight: '500' }} numberOfLines={1}>
