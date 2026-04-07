@@ -5876,40 +5876,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await new Promise(r => setTimeout(r, 1000 * attempt));
       }
     }
-    console.log("Screener: MFAPI unavailable, falling back to local mfapi_nav_data DB");
+    console.log("Screener: MFAPI unavailable, loading from local mfapi_nav_data DB");
     try {
       const dbSchemes = await db.select().from(mfapiNavData);
-      if (dbSchemes.length > 0) {
-        const data = dbSchemes.map((s: any) => ({
-          schemeCode: s.schemeCode,
-          schemeName: s.schemeName,
-          fundHouse: s.fundHouse || '',
-          schemeCategory: s.schemeCategory || '',
-          schemeType: s.schemeType || '',
-          nav: s.nav || '',
-          date: s.navDate || '',
-        }));
-        mfapiLatestCache = { data, timestamp: Date.now() };
-        console.log(`Screener: Loaded ${data.length} schemes from mfapi_nav_data DB`);
-        return data;
-      }
-      console.log("Screener: mfapi_nav_data empty, falling back to scheme_master");
-      const smSchemes = await db.select().from(schemeMaster);
-      const data = smSchemes.map((s: any) => ({
-        schemeCode: s.mappingCode || s.schmId,
+      const data = dbSchemes.map((s: any) => ({
+        schemeCode: s.schemeCode,
         schemeName: s.schemeName,
-        fundHouse: s.amcName || '',
-        schemeCategory: s.schemeType || '',
-        schemeType: s.assetType || '',
+        isinGrowth: s.isinGrowth || '',
+        isinDivReinvestment: s.isinDivReinvestment || '',
+        fundHouse: s.fundHouse || '',
+        schemeCategory: s.schemeCategory || '',
+        schemeType: s.schemeType || '',
+        assetType: s.assetType || '',
         nav: s.nav || '',
         date: s.navDate || '',
+        riskName: s.riskName || '',
+        finnsysSchmId: s.finnsysSchmId || '',
+        finnsysAmcCode: s.finnsysAmcCode || '',
       }));
       mfapiLatestCache = { data, timestamp: Date.now() };
-      console.log(`Screener: Loaded ${data.length} schemes from scheme_master fallback`);
+      console.log(`Screener: Loaded ${data.length} schemes from mfapi_nav_data DB`);
       return data;
     } catch (dbErr: any) {
-      console.error("Screener: DB fallback also failed:", dbErr.message);
-      throw new Error("Both MFAPI and DB fallback failed");
+      console.error("Screener: DB load failed:", dbErr.message);
+      throw new Error("Failed to load scheme data");
     }
   }
 
@@ -8342,6 +8332,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const values = batch.map((s: any) => ({
           schemeCode: String(s.schemeCode),
           schemeName: s.schemeName,
+          isinGrowth: s.isin_growth || null,
+          isinDivReinvestment: s.isin_div_reinvestment || null,
           nav: s.nav || null,
           navDate: s.date || null,
           fundHouse: s.fundHouse || null,
@@ -8354,27 +8346,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
             target: mfapiNavData.schemeCode,
             set: {
               schemeName: sql`EXCLUDED.scheme_name`,
+              isinGrowth: sql`COALESCE(EXCLUDED.isin_growth, mfapi_nav_data.isin_growth)`,
+              isinDivReinvestment: sql`COALESCE(EXCLUDED.isin_div_reinvestment, mfapi_nav_data.isin_div_reinvestment)`,
               nav: sql`EXCLUDED.nav`,
               navDate: sql`EXCLUDED.nav_date`,
-              fundHouse: sql`EXCLUDED.fund_house`,
-              schemeCategory: sql`EXCLUDED.scheme_category`,
-              schemeType: sql`EXCLUDED.scheme_type`,
+              fundHouse: sql`COALESCE(EXCLUDED.fund_house, mfapi_nav_data.fund_house)`,
+              schemeCategory: sql`COALESCE(EXCLUDED.scheme_category, mfapi_nav_data.scheme_category)`,
+              schemeType: sql`COALESCE(EXCLUDED.scheme_type, mfapi_nav_data.scheme_type)`,
               updatedAt: sql`NOW()`,
             },
           });
         upserted += batch.length;
       }
 
-      mfapiLatestCache = { data: filtered.map((s: any) => ({
-        schemeCode: String(s.schemeCode),
-        schemeName: s.schemeName,
-        fundHouse: s.fundHouse || '',
-        schemeCategory: s.schemeCategory || '',
-        schemeType: s.schemeType || '',
-        nav: s.nav || '',
-        date: s.date || '',
-      })), timestamp: Date.now() };
-      await setInCache(MFAPI_REDIS_KEY, mfapiLatestCache.data, 6 * 60 * 60);
+      // After MFAPI upsert, enrich with Finnsys data (finnsys_schm_id, finnsys_amc_code, asset_type, risk_name)
+      // Match by ISIN or by existing finnsys_schm_id
+      const enrichResult = await db.execute(sql`
+        UPDATE mfapi_nav_data m
+        SET finnsys_schm_id = COALESCE(m.finnsys_schm_id, sm.schm_id),
+            finnsys_amc_code = COALESCE(m.finnsys_amc_code, sm.amc_code),
+            asset_type = COALESCE(m.asset_type, sm.asset_type),
+            risk_name = COALESCE(m.risk_name, sm.risk_name)
+        FROM scheme_master sm
+        WHERE (m.isin_growth = sm.isin OR m.scheme_code = sm.mapping_code)
+          AND (m.finnsys_schm_id IS NULL OR m.asset_type IS NULL)
+      `);
+      console.log(`Admin: Enriched with Finnsys data`);
+
+      mfapiLatestCache = null;
 
       console.log(`Admin: NAV refresh complete - ${upserted} schemes upserted`);
       res.json({ success: true, message: `NAV data refreshed: ${upserted} schemes updated`, totalSchemes: upserted });
