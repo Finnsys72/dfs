@@ -1186,6 +1186,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const holdings: any[] = [];
 
         data.results.forEach((result: any) => {
+          const subtype = result.subtype;
           if (result.data && Array.isArray(result.data)) {
             result.data.forEach((folioItem: any) => {
               (folioItem.subdata || []).forEach((item: any) => {
@@ -1193,7 +1194,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 const purVal = parseNum(item.pur);
                 const redVal = parseNum(item.red);
                 const soutVal = parseNum(item.sout);
-                const isRedeemed = cvalVal <= 0;
+                const isRedeemed = subtype === 0 ? true : subtype === 1 ? false : cvalVal <= 0;
                 const computedPl = isRedeemed ? (redVal + soutVal - purVal) : (cvalVal - purVal);
 
                 holdings.push({
