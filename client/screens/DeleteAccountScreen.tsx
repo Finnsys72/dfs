@@ -12,10 +12,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { pushCrmAction } from "@/lib/crm-actions";
 
 const REQUIREMENTS = [
-  { icon: "clock" as const, text: "All pending transactions must be completed" },
-  { icon: "repeat" as const, text: "All SIPs must be cancelled" },
-  { icon: "briefcase" as const, text: "Portfolio value must be zero (fully redeemed)" },
-  { icon: "alert-circle" as const, text: "No pending disputes or grievances" },
+  "All pending transactions must be completed",
+  "All SIPs must be cancelled",
+  "Portfolio value must be zero (fully redeemed)",
+  "No pending disputes or grievances",
 ];
 
 export default function DeleteAccountScreen() {
@@ -95,8 +95,8 @@ export default function DeleteAccountScreen() {
       ]}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={[styles.warningBanner, { backgroundColor: "#E6394615", borderColor: "#E63946" }]}>
-        <Feather name="alert-triangle" size={20} color="#E63946" />
+      <View style={[styles.warningBanner, { backgroundColor: "#FEF2F2", borderColor: "#FECACA" }]}>
+        <Feather name="alert-triangle" size={18} color="#E63946" />
         <View style={{ flex: 1 }}>
           <ThemedText style={styles.warningTitle}>This action cannot be undone</ThemedText>
           <ThemedText style={[styles.warningText, { color: theme.textSecondary }]}>
@@ -110,16 +110,14 @@ export default function DeleteAccountScreen() {
       </ThemedText>
 
       <View style={{ gap: Spacing.sm }}>
-        {REQUIREMENTS.map((req, idx) => (
+        {REQUIREMENTS.map((text, idx) => (
           <View
             key={idx}
-            style={[styles.requirementCard, { backgroundColor: theme.cardBackground }]}
+            style={[styles.requirementCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
           >
-            <View style={[styles.requirementIcon, { backgroundColor: theme.backgroundSecondary }]}>
-              <Feather name="shield" size={18} color={theme.textSecondary} />
-            </View>
+            <View style={[styles.requirementCircle, { borderColor: theme.textTertiary }]} />
             <ThemedText style={[styles.requirementText, { color: theme.text }]}>
-              {req.text}
+              {text}
             </ThemedText>
           </View>
         ))}
@@ -190,49 +188,50 @@ const styles = StyleSheet.create({
   warningBanner: {
     flexDirection: "row",
     alignItems: "flex-start",
-    padding: Spacing.lg,
+    padding: Spacing.md,
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
-    gap: Spacing.md,
+    gap: Spacing.sm,
     marginBottom: Spacing.xl,
   },
   warningTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "700",
     color: "#E63946",
-    marginBottom: 4,
+    marginBottom: 2,
   },
   warningText: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 17,
   },
   sectionHeading: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: "700",
     marginBottom: Spacing.md,
+    fontStyle: "italic",
   },
   requirementCard: {
     flexDirection: "row",
     alignItems: "center",
-    padding: Spacing.lg,
+    padding: Spacing.md,
     borderRadius: BorderRadius.sm,
+    borderWidth: 1,
     gap: Spacing.md,
   },
-  requirementIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
+  requirementCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
   },
   requirementText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "500",
     flex: 1,
-    lineHeight: 20,
+    lineHeight: 19,
   },
   confirmLabel: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "600",
     marginBottom: Spacing.sm,
   },
