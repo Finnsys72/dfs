@@ -115,6 +115,19 @@ export default function BlogViewerScreen() {
         javaScriptEnabled={true}
         domStorageEnabled={true}
         scalesPageToFit={true}
+        injectedJavaScript={`
+          var meta = document.querySelector('meta[name="viewport"]');
+          if (!meta) {
+            meta = document.createElement('meta');
+            meta.name = 'viewport';
+            document.head.appendChild(meta);
+          }
+          meta.content = 'width=device-width, initial-scale=1, maximum-scale=3, user-scalable=yes';
+          document.body.style.overflowX = 'hidden';
+          document.body.style.maxWidth = '100vw';
+          document.body.style.wordWrap = 'break-word';
+          true;
+        `}
       />
     </View>
   );
