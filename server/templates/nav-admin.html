@@ -72,18 +72,30 @@ body{font-family:'Inter',sans-serif;background:#f0f4f8;color:#1a1a2e;min-height:
     </div>
   </div>
   <div class="card">
-    <div class="card-title">Refresh NAV Data</div>
+    <div class="card-title">Refresh NAV Data (Bulk)</div>
     <div class="section-note">
-      Fetches latest NAV data from MFAPI (api.mfapi.in) and updates the local database. 
-      This should be done daily to keep the screener up-to-date with current NAVs. 
-      The process filters out Direct plans, IDCW, and Dividend schemes automatically.
+      Fetches ALL schemes from MFAPI bulk endpoint (/mf/latest). Fast but may fail if MFAPI bulk API is down.
     </div>
     <button class="btn btn-primary" id="refreshBtn" onclick="refreshNav()">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
-      Refresh NAV Data from MFAPI
+      Bulk Refresh (All Schemes)
     </button>
     <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
     <div class="status-msg" id="statusMsg"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Refresh NAV Data (Per-Scheme)</div>
+    <div class="section-note">
+      Fetches latest NAV for each scheme individually from MFAPI (/mf/{code}/latest). 
+      Slower but reliable. Updates NAV, ISIN, category, and fund house for all schemes in the database. 
+      Takes ~3-5 minutes for ~3,000 schemes.
+    </div>
+    <button class="btn btn-primary" id="batchRefreshBtn" onclick="batchRefreshNav()" style="background:#0A4D68">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+      Per-Scheme Refresh (Reliable)
+    </button>
+    <div class="progress-bar" id="batchProgressBar"><div class="progress-fill" id="batchProgressFill"></div></div>
+    <div class="status-msg" id="batchStatusMsg"></div>
   </div>
   <div class="card" id="detailsCard" style="display:none">
     <div class="card-title">Categories Available</div>
@@ -140,8 +152,59 @@ async function refreshNav(){
     msg.textContent='Network error: '+e.message;
   }
   btn.disabled=false;
-  btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg> Refresh NAV Data from MFAPI';
+  btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg> Bulk Refresh (All Schemes)';
   setTimeout(()=>{bar.style.display='none'},2000);
+}
+async function batchRefreshNav(){
+  const btn=document.getElementById('batchRefreshBtn');
+  const msg=document.getElementById('batchStatusMsg');
+  const bar=document.getElementById('batchProgressBar');
+  const fill=document.getElementById('batchProgressFill');
+  btn.disabled=true;
+  btn.textContent='Starting batch refresh...';
+  msg.className='status-msg';
+  msg.textContent='Initiating per-scheme refresh...';
+  bar.style.display='block';
+  fill.style.width='0%';
+  try{
+    const r=await fetch('/api/admin/refresh-nav-batch',{method:'POST'});
+    const d=await r.json();
+    if(!d.success){
+      msg.className='status-msg error';
+      msg.textContent=d.message||'Failed to start batch refresh';
+      btn.disabled=false;
+      btn.textContent='Per-Scheme Refresh (Reliable)';
+      return;
+    }
+    const sessionId=d.sessionId;
+    const total=d.total;
+    msg.textContent=`Refreshing ${total} schemes (5 at a time)...`;
+    const poll=setInterval(async()=>{
+      try{
+        const pr=await fetch('/api/admin/nav-refresh-progress?sessionId='+sessionId);
+        const pd=await pr.json();
+        if(pd.success){
+          const pct=Math.round(((pd.completed+pd.failed)/pd.total)*100);
+          fill.style.width=pct+'%';
+          msg.textContent=pd.message;
+          if(pd.status==='complete'){
+            clearInterval(poll);
+            msg.className='status-msg success';
+            msg.textContent=pd.message;
+            btn.disabled=false;
+            btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg> Per-Scheme Refresh (Reliable)';
+            loadStatus();
+            setTimeout(()=>{bar.style.display='none'},3000);
+          }
+        }
+      }catch(e){console.error(e)}
+    },2000);
+  }catch(e){
+    msg.className='status-msg error';
+    msg.textContent='Network error: '+e.message;
+    btn.disabled=false;
+    btn.textContent='Per-Scheme Refresh (Reliable)';
+  }
 }
 loadStatus();
 </script>

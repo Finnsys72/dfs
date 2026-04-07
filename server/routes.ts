@@ -8401,6 +8401,95 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  const navRefreshProgressStore = new Map<string, { total: number; completed: number; failed: number; status: string; message: string }>();
+
+  app.post("/api/admin/refresh-nav-batch", async (req, res) => {
+    try {
+      const allSchemes = await db.execute(sql`SELECT scheme_code FROM mfapi_nav_data`);
+      const schemeCodes = allSchemes.rows.map((r: any) => r.scheme_code);
+      if (schemeCodes.length === 0) {
+        return res.json({ success: false, message: "No schemes in database to refresh" });
+      }
+
+      const sessionId = `nav_${Date.now()}`;
+      navRefreshProgressStore.set(sessionId, { total: schemeCodes.length, completed: 0, failed: 0, status: 'running', message: 'Starting...' });
+      res.json({ success: true, sessionId, total: schemeCodes.length });
+
+      (async () => {
+        const concurrency = 5;
+        let completed = 0;
+        let failed = 0;
+
+        const updateScheme = async (code: string) => {
+          try {
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 10000);
+            const resp = await fetch(`https://api.mfapi.in/mf/${code}/latest`, { signal: controller.signal });
+            clearTimeout(timeout);
+            if (!resp.ok) { failed++; return; }
+            const data = await resp.json();
+            if (data.status !== 'SUCCESS' || !data.meta) { failed++; return; }
+
+            const meta = data.meta;
+            const latestNav = data.data?.[0];
+            await db.execute(sql`
+              UPDATE mfapi_nav_data SET
+                scheme_name = ${meta.scheme_name || ''},
+                isin_growth = COALESCE(${meta.isin_growth || null}, isin_growth),
+                isin_div_reinvestment = COALESCE(${meta.isin_div_reinvestment || null}, isin_div_reinvestment),
+                fund_house = COALESCE(${meta.fund_house || null}, fund_house),
+                scheme_category = COALESCE(${meta.scheme_category || null}, scheme_category),
+                scheme_type = COALESCE(${meta.scheme_type || null}, scheme_type),
+                nav = COALESCE(${latestNav?.nav || null}, nav),
+                nav_date = COALESCE(${latestNav?.date || null}, nav_date),
+                updated_at = NOW()
+              WHERE scheme_code = ${code}
+            `);
+            completed++;
+          } catch {
+            failed++;
+          }
+          const progress = navRefreshProgressStore.get(sessionId);
+          if (progress) {
+            progress.completed = completed;
+            progress.failed = failed;
+            progress.message = `Updated ${completed}/${progress.total} (${failed} failed)`;
+          }
+        };
+
+        for (let i = 0; i < schemeCodes.length; i += concurrency) {
+          const batch = schemeCodes.slice(i, i + concurrency);
+          await Promise.all(batch.map(updateScheme));
+          await new Promise(r => setTimeout(r, 200));
+        }
+
+        const progress = navRefreshProgressStore.get(sessionId);
+        if (progress) {
+          progress.status = 'complete';
+          progress.message = `Done! Updated ${completed} schemes, ${failed} failed`;
+        }
+        mfapiLatestCache = null;
+        console.log(`Admin: Batch NAV refresh complete - ${completed} updated, ${failed} failed out of ${schemeCodes.length}`);
+        setTimeout(() => navRefreshProgressStore.delete(sessionId), 300000);
+      })();
+    } catch (error: any) {
+      console.error("Admin: Batch NAV refresh error:", error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.get("/api/admin/nav-refresh-progress", (req, res) => {
+    const { sessionId } = req.query;
+    if (!sessionId || typeof sessionId !== 'string') {
+      return res.status(400).json({ success: false, message: "Session ID required" });
+    }
+    const progress = navRefreshProgressStore.get(sessionId);
+    if (!progress) {
+      return res.status(404).json({ success: false, message: "Session not found" });
+    }
+    res.json({ success: true, ...progress });
+  });
+
   app.post("/api/admin/seed-master-data", async (req, res) => {
     try {
       const { amcMaster, assetTypeMaster, subAssetTypeMaster, transactionTypeMaster, schemeMaster } = await import("@shared/schema");
