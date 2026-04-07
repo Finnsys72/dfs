@@ -832,32 +832,24 @@ export default function FolioDetailsScreen() {
 
   const exposure = useMemo(() => {
     const activeHoldings = filteredHoldings.filter(h => h.status === 'active');
-    if (activeHoldings.length === 0) return null;
+    if (activeHoldings.length < 2) return null;
     const totalCval = activeHoldings.reduce((sum, h) => sum + parseNumber(h.cval), 0);
     if (totalCval === 0) return null;
 
-    const schemeTypeMap = new Map<string, number>();
-    activeHoldings.forEach(h => {
-      const st = h.schemetype || 'Other';
-      schemeTypeMap.set(st, (schemeTypeMap.get(st) || 0) + parseNumber(h.cval));
-    });
-
-    let highestType = '';
-    let lowestType = '';
+    let highest = activeHoldings[0];
+    let lowest = activeHoldings[0];
     let highestPct = 0;
     let lowestPct = 100;
 
-    schemeTypeMap.forEach((val, type) => {
-      const pct = (val / totalCval) * 100;
-      if (pct > highestPct) { highestPct = pct; highestType = type; }
-      if (pct < lowestPct) { lowestPct = pct; lowestType = type; }
+    activeHoldings.forEach(h => {
+      const pct = (parseNumber(h.cval) / totalCval) * 100;
+      if (pct > highestPct) { highestPct = pct; highest = h; }
+      if (pct < lowestPct) { lowestPct = pct; lowest = h; }
     });
 
-    if (schemeTypeMap.size < 2) return null;
-
     return {
-      highest: { name: highestType, pct: highestPct },
-      lowest: { name: lowestType, pct: lowestPct },
+      highest: { name: highest.schemename || '', pct: highestPct },
+      lowest: { name: lowest.schemename || '', pct: lowestPct },
     };
   }, [filteredHoldings]);
 
