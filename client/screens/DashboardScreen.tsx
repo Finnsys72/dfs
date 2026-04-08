@@ -1133,7 +1133,7 @@ export default function DashboardScreen() {
                     {wealthProjections.map(p => (
                       <View key={p.year} style={[styles.projectionCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
                         <ThemedText style={[styles.projectionYear, { color: theme.textSecondary }]}>
-                          {p.year}Y
+                          {p.year}Y FV
                         </ThemedText>
                         <ThemedText style={[styles.projectionValue, { color: theme.primary }]}>
                           {formatCurrency(p.total)}
