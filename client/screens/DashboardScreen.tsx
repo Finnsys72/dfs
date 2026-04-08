@@ -1159,9 +1159,12 @@ export default function DashboardScreen() {
                   if (next) enableWealthChart();
                 }}
               >
-                <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
-                  Your Savings Pattern ({currentChartPeriodLabel})
-                </ThemedText>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Feather name="bar-chart-2" size={18} color={theme.primary} />
+                  <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
+                    Your Savings Pattern ({currentChartPeriodLabel})
+                  </ThemedText>
+                </View>
                 <Feather name={showSavingsChart ? "chevron-up" : "chevron-down"} size={20} color={theme.textSecondary} />
               </Pressable>
               {showSavingsChart ? (
@@ -1284,9 +1287,12 @@ export default function DashboardScreen() {
               style={styles.dropdownHeader}
               onPress={() => setShowAllocationPicker(true)}
             >
-              <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
-                {currentAllocationLabel}
-              </ThemedText>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Feather name="pie-chart" size={18} color={theme.primary} />
+                <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
+                  {currentAllocationLabel}
+                </ThemedText>
+              </View>
               <Feather name="chevron-down" size={20} color={theme.textSecondary} />
             </Pressable>
             <View style={styles.donutContainer}>
