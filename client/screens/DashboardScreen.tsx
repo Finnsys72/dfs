@@ -522,25 +522,6 @@ export default function DashboardScreen() {
       .reduce((sum, s) => sum + parseNumber(s.installment), 0);
   }, [sipDataForProjection]);
 
-  const PROJECTION_ROI = 0.12;
-
-  const wealthProjections = useMemo(() => {
-    const currentValue = value || 0;
-    const annualRate = PROJECTION_ROI;
-    const monthlyRate = annualRate / 12;
-    const years = [5, 10, 15, 20];
-
-    return years.map(n => {
-      const lumpsumFV = currentValue * Math.pow(1 + annualRate, n);
-      let sipFV = 0;
-      if (monthlySipAmount > 0 && monthlyRate > 0) {
-        const months = n * 12;
-        sipFV = monthlySipAmount * ((Math.pow(1 + monthlyRate, months) - 1) / monthlyRate) * (1 + monthlyRate);
-      }
-      return { year: n, total: lumpsumFV + sipFV };
-    });
-  }, [value, monthlySipAmount]);
-
   const [showWealthProjection, setShowWealthProjection] = useState(false);
 
   const onRefresh = useCallback(() => {
@@ -711,6 +692,23 @@ export default function DashboardScreen() {
   const isGainPositive = unrealisedGainLoss >= 0;
   const cagrValue = parseNumber(portfolioCagr);
   const isCagrPositive = cagrValue >= 0;
+
+  const wealthProjections = useMemo(() => {
+    const currentValue = value || 0;
+    const annualRate = 0.12;
+    const monthlyRate = annualRate / 12;
+    const years = [5, 10, 15, 20];
+
+    return years.map(n => {
+      const lumpsumFV = currentValue * Math.pow(1 + annualRate, n);
+      let sipFV = 0;
+      if (monthlySipAmount > 0 && monthlyRate > 0) {
+        const months = n * 12;
+        sipFV = monthlySipAmount * ((Math.pow(1 + monthlyRate, months) - 1) / monthlyRate) * (1 + monthlyRate);
+      }
+      return { year: n, total: lumpsumFV + sipFV };
+    });
+  }, [value, monthlySipAmount]);
 
   const buildAllocation = useCallback((groupByField: 'assettype' | 'schemetype' | 'amc_name') => {
     const allocationMap = new Map<string, number>();
