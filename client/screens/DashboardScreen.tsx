@@ -1150,34 +1150,32 @@ export default function DashboardScreen() {
           ) : null}
 
           <View style={[styles.chartCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-            <View style={styles.chartTitleRow}>
-              <Pressable 
-                style={[styles.dropdownHeader, { flex: 1 }]}
-                onPress={() => {
-                  const next = !showSavingsChart;
-                  setShowSavingsChart(next);
-                  if (next) enableWealthChart();
-                }}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Feather name="bar-chart-2" size={18} color={theme.primary} />
-                  <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
-                    Your Savings Pattern ({currentChartPeriodLabel})
-                  </ThemedText>
-                </View>
-                <Feather name={showSavingsChart ? "chevron-up" : "chevron-down"} size={20} color={theme.textSecondary} />
-              </Pressable>
+            <Pressable 
+              style={styles.dropdownHeader}
+              onPress={() => {
+                const next = !showSavingsChart;
+                setShowSavingsChart(next);
+                if (next) enableWealthChart();
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <Feather name="bar-chart-2" size={18} color={theme.primary} />
+                <ThemedText style={[styles.chartTitle, { color: theme.text }]}>
+                  Your Savings Pattern ({currentChartPeriodLabel})
+                </ThemedText>
+              </View>
               {showSavingsChart ? (
-                <>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Pressable onPress={() => setShowChartPeriodPicker(true)} style={styles.pdfIconButton}>
-                    <Feather name="calendar" size={18} color={theme.primary} />
+                    <Feather name="calendar" size={16} color={theme.primary} />
                   </Pressable>
                   <Pressable onPress={generateSavingsPatternPDF} style={styles.pdfIconButton}>
-                    <Feather name="download" size={18} color={theme.primary} />
+                    <Feather name="download" size={16} color={theme.primary} />
                   </Pressable>
-                </>
+                </View>
               ) : null}
-            </View>
+              <Feather name={showSavingsChart ? "chevron-up" : "chevron-down"} size={20} color={theme.textSecondary} />
+            </Pressable>
             {showSavingsChart ? (
               <>
                 {isWealthChartError ? (
