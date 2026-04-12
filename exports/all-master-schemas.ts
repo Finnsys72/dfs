@@ -1,0 +1,151 @@
+import { sql } from "drizzle-orm";
+import { pgTable, text, varchar, serial, integer, timestamp, boolean as pgBoolean } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+
+// AMC Master Table - Maps Finnsys and MFAPI identifiers
+export const amcMaster = pgTable("amc_master", {
+  id: serial("id").primaryKey(),
+  amcName: text("amc_name").notNull(),
+  finnsysAmcId: text("finnsys_amc_id").notNull(),
+  mfapiAmcId: text("mfapi_amc_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertAmcMasterSchema = createInsertSchema(amcMaster).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertAmcMaster = z.infer<typeof insertAmcMasterSchema>;
+export type AmcMaster = typeof amcMaster.$inferSelect;
+
+// Asset Type Master Table
+export const assetTypeMaster = pgTable("asset_type_master", {
+  id: serial("id").primaryKey(),
+  assetTypeId: text("asset_type_id").notNull().unique(),
+  assetTypeName: text("asset_type_name").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertAssetTypeMasterSchema = createInsertSchema(assetTypeMaster).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertAssetTypeMaster = z.infer<typeof insertAssetTypeMasterSchema>;
+export type AssetTypeMaster = typeof assetTypeMaster.$inferSelect;
+
+// Sub Asset Type Master Table (Scheme Categories)
+export const subAssetTypeMaster = pgTable("sub_asset_type_master", {
+  id: serial("id").primaryKey(),
+  subAssetId: text("sub_asset_id").notNull().unique(),
+  subAssetName: text("sub_asset_name").notNull(),
+  assetTypeId: text("asset_type_id").notNull(),
+  taxTreatment: text("tax_treatment").default("debt"),
+  ltcgThresholdDays: integer("ltcg_threshold_days").default(730),
+  stcgRate: text("stcg_rate").default("Slab Rate"),
+  ltcgRate: text("ltcg_rate").default("12.5%"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSubAssetTypeMasterSchema = createInsertSchema(subAssetTypeMaster).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertSubAssetTypeMaster = z.infer<typeof insertSubAssetTypeMasterSchema>;
+export type SubAssetTypeMaster = typeof subAssetTypeMaster.$inferSelect;
+
+// Transaction Type Master Table
+export const transactionTypeMaster = pgTable("transaction_type_master", {
+  id: serial("id").primaryKey(),
+  txnTypeId: text("txn_type_id").notNull().unique(),
+  txnTypeName: text("txn_type_name").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertTransactionTypeMasterSchema = createInsertSchema(transactionTypeMaster).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTransactionTypeMaster = z.infer<typeof insertTransactionTypeMasterSchema>;
+export type TransactionTypeMaster = typeof transactionTypeMaster.$inferSelect;
+
+// Finnsys Scheme Master Table
+export const schemeMaster = pgTable("scheme_master", {
+  id: serial("id").primaryKey(),
+  amcCode: text("amc_code"),
+  schmId: text("schm_id").notNull().unique(),
+  amcId: text("amc_id"),
+  amcName: text("amc_name"),
+  assetTypeId: text("asset_type_id"),
+  schemeTypeId: text("scheme_type_id"),
+  isin: text("isin"),
+  mappingCode: text("mapping_code"),
+  structureTypeId: text("structure_type_id"),
+  maturityDate: text("maturity_date"),
+  nfoEndDate: text("nfo_end_date"),
+  assetType: text("asset_type"),
+  schemeType: text("scheme_type"),
+  structure: text("structure"),
+  riskId: text("risk_id"),
+  riskName: text("risk_name"),
+  schemeName: text("scheme_name"),
+  nav: text("nav"),
+  navDate: text("nav_date"),
+  purchaseAllowed: text("purchase_allowed"),
+  sipAllowed: text("sip_allowed"),
+  redemptionAllowed: text("redemption_allowed"),
+  switchAllowed: text("switch_allowed"),
+  nseSchemeCode: text("nse_scheme_code"),
+  platformSchemeCode: text("platform_scheme_code"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSchemeMasterSchema = createInsertSchema(schemeMaster).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertSchemeMaster = z.infer<typeof insertSchemeMasterSchema>;
+export type SchemeMaster = typeof schemeMaster.$inferSelect;
+
+export const mfapiNavData = pgTable("mfapi_nav_data", {
+  id: serial("id").primaryKey(),
+  schemeCode: text("scheme_code").notNull().unique(),
+  schemeName: text("scheme_name").notNull(),
+  isinGrowth: text("isin_growth"),
+  isinDivReinvestment: text("isin_div_reinvestment"),
+  fundHouse: text("fund_house"),
+  schemeCategory: text("scheme_category"),
+  schemeType: text("scheme_type"),
+  assetType: text("asset_type"),
+  nav: text("nav"),
+  navDate: text("nav_date"),
+  riskName: text("risk_name"),
+  finnsysSchmId: text("finnsys_schm_id"),
+  finnsysAmcCode: text("finnsys_amc_code"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertMfapiNavDataSchema = createInsertSchema(mfapiNavData).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertMfapiNavData = z.infer<typeof insertMfapiNavDataSchema>;
+export type MfapiNavData = typeof mfapiNavData.$inferSelect;
