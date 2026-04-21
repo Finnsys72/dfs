@@ -5851,11 +5851,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (mfapiLatestCache && Date.now() - mfapiLatestCache.timestamp < MFAPI_LATEST_CACHE_TTL) {
       return mfapiLatestCache.data;
     }
+    const MIN_VALID_SCHEMES = 5000;
     const redisCached = await getFromCache(MFAPI_REDIS_KEY);
-    if (redisCached) {
-      console.log("Screener: MFAPI data loaded from Redis cache");
+    if (redisCached && Array.isArray(redisCached) && redisCached.length >= MIN_VALID_SCHEMES) {
+      console.log(`Screener: MFAPI data loaded from Redis cache (${redisCached.length} schemes)`);
       mfapiLatestCache = { data: redisCached, timestamp: Date.now() };
       return redisCached;
+    }
+    if (redisCached && Array.isArray(redisCached) && redisCached.length < MIN_VALID_SCHEMES) {
+      console.warn(`Screener: Discarding stale Redis cache with only ${redisCached.length} schemes`);
     }
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
@@ -5866,8 +5870,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         clearTimeout(timeout);
         if (!mfapiResp.ok) throw new Error(`MFAPI responded ${mfapiResp.status}`);
         const data = await mfapiResp.json();
+        if (!Array.isArray(data) || data.length < MIN_VALID_SCHEMES) {
+          throw new Error(`MFAPI returned only ${Array.isArray(data) ? data.length : 0} schemes (below threshold ${MIN_VALID_SCHEMES})`);
+        }
         mfapiLatestCache = { data, timestamp: Date.now() };
-        await setInCache(MFAPI_REDIS_KEY, data, 6 * 60 * 60);
+        await setCache(MFAPI_REDIS_KEY, data, 6 * 60 * 60);
         console.log(`Screener: Fetched ${data.length} schemes from MFAPI /mf/latest`);
         return data;
       } catch (err: any) {
