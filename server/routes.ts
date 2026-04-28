@@ -5547,27 +5547,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const encodedUsername = encodeURIComponent(username);
       const encodedPassword = encodeURIComponent(password);
 
-      // Step 2: Check portfolio via svc=pandl — code=1 means has portfolio, code=0 means no portfolio
-      let hasPortfolio = false;
-      try {
-        const pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
-        const pandlRes = await fetchWithTimeout(pandlUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
-        const pandlData = await pandlRes.json();
-        hasPortfolio = pandlData.code === 1;
-        console.log(`Step 2 - Portfolio check (svc=pandl): code=${pandlData.code}, hasPortfolio=${hasPortfolio}`);
-      } catch (e) {
-        console.error("Step 2 - svc=pandl failed:", e);
+      // Step 2 & 3: Run portfolio + family checks in parallel with short timeout (20s).
+      // If either fails (slow upstream), use safe defaults so login completes quickly.
+      // The dashboard will fetch fresh data with full timeouts after login.
+      const LOGIN_CHECK_TIMEOUT = 20000;
+      const pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
+      const familyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
+
+      const [pandlSettled, familySettled] = await Promise.allSettled([
+        fetchWithTimeout(pandlUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }, LOGIN_CHECK_TIMEOUT)
+          .then(r => r.json()),
+        fetchWithTimeout(familyUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }, LOGIN_CHECK_TIMEOUT)
+          .then(r => r.json()),
+      ]);
+
+      // Step 2 result: default hasPortfolio=true if upstream timed out (most users have portfolio)
+      let hasPortfolio = true;
+      if (pandlSettled.status === 'fulfilled') {
+        hasPortfolio = pandlSettled.value.code === 1;
+        console.log(`Step 2 - Portfolio check (svc=pandl): code=${pandlSettled.value.code}, hasPortfolio=${hasPortfolio}`);
+      } else {
+        console.error("Step 2 - svc=pandl failed (defaulting hasPortfolio=true):", pandlSettled.reason?.message || pandlSettled.reason);
       }
 
-      // Step 3: Check family via svc=family — code=1 means has family members, code=0 means no members
+      // Step 3 result: default to solo investor (no family) if upstream timed out
       let familyCode = 0;
       let familyResults: any[] = [];
       let groupId: any = undefined;
       let groupName: string = "";
-      try {
-        const familyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
-        const familyRes = await fetchWithTimeout(familyUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
-        const familyData = await familyRes.json();
+      if (familySettled.status === 'fulfilled') {
+        const familyData = familySettled.value;
         familyCode = familyData.code;
         if (familyCode === 1 && familyData.results) {
           familyResults = familyData.results;
@@ -5580,8 +5589,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const familyCacheKey = getCacheKey('family', { usr: username });
           await setCache(familyCacheKey, familyData, CACHE_TTL.FAMILY);
         }
-      } catch (e) {
-        console.error("Step 3 - svc=family failed:", e);
+      } else {
+        console.error("Step 3 - svc=family failed (defaulting to solo investor):", familySettled.reason?.message || familySettled.reason);
       }
 
       const loginResponse: any = {
