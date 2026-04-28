@@ -1441,7 +1441,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const parseNum = (val: string | number | undefined): number => {
         if (val === undefined || val === null) return 0;
         if (typeof val === 'number') return val;
-        const cleaned = val.replace(/,/g, '').replace(/%/g, '').trim();
+        const cleaned = String(val).replace(/,/g, '').replace(/%/g, '').replace(/\u20B9/g, '').trim();
+        const m = cleaned.match(/^([-+]?\d*\.?\d+)\s*(Cr|cr|CR|Crore|crore|L|l|Lac|lac|Lakh|lakh|K|k|Th|th)?$/);
+        if (m) {
+          let num = parseFloat(m[1]);
+          if (isNaN(num)) return 0;
+          const suffix = (m[2] || '').toLowerCase();
+          if (suffix === 'cr' || suffix === 'crore') num *= 10000000;
+          else if (suffix === 'l' || suffix === 'lac' || suffix === 'lakh') num *= 100000;
+          else if (suffix === 'k' || suffix === 'th') num *= 1000;
+          return num;
+        }
         const num = parseFloat(cleaned);
         return isNaN(num) ? 0 : num;
       };
