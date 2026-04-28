@@ -5603,9 +5603,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.error("Step 3 - svc=family failed (defaulting to solo investor):", familySettled.reason?.message || familySettled.reason);
       }
 
+      // IMPORTANT: response.code MUST reflect portfolio status (not family status):
+      //   1  = Success / has portfolio
+      //   0  = No portfolio (No AUM)
+      //  -1  = Login error
+      // Older published apps (Android versionCode <= 10) read `data.code === 1` to
+      // determine portfolio presence. Setting code from familyCode breaks them
+      // because solo investors get familyCode=0 and are wrongly shown "No Portfolio".
       const loginResponse: any = {
         success: true,
-        code: familyCode,
+        code: hasPortfolio ? 1 : 0,
+        familyCode,
         hasPortfolio,
         message: hasPortfolio ? "Login successful" : "Login successful - No portfolio found",
         user: {
