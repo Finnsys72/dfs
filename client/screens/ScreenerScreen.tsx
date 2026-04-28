@@ -173,9 +173,9 @@ function FilterDropdown({
                   </Pressable>
                 </View>
                 <ScrollView 
-                  style={{ flex: 1 }} 
                   contentContainerStyle={styles.modalScroll}
                   showsVerticalScrollIndicator={true}
+                  bounces={false}
                 >
                   {options.map((option) => {
                     const isSelected = option.id === value;
