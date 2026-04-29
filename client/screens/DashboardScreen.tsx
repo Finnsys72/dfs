@@ -1006,9 +1006,9 @@ export default function DashboardScreen() {
             {showConsolidated ? (
               <View style={[styles.metricCard, styles.metricCardFull, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)', marginHorizontal: 0 }]}>
                 <View style={{ gap: Spacing.sm }}>
-                  <Pressable style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }} onPress={() => navigation.navigate('InvestedNetBreakdown')}>
-                    <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>Total Net Investment</ThemedText>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Pressable style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.sm }} onPress={() => navigation.navigate('InvestedNetBreakdown')}>
+                    <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)", flex: 1, flexShrink: 1 }]} numberOfLines={2}>Total Net Investment</ThemedText>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }}>
                       <ThemedText style={[styles.metricValue, { color: "#FFFFFF" }]}>
                         {formatCurrency(netInvestment)}
                       </ThemedText>
@@ -1016,20 +1016,20 @@ export default function DashboardScreen() {
                     </View>
                   </Pressable>
                   <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.2)' }} />
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>Overall XIRR (Since Inception)</ThemedText>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.sm }}>
+                    <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)", flex: 1, flexShrink: 1 }]} numberOfLines={2}>Overall XIRR (Since Inception)</ThemedText>
                     {isXirrLoading && !(xirrData?.sinceInceptionCagr && xirrData.sinceInceptionCagr !== "0%") ? (
                       <ActivityIndicator size="small" color="#A7F3D0" />
                     ) : (
-                      <ThemedText style={[styles.metricValue, { color: parseFloat(xirrData?.sinceInceptionCagr || "0") >= 0 ? "#A7F3D0" : "#FCA5A5" }]}>
+                      <ThemedText style={[styles.metricValue, { color: parseFloat(xirrData?.sinceInceptionCagr || "0") >= 0 ? "#A7F3D0" : "#FCA5A5", flexShrink: 0 }]} numberOfLines={1}>
                         {xirrData?.sinceInceptionCagr && xirrData.sinceInceptionCagr !== "0%" ? xirrData.sinceInceptionCagr : "0%"} p.a.
                       </ThemedText>
                     )}
                   </View>
                   <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.2)' }} />
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>Absolute Return (Curr Units)</ThemedText>
-                    <ThemedText style={[styles.metricValue, { color: absoluteReturn >= 0 ? "#A7F3D0" : "#FCA5A5" }]}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.sm }}>
+                    <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)", flex: 1, flexShrink: 1 }]} numberOfLines={2}>Absolute Return (Curr Units)</ThemedText>
+                    <ThemedText style={[styles.metricValue, { color: absoluteReturn >= 0 ? "#A7F3D0" : "#FCA5A5", flexShrink: 0 }]} numberOfLines={1}>
                       {absoluteReturn >= 0 ? "+" : ""}{absoluteReturn.toFixed(2)}%
                     </ThemedText>
                   </View>
