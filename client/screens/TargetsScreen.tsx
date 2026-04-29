@@ -345,8 +345,6 @@ function TimelineGoalCard({
   usr,
   pwd,
   invid,
-  onDelete,
-  onEdit,
   onAddSIP,
   onAddLumpsum,
   mappedInvestment,
@@ -357,8 +355,6 @@ function TimelineGoalCard({
   usr?: string;
   pwd?: string;
   invid?: string;
-  onDelete?: (gid: string) => void;
-  onEdit?: (gid: string) => void;
   onAddSIP?: (gid: string, goalName: string) => void;
   onAddLumpsum?: (gid: string, goalName: string) => void;
   mappedInvestment?: { sipTotal: number; corpusTotal: number; holdings: number; reqCorpus?: number };
@@ -369,7 +365,6 @@ function TimelineGoalCard({
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [detailError, setDetailError] = useState(false);
   const [detailFetched, setDetailFetched] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [openSection, setOpenSection] = useState<string | null>(null);
 
   const displayGoal = detailGoal || goal;
@@ -466,13 +461,6 @@ function TimelineGoalCard({
           <ThemedText style={[styles.tlYearLabel, { color: theme.textSecondary }]}>
             {tenureYears > 0 ? `${tenureYears} Yrs, ` : ""}{year > 0 ? year : "TBD"}
           </ThemedText>
-          <View style={styles.tlActionIcons}>
-            {goal.gid ? (
-              <Pressable onPress={() => setShowDeleteModal(true)} style={styles.tlIconBtn} testID={`button-delete-goal-${index}`}>
-                <Feather name="trash-2" size={14} color="#EF4444" />
-              </Pressable>
-            ) : null}
-          </View>
         </View>
 
         <ThemedText style={[styles.tlGoalTitle, { color: theme.text }]} numberOfLines={2}>
@@ -645,27 +633,6 @@ function TimelineGoalCard({
         </CollapsibleSection>
       </View>
 
-      <Modal visible={showDeleteModal} transparent animationType="fade" onRequestClose={() => setShowDeleteModal(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: theme.cardBackground }]}>
-            <View style={styles.modalIconWrap}>
-              <Feather name="alert-triangle" size={32} color="#EF4444" />
-            </View>
-            <ThemedText style={[styles.modalTitle, { color: theme.text }]}>Delete Goal</ThemedText>
-            <ThemedText style={[styles.modalMessage, { color: theme.textSecondary }]}>
-              Are you sure you want to delete this Goal?
-            </ThemedText>
-            <View style={styles.modalButtons}>
-              <Pressable style={[styles.modalBtn, { backgroundColor: theme.backgroundSecondary }]} onPress={() => setShowDeleteModal(false)}>
-                <ThemedText style={[styles.modalBtnText, { color: theme.text }]}>Cancel</ThemedText>
-              </Pressable>
-              <Pressable style={[styles.modalBtn, { backgroundColor: "#EF4444" }]} onPress={() => { setShowDeleteModal(false); if (goal.gid) onDelete?.(goal.gid); }}>
-                <ThemedText style={[styles.modalBtnText, { color: "#FFFFFF" }]}>Delete</ThemedText>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -789,30 +756,8 @@ export default function TargetsScreen() {
   }, [navigation, displayName]);
 
   const queryClient = useQueryClient();
-  const [deleteMessage, setDeleteMessage] = useState<{ text: string; totalGoals: number } | null>(null);
 
   const handleCreateGoal = () => { navigation.navigate("CreateGoal"); };
-  const handleEditGoal = useCallback((gid: string) => { navigation.navigate("EditGoal", { gid }); }, [navigation]);
-
-  const deleteGoalMutation = useMutation({
-    mutationFn: async (gid: string) => {
-      const body: Record<string, any> = { usr: user?.usr, pwd: user?.pwd, gid };
-      if (selectedMemberId !== null && selectedMemberId !== undefined && selectedMemberId !== 0 && selectedMemberId !== "0") {
-        body.invid = String(selectedMemberId);
-      }
-      const response = await apiRequest("POST", "/api/goals/delete", body);
-      return response.json();
-    },
-    onSuccess: (data) => {
-      if (data.success) {
-        queryClient.invalidateQueries({ queryKey: ["/api/goals"] });
-        setDeleteMessage({ text: data.message || "Deleted Successfully", totalGoals: data.totalGoals || 0 });
-        setTimeout(() => setDeleteMessage(null), 4000);
-      }
-    },
-  });
-
-  const handleDeleteGoal = useCallback((gid: string) => { deleteGoalMutation.mutate(gid); }, [deleteGoalMutation]);
 
   const [mapPickerState, setMapPickerState] = useState<{ gid: string; goalName: string; type: "sip" | "lumpsum" } | null>(null);
   const [mapSearchText, setMapSearchText] = useState("");
@@ -1057,16 +1002,6 @@ export default function TargetsScreen() {
 
             <BarChart goals={goals} />
 
-            {deleteMessage ? (
-              <View style={[styles.deleteSuccessBanner, { backgroundColor: "#F0FDF4", borderColor: "#86EFAC" }]}>
-                <Feather name="check-circle" size={18} color="#16A34A" />
-                <View>
-                  <ThemedText style={{ color: "#065F46", fontWeight: "600", fontSize: 14 }}>{deleteMessage.text}</ThemedText>
-                  <ThemedText style={{ color: "#047857", fontSize: 12 }}>Total Goals: {deleteMessage.totalGoals}</ThemedText>
-                </View>
-              </View>
-            ) : null}
-
             <View style={styles.timelineContainer}>
               <View style={[styles.timelineLine, { backgroundColor: "#D1D5DB" }]} />
               {[...goals].sort((a, b) => parseGoalYear(b) - parseGoalYear(a)).map((goal, index) => (
@@ -1077,8 +1012,6 @@ export default function TargetsScreen() {
                   usr={user?.usr}
                   pwd={user?.pwd}
                   invid={selectedMemberId !== null && selectedMemberId !== 0 ? String(selectedMemberId) : undefined}
-                  onDelete={handleDeleteGoal}
-                  onEdit={handleEditGoal}
                   onAddSIP={handleAddSIP}
                   onAddLumpsum={handleAddLumpsum}
                   mappedInvestment={goal.gid ? mappedByGoal[goal.gid] : undefined}
@@ -1358,15 +1291,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "500",
   },
-  tlActionIcons: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-  },
-  tlIconBtn: {
-    padding: 5,
-    borderRadius: 6,
-  },
   tlGoalTitle: {
     fontSize: 16,
     fontWeight: "700",
@@ -1617,64 +1541,6 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   createButtonOutlineText: {
-    fontSize: 15,
-    fontWeight: "600",
-  },
-  deleteSuccessBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-    padding: Spacing.md,
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1,
-    marginBottom: Spacing.md,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: Spacing.xl,
-  },
-  modalContent: {
-    width: "100%",
-    maxWidth: 340,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.xl,
-    alignItems: "center",
-  },
-  modalIconWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#FEF2F2",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: Spacing.md,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    marginBottom: Spacing.sm,
-  },
-  modalMessage: {
-    fontSize: 14,
-    textAlign: "center",
-    marginBottom: Spacing.xl,
-    lineHeight: 20,
-  },
-  modalButtons: {
-    flexDirection: "row",
-    gap: Spacing.md,
-    width: "100%",
-  },
-  modalBtn: {
-    flex: 1,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.sm,
-    alignItems: "center",
-  },
-  modalBtnText: {
     fontSize: 15,
     fontWeight: "600",
   },
