@@ -237,7 +237,7 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
 
   const handleSchemePress = () => {
     if (holding.schemeid) {
-      navigation.navigate('SchemeDetails', { schmId: holding.schemeid });
+      navigation.navigate('SchemeDetails', { schmId: holding.schemeid, schemeName: holding.schemename });
     }
   };
   

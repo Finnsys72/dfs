@@ -6443,20 +6443,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/screener/scheme-details", async (req, res) => {
     try {
-      const { schmId } = req.query;
+      const { schmId, schemeName } = req.query;
       
       if (!schmId) {
         return res.status(400).json({ success: false, message: "schmId is required" });
       }
       
-      console.log(`Scheme Details: Looking up schmId="${schmId}"`);
+      console.log(`Scheme Details: Looking up schmId="${schmId}" schemeName="${schemeName || ''}"`);
       
-      const { eq, or } = await import("drizzle-orm");
+      const { eq, or, like } = await import("drizzle-orm");
       const { db } = await import("./db");
       const { schemeMaster } = await import("@shared/schema");
       
       // Try matching by schm_id (from portfolio/folio) or mapping_code (from screener/MFAPI)
-      const schemeResult = await db
+      let schemeResult = await db
         .select()
         .from(schemeMaster)
         .where(or(
@@ -6465,6 +6465,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ))
         .limit(1);
       console.log(`Scheme Details: schmId="${schmId}" match: ${schemeResult.length}`);
+      
+      // Fallback 1: fuzzy name match against scheme_master if schmId lookup failed
+      if (schemeResult.length === 0 && schemeName && typeof schemeName === "string" && schemeName.trim().length > 0) {
+        const searchName = schemeName.trim().replace(/\s+/g, '%');
+        schemeResult = await db
+          .select()
+          .from(schemeMaster)
+          .where(like(schemeMaster.schemeName, `%${searchName}%`))
+          .limit(1);
+        console.log(`Scheme Details: name fallback "${schemeName}" match: ${schemeResult.length}`);
+      }
       
       if (schemeResult.length === 0) {
         // Not found in DB — still try fetching directly from MFAPI using schmId as MFAPI code
@@ -6508,6 +6519,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
         } catch (mfErr) {
           console.error(`Scheme Details: MFAPI direct fetch failed:`, mfErr);
         }
+        
+        // Final fallback: return whatever we know from the holding (schemeName) so the
+        // user sees a usable detail screen rather than a hard error.
+        if (schemeName && typeof schemeName === "string" && schemeName.trim().length > 0) {
+          console.log(`Scheme Details: Returning minimal data for "${schemeName}" (no DB/MFAPI match)`);
+          return res.json({
+            success: true,
+            data: {
+              schmId: schmId as string,
+              amcName: '',
+              schemeName: schemeName as string,
+              assetType: '',
+              schemeType: '',
+              riskName: '',
+              nav: '',
+              navDate: '',
+              mappingCode: '',
+              isin: '',
+              navHistory: [],
+              inceptionDate: null,
+              schemeAge: null,
+            },
+          });
+        }
+        
         return res.json({ success: false, message: "Scheme not found" });
       }
       

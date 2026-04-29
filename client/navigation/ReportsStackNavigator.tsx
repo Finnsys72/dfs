@@ -31,7 +31,7 @@ export type ReportsStackParamList = {
   FYLedgers: undefined;
   CapitalGainTaxReports: undefined;
   PortfolioXRay: undefined;
-  SchemeDetails: { schmId: string };
+  SchemeDetails: { schmId: string; schemeName?: string };
   SOADetails: { folio: string; schemeName?: string; costValue?: string; currentValue?: string };
   GoalMappedSchemes: { gid: string; goalName?: string };
   GoalTracker: undefined;

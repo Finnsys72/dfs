@@ -160,7 +160,7 @@ export default function SchemeDetailsScreen() {
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const route = useRoute<any>();
-  const { schmId } = route.params || {};
+  const { schmId, schemeName: routeSchemeName } = route.params || {};
 
   const [selectedCategory, setSelectedCategory] = useState<ChartCategory>("short_term");
   const [selectedPeriod, setSelectedPeriod] = useState<ChartPeriod>("1M");
@@ -184,10 +184,13 @@ export default function SchemeDetailsScreen() {
   const [isSnapshotExpanded, setIsSnapshotExpanded] = useState(false);
 
   const { data, isLoading, isError } = useQuery<{ success: boolean; data: SchemeData }>({
-    queryKey: ["/api/screener/scheme-details", schmId],
+    queryKey: ["/api/screener/scheme-details", schmId, routeSchemeName || ""],
     queryFn: async () => {
       const url = new URL("/api/screener/scheme-details", getApiUrl());
       url.searchParams.set("schmId", schmId);
+      if (routeSchemeName) {
+        url.searchParams.set("schemeName", routeSchemeName);
+      }
       const response = await fetch(url.toString());
       if (!response.ok) throw new Error("Failed to fetch scheme details");
       return response.json();
@@ -526,7 +529,7 @@ export default function SchemeDetailsScreen() {
               1 Day NAV Change
             </ThemedText>
             <ThemedText style={[styles.infoValue, { color: (scheme.navChangePercent1D || 0) >= 0 ? theme.success : theme.danger }]}>
-              {scheme.navChange1D !== null ? `${scheme.navChange1D >= 0 ? "+" : ""}${scheme.navChange1D.toFixed(2)}` : "-"} ({scheme.navChangePercent1D !== null ? `${scheme.navChangePercent1D >= 0 ? "+" : ""}${scheme.navChangePercent1D.toFixed(2)}%` : "-"})
+              {scheme.navChange1D != null ? `${scheme.navChange1D >= 0 ? "+" : ""}${scheme.navChange1D.toFixed(2)}` : "-"} ({scheme.navChangePercent1D != null ? `${scheme.navChangePercent1D >= 0 ? "+" : ""}${scheme.navChangePercent1D.toFixed(2)}%` : "-"})
             </ThemedText>
           </View>
         </View>

@@ -31,7 +31,7 @@ export type DashboardStackParamList = {
   InvestmentLedger: undefined;
   InvestedNetBreakdown: undefined;
   AssetXIRR: undefined;
-  SchemeDetails: { schmId: string };
+  SchemeDetails: { schmId: string; schemeName?: string };
   SOADetails: { folio: string; schemeName?: string; costValue?: string; currentValue?: string };
   YourRM: undefined;
   Cart: undefined;

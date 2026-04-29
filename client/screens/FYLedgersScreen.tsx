@@ -475,7 +475,8 @@ export default function FYLedgersScreen({ swpOnly = false }: { swpOnly?: boolean
                         onPress={() => {
                           if (entry.schemeId) {
                             navigation.navigate('SchemeDetails' as never, { 
-                              schmId: entry.schemeId 
+                              schmId: entry.schemeId,
+                              schemeName: entry.schemeName,
                             } as never);
                           }
                         }}

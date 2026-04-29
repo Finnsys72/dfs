@@ -648,7 +648,7 @@ export default function AssetwisePerformanceScreen() {
                             <Pressable 
                               onPress={() => {
                                 if (holding.schmid) {
-                                  navigation.navigate('SchemeDetails' as never, { schmId: holding.schmid } as never);
+                                  navigation.navigate('SchemeDetails' as never, { schmId: holding.schmid, schemeName: holding.schemeName } as never);
                                 }
                               }}
                             >
