@@ -923,15 +923,60 @@ export default function DashboardScreen() {
             </ThemedText>
           </View>
         ) : holdings.length === 0 ? (
-          <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-            <Feather name="briefcase" size={56} color={theme.textTertiary} />
-            <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
-              Connect your portfolio to get started
-            </ThemedText>
-            <ThemedText style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-              Your investments will appear here once you start investing.
-            </ThemedText>
-          </View>
+          <>
+            <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+              <Feather name="briefcase" size={56} color={theme.textTertiary} />
+              <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
+                Connect your portfolio to get started
+              </ThemedText>
+              <ThemedText style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+                Your investments will appear here once you start investing.
+              </ThemedText>
+            </View>
+
+            <LinearGradient
+              colors={["#0A4D68", "#0D6A8A"] as [string, string]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[styles.promoCard, { width: "100%" }]}
+            >
+              <View style={styles.promoIconCircle}>
+                <Feather name="briefcase" size={24} color="#FFFFFF" />
+              </View>
+              <ThemedText style={styles.promoTitle}>Open Mutual Fund Account</ThemedText>
+              <ThemedText style={styles.promoDescription}>
+                Start investing by Opening an account with us in less than 15 minutes. We will help you make sure everything hassle free and secure.
+              </ThemedText>
+              <Pressable
+                style={styles.promoButton}
+                onPress={() => {
+                  pushCrmAction("OPEN_MF_ACCOUNT", user?.invid || user?.usr || "Unknown", user?.invname);
+                }}
+                testID="button-open-mf-account-empty"
+              >
+                <ThemedText style={styles.promoButtonText}>Open Now</ThemedText>
+              </Pressable>
+            </LinearGradient>
+
+            <View style={[styles.promoCard, { width: "100%", backgroundColor: "#1E293B" }]}>
+              <View style={[styles.promoIconCircle, { backgroundColor: "rgba(0,200,150,0.2)" }]}>
+                <Feather name="trending-up" size={24} color="#00C896" />
+              </View>
+              <ThemedText style={styles.promoTitle}>New to Investment ?</ThemedText>
+              <ThemedText style={styles.promoDescription}>
+                Investing in Mutual Fund is easier than you think. Need help ?
+              </ThemedText>
+              <Pressable
+                style={[styles.promoButton, { backgroundColor: "#FFFFFF" }]}
+                onPress={() => {
+                  pushCrmAction("TALK_TO_EXPERT", user?.invid || user?.usr || "Unknown", user?.invname);
+                }}
+                testID="button-talk-to-expert-empty"
+              >
+                <ThemedText style={[styles.promoButtonText, { color: "#1E293B" }]}>Talk to Our Expert</ThemedText>
+              </Pressable>
+            </View>
+          </>
         ) : (
           <>
 
