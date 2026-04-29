@@ -68,24 +68,25 @@ function formatCurrency(val: string | number | undefined): string {
   if (!val) return "\u20B90";
   const num = typeof val === "string" ? parseFloat(val) : val;
   if (isNaN(num)) return "\u20B90";
-  if (num >= 100) {
-    return `\u20B9${(num / 100).toFixed(2)} Cr`;
-  } else {
-    return `\u20B9${num.toFixed(2)} L`;
-  }
+  const abs = Math.abs(num);
+  const sign = num < 0 ? "-" : "";
+  if (abs >= 100) return `${sign}\u20B9${(abs / 100).toFixed(2)} Cr`;
+  if (abs >= 1) return `${sign}\u20B9${abs.toFixed(2)} L`;
+  if (abs >= 0.01) return `${sign}\u20B9${(abs * 100).toFixed(2)} K`;
+  return `${sign}\u20B9${Math.round(abs * 100000).toLocaleString('en-IN')}`;
 }
 
 function formatMonthly(val: string | number | undefined): string {
   if (!val) return "\u20B90";
   const num = typeof val === "string" ? parseFloat(val) : val;
   if (isNaN(num)) return "\u20B90";
-  const inThousands = num * 1000;
-  if (inThousands >= 10000000) {
-    return `\u20B9${(inThousands / 10000000).toFixed(2)} Cr`;
-  } else if (inThousands >= 100000) {
-    return `\u20B9${(inThousands / 100000).toFixed(2)} L`;
-  }
-  return `\u20B9${inThousands.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+  const inRupees = num * 1000;
+  const abs = Math.abs(inRupees);
+  const sign = inRupees < 0 ? "-" : "";
+  if (abs >= 10000000) return `${sign}\u20B9${(abs / 10000000).toFixed(2)} Cr`;
+  if (abs >= 100000) return `${sign}\u20B9${(abs / 100000).toFixed(2)} L`;
+  if (abs >= 1000) return `${sign}\u20B9${(abs / 1000).toFixed(2)} K`;
+  return `${sign}\u20B9${Math.round(abs).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 }
 
 export default function CreateGoalScreen({ navigation }: any) {

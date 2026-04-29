@@ -57,6 +57,9 @@ function formatRupeesCompact(rupees: number): string {
   if (abs >= 100000) {
     return `${sign}\u20B9${(abs / 100000).toFixed(2)} L`;
   }
+  if (abs >= 1000) {
+    return `${sign}\u20B9${(abs / 1000).toFixed(2)} K`;
+  }
   return `${sign}\u20B9${formatIndianNumber(Math.round(abs)).split(".")[0]}`;
 }
 

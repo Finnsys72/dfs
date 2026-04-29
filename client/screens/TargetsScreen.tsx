@@ -130,19 +130,23 @@ function parseSipRequired(goal: GoalData): number {
 }
 
 function formatAmount(value: number): string {
-  return `${formatIndianNumber(Math.round(value))} L`;
+  if (value === 0) return "0";
+  const abs = Math.abs(value);
+  const sign = value < 0 ? "-" : "";
+  if (abs >= 100) return `${sign}${(abs / 100).toFixed(2)} Cr`;
+  if (abs >= 1) return `${sign}${abs.toFixed(2)} L`;
+  if (abs >= 0.01) return `${sign}${(abs * 100).toFixed(2)} K`;
+  return `${sign}${formatIndianNumber(Math.round(abs * 100000))}`;
 }
 
 function formatAmountFull(value: number): string {
   if (value === 0) return "\u20B90";
-  if (Math.abs(value) >= 100) {
-    const cr = value / 100;
-    return cr >= 1 ? `\u20B9${cr.toFixed(2)} Cr` : `\u20B9${formatIndianNumber(Math.round(value))} L`;
-  }
-  if (Math.abs(value) >= 1) {
-    return `\u20B9${(Math.round(value * 100) / 100).toFixed(2)} L`;
-  }
-  return `\u20B9${formatIndianNumber(Math.round(value * 100000))}`;
+  const abs = Math.abs(value);
+  const sign = value < 0 ? "-" : "";
+  if (abs >= 100) return `${sign}\u20B9${(abs / 100).toFixed(2)} Cr`;
+  if (abs >= 1) return `${sign}\u20B9${abs.toFixed(2)} L`;
+  if (abs >= 0.01) return `${sign}\u20B9${(abs * 100).toFixed(2)} K`;
+  return `${sign}\u20B9${formatIndianNumber(Math.round(abs * 100000))}`;
 }
 
 function formatIndianNumber(num: number): string {
@@ -187,6 +191,7 @@ function formatRupeesCompact(rupees: number): string {
   const sign = rupees < 0 ? "-" : "";
   if (abs >= 10000000) return `${sign}\u20B9${(abs / 10000000).toFixed(2)} Cr`;
   if (abs >= 100000) return `${sign}\u20B9${(abs / 100000).toFixed(2)} L`;
+  if (abs >= 1000) return `${sign}\u20B9${(abs / 1000).toFixed(2)} K`;
   return `${sign}\u20B9${formatIndianNumber(Math.round(abs))}`;
 }
 
@@ -195,16 +200,12 @@ function formatLakhsCr(val: string | number | undefined): string {
   const num = typeof val === "string" ? parseFloat(String(val).replace(/,/g, "")) : val;
   if (isNaN(num)) return "-";
   if (num === 0) return "\u20B90";
-  if (Math.abs(num) >= 100) {
-    const cr = num / 100;
-    return `\u20B9${cr.toFixed(2)} Cr`;
-  }
-  if (Math.abs(num) >= 1) {
-    const rounded = Math.round(num * 100) / 100;
-    return `\u20B9${rounded.toFixed(2)} L`;
-  }
-  const inRupees = Math.round(num * 100000);
-  return `\u20B9${formatIndianNumber(inRupees)}`;
+  const abs = Math.abs(num);
+  const sign = num < 0 ? "-" : "";
+  if (abs >= 100) return `${sign}\u20B9${(abs / 100).toFixed(2)} Cr`;
+  if (abs >= 1) return `${sign}\u20B9${abs.toFixed(2)} L`;
+  if (abs >= 0.01) return `${sign}\u20B9${(abs * 100).toFixed(2)} K`;
+  return `${sign}\u20B9${formatIndianNumber(Math.round(abs * 100000))}`;
 }
 
 function getGoalTypeLabel(gtp: string | number | undefined): string {
