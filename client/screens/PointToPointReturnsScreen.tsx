@@ -423,6 +423,17 @@ export default function PointToPointReturnsScreen() {
                 </Pressable>
               </View>
             </View>
+            <Pressable
+              style={[styles.applyDateButton, isLoading ? styles.applyDateButtonDisabled : null]}
+              onPress={handleRefetch}
+              disabled={isLoading}
+              testID="button-apply-p2p-dates"
+            >
+              <Feather name="refresh-cw" size={16} color="#fff" />
+              <Text style={styles.applyDateButtonText}>
+                {isLoading ? "Loading..." : "Apply"}
+              </Text>
+            </Pressable>
           </View>
         ) : null}
 
@@ -988,6 +999,24 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
   },
   refetchButtonText: {
+    color: '#fff',
+    fontWeight: '600',
+    fontSize: 14,
+  },
+  applyDateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: PRIMARY_COLOR,
+    paddingVertical: 12,
+    borderRadius: 8,
+    marginTop: 12,
+  },
+  applyDateButtonDisabled: {
+    opacity: 0.6,
+  },
+  applyDateButtonText: {
     color: '#fff',
     fontWeight: '600',
     fontSize: 14,
