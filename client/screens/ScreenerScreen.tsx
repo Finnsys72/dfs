@@ -15,7 +15,7 @@ import { useAuth } from "@/contexts/AuthContext";
 
 type ProductType = "mutual_funds" | "sif" | "aif" | "pms" | "fds";
 type FundStyle = "all" | "active" | "passive";
-type ViewType = "short_term" | "long_term" | "ytd" | "risk_reward" | "expense_ratio";
+type ViewType = "short_term" | "long_term" | "ytd" | "risk_reward";
 type ShortTermPeriod = "1D" | "1W" | "1M" | "3M" | "6M" | "1Y";
 type LongTermPeriod = "3Y" | "5Y" | "10Y" | "15Y" | "20Y";
 
@@ -24,7 +24,6 @@ const VIEW_TYPES: { id: ViewType; label: string }[] = [
   { id: "long_term", label: "Long Term Returns" },
   { id: "ytd", label: "YTD Returns" },
   { id: "risk_reward", label: "Risk-Reward Ratios" },
-  { id: "expense_ratio", label: "Expense Ratio" },
 ];
 
 function getYTDDays(): number {
