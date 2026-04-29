@@ -74,14 +74,17 @@ const ALLOCATION_OPTIONS: { value: AllocationViewType; label: string }[] = [
   { value: 'amc', label: 'AMC Allocation' },
 ];
 
-type ChartPeriodType = 'ytd' | '3m' | '6m' | '1y' | '3y' | '5y' | '10y' | 'all';
+type ChartPeriodType = 'ytd' | '1m' | '3m' | '6m' | '1y' | '2y' | '3y' | '4y' | '5y' | '10y' | 'all';
 
 const CHART_PERIOD_OPTIONS: { value: ChartPeriodType; label: string }[] = [
   { value: 'ytd', label: 'YTD' },
+  { value: '1m', label: '1 Month' },
   { value: '3m', label: '3 Months' },
   { value: '6m', label: '6 Months' },
   { value: '1y', label: '1 Year' },
+  { value: '2y', label: '2 Years' },
   { value: '3y', label: '3 Years' },
+  { value: '4y', label: '4 Years' },
   { value: '5y', label: '5 Years' },
   { value: '10y', label: '10 Years' },
   { value: 'all', label: 'All' },
@@ -559,6 +562,10 @@ export default function DashboardScreen() {
         const ytdMonths = (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24 * 30);
         isMoreThanOneYear = ytdMonths > 12;
         break;
+      case '1m':
+        startDate.setMonth(startDate.getMonth() - 1);
+        isMoreThanOneYear = false;
+        break;
       case '3m':
         startDate.setMonth(startDate.getMonth() - 3);
         isMoreThanOneYear = false;
@@ -571,8 +578,16 @@ export default function DashboardScreen() {
         startDate.setFullYear(startDate.getFullYear() - 1);
         isMoreThanOneYear = false;
         break;
+      case '2y':
+        startDate.setFullYear(startDate.getFullYear() - 2);
+        isMoreThanOneYear = true;
+        break;
       case '3y':
         startDate.setFullYear(startDate.getFullYear() - 3);
+        isMoreThanOneYear = true;
+        break;
+      case '4y':
+        startDate.setFullYear(startDate.getFullYear() - 4);
         isMoreThanOneYear = true;
         break;
       case '5y':
