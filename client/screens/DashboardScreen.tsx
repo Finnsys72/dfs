@@ -531,6 +531,31 @@ export default function DashboardScreen() {
     return total;
   }, [sipDataForProjection]);
 
+  const { data: swpSummary } = useQuery<{ success: boolean; monthlyAmount?: number }>({
+    queryKey: ['/api/swp-summary', user?.usr, selectedMemberId, groupId],
+    queryFn: async () => {
+      if (!user?.usr || !user?.pwd) throw new Error("No credentials");
+      const url = new URL("/api/swp-summary", getApiUrl());
+      url.searchParams.set("usr", user.usr);
+      url.searchParams.set("pwd", user.pwd);
+      if (selectedMemberId === 0 || selectedMemberId === "0") {
+        if (groupId) url.searchParams.set("group_id", String(groupId));
+      } else if (selectedMemberId !== null && selectedMemberId !== undefined) {
+        url.searchParams.set("invid", String(selectedMemberId));
+      }
+      const response = await fetch(url.toString());
+      if (!response.ok) throw new Error("Failed to fetch SWP summary");
+      return response.json();
+    },
+    enabled: !!user?.usr && !!user?.pwd,
+    staleTime: 30 * 60 * 1000,
+  });
+
+  const monthlySwpAmount = useMemo(() => {
+    const v = Number(swpSummary?.monthlyAmount || 0);
+    return Number.isFinite(v) && v > 0 ? v : 0;
+  }, [swpSummary]);
+
   const [showWealthProjection, setShowWealthProjection] = useState(false);
 
   const onRefresh = useCallback(() => {

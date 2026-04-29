@@ -914,6 +914,135 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // SWP summary - estimates monthly SWP outflow from recent SWP transactions.
+  // Used by the Dashboard's Wealth Projection to subtract systematic withdrawals
+  // from the projected wealth.
+  app.get("/api/swp-summary", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id } = req.query;
+
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "User credentials required" });
+      }
+
+      const cacheKey = getCacheKey('swp-summary', { usr, invid, group_id });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        res.set('X-Cache', 'HIT');
+        return res.json(cachedData);
+      }
+
+      // 1) Identify SWP-flagged folios from the portfolio (svc=pandl).
+      let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(String(usr))}&pwd=${encodeURIComponent(String(pwd))}&svc=pandl&tojson=1`;
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        portfolioUrl += `&invid=${encodeURIComponent(String(invid))}`;
+      } else if (group_id && String(group_id) !== "" && String(group_id) !== "0") {
+        portfolioUrl += `&group_id=${encodeURIComponent(String(group_id))}`;
+      }
+
+      const swpFolios = new Set<string>();
+      try {
+        const pfRes = await fetchWithTimeout(portfolioUrl);
+        const pfData = await pfRes.json();
+        if (pfData.code === 1 && Array.isArray(pfData.results)) {
+          pfData.results.forEach((item: any) => {
+            const swpVal = String(item.swp || '').toUpperCase();
+            if (swpVal === 'Y' || swpVal === 'YES' || swpVal === 'TRUE' || swpVal === '1') {
+              swpFolios.add(String(item.folio || '').trim());
+            }
+          });
+        }
+      } catch (err) {
+        console.error("SWP Summary: Failed to fetch portfolio for SWP folios", err);
+      }
+
+      if (swpFolios.size === 0) {
+        const result = { success: true, monthlyAmount: 0, swpFolioCount: 0 };
+        await setCache(cacheKey, result, CACHE_TTL.PORTFOLIO);
+        res.set('X-Cache', 'MISS');
+        return res.json(result);
+      }
+
+      // 2) Pull all transactions and isolate SWP withdrawals in the last 90 days.
+      const transactions = await getAllTransactions(
+        usr as string,
+        pwd as string,
+        invid as string,
+        group_id as string,
+      );
+
+      const now = new Date();
+      const ninetyDaysAgo = new Date(now);
+      ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
+
+      const parseTxnDate = (val: string | undefined): Date | null => {
+        if (!val) return null;
+        // gettxns format is typically "DD-MMM-YYYY" or "DD/MM/YYYY"
+        const monthMap: Record<string, number> = {
+          jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+          jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
+        };
+        const dashMatch = val.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/);
+        if (dashMatch) {
+          const m = monthMap[dashMatch[2].toLowerCase()];
+          if (m !== undefined) return new Date(parseInt(dashMatch[3], 10), m, parseInt(dashMatch[1], 10));
+        }
+        const slashMatch = val.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (slashMatch) {
+          return new Date(parseInt(slashMatch[3], 10), parseInt(slashMatch[2], 10) - 1, parseInt(slashMatch[1], 10));
+        }
+        const d = new Date(val);
+        return isNaN(d.getTime()) ? null : d;
+      };
+
+      const parseAmt = (v: any): number => {
+        if (v === null || v === undefined) return 0;
+        if (typeof v === 'number') return v;
+        const cleaned = String(v).replace(/[,₹\s]/g, '');
+        const n = parseFloat(cleaned);
+        return Number.isFinite(n) ? Math.abs(n) : 0;
+      };
+
+      let totalSwpAmount = 0;
+      let swpTxnCount = 0;
+      const monthsSeen = new Set<string>();
+
+      for (const txn of transactions) {
+        const folio = String(txn.folio || '').trim();
+        if (!swpFolios.has(folio)) continue;
+        const nature = String(txn.nature || '').toUpperCase();
+        if (!nature.includes('SWP')) continue;
+        const txnDate = parseTxnDate(txn.txndate || txn.date);
+        if (!txnDate) continue;
+        if (txnDate < ninetyDaysAgo || txnDate > now) continue;
+        const amt = parseAmt(txn.amount ?? txn.amt);
+        if (amt <= 0) continue;
+        totalSwpAmount += amt;
+        swpTxnCount += 1;
+        monthsSeen.add(`${txnDate.getFullYear()}-${txnDate.getMonth()}`);
+      }
+
+      // Average per month — divide by number of distinct months seen so a folio
+      // that withdrew once doesn't get inflated to a 3-month average. If we saw
+      // no months we report 0.
+      const monthlyAmount = monthsSeen.size > 0 ? Math.round(totalSwpAmount / monthsSeen.size) : 0;
+
+      const result = {
+        success: true,
+        monthlyAmount,
+        swpFolioCount: swpFolios.size,
+        swpTxnCount,
+        windowMonths: monthsSeen.size,
+      };
+      await setCache(cacheKey, result, CACHE_TTL.PORTFOLIO);
+      res.set('X-Cache', 'MISS');
+      res.json(result);
+    } catch (error) {
+      console.error("SWP summary error:", error);
+      res.status(500).json({ success: false, message: "Unable to compute SWP summary" });
+    }
+  });
+
   // Get portfolio data (P&L)
   // API call patterns based on user clarification:
   // 1. Group Head Self: No invid or group_id - just usr/pwd
