@@ -135,6 +135,7 @@ function FilterDropdown({
   testID?: string;
 }) {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const [isOpen, setIsOpen] = useState(false);
   
   const selectedOption = options.find(o => o.id === value);
@@ -160,22 +161,31 @@ function FilterDropdown({
         visible={isOpen}
         transparent
         animationType="fade"
+        statusBarTranslucent
+        hardwareAccelerated
         onRequestClose={() => setIsOpen(false)}
       >
         <TouchableWithoutFeedback onPress={() => setIsOpen(false)}>
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, { paddingTop: insets.top }]}>
             <TouchableWithoutFeedback>
-              <View style={[styles.modalContent, { backgroundColor: theme.cardBackground }]}>
+              <View
+                style={[
+                  styles.modalContent,
+                  { backgroundColor: theme.cardBackground, paddingBottom: insets.bottom },
+                ]}
+              >
                 <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
                   <ThemedText style={[styles.modalTitle, { color: theme.text }]}>{label}</ThemedText>
-                  <Pressable onPress={() => setIsOpen(false)}>
+                  <Pressable onPress={() => setIsOpen(false)} hitSlop={12}>
                     <Feather name="x" size={24} color={theme.text} />
                   </Pressable>
                 </View>
                 <ScrollView 
+                  style={styles.modalScrollView}
                   contentContainerStyle={styles.modalScroll}
                   showsVerticalScrollIndicator={true}
                   bounces={false}
+                  nestedScrollEnabled
                 >
                   {options.map((option) => {
                     const isSelected = option.id === value;
@@ -1354,7 +1364,12 @@ const styles = StyleSheet.create({
   modalContent: {
     borderTopLeftRadius: BorderRadius.lg,
     borderTopRightRadius: BorderRadius.lg,
-    maxHeight: "70%",
+    maxHeight: "85%",
+    flexShrink: 1,
+  },
+  modalScrollView: {
+    flexGrow: 0,
+    flexShrink: 1,
   },
   modalHeader: {
     flexDirection: "row",
