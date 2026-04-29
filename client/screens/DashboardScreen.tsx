@@ -746,15 +746,21 @@ export default function DashboardScreen() {
     const years = [5, 10, 15, 20];
 
     return years.map(n => {
+      const months = n * 12;
       const lumpsumFV = currentValue * Math.pow(1 + annualRate, n);
       let sipFV = 0;
       if (monthlySipAmount > 0 && monthlyRate > 0) {
-        const months = n * 12;
         sipFV = monthlySipAmount * ((Math.pow(1 + monthlyRate, months) - 1) / monthlyRate) * (1 + monthlyRate);
       }
-      return { year: n, total: lumpsumFV + sipFV };
+      let swpFV = 0;
+      if (monthlySwpAmount > 0 && monthlyRate > 0) {
+        // Future value of an end-of-month withdrawal annuity at the same growth rate.
+        swpFV = monthlySwpAmount * ((Math.pow(1 + monthlyRate, months) - 1) / monthlyRate);
+      }
+      const total = Math.max(0, lumpsumFV + sipFV - swpFV);
+      return { year: n, total };
     });
-  }, [value, monthlySipAmount]);
+  }, [value, monthlySipAmount, monthlySwpAmount]);
 
   const buildAllocation = useCallback((groupByField: 'assettype' | 'schemetype' | 'amc_name') => {
     const allocationMap = new Map<string, number>();
@@ -1226,7 +1232,7 @@ export default function DashboardScreen() {
               {showWealthProjection ? (
                 <View style={{ marginTop: Spacing.sm }}>
                   <ThemedText style={{ fontSize: 11, color: theme.textTertiary, marginBottom: Spacing.sm }}>
-                    Based on current portfolio ({formatCurrency(value)}) + monthly SIP ({formatCurrency(monthlySipAmount)})
+                    Based on current portfolio ({formatCurrency(value)}) + monthly SIP ({formatCurrency(monthlySipAmount)}){monthlySwpAmount > 0 ? ` − monthly SWP (${formatCurrency(monthlySwpAmount)})` : ''}
                   </ThemedText>
                   <View style={styles.projectionGrid}>
                     {wealthProjections.map(p => (

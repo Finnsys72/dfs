@@ -941,10 +941,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const swpFolios = new Set<string>();
+      let portfolioFetched = false;
       try {
         const pfRes = await fetchWithTimeout(portfolioUrl);
         const pfData = await pfRes.json();
         if (pfData.code === 1 && Array.isArray(pfData.results)) {
+          portfolioFetched = true;
           pfData.results.forEach((item: any) => {
             const swpVal = String(item.swp || '').toUpperCase();
             if (swpVal === 'Y' || swpVal === 'YES' || swpVal === 'TRUE' || swpVal === '1') {
@@ -954,6 +956,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       } catch (err) {
         console.error("SWP Summary: Failed to fetch portfolio for SWP folios", err);
+      }
+
+      // If we couldn't successfully read the portfolio, do not cache a misleading
+      // zero — return an error so the client retries later instead of locking in
+      // a false-zero SWP amount for the cache TTL.
+      if (!portfolioFetched) {
+        return res.status(502).json({
+          success: false,
+          message: "Unable to determine SWP folios; portfolio fetch failed",
+        });
       }
 
       if (swpFolios.size === 0) {
