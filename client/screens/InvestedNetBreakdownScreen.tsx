@@ -115,10 +115,10 @@ export default function InvestedNetBreakdownScreen() {
               key={index} 
               style={[styles.tableRow, { borderBottomColor: theme.border }]}
             >
-              <ThemedText style={[styles.rowLabel, { color: theme.text }]}>
+              <ThemedText style={[styles.rowLabel, { color: theme.text }]} numberOfLines={2}>
                 {item.label}
               </ThemedText>
-              <ThemedText style={[styles.rowValue, { color: theme.success }]}>
+              <ThemedText style={[styles.rowValue, { color: theme.success }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                 {formatCurrency(item.value)}
               </ThemedText>
             </View>
@@ -135,29 +135,29 @@ export default function InvestedNetBreakdownScreen() {
               key={index} 
               style={[styles.tableRow, { borderBottomColor: theme.border }]}
             >
-              <ThemedText style={[styles.rowLabel, { color: theme.text }]}>
+              <ThemedText style={[styles.rowLabel, { color: theme.text }]} numberOfLines={2}>
                 {item.label}
               </ThemedText>
-              <ThemedText style={[styles.rowValue, { color: theme.danger }]}>
+              <ThemedText style={[styles.rowValue, { color: theme.danger }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                 -{formatCurrency(item.value)}
               </ThemedText>
             </View>
           ))}
 
           <View style={[styles.netRow, { borderTopColor: theme.border, backgroundColor: theme.backgroundSecondary }]}>
-            <ThemedText style={[styles.netLabel, { color: theme.text }]}>
+            <ThemedText style={[styles.netLabel, { color: theme.text }]} numberOfLines={2}>
               Invested (Net)
             </ThemedText>
-            <ThemedText style={[styles.netValue, { color: theme.primary }]}>
+            <ThemedText style={[styles.netValue, { color: theme.primary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
               {formatCurrency(investedNet)}
             </ThemedText>
           </View>
 
           <View style={[styles.summaryRow, { borderTopColor: theme.border, backgroundColor: theme.cardBackground }]}>
-            <ThemedText style={[styles.summaryLabel, { color: theme.text }]}>
+            <ThemedText style={[styles.summaryLabel, { color: theme.text }]} numberOfLines={2}>
               Current Value
             </ThemedText>
-            <ThemedText style={[styles.summaryValue, { color: currentValue >= investedNet ? theme.success : theme.danger }]}>
+            <ThemedText style={[styles.summaryValue, { color: currentValue >= investedNet ? theme.success : theme.danger }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
               {formatCurrency(currentValue)}
             </ThemedText>
           </View>
