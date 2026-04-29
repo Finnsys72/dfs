@@ -288,6 +288,9 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
       const baseUrl = getApiUrl();
       const schemeUrl = new URL("/api/screener/finnsys-scheme-by-name", baseUrl);
       schemeUrl.searchParams.set("schemeName", holding.schemename || '');
+      if (holding.schemeid) {
+        schemeUrl.searchParams.set("schmId", String(holding.schemeid));
+      }
       
       const schemeResponse = await fetch(schemeUrl.toString());
       const schemeData = await schemeResponse.json();
@@ -300,6 +303,7 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
       
       const scheme = schemeData.data;
       const invId = holding.invid || selectedMemberId;
+      const prodCode = scheme.platformSchemeCode || scheme.nseSchemeCode || scheme.schmId;
       
       if (investmentType === 'lumpsum') {
         const response = await fetch(new URL("/api/cart/add", baseUrl).toString(), {
@@ -310,9 +314,9 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
             pwd: userCredentials.pwd,
             invid: invId,
             sub_txn_type: 'A',
-            amc_code: scheme.amcCode || '',
+            amc_code: scheme.amcCode || scheme.amcId || '',
             amc_name: scheme.amcName || holding.amc_name || '',
-            prod_code: scheme.schemeCode,
+            prod_code: prodCode,
             prod_name: scheme.schemeName || holding.schemename,
             txn_amount: parseFloat(amount.replace(/,/g, '')),
           }),
@@ -338,9 +342,9 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
             pwd: userCredentials.pwd,
             invid: invId,
             sub_txn_type: 'N',
-            amc_code: scheme.amcCode || '',
+            amc_code: scheme.amcCode || scheme.amcId || '',
             amc_name: scheme.amcName || holding.amc_name || '',
-            prod_code: scheme.schemeCode,
+            prod_code: prodCode,
             prod_name: scheme.schemeName || holding.schemename,
             txn_amount: parseFloat(amount.replace(/,/g, '')),
             sip_amt: parseFloat(sipAmount.replace(/,/g, '')),

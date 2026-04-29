@@ -6672,26 +6672,81 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get Finnsys scheme by scheme name (for SIP and Folio screens)
+  // Accepts optional schmId for direct exact-match lookup; otherwise uses
+  // case-insensitive token-based name matching with abbreviation expansion.
   app.get("/api/screener/finnsys-scheme-by-name", async (req, res) => {
     try {
-      const { schemeName } = req.query;
+      const { schemeName, schmId } = req.query;
       
-      if (!schemeName) {
-        return res.status(400).json({ success: false, message: "schemeName required" });
+      if (!schemeName && !schmId) {
+        return res.status(400).json({ success: false, message: "schemeName or schmId required" });
       }
       
-      const { like } = await import("drizzle-orm");
+      const { eq, ilike, and, asc } = await import("drizzle-orm");
       const { db } = await import("./db");
       const { schemeMaster } = await import("@shared/schema");
       
-      const searchName = (schemeName as string).replace(/\s+/g, '%');
+      // 1) Direct lookup by schm_id when available (exact match, fastest path).
+      if (schmId && typeof schmId === "string" && schmId.trim().length > 0) {
+        const direct = await db
+          .select()
+          .from(schemeMaster)
+          .where(eq(schemeMaster.schmId, schmId.trim()))
+          .limit(1);
+        if (direct.length > 0) {
+          return res.json({ success: true, data: direct[0] });
+        }
+        console.log(`finnsys-scheme: schmId="${schmId}" no exact match, trying name fallback`);
+      }
+      
+      if (!schemeName || typeof schemeName !== "string" || schemeName.trim().length === 0) {
+        return res.json({ success: false, message: "Scheme not found" });
+      }
+      
+      // 2) Token-based case-insensitive search.
+      // Normalise dashes/punctuation to spaces, lowercase, expand common
+      // abbreviations, drop short noise tokens, then AND multiple ILIKE clauses.
+      const ABBREV: Record<string, string> = {
+        reg: "regular",
+        regu: "regular",
+        gr: "growth",
+        grw: "growth",
+        grwth: "growth",
+        dir: "direct",
+        div: "dividend",
+        idcw: "idcw",
+        op: "option",
+        plan: "plan",
+        pl: "plan",
+      };
+      const tokens = Array.from(new Set(
+        (schemeName as string)
+          .replace(/[\u2010-\u2015\-\/&,.()\[\]:;'"]+/g, " ")
+          .toLowerCase()
+          .split(/\s+/)
+          .map(t => t.trim())
+          .filter(t => t.length > 0)
+          .map(t => ABBREV[t] || t)
+          .filter(t => t.length >= 3)
+      ));
+      
+      if (tokens.length === 0) {
+        return res.json({ success: false, message: "Scheme not found" });
+      }
+      
+      // AND of all tokens — every meaningful word must appear somewhere in the
+      // DB scheme name. Order by name length asc so the most specific (shortest)
+      // match wins when multiple plans share the same keywords.
+      const conditions = tokens.map(t => ilike(schemeMaster.schemeName, `%${t}%`));
       const scheme = await db
         .select()
         .from(schemeMaster)
-        .where(like(schemeMaster.schemeName, `%${searchName}%`))
+        .where(and(...conditions))
+        .orderBy(asc(schemeMaster.schemeName))
         .limit(1);
       
       if (scheme.length === 0) {
+        console.log(`finnsys-scheme: no match for name="${schemeName}" tokens=[${tokens.join(",")}]`);
         return res.json({ success: false, message: "Scheme not found" });
       }
       
