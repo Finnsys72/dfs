@@ -520,9 +520,15 @@ export default function DashboardScreen() {
 
   const monthlySipAmount = useMemo(() => {
     const sips = sipDataForProjection?.sipData || [];
-    return sips
-      .filter(s => s.status === 'Active')
-      .reduce((sum, s) => sum + parseNumber(s.installment), 0);
+    const MAX_REASONABLE_INSTALLMENT = 50000000;
+    let total = 0;
+    for (const s of sips) {
+      if (s.status !== 'Active') continue;
+      const v = parseNumber(s.installment);
+      if (!Number.isFinite(v) || v <= 0 || v > MAX_REASONABLE_INSTALLMENT) continue;
+      total += v;
+    }
+    return total;
   }, [sipDataForProjection]);
 
   const [showWealthProjection, setShowWealthProjection] = useState(false);
