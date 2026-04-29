@@ -1052,81 +1052,89 @@ export default function DashboardScreen() {
                 <ThemedText style={[styles.pickerTitle, { color: theme.text }]}>
                   Select Member
                 </ThemedText>
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.pickerOption,
-                    { backgroundColor: pressed ? theme.backgroundSecondary : 'transparent' },
-                    selectedMemberId === null && { backgroundColor: theme.backgroundSecondary },
-                  ]}
-                  onPress={() => {
-                    setSelectedMemberId(null);
-                    setShowMemberPicker(false);
-                  }}
+                <ScrollView
+                  style={styles.pickerScroll}
+                  contentContainerStyle={styles.pickerScrollContent}
+                  showsVerticalScrollIndicator
+                  bounces={false}
+                  nestedScrollEnabled
                 >
-                  <View style={styles.memberOptionContent}>
-                    <Feather name="user" size={16} color={theme.primary} />
-                    <ThemedText style={[
-                      styles.pickerOptionText, 
-                      { color: selectedMemberId === null ? theme.primary : theme.text, marginLeft: 8 }
-                    ]}>
-                      {user?.invname || "My Portfolio"} (GH)
-                    </ThemedText>
-                  </View>
-                  {selectedMemberId === null ? (
-                    <Feather name="check" size={18} color={theme.primary} />
-                  ) : null}
-                </Pressable>
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.pickerOption,
-                    { backgroundColor: pressed ? theme.backgroundSecondary : 'transparent' },
-                    selectedMemberId === 0 && { backgroundColor: theme.backgroundSecondary },
-                  ]}
-                  onPress={() => {
-                    setSelectedMemberId(0);
-                    setShowMemberPicker(false);
-                  }}
-                >
-                  <View style={styles.memberOptionContent}>
-                    <Feather name="users" size={16} color={theme.primary} />
-                    <ThemedText style={[
-                      styles.pickerOptionText, 
-                      { color: selectedMemberId === 0 ? theme.primary : theme.text, marginLeft: 8 }
-                    ]}>
-                      {groupName} (Consolidated)
-                    </ThemedText>
-                  </View>
-                  {selectedMemberId === 0 ? (
-                    <Feather name="check" size={18} color={theme.primary} />
-                  ) : null}
-                </Pressable>
-                {members.map((member) => (
                   <Pressable
-                    key={member.invid}
                     style={({ pressed }) => [
                       styles.pickerOption,
                       { backgroundColor: pressed ? theme.backgroundSecondary : 'transparent' },
-                      selectedMemberId === member.invid && { backgroundColor: theme.backgroundSecondary },
+                      selectedMemberId === null && { backgroundColor: theme.backgroundSecondary },
                     ]}
                     onPress={() => {
-                      setSelectedMemberId(member.invid);
+                      setSelectedMemberId(null);
                       setShowMemberPicker(false);
                     }}
                   >
                     <View style={styles.memberOptionContent}>
-                      <Feather name="user" size={16} color={theme.textSecondary} />
+                      <Feather name="user" size={16} color={theme.primary} />
                       <ThemedText style={[
                         styles.pickerOptionText, 
-                        { color: selectedMemberId === member.invid ? theme.primary : theme.text, marginLeft: 8 }
+                        { color: selectedMemberId === null ? theme.primary : theme.text, marginLeft: 8 }
                       ]}>
-                        {member.invname} (Member)
+                        {user?.invname || "My Portfolio"} (GH)
                       </ThemedText>
                     </View>
-                    {selectedMemberId === member.invid ? (
+                    {selectedMemberId === null ? (
                       <Feather name="check" size={18} color={theme.primary} />
                     ) : null}
                   </Pressable>
-                ))}
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.pickerOption,
+                      { backgroundColor: pressed ? theme.backgroundSecondary : 'transparent' },
+                      selectedMemberId === 0 && { backgroundColor: theme.backgroundSecondary },
+                    ]}
+                    onPress={() => {
+                      setSelectedMemberId(0);
+                      setShowMemberPicker(false);
+                    }}
+                  >
+                    <View style={styles.memberOptionContent}>
+                      <Feather name="users" size={16} color={theme.primary} />
+                      <ThemedText style={[
+                        styles.pickerOptionText, 
+                        { color: selectedMemberId === 0 ? theme.primary : theme.text, marginLeft: 8 }
+                      ]}>
+                        {groupName} (Consolidated)
+                      </ThemedText>
+                    </View>
+                    {selectedMemberId === 0 ? (
+                      <Feather name="check" size={18} color={theme.primary} />
+                    ) : null}
+                  </Pressable>
+                  {members.map((member) => (
+                    <Pressable
+                      key={member.invid}
+                      style={({ pressed }) => [
+                        styles.pickerOption,
+                        { backgroundColor: pressed ? theme.backgroundSecondary : 'transparent' },
+                        selectedMemberId === member.invid && { backgroundColor: theme.backgroundSecondary },
+                      ]}
+                      onPress={() => {
+                        setSelectedMemberId(member.invid);
+                        setShowMemberPicker(false);
+                      }}
+                    >
+                      <View style={styles.memberOptionContent}>
+                        <Feather name="user" size={16} color={theme.textSecondary} />
+                        <ThemedText style={[
+                          styles.pickerOptionText, 
+                          { color: selectedMemberId === member.invid ? theme.primary : theme.text, marginLeft: 8 }
+                        ]}>
+                          {member.invname} (Member)
+                        </ThemedText>
+                      </View>
+                      {selectedMemberId === member.invid ? (
+                        <Feather name="check" size={18} color={theme.primary} />
+                      ) : null}
+                    </Pressable>
+                  ))}
+                </ScrollView>
               </View>
             </Pressable>
           </Modal>
@@ -1273,30 +1281,38 @@ export default function DashboardScreen() {
                 <ThemedText style={[styles.pickerTitle, { color: theme.text }]}>
                   Select Period
                 </ThemedText>
-                {CHART_PERIOD_OPTIONS.map((option) => (
-                  <Pressable
-                    key={option.value}
-                    style={({ pressed }) => [
-                      styles.pickerOption,
-                      { backgroundColor: pressed ? theme.backgroundSecondary : 'transparent' },
-                      chartPeriod === option.value && { backgroundColor: theme.backgroundSecondary },
-                    ]}
-                    onPress={() => {
-                      setChartPeriod(option.value);
-                      setShowChartPeriodPicker(false);
-                    }}
-                  >
-                    <ThemedText style={[
-                      styles.pickerOptionText, 
-                      { color: chartPeriod === option.value ? theme.primary : theme.text }
-                    ]}>
-                      {option.label}
-                    </ThemedText>
-                    {chartPeriod === option.value ? (
-                      <Feather name="check" size={18} color={theme.primary} />
-                    ) : null}
-                  </Pressable>
-                ))}
+                <ScrollView
+                  style={styles.pickerScroll}
+                  contentContainerStyle={styles.pickerScrollContent}
+                  showsVerticalScrollIndicator
+                  bounces={false}
+                  nestedScrollEnabled
+                >
+                  {CHART_PERIOD_OPTIONS.map((option) => (
+                    <Pressable
+                      key={option.value}
+                      style={({ pressed }) => [
+                        styles.pickerOption,
+                        { backgroundColor: pressed ? theme.backgroundSecondary : 'transparent' },
+                        chartPeriod === option.value && { backgroundColor: theme.backgroundSecondary },
+                      ]}
+                      onPress={() => {
+                        setChartPeriod(option.value);
+                        setShowChartPeriodPicker(false);
+                      }}
+                    >
+                      <ThemedText style={[
+                        styles.pickerOptionText, 
+                        { color: chartPeriod === option.value ? theme.primary : theme.text }
+                      ]}>
+                        {option.label}
+                      </ThemedText>
+                      {chartPeriod === option.value ? (
+                        <Feather name="check" size={18} color={theme.primary} />
+                      ) : null}
+                    </Pressable>
+                  ))}
+                </ScrollView>
               </View>
             </Pressable>
           </Modal>
@@ -1594,8 +1610,17 @@ const styles = StyleSheet.create({
   pickerContainer: {
     width: "100%",
     maxWidth: 320,
+    maxHeight: "80%",
     borderRadius: BorderRadius.sm,
     overflow: "hidden",
+    flexShrink: 1,
+  },
+  pickerScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  pickerScrollContent: {
+    paddingBottom: Spacing.sm,
   },
   pickerOption: {
     flexDirection: "row",
