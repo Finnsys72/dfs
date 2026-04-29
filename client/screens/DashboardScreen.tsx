@@ -1783,10 +1783,11 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   noPortfolioContent: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing["2xl"],
+    paddingBottom: Spacing["2xl"],
     alignItems: "center",
-    justifyContent: "center",
   },
   noPortfolioIconContainer: {
     width: 140,
