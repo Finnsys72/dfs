@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 import path from "node:path";
+import { gzipSync, gunzipSync } from "node:zlib";
 import { getFromRedis, setInRedis, invalidateUserRedisCache } from "./redis";
 import { db, pool } from "./db";
 import { schemeMaster, moneyMysteries, goalMappings, mfapiNavData } from "@shared/schema";
@@ -6013,20 +6014,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   let mfapiLatestCache: { data: any[]; timestamp: number } | null = null;
   const MFAPI_LATEST_CACHE_TTL = 6 * 60 * 60 * 1000;
-  const MFAPI_REDIS_KEY = 'durga-mobile:mfapi-latest';
+  const MFAPI_REDIS_KEY = 'durga-mobile:mfapi-latest-gz';
+
+  // The MFAPI scheme list is ~11MB JSON, which exceeds Upstash's 10MB request
+  // size limit. We gzip-compress before storing and tag the payload with a
+  // marker so the read path can transparently decompress.
+  const MFAPI_GZIP_MARKER = '__gz_b64__:';
+
+  function encodeCompressedPayload(arr: any[]): string {
+    const json = JSON.stringify(arr);
+    const compressed = gzipSync(Buffer.from(json, 'utf-8'));
+    return MFAPI_GZIP_MARKER + compressed.toString('base64');
+  }
+
+  function decodeCompressedPayload(payload: unknown): any[] | null {
+    if (typeof payload !== 'string' || !payload.startsWith(MFAPI_GZIP_MARKER)) return null;
+    try {
+      const b64 = payload.slice(MFAPI_GZIP_MARKER.length);
+      const buf = Buffer.from(b64, 'base64');
+      const json = gunzipSync(buf).toString('utf-8');
+      const parsed = JSON.parse(json);
+      return Array.isArray(parsed) ? parsed : null;
+    } catch (err) {
+      console.error('Screener: Failed to decode compressed MFAPI cache payload:', err);
+      return null;
+    }
+  }
 
   async function fetchMfapiLatestWithRetry(maxRetries = 3): Promise<any[]> {
     if (mfapiLatestCache && Date.now() - mfapiLatestCache.timestamp < MFAPI_LATEST_CACHE_TTL) {
       return mfapiLatestCache.data;
     }
     const MIN_VALID_SCHEMES = 5000;
-    const redisCached = await getFromCache(MFAPI_REDIS_KEY);
-    if (redisCached && Array.isArray(redisCached) && redisCached.length >= MIN_VALID_SCHEMES) {
+    const rawCached = await getFromCache(MFAPI_REDIS_KEY);
+    const redisCached = decodeCompressedPayload(rawCached) ?? (Array.isArray(rawCached) ? rawCached : null);
+    if (redisCached && redisCached.length >= MIN_VALID_SCHEMES) {
       console.log(`Screener: MFAPI data loaded from Redis cache (${redisCached.length} schemes)`);
       mfapiLatestCache = { data: redisCached, timestamp: Date.now() };
       return redisCached;
     }
-    if (redisCached && Array.isArray(redisCached) && redisCached.length < MIN_VALID_SCHEMES) {
+    if (redisCached && redisCached.length < MIN_VALID_SCHEMES) {
       console.warn(`Screener: Discarding stale Redis cache with only ${redisCached.length} schemes`);
     }
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
@@ -6042,7 +6069,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           throw new Error(`MFAPI returned only ${Array.isArray(data) ? data.length : 0} schemes (below threshold ${MIN_VALID_SCHEMES})`);
         }
         mfapiLatestCache = { data, timestamp: Date.now() };
-        await setCache(MFAPI_REDIS_KEY, data, 6 * 60 * 60);
+        try {
+          const compressed = encodeCompressedPayload(data);
+          const sizeKb = Math.round(compressed.length / 1024);
+          await setCache(MFAPI_REDIS_KEY, compressed, 6 * 60 * 60);
+          console.log(`Screener: Cached MFAPI in Redis (compressed ${sizeKb} KB)`);
+        } catch (cacheErr) {
+          console.error('Screener: Failed to compress/cache MFAPI payload:', cacheErr);
+        }
         console.log(`Screener: Fetched ${data.length} schemes from MFAPI /mf/latest`);
         return data;
       } catch (err: any) {
