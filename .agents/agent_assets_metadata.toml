@@ -1,0 +1,14 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "7iDTo6ABoUNWWabH8RuXI"
+uri = "file://exports/delete-account-bundle.tar.gz"
+type = "unspecified"
+title = "Delete Account bundle (5 files)"
+
+[[outputs]]
+id = "Nz7lucqtkFgyoNMTtD20x"
+uri = "file://exports/DELETE_ACCOUNT_README.md"
+type = "text"
+title = "Porting guide (read this first)"
