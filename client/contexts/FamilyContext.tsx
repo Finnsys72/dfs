@@ -74,12 +74,23 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    // Default to group head's own view (null means self/group head's own portfolio)
-    // User can then switch to consolidated (0) or specific member
+    // Default to group head's own view (null means self/group head's own portfolio).
+    // The user can then switch to consolidated (0) or a specific member.
+    //
+    // IMPORTANT: We deliberately do NOT auto-select a single family member for
+    // group heads. `members` is the filtered list (group head excluded), so a GH
+    // with one dependent (spouse/child) would otherwise auto-switch into that
+    // dependent's view — which is almost always empty since dependents rarely
+    // hold folios under the GH's login. That made every such client see
+    // "No portfolio to show" on fresh app opens. The auto-select is only safe
+    // for non-group-head users who legitimately have a single member context.
     if (familyData?.isGroupHead && selectedMemberId === null) {
-      // Default to "self" (group head's own portfolio) - represented by null
       setSelectedMemberId(null);
-    } else if (familyData?.members?.length === 1 && selectedMemberId === null) {
+    } else if (
+      !familyData?.isGroupHead &&
+      familyData?.members?.length === 1 &&
+      selectedMemberId === null
+    ) {
       setSelectedMemberId(familyData.members[0].invid);
     }
   }, [familyData, selectedMemberId]);
