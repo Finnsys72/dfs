@@ -12,3 +12,9 @@ id = "Nz7lucqtkFgyoNMTtD20x"
 uri = "file://exports/DELETE_ACCOUNT_README.md"
 type = "text"
 title = "Porting guide (read this first)"
+
+[[outputs]]
+id = "eu6HNL3JxgEbLKH49fgvS"
+uri = "file://exports/durga-mobile-source-v1.2.4.tar.gz"
+type = "unspecified"
+title = "Durga Mobile Source v1.2.4 (for store build)"
