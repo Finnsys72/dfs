@@ -1317,6 +1317,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         res.set('X-Cache', 'MISS');
         res.json(responseData);
       } else if (data.code === 0) {
+        // Empty / "no data" response from upstream. We deliberately DO NOT cache
+        // this for the full 6h PORTFOLIO TTL: a transient upstream failure or a
+        // momentarily-empty response would otherwise lock the client out of
+        // their real holdings until the next daily cycle. Return the empty
+        // payload to the client without persisting it.
         const emptyResponse = {
           success: true,
           holdings: [],
@@ -1330,7 +1335,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           cagr: null,
           xirr: null,
         };
-        await setCache(cacheKey, emptyResponse, CACHE_TTL.PORTFOLIO);
+        res.set('X-Cache', 'BYPASS');
         res.json(emptyResponse);
       } else {
         res.status(400).json({
