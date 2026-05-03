@@ -30,6 +30,21 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
   const [selectedMemberId, setSelectedMemberIdRaw] = useState<number | string | null>(null);
   const queryClient = useQueryClient();
   const isInitialMount = useRef(true);
+  const lastUsrRef = useRef<string | null>(null);
+
+  // Reset the member selection whenever the logged-in user changes
+  // (e.g. logout → login as someone else). Otherwise the previous user's
+  // selectedMemberId would leak into the new session — for example, JK
+  // Sehgal's invid (2524) was being applied to Sajal Garg's session, which
+  // made the new user see "No portfolio to show" because that invid does
+  // not belong to anyone in their family.
+  useEffect(() => {
+    const currentUsr = user?.usr ?? null;
+    if (lastUsrRef.current !== currentUsr) {
+      lastUsrRef.current = currentUsr;
+      setSelectedMemberIdRaw(null);
+    }
+  }, [user?.usr]);
 
   const setSelectedMemberId = useCallback((id: number | string | null) => {
     setSelectedMemberIdRaw(prev => {
