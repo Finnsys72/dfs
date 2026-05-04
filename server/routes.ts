@@ -7795,12 +7795,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      const parseInstallmentSum = (raw: any): number => {
+        if (raw === undefined || raw === null) return 0;
+        if (typeof raw === "number") return Number.isFinite(raw) && raw > 0 ? raw : 0;
+        let sum = 0;
+        for (const part of String(raw).split(",")) {
+          const n = parseFloat(part.trim());
+          if (Number.isFinite(n) && n > 0) sum += n;
+        }
+        return sum;
+      };
       const folioSipInstallment: Record<string, number> = {};
       sipItems.forEach((sip: any) => {
         const folio = String(sip.folio || sip.actualfolio || "").trim();
         if (!folio) return;
         const key = normalizeFolio(folio);
-        const installment = parseNum(sip.installment);
+        const installment = parseInstallmentSum(sip.installment);
         if (installment > 0) {
           folioSipInstallment[key] = (folioSipInstallment[key] || 0) + installment;
         }

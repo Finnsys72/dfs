@@ -45,6 +45,19 @@ function parseNumber(value: string | number | undefined): number {
   return isNaN(num) ? 0 : num;
 }
 
+function parseInstallmentSum(raw: string | number | undefined): number {
+  if (raw === undefined || raw === null) return 0;
+  if (typeof raw === 'number') return Number.isFinite(raw) && raw > 0 ? raw : 0;
+  let sum = 0;
+  for (const part of String(raw).split(',')) {
+    const cleaned = part.replace(/%/g, '').trim();
+    if (!cleaned) continue;
+    const n = parseFloat(cleaned);
+    if (Number.isFinite(n) && n > 0) sum += n;
+  }
+  return sum;
+}
+
 function HorizontalBarChart({ data, title }: { data: { name: string; value: number; color: string }[]; title: string }) {
   const { theme } = useTheme();
   const total = data.reduce((sum, d) => sum + d.value, 0);
@@ -145,7 +158,7 @@ function SIPCard({ sip, onFolioPress, userCredentials, selectedMemberId }: {
   const currentValue = parseNumber(sip.currval);
   const xirrValue = parseNumber(sip.xirr);
   const isPositiveXirr = xirrValue >= 0;
-  const installmentAmount = parseNumber(sip.installment);
+  const installmentAmount = parseInstallmentSum(sip.installment);
 
   const [showCartModal, setShowCartModal] = useState(false);
   const [showAmountModal, setShowAmountModal] = useState(false);
@@ -522,7 +535,7 @@ function SIPCard({ sip, onFolioPress, userCredentials, selectedMemberId }: {
           </ThemedText>
           <ThemedText style={[styles.detailValue, { color: theme.text }]}>
             {parseNumber(sip.balunits) > 0 
-              ? `₹${((parseNumber(sip.installment) * parseNumber(sip.tot_inst)) / parseNumber(sip.balunits)).toFixed(4)}`
+              ? `₹${((parseInstallmentSum(sip.installment) * parseNumber(sip.tot_inst)) / parseNumber(sip.balunits)).toFixed(4)}`
               : '-'}
           </ThemedText>
         </View>
@@ -681,7 +694,7 @@ export default function SIPDetailsScreen() {
 
   const activeSIPs = filteredData.filter(s => s.status === 'Active');
   const totalSipValue = filteredData.reduce((sum, s) => sum + parseNumber(s.currval), 0);
-  const totalMonthlyAmount = activeSIPs.reduce((sum, s) => sum + parseNumber(s.installment), 0);
+  const totalMonthlyAmount = activeSIPs.reduce((sum, s) => sum + parseInstallmentSum(s.installment), 0);
 
   const handleTabChange = (tab: 'SIP' | 'STP') => {
     setActiveTab(tab);

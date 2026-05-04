@@ -520,14 +520,29 @@ export default function DashboardScreen() {
 
   const monthlySipAmount = useMemo(() => {
     const sips = sipDataForProjection?.sipData || [];
-    const MAX_REASONABLE_INSTALLMENT = 50000000;
+    const MAX_REASONABLE_INSTALLMENT = 5000000;
+    const MAX_REASONABLE_TOTAL = 50000000;
+    const parseInstallmentSum = (raw: string | number | undefined): number => {
+      if (raw === undefined || raw === null) return 0;
+      if (typeof raw === 'number') return Number.isFinite(raw) && raw > 0 ? raw : 0;
+      let sum = 0;
+      for (const part of String(raw).split(',')) {
+        const cleaned = part.replace(/%/g, '').trim();
+        if (!cleaned) continue;
+        const n = parseFloat(cleaned);
+        if (Number.isFinite(n) && n > 0) sum += n;
+      }
+      return sum;
+    };
     let total = 0;
     for (const s of sips) {
       if (s.status !== 'Active') continue;
-      const v = parseNumber(s.installment);
+      const v = parseInstallmentSum(s.installment);
       if (!Number.isFinite(v) || v <= 0 || v > MAX_REASONABLE_INSTALLMENT) continue;
       total += v;
     }
+    if (!Number.isFinite(total) || total < 0) return 0;
+    if (total > MAX_REASONABLE_TOTAL) return MAX_REASONABLE_TOTAL;
     return total;
   }, [sipDataForProjection]);
 

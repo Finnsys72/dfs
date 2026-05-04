@@ -18,3 +18,9 @@ id = "eu6HNL3JxgEbLKH49fgvS"
 uri = "file://exports/durga-mobile-source-v1.2.4.tar.gz"
 type = "unspecified"
 title = "Durga Mobile Source v1.2.4 (for store build)"
+
+[[outputs]]
+id = "giAISBQmOaZERm9fz6y8x"
+uri = "file://exports/durga-mobile-source-v1.2.4-fix.tar.gz"
+type = "unspecified"
+title = "Durga Mobile Source v1.2.4 (multi-debit SIP fix)"

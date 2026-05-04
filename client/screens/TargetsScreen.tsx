@@ -807,7 +807,15 @@ export default function TargetsScreen() {
     sipItems.forEach((sip: any) => {
       const folio = String(sip.folio || "").trim();
       const actualFolio = String(sip.actualfolio || "").trim();
-      const installment = typeof sip.installment === "string" ? parseFloat(sip.installment.replace(/,/g, "")) : (sip.installment || 0);
+      let installment = 0;
+      if (typeof sip.installment === "number") {
+        installment = Number.isFinite(sip.installment) && sip.installment > 0 ? sip.installment : 0;
+      } else if (typeof sip.installment === "string") {
+        for (const part of sip.installment.split(",")) {
+          const n = parseFloat(part.trim());
+          if (Number.isFinite(n) && n > 0) installment += n;
+        }
+      }
       if (installment > 0) {
         if (folio) map[folio] = (map[folio] || 0) + installment;
         if (actualFolio && actualFolio !== folio) map[actualFolio] = (map[actualFolio] || 0) + installment;
