@@ -50,9 +50,7 @@
     "experiments": {
       "reactCompiler": true
     },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "1.2.3",
     "updates": {
       "url": "https://u.expo.dev/50d9e98c-7f8f-4920-a0ab-24981f79e5dd"
     },
