@@ -61,6 +61,9 @@ export default function YourRMScreen() {
             <ThemedText style={[styles.rmDetails, { color: theme.textSecondary }]}>
               {rmDetails.company}
             </ThemedText>
+            <ThemedText style={[styles.rmDetails, { color: theme.textSecondary, fontSize: 12, marginTop: 2 }]}>
+              AMFI Registered Mutual Fund Distributor (ARN - 3350)
+            </ThemedText>
           </View>
         </View>
       </View>
