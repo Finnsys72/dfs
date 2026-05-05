@@ -122,11 +122,11 @@ function NavRangeIndicator({ schemeid, currnav }: { schemeid?: string; currnav?:
       <ThemedText style={[styles.sectionTitle, { color: theme.text }]}>NAV</ThemedText>
       <View style={styles.navRangeRow}>
         <View style={styles.navEndpoint}>
-          <ThemedText style={[styles.navRangeLabel, { color: theme.textSecondary }]}>52W Low</ThemedText>
+          <ThemedText style={[styles.navRangeLabel, { color: theme.textSecondary }]}>52W Low NAV</ThemedText>
           <ThemedText style={[styles.navRangeValue, { color: theme.danger }]}>{low52w.toFixed(2)}</ThemedText>
         </View>
         <View style={styles.navEndpoint}>
-          <ThemedText style={[styles.navRangeLabel, { color: theme.textSecondary }]}>52W High</ThemedText>
+          <ThemedText style={[styles.navRangeLabel, { color: theme.textSecondary }]}>52W High NAV</ThemedText>
           <ThemedText style={[styles.navRangeValue, { color: theme.success }]}>{high52w.toFixed(2)}</ThemedText>
         </View>
       </View>

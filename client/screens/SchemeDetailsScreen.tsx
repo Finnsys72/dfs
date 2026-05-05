@@ -559,13 +559,13 @@ export default function SchemeDetailsScreen() {
           <View style={styles.navRangeSection}>
             <View style={styles.navRangeRow}>
               <View style={styles.navEndpoint}>
-                <ThemedText style={[styles.navRangeLabel, { color: theme.textSecondary }]}>52W Low</ThemedText>
+                <ThemedText style={[styles.navRangeLabel, { color: theme.textSecondary }]}>52W Low NAV</ThemedText>
                 <ThemedText style={[styles.navRangeValue, { color: theme.danger || '#E63946' }]}>
                   {navRangeData.low52w.toFixed(2)}
                 </ThemedText>
               </View>
               <View style={styles.navEndpoint}>
-                <ThemedText style={[styles.navRangeLabel, { color: theme.textSecondary }]}>52W High</ThemedText>
+                <ThemedText style={[styles.navRangeLabel, { color: theme.textSecondary }]}>52W High NAV</ThemedText>
                 <ThemedText style={[styles.navRangeValue, { color: theme.success || '#22C55E' }]}>
                   {navRangeData.high52w.toFixed(2)}
                 </ThemedText>
