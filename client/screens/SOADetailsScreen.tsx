@@ -145,8 +145,8 @@ export default function SOADetailsScreen() {
           <tr>
             <td>${formatShortDate(txn.txndate)}</td>
             <td style="color: ${color}">${abbreviateTxnType(txn.txnnature)}</td>
-            <td style="color: ${color}">${positive ? '+' : '-'}₹${formatIndianNumber(amount)}</td>
-            <td style="color: ${color}">${positive ? '+' : '-'}${units.toFixed(3)}</td>
+            <td style="color: ${color}">₹${formatIndianNumber(amount)}</td>
+            <td style="color: ${color}">${units.toFixed(3)}</td>
             <td>${pdfRunningBalance.toFixed(3)}</td>
           </tr>
         `;
@@ -363,10 +363,10 @@ export default function SOADetailsScreen() {
                       {abbreviateTxnType(txn.txnnature)}
                     </ThemedText>
                     <ThemedText style={[styles.tableCell, styles.amtCol, { color: isPositive ? theme.success : theme.danger }]}>
-                      {isPositive ? '+' : '-'}₹{formatIndianNumber(amount)}
+                      ₹{formatIndianNumber(amount)}
                     </ThemedText>
                     <ThemedText style={[styles.tableCell, styles.unitsCol, { color: isPositive ? theme.success : theme.danger }]}>
-                      {isPositive ? '+' : '-'}{units.toFixed(3)}
+                      {units.toFixed(3)}
                     </ThemedText>
                     <ThemedText style={[styles.tableCell, styles.balCol, { color: theme.text }]}>
                       {runningBalance.toFixed(3)}
