@@ -392,7 +392,7 @@ export default function SOADetailsScreen() {
               <ThemedText style={[styles.summaryLabel, { color: theme.textSecondary }]}>
                 Current Value
               </ThemedText>
-              <ThemedText style={[styles.summaryValue, { color: currVal >= costVal ? theme.success : theme.danger }]}>
+              <ThemedText style={[styles.summaryValue, { color: theme.text }]}>
                 ₹{formatIndianNumber(currVal)}
               </ThemedText>
             </View>
