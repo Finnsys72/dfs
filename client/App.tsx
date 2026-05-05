@@ -12,6 +12,7 @@ import { Colors } from "@/constants/theme";
 
 import RootStackNavigator from "@/navigation/RootStackNavigator";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { UpdateGate } from "@/components/UpdateGate";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { FamilyProvider } from "@/contexts/FamilyContext";
 import { RedemptionsProvider } from "@/contexts/RedemptionsContext";
@@ -63,7 +64,8 @@ function AppContent() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
+      <UpdateGate>
+        <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <AuthProvider>
             <FamilyProvider>
@@ -79,7 +81,8 @@ export default function App() {
             </FamilyProvider>
           </AuthProvider>
         </ThemeProvider>
-      </QueryClientProvider>
+        </QueryClientProvider>
+      </UpdateGate>
     </ErrorBoundary>
   );
 }
