@@ -166,12 +166,17 @@ function CriterionCard({ criterion, theme }: { criterion: Criterion; theme: any 
   );
 }
 
-function StatCard({ label, value, icon, theme }: { label: string; value: string; icon: any; theme: any }) {
+function StatCard({ label, value, icon, theme, subtitle }: { label: string; value: string; icon: any; theme: any; subtitle?: string }) {
   return (
     <View style={[styles.statCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
       <Feather name={icon} size={18} color="#0A4D68" />
       <ThemedText style={[styles.statValue, { color: theme.text }]}>{value}</ThemedText>
       <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>{label}</ThemedText>
+      {subtitle ? (
+        <ThemedText style={{ fontSize: 9, color: theme.textSecondary, marginTop: 2, textAlign: 'center' }}>
+          {subtitle}
+        </ThemedText>
+      ) : null}
     </View>
   );
 }
@@ -248,7 +253,7 @@ function generatePdfHtml(data: XRayData): string {
       <div class="stats-grid">
         <div class="stat-box"><div class="value">${formatVal(data.portfolioStats.totalValue)}</div><div class="label">Total Value</div></div>
         <div class="stat-box"><div class="value">${data.portfolioStats.totalSchemes}</div><div class="label">Schemes</div></div>
-        <div class="stat-box"><div class="value">${data.portfolioStats.wtAvgDays}</div><div class="label">Avg Days</div></div>
+        <div class="stat-box"><div class="value">${data.portfolioStats.wtAvgDays}</div><div class="label">Wtd Avg Days</div><div style="font-size:8px;color:#888;margin-top:2px;">Σ(Cost × Days) ÷ Σ(Cost)</div></div>
         <div class="stat-box"><div class="value">${data.portfolioStats.xirr.toFixed(2)}%</div><div class="label">XIRR</div></div>
       </div>
       <div class="disclaimer">
@@ -582,7 +587,7 @@ export default function PortfolioXRayScreen() {
         <StatCard label="Schemes" value={String(xrayData.portfolioStats.totalSchemes)} icon="layers" theme={theme} />
       </View>
       <View style={styles.statsGrid}>
-        <StatCard label="Avg Days" value={String(xrayData.portfolioStats.wtAvgDays)} icon="clock" theme={theme} />
+        <StatCard label="Wtd Avg Days" value={String(xrayData.portfolioStats.wtAvgDays)} icon="clock" theme={theme} subtitle="Σ(Cost × Days) ÷ Σ(Cost)" />
         <StatCard label="XIRR" value={`${xrayData.portfolioStats.xirr.toFixed(2)}%`} icon="trending-up" theme={theme} />
       </View>
 

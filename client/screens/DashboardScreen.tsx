@@ -1077,6 +1077,9 @@ export default function DashboardScreen() {
                 <ThemedText style={[styles.metricValue, { color: "#FFFFFF" }]}>
                   {(wtAvgDays / 365).toFixed(2)} Yrs
                 </ThemedText>
+                <ThemedText style={{ fontSize: 9, color: "rgba(255,255,255,0.65)", marginTop: 2 }}>
+                  Σ(Cost × Days) ÷ Σ(Cost)
+                </ThemedText>
               </View>
               <View style={[styles.metricCard, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)' }]}>
                 <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>

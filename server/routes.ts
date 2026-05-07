@@ -1291,8 +1291,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
             swpFoliosValue += cvalVal;
           }
           
-          if (cvalVal > 0) {
-            totalDays += daysVal * cvalVal;
+          // Weighted Avg Days uses COST (not current value, which would inflate
+          // the weighting with unrealised profit). Formula:
+          //   Weighted Avg Days = Σ(Cost of bal units × Days held) / Σ(Cost of bal units)
+          // Redeemed units' profit is automatically excluded because purVal is
+          // the cost of the BALANCE (remaining) units only.
+          if (purVal > 0) {
+            totalDays += daysVal * purVal;
             holdingsCount++;
           }
         };
@@ -1307,8 +1312,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         });
 
-        // Weighted average days
-        const wtAvgDays = totalValue > 0 ? Math.round(totalDays / totalValue) : 0;
+        // Weighted Avg Days = Σ(Cost × Days) / Σ(Cost)
+        const wtAvgDays = totalCost > 0 ? Math.round(totalDays / totalCost) : 0;
         
         // Net Investment = Purchase + Switch In - Redemption - Switch Out
         const netInvestment = totalPurchase + totalSwitchIn - totalRedemption - totalSwitchOut;
@@ -7143,6 +7148,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let investorName = "";
       let totalValue = 0;
+      let totalCostXR = 0;
       let totalDays = 0;
       let holdingsCount = 0;
       let hybridValue = 0;
@@ -7185,13 +7191,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const processHolding = (item: any) => {
         const cvalVal = parseNum(item.cval || item.currval);
+        const purVal = parseNum(item.pur || item.purcost);
         const daysVal = item.days ? parseNum(item.days) : calculateDaysFromStdt(item.stdt);
         if (!investorName && (item.invname || item.inv_name)) {
           investorName = item.invname || item.inv_name;
         }
         totalValue += cvalVal;
-        if (cvalVal > 0) {
-          totalDays += daysVal * cvalVal;
+        totalCostXR += purVal;
+        // Weighted Avg Days = Σ(Cost × Days) / Σ(Cost) — cost-weighted, not value-weighted
+        if (purVal > 0) {
+          totalDays += daysVal * purVal;
           holdingsCount++;
         }
 
@@ -7225,7 +7234,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
-      const wtAvgDays = totalValue > 0 ? Math.round(totalDays / totalValue) : 0;
+      const wtAvgDays = totalCostXR > 0 ? Math.round(totalDays / totalCostXR) : 0;
       const totalSchemes = schemeSet.size;
       const hybridPercent = totalValue > 0 ? (hybridValue / totalValue) * 100 : 0;
 
