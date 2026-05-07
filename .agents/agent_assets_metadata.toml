@@ -48,3 +48,45 @@ id = "e55jHikbF-Jm8Y8-I3cu3"
 uri = "file://dist/durga-patch-fix4.tar.gz"
 type = "unspecified"
 title = "Durga Patch fix4 (only changed files, 121 KB)"
+
+[[outputs]]
+id = "UXRgRyaOgm1cpdj8OMJoe"
+uri = "file://dist/patch-fix4/FamilyContext.tsx.txt"
+type = "text"
+title = "1 of 7 — FamilyContext.tsx (rename to .tsx after download)"
+
+[[outputs]]
+id = "1rsVUhJUkftdGXUyP2KHW"
+uri = "file://dist/patch-fix4/DashboardScreen.tsx.txt"
+type = "text"
+title = "2 of 7 — DashboardScreen.tsx (rename to .tsx after download)"
+
+[[outputs]]
+id = "Xkx_m2Dx-NhOVHiNknFfm"
+uri = "file://dist/patch-fix4/PointToPointReturnsScreen.tsx.txt"
+type = "text"
+title = "3 of 7 — PointToPointReturnsScreen.tsx (rename to .tsx after download)"
+
+[[outputs]]
+id = "4M1U0QcusUwgVUSgMe3Jl"
+uri = "file://dist/patch-fix4/PortfolioXRayScreen.tsx.txt"
+type = "text"
+title = "4 of 7 — PortfolioXRayScreen.tsx (rename to .tsx after download)"
+
+[[outputs]]
+id = "32s04nPf5FdGqwUYuuyzm"
+uri = "file://dist/patch-fix4/SchemeDetailsScreen.tsx.txt"
+type = "text"
+title = "5 of 7 — SchemeDetailsScreen.tsx (rename to .tsx after download)"
+
+[[outputs]]
+id = "3qI-XHggBH-sO_CZoeRaW"
+uri = "file://dist/patch-fix4/routes.ts.txt"
+type = "text"
+title = "6 of 7 — routes.ts (rename to .ts after download)"
+
+[[outputs]]
+id = "KUCSkdO815BKVfqnrRV9k"
+uri = "file://dist/patch-fix4/index.ts.txt"
+type = "text"
+title = "7 of 7 — index.ts (rename to .ts after download)"
