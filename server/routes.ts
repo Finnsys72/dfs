@@ -6631,7 +6631,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log(`Scheme Details: Looking up schmId="${schmId}" schemeName="${schemeName || ''}"`);
       
-      const { eq, or, like } = await import("drizzle-orm");
+      const { eq, or, ilike, and, sql } = await import("drizzle-orm");
       const { db } = await import("./db");
       const { schemeMaster } = await import("@shared/schema");
       
@@ -6646,15 +6646,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .limit(1);
       console.log(`Scheme Details: schmId="${schmId}" match: ${schemeResult.length}`);
       
-      // Fallback 1: fuzzy name match against scheme_master if schmId lookup failed
+      // Fallback 1: case-insensitive fuzzy name match against scheme_master if schmId lookup failed
       if (schemeResult.length === 0 && schemeName && typeof schemeName === "string" && schemeName.trim().length > 0) {
         const searchName = schemeName.trim().replace(/\s+/g, '%');
         schemeResult = await db
           .select()
           .from(schemeMaster)
-          .where(like(schemeMaster.schemeName, `%${searchName}%`))
+          .where(ilike(schemeMaster.schemeName, `%${searchName}%`))
           .limit(1);
         console.log(`Scheme Details: name fallback "${schemeName}" match: ${schemeResult.length}`);
+      }
+      
+      // Fallback 2: significant-token AND match (handles abbreviations like "Reg" / "Gr" vs "Regular Plan Growth")
+      if (schemeResult.length === 0 && schemeName && typeof schemeName === "string" && schemeName.trim().length > 0) {
+        const STOPWORDS = new Set(['fund','plan','scheme','the','of','an','and','-','&']);
+        const ABBREV: Record<string,string> = { 'reg':'regular','gr':'growth','gth':'growth','div':'dividend','idcw':'idcw','dir':'direct' };
+        const tokens = schemeName.toLowerCase()
+          .replace(/[^a-z0-9 ]/g, ' ')
+          .split(/\s+/)
+          .filter(t => t.length >= 2 && !STOPWORDS.has(t))
+          .map(t => ABBREV[t] || t);
+        const uniqTokens = Array.from(new Set(tokens)).slice(0, 8);
+        if (uniqTokens.length >= 3) {
+          const conditions = uniqTokens.map(t => ilike(schemeMaster.schemeName, `%${t}%`));
+          schemeResult = await db
+            .select()
+            .from(schemeMaster)
+            .where(and(...conditions))
+            .limit(1);
+          console.log(`Scheme Details: token fallback [${uniqTokens.join(',')}] match: ${schemeResult.length}`);
+        }
       }
       
       if (schemeResult.length === 0) {
