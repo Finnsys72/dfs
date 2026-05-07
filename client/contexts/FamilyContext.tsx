@@ -26,11 +26,12 @@ type FamilyContextType = {
 const FamilyContext = createContext<FamilyContextType | undefined>(undefined);
 
 export function FamilyProvider({ children }: { children: ReactNode }) {
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isMpinLocked } = useAuth();
   const [selectedMemberId, setSelectedMemberIdRaw] = useState<number | string | null>(null);
   const queryClient = useQueryClient();
   const isInitialMount = useRef(true);
   const lastUsrRef = useRef<string | null>(null);
+  const lastMpinLockedRef = useRef<boolean>(true);
 
   // Reset the member selection whenever the logged-in user changes
   // (e.g. logout → login as someone else). Otherwise the previous user's
@@ -43,8 +44,23 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
     if (lastUsrRef.current !== currentUsr) {
       lastUsrRef.current = currentUsr;
       setSelectedMemberIdRaw(null);
+      console.log("[FamilyContext] User changed → reset to Group Head view");
     }
   }, [user?.usr]);
+
+  // Reset to Group Head whenever the user re-enters the app via MPIN unlock.
+  // Without this, if the user previously selected "Consolidated" (slow to load)
+  // or a specific family member, that selection persists across MPIN unlocks
+  // because React state stays in memory while the app is backgrounded.
+  // Defaulting to GH on every unlock keeps the dashboard fast and predictable.
+  useEffect(() => {
+    if (lastMpinLockedRef.current === true && isMpinLocked === false) {
+      // Just unlocked
+      setSelectedMemberIdRaw(null);
+      console.log("[FamilyContext] MPIN unlocked → reset to Group Head view");
+    }
+    lastMpinLockedRef.current = isMpinLocked;
+  }, [isMpinLocked]);
 
   const setSelectedMemberId = useCallback((id: number | string | null) => {
     setSelectedMemberIdRaw(prev => {
