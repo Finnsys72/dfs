@@ -172,6 +172,10 @@ export default function PointToPointReturnsScreen() {
 
       const isPositive = data.xirr >= 0;
       const xirrColor = isPositive ? '#00C896' : '#E53935';
+      const pdfInvestedBase = data.openingBalance + data.additions;
+      const pdfNetGain = data.closingBalance - data.openingBalance - data.additions + data.redemptions;
+      const pdfAbsoluteReturn = pdfInvestedBase > 0 ? (pdfNetGain / pdfInvestedBase) * 100 : 0;
+      const pdfIsPositiveAbs = pdfAbsoluteReturn >= 0;
 
       const html = `
         <!DOCTYPE html>
@@ -252,10 +256,17 @@ export default function PointToPointReturnsScreen() {
             </div>
           </div>
 
-          <div class="xirr-section">
-            <div class="xirr-label">XIRR (Annualized Return)</div>
-            <div class="xirr-value">${data.xirr >= 0 ? '+' : ''}${data.xirr.toFixed(2)}%</div>
-            <div class="xirr-days">${data.daysDiff} Days</div>
+          <div style="display: flex; gap: 15px; margin-bottom: 20px;">
+            <div style="flex: 1; background: linear-gradient(135deg, ${pdfIsPositiveAbs ? '#00C896' : '#E53935'}, ${pdfIsPositiveAbs ? '#00A67D' : '#C62828'}); padding: 20px; border-radius: 8px; color: white; text-align: center;">
+              <div style="font-size: 12px; opacity: 0.9;">Absolute Return</div>
+              <div style="font-size: 28px; font-weight: bold; margin: 5px 0;">${pdfAbsoluteReturn >= 0 ? '+' : ''}${pdfAbsoluteReturn.toFixed(2)}%</div>
+              <div style="font-size: 11px; opacity: 0.8;">${data.daysDiff} Days · Total Gain %</div>
+            </div>
+            <div style="flex: 1; background: linear-gradient(135deg, ${isPositive ? '#00C896' : '#E53935'}, ${isPositive ? '#00A67D' : '#C62828'}); padding: 20px; border-radius: 8px; color: white; text-align: center;">
+              <div style="font-size: 12px; opacity: 0.9;">Annualised (XIRR)</div>
+              <div style="font-size: 28px; font-weight: bold; margin: 5px 0;">${data.xirr >= 0 ? '+' : ''}${data.xirr.toFixed(2)}%</div>
+              <div style="font-size: 11px; opacity: 0.8;">Per year, cashflow-adjusted</div>
+            </div>
           </div>
           
           <div class="disclaimer">
@@ -379,6 +390,13 @@ export default function PointToPointReturnsScreen() {
 
   const isPositiveXIRR = (data?.xirr || 0) >= 0;
   const netTransactions = (data?.additions || 0) - (data?.redemptions || 0);
+
+  // Absolute Return = (Closing - Opening - Net Inflows) / (Opening + Additions) * 100
+  // Shown alongside XIRR/Annualised so users see both gain % and annualised % regardless of period
+  const investedBase = (data?.openingBalance || 0) + (data?.additions || 0);
+  const netGain = (data?.closingBalance || 0) - (data?.openingBalance || 0) - (data?.additions || 0) + (data?.redemptions || 0);
+  const absoluteReturn = investedBase > 0 ? (netGain / investedBase) * 100 : 0;
+  const isPositiveAbs = absoluteReturn >= 0;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
@@ -610,25 +628,42 @@ export default function PointToPointReturnsScreen() {
           </View>
         </View>
 
-        {/* XIRR Card */}
-        <LinearGradient
-          colors={isPositiveXIRR ? ['#00C896', '#00A67D'] : ['#E53935', '#C62828']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.xirrCard}
-        >
-          <View style={styles.xirrContent}>
-            <View>
-              <Text style={styles.xirrLabel}>XIRR (Annualized Return {data?.daysDiff || 0} Days)</Text>
-              <Text style={styles.xirrValue}>
-                {(data?.xirr || 0) >= 0 ? '+' : ''}{(data?.xirr || 0).toFixed(2)}%
-              </Text>
+        {/* Returns Cards: Absolute + Annualised (XIRR) — both shown for full clarity */}
+        <View style={styles.returnsRow}>
+          <LinearGradient
+            colors={isPositiveAbs ? ['#00C896', '#00A67D'] : ['#E53935', '#C62828']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.xirrCard, styles.returnCardHalf]}
+          >
+            <View style={styles.xirrContent}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.xirrLabel}>Absolute Return</Text>
+                <Text style={styles.xirrValue}>
+                  {absoluteReturn >= 0 ? '+' : ''}{absoluteReturn.toFixed(2)}%
+                </Text>
+                <Text style={styles.xirrSubLabel}>{data?.daysDiff || 0} Days · Total Gain %</Text>
+              </View>
             </View>
-            <View style={styles.xirrIconContainer}>
-              <Feather name="trending-up" size={28} color="rgba(255,255,255,0.8)" />
+          </LinearGradient>
+
+          <LinearGradient
+            colors={isPositiveXIRR ? ['#00C896', '#00A67D'] : ['#E53935', '#C62828']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.xirrCard, styles.returnCardHalf]}
+          >
+            <View style={styles.xirrContent}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.xirrLabel}>Annualised (XIRR)</Text>
+                <Text style={styles.xirrValue}>
+                  {(data?.xirr || 0) >= 0 ? '+' : ''}{(data?.xirr || 0).toFixed(2)}%
+                </Text>
+                <Text style={styles.xirrSubLabel}>Per year, cashflow-adjusted</Text>
+              </View>
             </View>
-          </View>
-        </LinearGradient>
+          </LinearGradient>
+        </View>
       </ScrollView>
     </View>
   );
@@ -1027,6 +1062,15 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     padding: Spacing.lg,
   },
+  returnsRow: {
+    flexDirection: 'row',
+    paddingHorizontal: Spacing.xs,
+  },
+  returnCardHalf: {
+    flex: 1,
+    marginHorizontal: Spacing.xs,
+    padding: Spacing.md,
+  },
   xirrContent: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1037,8 +1081,13 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.9)',
     marginBottom: 4,
   },
+  xirrSubLabel: {
+    fontSize: 10,
+    color: 'rgba(255,255,255,0.85)',
+    marginTop: 4,
+  },
   xirrValue: {
-    fontSize: 32,
+    fontSize: 24,
     fontWeight: '700',
     color: '#fff',
   },
