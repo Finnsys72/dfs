@@ -475,6 +475,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     next();
   });
 
+  // ---- Admin Basic Auth Middleware ----
+  // Protects all /admin/* pages and /api/admin/* endpoints.
+  // Credentials: username "admin", password from ADMIN_PASSWORD secret.
+  // If ADMIN_PASSWORD is not set, all admin routes are blocked (fail-secure).
+  const requireAdminAuth = (req: any, res: any, next: any) => {
+    const adminPassword = process.env.ADMIN_PASSWORD;
+    if (!adminPassword) {
+      return res.status(503).json({
+        success: false,
+        message: "Admin access is disabled: ADMIN_PASSWORD is not configured.",
+      });
+    }
+    const header = req.headers.authorization || "";
+    if (!header.startsWith("Basic ")) {
+      res.set("WWW-Authenticate", 'Basic realm="DFS Admin", charset="UTF-8"');
+      return res.status(401).send("Authentication required");
+    }
+    try {
+      const decoded = Buffer.from(header.slice(6), "base64").toString("utf-8");
+      const idx = decoded.indexOf(":");
+      const user = idx >= 0 ? decoded.slice(0, idx) : "";
+      const pass = idx >= 0 ? decoded.slice(idx + 1) : "";
+      if (user === "admin" && pass === adminPassword) {
+        return next();
+      }
+    } catch {
+      // fall through to 401
+    }
+    res.set("WWW-Authenticate", 'Basic realm="DFS Admin", charset="UTF-8"');
+    return res.status(401).send("Invalid credentials");
+  };
+
+  app.use("/admin", requireAdminAuth);
+  app.use("/api/admin", requireAdminAuth);
+
   function scheduleDailyCacheRefresh() {
     const now = new Date();
     const istOffset = 5.5 * 60 * 60 * 1000;

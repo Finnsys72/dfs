@@ -207,16 +207,8 @@ function configureExpoAndLanding(app: express.Application) {
     next();
   });
 
-  const adminTemplatePath = path.resolve(process.cwd(), "server", "templates", "money-mysteries-admin.html");
-  app.get("/admin/money-mysteries", (_req: Request, res: Response) => {
-    try {
-      const html = fs.readFileSync(adminTemplatePath, "utf-8");
-      res.setHeader("Content-Type", "text/html; charset=utf-8");
-      res.status(200).send(html);
-    } catch (err) {
-      res.status(500).send("Admin page not found");
-    }
-  });
+  // Admin route in this file is now superseded by the protected handler in routes.ts
+  // (kept here only as a no-op fallback removed to avoid bypassing auth)
 
   app.use("/assets", express.static(path.resolve(process.cwd(), "assets")));
   app.use(express.static(path.resolve(process.cwd(), "static-build"), {
