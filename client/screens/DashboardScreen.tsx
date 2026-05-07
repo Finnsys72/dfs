@@ -585,6 +585,7 @@ export default function DashboardScreen() {
   const currentChartPeriodLabel = CHART_PERIOD_OPTIONS.find(o => o.value === chartPeriod)?.label || 'YTD';
 
   const [showSavingsChart, setShowSavingsChart] = useState(false);
+  const [valuesHidden, setValuesHidden] = useState(true);
 
   const { 
     data: wealthChartData, 
@@ -1032,29 +1033,40 @@ export default function DashboardScreen() {
             end={{ x: 1, y: 1 }}
             style={[styles.heroCard, { borderWidth: 0 }]}
           >
-            <Pressable 
-              style={styles.heroHeaderRow}
-              onPress={() => navigation.navigate('FolioDetails')}
-            >
-              <View style={styles.heroLabelRow}>
-                <ThemedText style={[styles.heroLabel, { color: "rgba(255,255,255,0.8)" }]}>
-                  Portfolio Value
-                </ThemedText>
-                {absoluteReturn !== 0 ? (
-                  <ThemedText style={[styles.heroAbsReturn, { color: absoluteReturn >= 0 ? "#A7F3D0" : "#FCA5A5" }]}>
-                    {` (Abs Returns: ${absoluteReturn >= 0 ? '+' : ''}${absoluteReturn.toFixed(2)}%)`}
+            <View style={styles.heroHeaderRow}>
+              <Pressable
+                style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}
+                onPress={() => navigation.navigate('FolioDetails')}
+              >
+                <View style={styles.heroLabelRow}>
+                  <ThemedText style={[styles.heroLabel, { color: "rgba(255,255,255,0.8)" }]}>
+                    Portfolio Value
                   </ThemedText>
-                ) : null}
-              </View>
-              <Feather name="chevron-right" size={20} color="rgba(255,255,255,0.8)" />
-            </Pressable>
+                  {absoluteReturn !== 0 && !valuesHidden ? (
+                    <ThemedText style={[styles.heroAbsReturn, { color: absoluteReturn >= 0 ? "#A7F3D0" : "#FCA5A5" }]}>
+                      {` (Abs Returns: ${absoluteReturn >= 0 ? '+' : ''}${absoluteReturn.toFixed(2)}%)`}
+                    </ThemedText>
+                  ) : null}
+                </View>
+              </Pressable>
+              <Pressable
+                onPress={() => setValuesHidden(!valuesHidden)}
+                hitSlop={12}
+                style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+              >
+                <Feather name={valuesHidden ? "eye-off" : "eye"} size={20} color="rgba(255,255,255,0.9)" />
+              </Pressable>
+              <Pressable onPress={() => navigation.navigate('FolioDetails')} hitSlop={8}>
+                <Feather name="chevron-right" size={20} color="rgba(255,255,255,0.8)" />
+              </Pressable>
+            </View>
             <View style={styles.heroValueRow}>
               <ThemedText style={[styles.heroValue, { color: "#FFFFFF" }]}>
-                {formatCurrency(value)}
+                {valuesHidden ? "₹ ••••••" : formatCurrency(value)}
               </ThemedText>
             </View>
             <ThemedText style={[styles.heroGainLoss, { color: isGainPositive ? "#A7F3D0" : "#FCA5A5" }]}>
-              {`(Curr P&L: ${unrealisedGainLoss >= 0 ? '+' : ''}${formatCurrency(unrealisedGainLoss)})`}
+              {valuesHidden ? "(Curr P&L: ••••••)" : `(Curr P&L: ${unrealisedGainLoss >= 0 ? '+' : ''}${formatCurrency(unrealisedGainLoss)})`}
             </ThemedText>
             
             <View style={styles.metricsGrid}>
@@ -1071,7 +1083,7 @@ export default function DashboardScreen() {
                   Cost of Bal Units
                 </ThemedText>
                 <ThemedText style={[styles.metricValue, { color: "#FFFFFF" }]}>
-                  {formatCurrency(costValue)}
+                  {valuesHidden ? "₹ ••••••" : formatCurrency(costValue)}
                 </ThemedText>
               </View>
               <View style={[styles.metricCard, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)' }]}>
