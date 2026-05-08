@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.mf.durgafinancialservices",
-      "versionCode": 17,
+      "versionCode": 18,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -50,7 +50,7 @@
     "experiments": {
       "reactCompiler": true
     },
-    "runtimeVersion": "1.2.3",
+    "runtimeVersion": "1.2.4",
     "updates": {
       "url": "https://u.expo.dev/50d9e98c-7f8f-4920-a0ab-24981f79e5dd",
       "checkAutomatically": "ON_LOAD",
