@@ -1,0 +1,40 @@
+
+🤖 Android build
+android.versionCode field in app config is ignored when version source is set to remote, but this value will still be in the manifest available via expo-constants. It's recommended to remove this value from app config.
+✔ Using remote Android credentials (Expo server)
+✔ Using Keystore from configuration: Build Credentials bKq97QcEPU (default)
+
+Compressing project files and uploading to EAS Build. Learn more: https://expo.fyi/eas-build-archive
+✖ Compressing project files
+Failed to upload the project tarball to EAS Build
+
+Reason: Detected inconsistent filename casing between your local filesystem and git.
+This will likely cause your job to fail. Impacted files:
+?? "Library/Application Support/AddressBook/Metadata/9B8FB0C5-C83D-47E3-ABFA-B262DB87DF12:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/0500654B-4A5F-4E9A-A5FF-7F934EBAD099:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/0E8C7BAD-6EF4-4AC6-A3C5-F3AE5BB3D63A:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/0F801CAD-2D30-4D19-B8DF-501F3F3660A1:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/11A833C6-144A-4D66-A354-C5959A136645:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/11DAAA12-A7FA-4542-B961-56DEFBA3BAA4:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/188A1229-F27F-4B49-B116-C92275DA7C44:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/1BED1C3D-EC60-45E1-BBC9-696E284D83C4:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/1C17F549-BC62-4F0E-9F85-19AC1E5F6CE2:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/1C3A7399-1F6D-4316-852D-5D586F387607:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/1CB9AA2E-72DC-4E0C-8D17-FED3A8CCFC07:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/1CF1EC07-9236-4200-9875-07F9CDC09F80:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/1EABC71D-209B-445A-BB98-5D317CFE2295:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/202C792A-0A21-4B64-8A34-F1BB1132B438:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/229F161C-37AB-4C0E-8067-C87207D4B9CF:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/283AFE43-1CD3-4BF1-94F9-01B3A60DE7C3:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/2D56FFA8-B023-4A3E-AE6D-F3D79FEA9C4D:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/2F52B70A-5351-4DE1-AE84-41E1E82B9A33:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/36D87537-D399-4505-BC0A-599933320F8D:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/371D88D4-F312-49C6-AC5D-D037FB5965B5:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/3784D468-AF29-4CAA-9B65-03F1782AA915:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/37ADE58E-1DCD-4269-ADE5-BF4D01DB6451:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/3BA9B3E0-D29B-4030-A1D3-57A3A11C535F:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/3CC85AA5-29D6-4A1B-B617-66790137DDD0:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/3DA29B7A-E938-4C83-9F9A-D24E97740BA5:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/3E234E50-71FD-4A11-821F-D1121266D8C8:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/3F01F8DD-5331-410F-A4B3-DBDF9BEA44B1:ABInfo.abcdi"
+?? "Library/Application Support/AddressBook/Sources/ADADED8A-2A31-49A2-8A4B-20AF9F9CDB8F/Metadata/40154F6D-B6D4-466A-B623-17E73C08ABFA:ABInfo.abcdi"
