@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { View, ScrollView, StyleSheet, Pressable, Linking, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -6,11 +6,38 @@ import { Feather } from "@expo/vector-icons";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
+import { useAuth } from "@/contexts/AuthContext";
+import { getApiUrl } from "@/lib/query-client";
 
 export default function YourRMScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const navigation = useNavigation<any>();
+  const { user } = useAuth();
+  const pushedRef = useRef(false);
+
+  // Push CONTACT_RM event to CRM when user opens RM details (once per mount)
+  useEffect(() => {
+    if (pushedRef.current || !user?.invid) return;
+    pushedRef.current = true;
+    const url = new URL("/api/crm/user-action", getApiUrl());
+    fetch(url.toString(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "CONTACT_RM",
+        userId: String(user.invid),
+        clientName: user.invname || "",
+        metadata: {
+          source: "RM_DETAILS_SCREEN",
+          rmName: "Team DFS",
+          rmCompany: "Durga Financial Services Pvt. Ltd",
+          rmPhone: "01294318844",
+          rmEmail: "durgafinplan@gmail.com",
+        },
+      }),
+    }).catch(() => {});
+  }, [user?.invid, user?.invname]);
 
   const handlePostQuery = () => {
     navigation.navigate("AccountsTab", { screen: "SupportTicket" });

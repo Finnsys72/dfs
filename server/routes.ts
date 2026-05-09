@@ -8384,6 +8384,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const cacheKeyAll = getCacheKey('goals', { usr });
       apiCache.delete(cacheKeyAll);
 
+      const gtpLabel = ({ "1": "CHILD_EDUCATION", "2": "CHILD_MARRIAGE", "3": "RETIREMENT", "4": "CUSTOM" } as Record<string, string>)[String(gtp)] || `TYPE_${gtp}`;
+      pushUserAction({
+        action: "GOAL_CREATE",
+        userId: String(invid || usr),
+        timestamp: new Date().toISOString().replace("Z", ""),
+        platform: "App",
+        ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+        metadata: {
+          goalType: gtpLabel,
+          goalTypeId: gtp,
+          goalName: goal_name || c_name || (gtpLabel === "RETIREMENT" ? "Retirement" : undefined),
+          goalItem: goal_item,
+          targetYear: c_year,
+          targetCost: c_cost,
+          monthlySaving: c_saving,
+          inflationPct: c_inf,
+          expectedReturnPct: c_ret,
+          isUpdate: !!gid,
+          newGoalId: data.results?.[0]?.gid || data.results?.gid || null,
+        },
+      });
+
       res.json({
         success: true,
         code: data.code,
@@ -9402,6 +9424,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         "CART_ADD",
         "CART_REMOVE",
         "CART_CHECKOUT",
+        "CONTACT_RM",
+        "GOAL_CREATE",
       ];
 
       if (!validActions.includes(action)) {

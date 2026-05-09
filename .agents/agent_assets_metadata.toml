@@ -90,3 +90,9 @@ id = "KUCSkdO815BKVfqnrRV9k"
 uri = "file://dist/patch-fix4/index.ts.txt"
 type = "text"
 title = "7 of 7 — index.ts (rename to .ts after download)"
+
+[[outputs]]
+id = "zMksv4DXoRZTOVpr3wwQE"
+uri = "file://docs/CRM_WEBHOOK_SPEC.md"
+type = "text"
+title = "CRM Webhook Specification — Durga Financial Services"

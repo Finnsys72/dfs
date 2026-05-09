@@ -36,7 +36,9 @@ export type UserActionType =
   | "REFER_US"
   | "CART_ADD"
   | "CART_REMOVE"
-  | "CART_CHECKOUT";
+  | "CART_CHECKOUT"
+  | "CONTACT_RM"
+  | "GOAL_CREATE";
 
 interface UserActionPayload {
   action: UserActionType;
