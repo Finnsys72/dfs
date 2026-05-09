@@ -1888,21 +1888,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
         throw new Error("Failed to fetch current portfolio value (pandl)");
       }
 
+      // Sum per-holding fields from pandl. These reflect ONLY currently-held units
+      // (post any redemptions/switches), which is what the dashboard label
+      // "Absolute Return (Curr Units)" expects.
       let totalCval = 0;
+      let totalHeldCost = 0;
+      let totalUnrealisedPL = 0;
       for (const row of pandlData.results) {
         totalCval += parseNum(row.currval);
+        totalHeldCost += parseNum(row.purcost);
+        totalUnrealisedPL += parseNum(row.pl);
       }
 
       const netInvestment = totals.netInvestment;
-      const absoluteReturn = netInvestment > 0 ? ((totalCval - netInvestment) / netInvestment) * 100 : 0;
+      // Absolute Return (Curr Units) = unrealised P&L / cost of held units * 100
+      // Industry-standard MF formula matching what Finnsys reports per-row in `abs`.
+      const absoluteReturn = totalHeldCost > 0 ? (totalUnrealisedPL / totalHeldCost) * 100 : 0;
 
-      console.log(`Portfolio Summary FAST: ${Date.now() - t0}ms | usr=${usr} invid=${invid || '-'} group=${group_id || '-'} | txns=${totals.txnCount} invest=${totals.totalInvest.toFixed(0)} red=${totals.totalRed.toFixed(0)} divr=${totals.totalDivr.toFixed(0)} divp=${totals.totalDivp.toFixed(0)} net=${netInvestment.toFixed(0)} cval=${totalCval.toFixed(0)}${totals.unknownNatureCount > 0 ? ` UNKNOWN=${totals.unknownNatureCount}(${totals.unknownNatureSamples.join(',')})` : ''}`);
+      console.log(`Portfolio Summary FAST: ${Date.now() - t0}ms | usr=${usr} invid=${invid || '-'} group=${group_id || '-'} | txns=${totals.txnCount} net=${netInvestment.toFixed(0)} cval=${totalCval.toFixed(0)} heldCost=${totalHeldCost.toFixed(0)} unrealPL=${totalUnrealisedPL.toFixed(0)} absRet=${absoluteReturn.toFixed(2)}%${totals.unknownNatureCount > 0 ? ` UNKNOWN=${totals.unknownNatureCount}(${totals.unknownNatureSamples.join(',')})` : ''}`);
 
       const responseData = {
         success: true,
         netInvestment,
         totalCurrentValue: totalCval,
-        totalCost: totals.totalInvest,
+        totalCost: totalHeldCost,
         absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
       };
 
