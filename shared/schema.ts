@@ -87,6 +87,7 @@ export const transactionType = pgTable("transaction_type", {
   id: serial("id").primaryKey(),
   code: text("code").notNull().unique(),
   narration: text("narration").notNull(),
+  txnNature: text("txn_nature"),
   category: text("category").notNull(),
   isReversal: pgBoolean("is_reversal").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow(),

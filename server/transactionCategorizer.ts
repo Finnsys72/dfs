@@ -1,0 +1,194 @@
+/**
+ * Transaction categorizer — maps Finnsys gettxns `txnnature` strings to
+ * cash-flow categories used to compute Net Investment.
+ *
+ * Categories:
+ *  - INVEST       cash going IN to mutual fund (Purchase, SIP, Switch In, NFO, Additional)
+ *  - REDEEM       cash coming OUT of mutual fund (Redemption, SWP, Switch Out, Withdrawal)
+ *  - DIV_REINVEST dividend reinvested (no cash flow, but adds to invested amount per Finnsys formula)
+ *  - DIV_PAYOUT   dividend paid out as cash (subtracts from invested amount)
+ *  - NEUTRAL      no impact on Net Investment (Bonus units, DMAT transfers, Lein, Remat, etc.)
+ *
+ * Net Investment formula (matches old svc=portfolio):
+ *   netInvestment = totalInvest + totalDivr - totalRed - totalDivp
+ *
+ * Reversals: when isReversal=true, the amount is treated as a negative entry
+ * in the same bucket (e.g., a PURCHASE reversal subtracts from totalInvest).
+ */
+
+export type TxnCategory = "INVEST" | "REDEEM" | "DIV_REINVEST" | "DIV_PAYOUT" | "NEUTRAL";
+
+export interface TxnCategoryResult {
+  category: TxnCategory;
+  isReversal: boolean;
+}
+
+/**
+ * Categorize a transaction by its Finnsys `txnnature` (and optionally `txntype`).
+ * Uses substring matching to handle Finnsys variations (PURCHASE / SIP / SWITCH IN / etc.).
+ * Returns NEUTRAL for unknown types so they don't corrupt totals.
+ */
+export function categorizeTxn(txnnature: string | undefined | null, txntype?: string | null): TxnCategoryResult {
+  const nature = (txnnature || "").toUpperCase().trim();
+  const type = (txntype || "").toUpperCase().trim();
+
+  if (!nature && !type) return { category: "NEUTRAL", isReversal: false };
+
+  const isReversal =
+    nature.includes("REVERSAL") ||
+    nature.includes("REJECT") ||
+    nature.endsWith(" REJ") ||
+    type.includes("REVERSAL") ||
+    type.includes("REJECT");
+
+  // Dividend payout (cash to investor)
+  if (
+    nature.includes("DIV PAYOUT") ||
+    nature.includes("DIVIDEND PAYOUT") ||
+    nature === "DIV" ||
+    type.includes("DIVIDEND PAYOUT") ||
+    nature.includes("INTEREST PAID") ||
+    nature.includes("DTPOUT") ||
+    nature.includes("DIV SWEEP OUT") ||
+    nature.includes("DIVIDEND SWEEP OUT")
+  ) {
+    return { category: "DIV_PAYOUT", isReversal };
+  }
+
+  // Dividend reinvestment (units added, no cash, but counts toward invested per Finnsys)
+  if (
+    nature.includes("DIV_REINVEST") ||
+    nature.includes("DIV REINVEST") ||
+    nature.includes("DIVIDEND REINVEST") ||
+    nature.includes("REINVESTED DIVIDEND") ||
+    nature.includes("REINVESTED REDEMPTION") ||
+    nature.includes("REINVESTMENT") ||
+    nature.includes("DTPIN") ||
+    nature.includes("DIV SWEEP IN") ||
+    nature.includes("DIVIDEND SWEEP IN") ||
+    type.includes("DIVIDEND REINVEST") ||
+    type.includes("IDCW REINVEST")
+  ) {
+    return { category: "DIV_REINVEST", isReversal };
+  }
+
+  // Cash inflow to fund
+  if (
+    nature.includes("PURCHASE") ||
+    nature.includes("SIP") ||
+    nature.includes("SYSTEMATIC INVESTMENT") ||
+    nature.includes("SWITCH IN") ||
+    nature.includes("SWITCHIN") ||
+    nature.includes("SHIFT IN") ||
+    nature.includes("STP IN") ||
+    nature.includes("STPI") ||
+    nature.includes("ADDITIONAL") ||
+    nature === "NFO" ||
+    nature.includes("NEW FUND") ||
+    nature.includes("CONSOLIDATION IN") ||
+    nature.includes("TRANSFER IN") ||
+    nature.includes("GIFT IN") ||
+    nature.includes("TRANSMISSION IN") ||
+    nature.includes("REFUND")
+  ) {
+    return { category: "INVEST", isReversal };
+  }
+
+  // Cash outflow from fund
+  if (
+    nature.includes("REDEMPTION") ||
+    nature.includes("REDEEM") ||
+    nature.includes("SWP") ||
+    nature.includes("SYSTEMATIC WITHDRAWAL") ||
+    nature.includes("WITHDRAWAL") ||
+    nature.includes("SWITCH OUT") ||
+    nature.includes("SWITCHOUT") ||
+    nature.includes("SHIFT OUT") ||
+    nature.includes("STP OUT") ||
+    nature.includes("STPO") ||
+    nature.includes("CONSOLIDATION OUT") ||
+    nature.includes("TRANSFER OUT") ||
+    nature.includes("GIFT OUT") ||
+    nature.includes("TRANSMISSION OUT") ||
+    nature.includes("DEMAT TRANSFER OUT") ||
+    nature.includes("DMAT OUT") ||
+    nature.includes("SELL")
+  ) {
+    return { category: "REDEEM", isReversal };
+  }
+
+  // Bonus (units only, no cash) / DMAT / Lein / Remat → NEUTRAL
+  return { category: "NEUTRAL", isReversal };
+}
+
+/**
+ * Sum transactions into category buckets and compute Net Investment.
+ * Reversals are subtracted from their bucket (treated as negative entries).
+ */
+export interface PortfolioTotals {
+  totalInvest: number;
+  totalRed: number;
+  totalDivr: number;
+  totalDivp: number;
+  netInvestment: number;
+  txnCount: number;
+  unknownNatureCount: number;
+  unknownNatureSamples: string[];
+}
+
+export function computePortfolioTotals(transactions: any[]): PortfolioTotals {
+  const parseNum = (val: any): number => {
+    if (typeof val === "number") return val;
+    if (typeof val === "string") return parseFloat(val.replace(/,/g, "")) || 0;
+    return 0;
+  };
+
+  let totalInvest = 0;
+  let totalRed = 0;
+  let totalDivr = 0;
+  let totalDivp = 0;
+  let unknownNatureCount = 0;
+  const unknownNatureSet = new Set<string>();
+
+  for (const t of transactions) {
+    const amount = parseNum(t.amount);
+    if (amount === 0) continue;
+
+    const { category, isReversal } = categorizeTxn(t.txnnature, t.txntype);
+    const signed = isReversal ? -amount : amount;
+
+    switch (category) {
+      case "INVEST":
+        totalInvest += signed;
+        break;
+      case "REDEEM":
+        totalRed += signed;
+        break;
+      case "DIV_REINVEST":
+        totalDivr += signed;
+        break;
+      case "DIV_PAYOUT":
+        totalDivp += signed;
+        break;
+      case "NEUTRAL":
+        // Skip — bonus units, demat transfers, lein, remat have no cash impact
+        break;
+      default:
+        unknownNatureCount++;
+        if (t.txnnature && unknownNatureSet.size < 10) unknownNatureSet.add(String(t.txnnature));
+    }
+  }
+
+  const netInvestment = totalInvest + totalDivr - totalRed - totalDivp;
+
+  return {
+    totalInvest,
+    totalRed,
+    totalDivr,
+    totalDivp,
+    netInvestment,
+    txnCount: transactions.length,
+    unknownNatureCount,
+    unknownNatureSamples: Array.from(unknownNatureSet),
+  };
+}
