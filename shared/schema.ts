@@ -81,6 +81,27 @@ export const insertTransactionTypeMasterSchema = createInsertSchema(transactionT
 export type InsertTransactionTypeMaster = z.infer<typeof insertTransactionTypeMasterSchema>;
 export type TransactionTypeMaster = typeof transactionTypeMaster.$inferSelect;
 
+// Transaction Type — short codes returned by Finnsys gettxns API (txnnature field)
+// Used to compute Net Investment from cached transactions instead of slow svc=portfolio call
+export const transactionType = pgTable("transaction_type", {
+  id: serial("id").primaryKey(),
+  code: text("code").notNull().unique(),
+  narration: text("narration").notNull(),
+  category: text("category").notNull(),
+  isReversal: pgBoolean("is_reversal").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertTransactionTypeSchema = createInsertSchema(transactionType).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTransactionType = z.infer<typeof insertTransactionTypeSchema>;
+export type TransactionType = typeof transactionType.$inferSelect;
+
 // Finnsys Scheme Master Table
 export const schemeMaster = pgTable("scheme_master", {
   id: serial("id").primaryKey(),
