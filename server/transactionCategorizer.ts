@@ -171,10 +171,12 @@ export function computePortfolioTotals(transactions: any[]): PortfolioTotals {
     if (amount === 0) continue;
 
     const { category, isReversal } = categorizeTxn(t.txnnature, t.txntype);
-    // Use abs() to defend against Finnsys returning negative amounts for reversals
-    // (avoids double-negation): reversal => subtract magnitude, otherwise add magnitude.
-    const mag = Math.abs(amount);
-    const signed = isReversal ? -mag : mag;
+    // Finnsys encodes reversals TWO ways:
+    //   1. As a negative amount on the same txnnature (most common — found 143 PURCHASE
+    //      and 128 REDEMPTION with negative amounts in Sajal's 4,523 txns).
+    //   2. As a separate row whose txnnature contains "REVERSAL" / "REJECT".
+    // For (1) we just trust the sign. For (2) we force a negative magnitude.
+    const signed = isReversal ? -Math.abs(amount) : amount;
 
     switch (category) {
       case "INVEST":
