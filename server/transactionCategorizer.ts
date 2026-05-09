@@ -16,7 +16,7 @@
  * in the same bucket (e.g., a PURCHASE reversal subtracts from totalInvest).
  */
 
-export type TxnCategory = "INVEST" | "REDEEM" | "DIV_REINVEST" | "DIV_PAYOUT" | "NEUTRAL";
+export type TxnCategory = "INVEST" | "REDEEM" | "DIV_REINVEST" | "DIV_PAYOUT" | "NEUTRAL" | "UNKNOWN";
 
 export interface TxnCategoryResult {
   category: TxnCategory;
@@ -94,7 +94,7 @@ export function categorizeTxn(txnnature: string | undefined | null, txntype?: st
     return { category: "INVEST", isReversal };
   }
 
-  // Cash outflow from fund
+  // Cash outflow from fund (NOTE: DMAT/Demat transfers handled below as NEUTRAL)
   if (
     nature.includes("REDEMPTION") ||
     nature.includes("REDEEM") ||
@@ -110,15 +110,31 @@ export function categorizeTxn(txnnature: string | undefined | null, txntype?: st
     nature.includes("TRANSFER OUT") ||
     nature.includes("GIFT OUT") ||
     nature.includes("TRANSMISSION OUT") ||
-    nature.includes("DEMAT TRANSFER OUT") ||
-    nature.includes("DMAT OUT") ||
     nature.includes("SELL")
   ) {
     return { category: "REDEEM", isReversal };
   }
 
-  // Bonus (units only, no cash) / DMAT / Lein / Remat → NEUTRAL
-  return { category: "NEUTRAL", isReversal };
+  // Explicit NEUTRAL (no cash impact): Bonus (units only), Demat transfers,
+  // Lein, Rematerialisation, Unpledging, Merger/Segregation corporate actions
+  if (
+    nature.includes("BONUS") ||
+    nature.includes("DMAT IN") ||
+    nature.includes("DMAT OUT") ||
+    nature.includes("DEMAT") ||
+    nature.includes("LEIN") ||
+    nature.includes("REMATERIAL") ||
+    nature.includes("UNPLEDG") ||
+    nature.includes("PLEDGE") ||
+    nature.includes("MERGER") ||
+    nature.includes("SEGREGATION") ||
+    nature.includes("STRIP")
+  ) {
+    return { category: "NEUTRAL", isReversal };
+  }
+
+  // Unknown: return UNKNOWN sentinel so caller can track misses (not silently NEUTRAL)
+  return { category: "UNKNOWN" as TxnCategory, isReversal };
 }
 
 /**
@@ -155,7 +171,10 @@ export function computePortfolioTotals(transactions: any[]): PortfolioTotals {
     if (amount === 0) continue;
 
     const { category, isReversal } = categorizeTxn(t.txnnature, t.txntype);
-    const signed = isReversal ? -amount : amount;
+    // Use abs() to defend against Finnsys returning negative amounts for reversals
+    // (avoids double-negation): reversal => subtract magnitude, otherwise add magnitude.
+    const mag = Math.abs(amount);
+    const signed = isReversal ? -mag : mag;
 
     switch (category) {
       case "INVEST":
@@ -173,6 +192,7 @@ export function computePortfolioTotals(transactions: any[]): PortfolioTotals {
       case "NEUTRAL":
         // Skip — bonus units, demat transfers, lein, remat have no cash impact
         break;
+      case "UNKNOWN":
       default:
         unknownNatureCount++;
         if (t.txnnature && unknownNatureSet.size < 10) unknownNatureSet.add(String(t.txnnature));

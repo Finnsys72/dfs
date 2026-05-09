@@ -7,6 +7,7 @@ import { db, pool } from "./db";
 import { schemeMaster, moneyMysteries, goalMappings, mfapiNavData } from "@shared/schema";
 import { sql, eq, desc, asc, inArray } from "drizzle-orm";
 import { pushLoginStats, createSupportTicket, pushUserAction, type UserActionType } from "./crm-webhook";
+import { computePortfolioTotals } from "./transactionCategorizer";
 
 const NSE_API_BASE = "http://api.finnsysonline.com:81";
 const PORTFOLIO_API_BASE = "https://portfolio.honeymoneydhani.com/finnsys/app";
@@ -339,50 +340,51 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
       console.log(`[Pre-load] Transactions (svc=gettxns) already cached for ${usr}`);
     }
 
-    // Pre-load svc=portfolio (rep=s) for portfolio-summary (Net Investment)
+    // Pre-load portfolio-summary using FAST PATH (gettxns + pandl).
+    // Previous version called slow svc=portfolio (rep=s) which timed out 30s-4.5min in production.
     const portfolioSummaryCacheKey = getCacheKey('portfolio-summary', { usr, invid, group_id: group_id || '' });
     const portfolioSummaryCached = await getFromCache(portfolioSummaryCacheKey);
     if (!portfolioSummaryCached) {
-      let portfolioSummaryUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1&rep=s`;
+      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1`;
       if (group_id && String(group_id) !== "" && String(group_id) !== "0") {
-        portfolioSummaryUrl += `&group_id=${encodedGroupId}`;
+        pandlUrl += `&group_id=${encodedGroupId}`;
       } else if (invid && String(invid) !== "0" && String(invid) !== "") {
-        portfolioSummaryUrl += `&invid=${encodedInvid}`;
+        pandlUrl += `&invid=${encodedInvid}`;
       }
       preloadTasks.push(
-        fetchWithTimeout(portfolioSummaryUrl).then(async (res) => {
-          if (res.ok) {
-            const data = await res.json();
-            if (data.code === 1 && data.results) {
-              const pn = (v: any): number => {
-                if (typeof v === 'number') return v;
-                if (typeof v === 'string') return parseFloat(v.replace(/,/g, '')) || 0;
-                return 0;
-              };
-              let totalInvest = 0, totalRed = 0, totalDivr = 0, totalDivp = 0, totalCval = 0;
-              data.results.forEach((r: any) => {
-                (r.data || []).forEach((d: any) => {
-                  totalInvest += pn(d.totinvest);
-                  totalRed += pn(d.totred);
-                  totalDivr += pn(d.totdivr);
-                  totalDivp += pn(d.totdivp);
-                  totalCval += pn(d.totcval);
-                });
-              });
-              const netInvestment = totalInvest + totalDivr - totalRed - totalDivp;
-              const absoluteReturn = netInvestment > 0 ? ((totalCval - netInvestment) / netInvestment) * 100 : 0;
-              const summaryData = {
-                success: true,
-                netInvestment,
-                totalCurrentValue: totalCval,
-                totalCost: totalInvest,
-                absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
-              };
-              await setCache(portfolioSummaryCacheKey, summaryData, CACHE_TTL.PORTFOLIO);
-              console.log(`[Pre-load] Portfolio Summary cached for ${usr} (${Date.now() - startTime}ms)`);
+        (async () => {
+          try {
+            const [txns, pandlRes] = await Promise.all([
+              getAllTransactions(usr, pwd, invid ? String(invid) : undefined, group_id ? String(group_id) : undefined),
+              fetchWithTimeout(pandlUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }),
+            ]);
+            const pandlData = await pandlRes.json();
+            if (pandlData.code !== 1 || !Array.isArray(pandlData.results)) {
+              console.error(`[Pre-load] Portfolio Summary: pandl invalid for ${usr}, skipping cache write`);
+              return;
             }
+            const pn = (v: any): number => {
+              if (typeof v === 'number') return v;
+              if (typeof v === 'string') return parseFloat(v.replace(/,/g, '')) || 0;
+              return 0;
+            };
+            const totals = computePortfolioTotals(txns);
+            let totalCval = 0;
+            for (const row of pandlData.results) totalCval += pn(row.currval);
+            const absoluteReturn = totals.netInvestment > 0 ? ((totalCval - totals.netInvestment) / totals.netInvestment) * 100 : 0;
+            const summaryData = {
+              success: true,
+              netInvestment: totals.netInvestment,
+              totalCurrentValue: totalCval,
+              totalCost: totals.totalInvest,
+              absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
+            };
+            await setCache(portfolioSummaryCacheKey, summaryData, CACHE_TTL.PORTFOLIO);
+            console.log(`[Pre-load] Portfolio Summary FAST cached for ${usr} (${Date.now() - startTime}ms, txns=${totals.txnCount}${totals.unknownNatureCount ? ` UNKNOWN=${totals.unknownNatureCount}(${totals.unknownNatureSamples.join(',')})` : ''})`);
+          } catch (err: any) {
+            console.error(`[Pre-load] Portfolio Summary FAST error: ${err.message}`);
           }
-        }).catch(err => console.error(`[Pre-load] Portfolio Summary error: ${err.message}`))
+        })()
       );
     } else {
       console.log(`[Pre-load] Portfolio Summary already cached for ${usr}`);
@@ -1856,46 +1858,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(cachedData);
       }
 
-      // Use svc=portfolio (rep=s) which includes both active + redeemed folios
+      // FAST PATH: compute totals from cached gettxns + svc=pandl (current value),
+      // bypassing the slow svc=portfolio call (was timing out 30s-4.5min).
       const parseNum = (val: any): number => {
         if (typeof val === 'number') return val;
         if (typeof val === 'string') return parseFloat(val.replace(/,/g, '')) || 0;
         return 0;
       };
 
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=s`;
+      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
       if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
-        apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+        pandlUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
       } else if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
-        apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
+        pandlUrl += `&invid=${encodeURIComponent(invid as string)}`;
       }
 
-      const portfolioRes = await fetchWithTimeout(apiUrl);
-      const portfolioData = await portfolioRes.json();
+      const t0 = Date.now();
+      const [transactions, pandlRes] = await Promise.all([
+        getAllTransactions(usr as string, pwd as string, invid as string | undefined, group_id as string | undefined),
+        fetchWithTimeout(pandlUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }),
+      ]);
+      const pandlData = await pandlRes.json();
 
-      if (portfolioData.code !== 1 || !portfolioData.results) {
-        throw new Error("Failed to fetch portfolio data");
+      const totals = computePortfolioTotals(transactions);
+
+      // Fail loudly if pandl invalid — don't silently return CV=0 (would mislead users)
+      if (pandlData.code !== 1 || !Array.isArray(pandlData.results)) {
+        console.error(`Portfolio Summary: pandl returned invalid response (code=${pandlData.code}) for ${usr}`);
+        throw new Error("Failed to fetch current portfolio value (pandl)");
       }
 
-      let totalInvest = 0, totalRed = 0, totalDivr = 0, totalDivp = 0, totalCval = 0;
-      portfolioData.results.forEach((r: any) => {
-        (r.data || []).forEach((d: any) => {
-          totalInvest += parseNum(d.totinvest);
-          totalRed += parseNum(d.totred);
-          totalDivr += parseNum(d.totdivr);
-          totalDivp += parseNum(d.totdivp);
-          totalCval += parseNum(d.totcval);
-        });
-      });
+      let totalCval = 0;
+      for (const row of pandlData.results) {
+        totalCval += parseNum(row.currval);
+      }
 
-      const netInvestment = totalInvest + totalDivr - totalRed - totalDivp;
+      const netInvestment = totals.netInvestment;
       const absoluteReturn = netInvestment > 0 ? ((totalCval - netInvestment) / netInvestment) * 100 : 0;
+
+      console.log(`Portfolio Summary FAST: ${Date.now() - t0}ms | usr=${usr} invid=${invid || '-'} group=${group_id || '-'} | txns=${totals.txnCount} invest=${totals.totalInvest.toFixed(0)} red=${totals.totalRed.toFixed(0)} divr=${totals.totalDivr.toFixed(0)} divp=${totals.totalDivp.toFixed(0)} net=${netInvestment.toFixed(0)} cval=${totalCval.toFixed(0)}${totals.unknownNatureCount > 0 ? ` UNKNOWN=${totals.unknownNatureCount}(${totals.unknownNatureSamples.join(',')})` : ''}`);
 
       const responseData = {
         success: true,
         netInvestment,
         totalCurrentValue: totalCval,
-        totalCost: totalInvest,
+        totalCost: totals.totalInvest,
         absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
       };
 
