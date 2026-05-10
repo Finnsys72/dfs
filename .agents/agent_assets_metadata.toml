@@ -96,3 +96,9 @@ id = "zMksv4DXoRZTOVpr3wwQE"
 uri = "file://docs/CRM_WEBHOOK_SPEC.md"
 type = "text"
 title = "CRM Webhook Specification — Durga Financial Services"
+
+[[outputs]]
+id = "iEsTdjR9ZbXVZRFkYDV9Q"
+uri = "file://docs/goal-module-export.zip"
+type = "unspecified"
+title = "Goal Module Export Bundle (v2)"
