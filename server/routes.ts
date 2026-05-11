@@ -749,8 +749,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         // Single user or specific investor selected
         const userData = Array.isArray(data.results) ? data.results[0] : data.results;
-        
-        // Trigger background pre-load if user has credentials (non-blocking)
+
+        // Synchronously warm the family cache before responding so the dashboard
+        // sees `isGroupHead` correctly on first paint (chevron renders immediately
+        // for group heads). Hard 5s budget via Promise.race — bypasses
+        // fetchWithTimeout's retry+backoff (which can stretch to ~30s) so a slow
+        // upstream never delays login. On miss/error, the dashboard's own
+        // /api/family call will populate the cache.
+        if (userData.usr && userData.pwd) {
+          const familyCacheKey = getCacheKey('family', { usr: userData.usr });
+          const familyCached = await getFromCache(familyCacheKey);
+          if (!familyCached) {
+            const encUsr = encodeURIComponent(userData.usr);
+            const encPwd = encodeURIComponent(userData.pwd);
+            const familyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encUsr}&pwd=${encPwd}&tojson=1`;
+            try {
+              const famData: any = await Promise.race([
+                (async () => {
+                  const r = await fetch(familyUrl, {
+                    headers: { 'Connection': 'close', 'Accept': 'application/json' },
+                    signal: AbortSignal.timeout(5000),
+                  });
+                  return r.json();
+                })(),
+                new Promise((_, reject) =>
+                  setTimeout(() => reject(new Error('OTP family pre-warm budget exceeded')), 5000)
+                ),
+              ]);
+              if (famData?.code === 1) {
+                await setCache(familyCacheKey, famData, CACHE_TTL.FAMILY);
+                console.log(`[OTP] Family pre-warmed for ${userData.usr} (members=${famData.results?.length || 0})`);
+              }
+            } catch (err: any) {
+              console.log(`[OTP] Family pre-warm skipped: ${err?.message || err}`);
+            }
+          }
+        }
+
+        // Trigger remaining background pre-load (portfolio, SIP, XIRR, txns, summary) — non-blocking
         if (userData.usr && userData.pwd) {
           backgroundPreloadUserData(userData.usr, userData.pwd, userData.invid).catch(err => {
             console.error("Background pre-load error (OTP):", err);
@@ -809,43 +845,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}`;
-      
+      // Build the response payload from a raw upstream `data` object (cached
+      // shape matches what backgroundPreloadUserData / OTP pre-warm store).
+      const buildPayload = (data: any) => {
+        if (data?.code === 1) {
+          const members = data.results || [];
+          return {
+            success: true,
+            groupId: data.group_id,
+            groupName: data.group_name,
+            members: members.map((m: any) => ({
+              invid: m.invid,
+              invname: m.invname,
+              invpan: m.invpan,
+              invdob: m.invdob,
+              invemail: m.invemail,
+              invmob: m.invmob,
+            })),
+            isGroupHead: members.length > 0,
+          };
+        }
+        if (data?.code === 0) {
+          return {
+            success: true,
+            groupId: null,
+            groupName: null,
+            members: [],
+            isGroupHead: false,
+          };
+        }
+        return null;
+      };
+
+      // Cache-first: backgroundPreloadUserData and the OTP/login pre-warms
+      // populate `family:usr=<usr>` with the raw upstream payload. Serving
+      // from cache here lets those pre-warms eliminate the dashboard's
+      // first-paint chevron flicker on cold loads.
+      const familyCacheKey = getCacheKey('family', { usr: usr as string });
+      const cached = await getFromCache(familyCacheKey);
+      if (cached) {
+        const cachedPayload = buildPayload(cached);
+        if (cachedPayload) {
+          res.set('X-Cache', 'HIT');
+          return res.json(cachedPayload);
+        }
+      }
+
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
       const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
 
-      if (data.code === 1) {
-        const members = data.results || [];
-        const isGroupHead = members.length > 0;
-        
-        res.json({
-          success: true,
-          groupId: data.group_id,
-          groupName: data.group_name,
-          members: members.map((m: any) => ({
-            invid: m.invid,
-            invname: m.invname,
-            invpan: m.invpan,
-            invdob: m.invdob,
-            invemail: m.invemail,
-            invmob: m.invmob,
-          })),
-          isGroupHead,
-        });
-      } else if (data.code === 0) {
-        res.json({
-          success: true,
-          groupId: null,
-          groupName: null,
-          members: [],
-          isGroupHead: false,
-        });
-      } else {
-        res.status(400).json({
-          success: false,
-          message: "Failed to fetch family data",
-        });
+      const payload = buildPayload(data);
+      if (payload) {
+        if (data.code === 1) {
+          await setCache(familyCacheKey, data, CACHE_TTL.FAMILY);
+        }
+        res.set('X-Cache', 'MISS');
+        return res.json(payload);
       }
+
+      res.status(400).json({
+        success: false,
+        message: "Failed to fetch family data",
+      });
     } catch (error) {
       console.error("Family fetch error:", error);
       res.status(500).json({
