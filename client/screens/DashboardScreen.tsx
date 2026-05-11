@@ -389,7 +389,8 @@ export default function DashboardScreen() {
     setSelectedMemberId, 
     selectedMemberName,
     groupName,
-    groupId
+    groupId,
+    isLoading: isFamilyLoading,
   } = useFamily();
 
   const [showMemberPicker, setShowMemberPicker] = useState(false);
@@ -907,7 +908,19 @@ export default function DashboardScreen() {
     <View
       style={[styles.container, { backgroundColor: '#FFFFFF' }]}
     >
-      {isGroupHead ? (
+      {isFamilyLoading ? (
+        <View style={[styles.stickyMemberSelector, { backgroundColor: 'transparent' }]}>
+          <View style={[styles.memberSelector, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+            <View style={styles.memberSelectorContent}>
+              <Feather name="user" size={18} color={theme.primary} />
+              <ThemedText style={[styles.memberSelectorText, { color: theme.text }]}>
+                {user?.invname ? `${user.invname} (GH)` : "Loading..."}
+              </ThemedText>
+            </View>
+            <ActivityIndicator size="small" color={theme.textSecondary} />
+          </View>
+        </View>
+      ) : isGroupHead ? (
         <View style={[styles.stickyMemberSelector, { backgroundColor: 'transparent' }]}>
           <Pressable
             style={[styles.memberSelector, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
