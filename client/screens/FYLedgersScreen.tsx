@@ -262,15 +262,19 @@ export default function FYLedgersScreen({ swpOnly = false }: { swpOnly?: boolean
               <div class="summary-value">₹${formatFullCurrency(data.totalDebit)}</div>
             </div>
           </div>
-          <div class="summary-row" style="margin-bottom: 0;">
+          <div class="summary-row">
             <div>
-              <div class="summary-label">Net Investment</div>
+              <div class="summary-label">Net Investment (This FY)</div>
               <div class="summary-value">₹${formatFullCurrency(data.netBalance)}</div>
             </div>
             <div style="text-align: right;">
               <div class="summary-label">Total Transactions</div>
               <div class="summary-value">${data.transactionCount}</div>
             </div>
+          </div>
+          <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.25); display: flex; justify-content: space-between; align-items: center;">
+            <div class="summary-label">Net Investment (incl. Brought Forward)</div>
+            <div class="summary-value">₹${formatFullCurrency(data.openingBalance + data.netBalance)}</div>
           </div>
         </div>
 
@@ -487,6 +491,10 @@ export default function FYLedgersScreen({ swpOnly = false }: { swpOnly?: boolean
                   <Text style={styles.summaryLabel}>Net Invested</Text>
                   <Text style={styles.summaryValue}>₹{formatCurrency(data.netBalance)}</Text>
                 </View>
+              </View>
+              <View style={styles.carryForwardRow}>
+                <Text style={styles.carryForwardLabel}>Net Investment (incl. Brought Forward)</Text>
+                <Text style={styles.carryForwardValue}>₹{formatCurrency(data.openingBalance + data.netBalance)}</Text>
               </View>
               <View style={styles.txnCountBadge}>
                 <Text style={styles.txnCountText}>{data.transactionCount} Transactions</Text>
@@ -832,6 +840,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     borderRadius: BorderRadius.sm,
     marginTop: Spacing.sm,
+  },
+  carryForwardRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    paddingVertical: 10,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    marginTop: Spacing.md,
+  },
+  carryForwardLabel: {
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.9)',
+    flexShrink: 1,
+    marginRight: Spacing.sm,
+  },
+  carryForwardValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#fff',
   },
   txnCountText: {
     fontSize: 13,
