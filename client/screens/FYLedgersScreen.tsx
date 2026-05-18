@@ -266,6 +266,21 @@ export default function FYLedgersScreen({ swpOnly = false }: { swpOnly?: boolean
           </tbody>
         </table>
 
+        <div style="margin-top: 15px; padding: 10px; background: #f8f9fa; border-radius: 6px; font-size: 9px;">
+          <div style="font-weight: bold; margin-bottom: 6px; color: #0A4D68;">TYPE LEGEND</div>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+            <span><b>B/F</b> = Brought Forward</span>
+            <span><b>P</b> = Purchase</span>
+            <span><b>R</b> = Redemption</span>
+            <span><b>SIP</b> = Systematic Investment</span>
+            <span><b>STP</b> = Systematic Transfer</span>
+            <span><b>SWP</b> = Systematic Withdrawal</span>
+            <span><b>S</b> = Switch</span>
+            <span><b>D</b> = Dividend Reinvest</span>
+            <span><b>W</b> = Withdrawal</span>
+          </div>
+        </div>
+
         <div class="footer">
           <p>SEBI Registration No: ARN-XXXXXX | This is a system generated report.</p>
           <p>Mutual Fund investments are subject to market risks. Please read all scheme related documents carefully before investing.</p>
@@ -577,6 +592,33 @@ export default function FYLedgersScreen({ swpOnly = false }: { swpOnly?: boolean
                   <Text style={[styles.tableCell, styles.remarksCol]} />
                 </View>
               )}
+
+              {/* Type Legend */}
+              {data.entries.length > 0 && (
+                <View style={[styles.legendContainer, { borderTopColor: theme.border }]}>
+                  <Text style={[styles.legendTitle, { color: theme.text }]}>Type Legend</Text>
+                  <View style={styles.legendGrid}>
+                    {[
+                      { code: 'B/F', label: 'Brought Forward' },
+                      { code: 'P', label: 'Purchase' },
+                      { code: 'R', label: 'Redemption' },
+                      { code: 'SIP', label: 'Systematic Investment' },
+                      { code: 'STP', label: 'Systematic Transfer' },
+                      { code: 'SWP', label: 'Systematic Withdrawal' },
+                      { code: 'S', label: 'Switch' },
+                      { code: 'D', label: 'Dividend Reinvest' },
+                      { code: 'W', label: 'Withdrawal' },
+                    ].map((item) => (
+                      <View key={item.code} style={styles.legendItem}>
+                        <View style={[styles.legendBadge, { backgroundColor: theme.backgroundRoot, borderColor: theme.border }]}>
+                          <Text style={[styles.legendCode, { color: theme.primary }]}>{item.code}</Text>
+                        </View>
+                        <Text style={[styles.legendLabel, { color: theme.textSecondary }]}>{item.label}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
             </View>
           </>
         )}
@@ -864,5 +906,46 @@ const styles = StyleSheet.create({
   pageText: {
     fontSize: 14,
     fontWeight: '600',
+  },
+  legendContainer: {
+    paddingTop: Spacing.md,
+    paddingHorizontal: Spacing.sm,
+    paddingBottom: Spacing.sm,
+    borderTopWidth: 1,
+    marginTop: Spacing.xs,
+  },
+  legendTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: Spacing.sm,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  legendGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minWidth: '45%',
+  },
+  legendBadge: {
+    minWidth: 32,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  legendCode: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  legendLabel: {
+    fontSize: 11,
+    flexShrink: 1,
   },
 });

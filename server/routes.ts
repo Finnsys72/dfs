@@ -3529,7 +3529,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         else if (nature.includes('SWITCH IN') || nature.includes('SWITCH OUT') || nature.includes('SWITCH')) remarks = 'S';
         else if (nature.includes('REDEMPTION') || nature.includes('REDEEM')) remarks = 'R';
         else if (nature.includes('DIV_REINVEST')) remarks = 'D';
-        else if (nature.includes('PURCHASE') || nature.includes('ADDITIONAL') || nature.includes('NEW')) remarks = 'N';
+        else if (nature.includes('PURCHASE') || nature.includes('ADDITIONAL') || nature.includes('NEW')) remarks = 'P';
         else if (nature.includes('WITHDRAWAL')) remarks = 'W';
 
         if (isPurchase && amount > 0) {
