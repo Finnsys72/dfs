@@ -1,4 +1,4 @@
-import React, { useState, useLayoutEffect, useCallback, useMemo } from "react";
+import React, { useState, useLayoutEffect, useCallback, useMemo, useEffect } from "react";
 import {
   View,
   Text,
@@ -15,6 +15,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
+import * as FileSystem from "expo-file-system";
+import { Asset } from "expo-asset";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
@@ -105,6 +107,34 @@ export default function FYLedgersScreen({ swpOnly = false }: { swpOnly?: boolean
   const [error, setError] = useState<string | null>(null);
   const [showFYPicker, setShowFYPicker] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [logoDataUri, setLogoDataUri] = useState<string>('');
+
+  useEffect(() => {
+    (async () => {
+      try {
+        if (Platform.OS === 'web') {
+          const asset = Asset.fromModule(require('../../assets/images/company-logo.png'));
+          const res = await fetch(asset.uri);
+          const blob = await res.blob();
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            if (typeof reader.result === 'string') setLogoDataUri(reader.result);
+          };
+          reader.readAsDataURL(blob);
+        } else {
+          const asset = Asset.fromModule(require('../../assets/images/company-logo.png'));
+          await asset.downloadAsync();
+          const uri = asset.localUri || asset.uri;
+          if (uri) {
+            const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+            setLogoDataUri(`data:image/png;base64,${base64}`);
+          }
+        }
+      } catch (e) {
+        console.warn('Logo load failed for PDF', e);
+      }
+    })();
+  }, []);
   const ITEMS_PER_PAGE = 25;
 
   const fyOptions = useMemo(() => generateFYOptions(), []);
@@ -210,10 +240,11 @@ export default function FYLedgersScreen({ swpOnly = false }: { swpOnly?: boolean
       </head>
       <body>
         <div class="header">
+          ${logoDataUri ? `<img src="${logoDataUri}" class="logo" alt="Logo" />` : ''}
           <div class="company-info">
             <div class="company-name">Durga Financial Services</div>
             <div class="company-tagline">AMFI Registered Mutual Fund Distributor</div>
-            <div style="font-size: 9px; color: #666; margin-top: 4px;">Contact: +91 98765 43210 | Email: info@durgafinancial.com</div>
+            <div style="font-size: 9px; color: #666; margin-top: 4px;">Your Trusted Wealth Partner</div>
           </div>
         </div>
 
@@ -281,9 +312,23 @@ export default function FYLedgersScreen({ swpOnly = false }: { swpOnly?: boolean
           </div>
         </div>
 
-        <div class="footer">
-          <p>SEBI Registration No: ARN-XXXXXX | This is a system generated report.</p>
-          <p>Mutual Fund investments are subject to market risks. Please read all scheme related documents carefully before investing.</p>
+        <div style="margin-top: 25px; padding: 14px; border: 1px solid #0A4D68; border-radius: 6px; background: #f5fafc;">
+          <div style="display: flex; align-items: flex-start; gap: 12px;">
+            ${logoDataUri ? `<img src="${logoDataUri}" style="width: 48px; height: 48px; object-fit: contain;" alt="Logo" />` : ''}
+            <div style="flex: 1; font-size: 10px; color: #333; line-height: 1.6;">
+              <div style="font-size: 12px; font-weight: bold; color: #0A4D68; margin-bottom: 4px;">Durga Financial Services</div>
+              <div><b>AMFI Registered Mutual Fund Distributor</b> &nbsp;|&nbsp; ARN: 123456</div>
+              <div><b>Address:</b> 2nd Floor, Wealth Plaza, M.G. Road, New Delhi - 110001</div>
+              <div><b>Phone:</b> +91 98765 43210 &nbsp;|&nbsp; <b>Email:</b> info@durgafinancial.com</div>
+              <div><b>Website:</b> www.durgafinancial.com</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="footer" style="margin-top: 15px;">
+          <p style="margin: 4px 0;">This is a system generated report and does not require a signature.</p>
+          <p style="margin: 4px 0; font-style: italic; color: #888;">Mutual Fund investments are subject to market risks. Please read all scheme related documents carefully before investing. Past performance is not indicative of future returns.</p>
+          <p style="margin: 4px 0; color: #aaa; font-size: 8px;">Report generated on ${new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} &nbsp;|&nbsp; &copy; ${new Date().getFullYear()} Durga Financial Services. All rights reserved.</p>
         </div>
       </body>
       </html>
