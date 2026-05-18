@@ -41,8 +41,22 @@ export default function CalculatorsScreen() {
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
 
+  const routeMap: Record<string, string> = {
+    "become-crorepati": "BecomeCrorepati",
+    "sip-stepup": "SIPStepUp",
+    "swp-calculator": "SWP",
+    "retirement-planning": "RetirementPlanning",
+    "loan-emi": "LoanEMI",
+    "nps-pension": "NPSPension",
+  };
+
   const handleNavigate = (id: string, label: string) => {
-    navigation.navigate("CalculatorPlaceholder", { id, label });
+    const route = routeMap[id];
+    if (route) {
+      navigation.navigate(route);
+    } else {
+      navigation.navigate("CalculatorPlaceholder", { id, label });
+    }
   };
 
   const renderCategory = (title: string, items: CalcItem[]) => (
