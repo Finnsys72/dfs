@@ -143,9 +143,9 @@ function formatAmountFull(value: number): string {
   if (value === 0) return "\u20B90";
   const abs = Math.abs(value);
   const sign = value < 0 ? "-" : "";
-  if (abs >= 100) return `${sign}\u20B9${(abs / 100).toFixed(2)} Cr`;
-  if (abs >= 1) return `${sign}\u20B9${abs.toFixed(2)} L`;
-  if (abs >= 0.01) return `${sign}\u20B9${(abs * 100).toFixed(2)} K`;
+  if (abs >= 100) return `${sign}\u20B9${(abs / 100).toFixed(2)}\u00A0Cr`;
+  if (abs >= 1) return `${sign}\u20B9${abs.toFixed(2)}\u00A0L`;
+  if (abs >= 0.01) return `${sign}\u20B9${(abs * 100).toFixed(2)}\u00A0K`;
   return `${sign}\u20B9${formatIndianNumber(Math.round(abs * 100000))}`;
 }
 
@@ -202,9 +202,9 @@ function formatLakhsCr(val: string | number | undefined): string {
   if (num === 0) return "\u20B90";
   const abs = Math.abs(num);
   const sign = num < 0 ? "-" : "";
-  if (abs >= 100) return `${sign}\u20B9${(abs / 100).toFixed(2)} Cr`;
-  if (abs >= 1) return `${sign}\u20B9${abs.toFixed(2)} L`;
-  if (abs >= 0.01) return `${sign}\u20B9${(abs * 100).toFixed(2)} K`;
+  if (abs >= 100) return `${sign}\u20B9${(abs / 100).toFixed(2)}\u00A0Cr`;
+  if (abs >= 1) return `${sign}\u20B9${abs.toFixed(2)}\u00A0L`;
+  if (abs >= 0.01) return `${sign}\u20B9${(abs * 100).toFixed(2)}\u00A0K`;
   return `${sign}\u20B9${formatIndianNumber(Math.round(abs * 100000))}`;
 }
 
@@ -542,21 +542,21 @@ function TimelineGoalCard({
           <View style={styles.investPlanRow}>
             <View style={styles.investPlanCell}>
               <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Required SIP</ThemedText>
-              <ThemedText style={[styles.investPlanValue, { color: "#E5A525" }]}>{formatLakhsCr(displayGoal.monthly_invest)}</ThemedText>
+              <ThemedText style={[styles.investPlanValue, { color: "#E5A525" }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{formatLakhsCr(displayGoal.monthly_invest)}</ThemedText>
             </View>
             <View style={styles.investPlanOrContainer}>
               <ThemedText style={[styles.investPlanOrText, { color: theme.textSecondary }]}>OR</ThemedText>
             </View>
             <View style={styles.investPlanCell}>
               <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Req Annual</ThemedText>
-              <ThemedText style={[styles.investPlanValue, { color: "#00C896" }]}>{formatLakhsCr(displayGoal.annual_invest)}</ThemedText>
+              <ThemedText style={[styles.investPlanValue, { color: "#00C896" }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{formatLakhsCr(displayGoal.annual_invest)}</ThemedText>
             </View>
             <View style={styles.investPlanOrContainer}>
               <ThemedText style={[styles.investPlanOrText, { color: theme.textSecondary }]}>OR</ThemedText>
             </View>
             <View style={styles.investPlanCell}>
               <ThemedText style={[styles.investPlanLabel, { color: theme.textSecondary }]}>Req One Time</ThemedText>
-              <ThemedText style={[styles.investPlanValue, { color: "#0A4D68" }]}>{formatLakhsCr(displayGoal.lumpsum_invest)}</ThemedText>
+              <ThemedText style={[styles.investPlanValue, { color: "#0A4D68" }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{formatLakhsCr(displayGoal.lumpsum_invest)}</ThemedText>
             </View>
           </View>
           <DetailRow label="Total Goal Target" value={formatLakhsCr(displayGoal.net_future_value)} valueColor="#0A4D68" />
@@ -1473,6 +1473,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700",
     textAlign: "center",
+    flexShrink: 1,
   },
   investPlanDivider: {
     width: 1,
