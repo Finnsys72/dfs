@@ -12,6 +12,7 @@ import ScreenerStackNavigator from "@/navigation/ScreenerStackNavigator";
 import MoneyMysteriesStackNavigator from "@/navigation/MoneyMysteriesStackNavigator";
 import ReportsStackNavigator from "@/navigation/ReportsStackNavigator";
 import AccountsStackNavigator from "@/navigation/AccountsStackNavigator";
+import CalculatorsStackNavigator from "@/navigation/CalculatorsStackNavigator";
 
 export type MainTabParamList = {
   DashboardTab: undefined;
@@ -19,6 +20,7 @@ export type MainTabParamList = {
   ScreenerTab: undefined;
   MoneyMysteriesTab: undefined;
   ReportsTab: undefined;
+  CalculatorsTab: undefined;
   AccountsTab: undefined;
 };
 
@@ -110,6 +112,16 @@ export default function MainTabNavigator() {
           title: "Reports",
           tabBarIcon: ({ color, size }) => (
             <Feather name="file-text" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="CalculatorsTab"
+        component={CalculatorsStackNavigator}
+        options={{
+          title: "Calc",
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="percent" size={size} color={color} />
           ),
         }}
       />
