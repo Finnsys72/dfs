@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { useCallback, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import Svg, { Circle, G, Path, Line, Text as SvgText } from "react-native-svg";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -430,6 +430,7 @@ export default function DashboardScreen() {
     },
     enabled: !!user?.usr && !!user?.pwd,
     staleTime: 30 * 60 * 1000, // 30 minutes - backend caches for 6 hours
+    placeholderData: keepPreviousData,
   });
 
   // Fast XIRR query for Since Inception CAGR using svc=xirr
@@ -464,10 +465,11 @@ export default function DashboardScreen() {
     staleTime: 30 * 60 * 1000, // 30 minutes - backend caches for 6 hours
   });
 
-  const { data: portfolioSummaryData } = useQuery<{
+  const { data: portfolioSummaryData, isLoading: isSummaryLoading } = useQuery<{
     success: boolean;
     netInvestment?: number;
     totalCurrentValue?: number;
+    totalCost?: number;
     absoluteReturn?: number;
     overallXirr?: string;
   }>({
@@ -741,10 +743,20 @@ export default function DashboardScreen() {
   const portfolioXirr = data?.xirr || "0%";
   
   // New summary fields from updated API
-  // costValue comes from portfolio data (sum of purcost) - no separate API call needed
-  const costValue = summary?.cost || 0;
-  const value = summary?.value || 0;
-  const unrealisedGainLoss = summary?.unrealisedGainLoss || 0;
+  // Hero metrics prefer the FAST /api/portfolio-summary endpoint so the dashboard
+  // can render even when the heavy /api/portfolio holdings call is still in flight
+  // (or has timed out for very large consolidated portfolios).
+  const costValue = summary?.cost ?? portfolioSummaryData?.totalCost ?? 0;
+  const value = summary?.value ?? portfolioSummaryData?.totalCurrentValue ?? 0;
+  const computedUnrealised =
+    (portfolioSummaryData?.totalCurrentValue ?? 0) -
+    (portfolioSummaryData?.totalCost ?? 0);
+  const unrealisedGainLoss =
+    summary?.unrealisedGainLoss ??
+    (portfolioSummaryData?.totalCurrentValue !== undefined &&
+    portfolioSummaryData?.totalCost !== undefined
+      ? computedUnrealised
+      : 0);
   const sipFoliosValue = summary?.sipFoliosValue || 0;
   const nonSipFoliosValue = summary?.nonSipFoliosValue || 0;
   const swpFoliosValue = summary?.swpFoliosValue || 0;
@@ -752,6 +764,13 @@ export default function DashboardScreen() {
   const absoluteReturn = portfolioSummaryData?.absoluteReturn ?? summary?.absoluteReturn ?? 0;
   const wtAvgDays = summary?.wtAvgDays || 0;
   const holdingsCount = summary?.holdingsCount || holdings.length;
+  // True once we have either fast summary OR full holdings data. Used to
+  // unblock dashboard render for large portfolios.
+  const hasAnyPortfolioData = !!data || !!portfolioSummaryData;
+  // Full-screen spinner only while we have NOTHING to show.
+  const showFullSpinner = isLoading && isSummaryLoading && !hasAnyPortfolioData;
+  // Inline note shown when hero is up but heavy holdings are still loading.
+  const isHoldingsLoading = isLoading && !data && hasAnyPortfolioData;
   const isGainPositive = unrealisedGainLoss >= 0;
   const cagrValue = parseNumber(portfolioCagr);
   const isCagrPositive = cagrValue >= 0;
@@ -965,14 +984,14 @@ export default function DashboardScreen() {
           />
         }
       >
-        {isLoading ? (
+        {showFullSpinner ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={theme.primary} />
             <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
               Loading portfolio...
             </ThemedText>
           </View>
-        ) : isError ? (
+        ) : isError && !hasAnyPortfolioData ? (
           <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <Feather name="alert-circle" size={48} color={theme.danger} />
             <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
@@ -982,7 +1001,7 @@ export default function DashboardScreen() {
               Pull down to refresh and try again.
             </ThemedText>
           </View>
-        ) : holdings.length === 0 ? (
+        ) : holdings.length === 0 && value === 0 ? (
           <>
             <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
               <Feather name="briefcase" size={56} color={theme.textTertiary} />
@@ -1156,6 +1175,28 @@ export default function DashboardScreen() {
               </View>
             ) : null}
           </LinearGradient>
+
+          {isHoldingsLoading ? (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                marginTop: 8,
+                borderRadius: 10,
+                backgroundColor: `${theme.primary}0F`,
+                borderWidth: 1,
+                borderColor: `${theme.primary}33`,
+              }}
+            >
+              <ActivityIndicator size="small" color={theme.primary} />
+              <ThemedText style={{ flex: 1, fontSize: 12, color: theme.textSecondary }}>
+                Loading detailed holdings & allocation…
+              </ThemedText>
+            </View>
+          ) : null}
 
           <Modal
             visible={showMemberPicker}
