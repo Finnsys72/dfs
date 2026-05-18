@@ -1067,18 +1067,21 @@ export default function DashboardScreen() {
           >
             <View style={styles.heroHeaderRow}>
               <Pressable
-                style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}
+                style={{ flex: 1, minWidth: 0, marginRight: 8 }}
                 onPress={() => navigation.navigate('FolioDetails')}
               >
                 <View style={styles.heroLabelRow}>
-                  <ThemedText style={[styles.heroLabel, { color: "rgba(255,255,255,0.8)" }]}>
+                  <ThemedText
+                    style={[styles.heroLabel, { color: "rgba(255,255,255,0.8)", flexShrink: 1 }]}
+                    numberOfLines={2}
+                  >
                     Portfolio Value
+                    {absoluteReturn !== 0 && !valuesHidden ? (
+                      <ThemedText style={[styles.heroAbsReturn, { color: absoluteReturn >= 0 ? "#A7F3D0" : "#FCA5A5" }]}>
+                        {` (Abs Returns: ${absoluteReturn >= 0 ? '+' : ''}${absoluteReturn.toFixed(2)}%)`}
+                      </ThemedText>
+                    ) : null}
                   </ThemedText>
-                  {absoluteReturn !== 0 && !valuesHidden ? (
-                    <ThemedText style={[styles.heroAbsReturn, { color: absoluteReturn >= 0 ? "#A7F3D0" : "#FCA5A5" }]}>
-                      {` (Abs Returns: ${absoluteReturn >= 0 ? '+' : ''}${absoluteReturn.toFixed(2)}%)`}
-                    </ThemedText>
-                  ) : null}
                 </View>
               </Pressable>
               <Pressable
@@ -1592,6 +1595,7 @@ const styles = StyleSheet.create({
   heroLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
   },
   heroAbsReturn: {
     fontSize: 13,
