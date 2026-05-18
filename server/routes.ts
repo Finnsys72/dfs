@@ -6815,19 +6815,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 const diff = Date.now() - parseNavDate(inceptionDate).getTime();
                 schemeAge = Math.round(diff / (365.25 * 24 * 60 * 60 * 1000) * 10) / 10;
               }
+
+              // Enrich from scheme_master via MFAPI scheme_code → mapping_code (gives us Risk Degree, etc.)
+              const mfSchemeCode = String(mfData.meta?.scheme_code || schmId);
+              let dbEnrich = await db
+                .select()
+                .from(schemeMaster)
+                .where(eq(schemeMaster.mappingCode, mfSchemeCode))
+                .limit(1);
+              if (dbEnrich.length === 0 && mfData.meta?.isin_growth) {
+                dbEnrich = await db
+                  .select()
+                  .from(schemeMaster)
+                  .where(eq(schemeMaster.isin, mfData.meta.isin_growth))
+                  .limit(1);
+              }
+              const enrich = dbEnrich[0];
+              if (enrich) {
+                console.log(`Scheme Details: MFAPI-direct enriched from scheme_master schm_id=${enrich.schmId} risk=${enrich.riskName}`);
+              }
+
               return res.json({
                 success: true,
                 data: {
-                  schmId: schmId as string,
-                  amcName: mfData.meta?.fund_house || '',
-                  schemeName: mfData.meta?.scheme_name || '',
-                  assetType: mfData.meta?.scheme_category || '',
-                  schemeType: mfData.meta?.scheme_type || '',
-                  riskName: '',
-                  nav: latestNav?.nav || '',
-                  navDate: latestNav?.date || '',
-                  mappingCode: schmId as string,
-                  isin: mfData.meta?.isin_growth || '',
+                  schmId: enrich?.schmId || (schmId as string),
+                  amcName: enrich?.amcName || mfData.meta?.fund_house || '',
+                  schemeName: enrich?.schemeName || mfData.meta?.scheme_name || '',
+                  assetType: enrich?.assetType || mfData.meta?.scheme_category || '',
+                  schemeType: enrich?.schemeType || mfData.meta?.scheme_type || '',
+                  riskName: enrich?.riskName || '',
+                  nav: latestNav?.nav || enrich?.nav || '',
+                  navDate: latestNav?.date || enrich?.navDate || '',
+                  mappingCode: enrich?.mappingCode || mfSchemeCode,
+                  isin: enrich?.isin || mfData.meta?.isin_growth || '',
                   navHistory,
                   inceptionDate,
                   schemeAge,
