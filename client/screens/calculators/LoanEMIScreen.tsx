@@ -100,7 +100,12 @@ export default function LoanEMIScreen() {
                 style={[
                   styles.tabBtn,
                   active && {
-                    backgroundColor: theme.cardBackground,
+                    backgroundColor: theme.primary,
+                    shadowColor: theme.primary,
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: 0.25,
+                    shadowRadius: 4,
+                    elevation: 3,
                   },
                 ]}
               >
@@ -108,7 +113,7 @@ export default function LoanEMIScreen() {
                   style={[
                     styles.tabText,
                     {
-                      color: active ? theme.primary : theme.textSecondary,
+                      color: active ? "#FFFFFF" : theme.textSecondary,
                       fontWeight: active ? "700" : "500",
                     },
                   ]}
