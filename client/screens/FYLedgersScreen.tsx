@@ -273,7 +273,7 @@ export default function FYLedgersScreen({ swpOnly = false }: { swpOnly?: boolean
             </div>
           </div>
           <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.25); display: flex; justify-content: space-between; align-items: center;">
-            <div class="summary-label">Net Investment (incl. Brought Forward)</div>
+            <div class="summary-label">C/f Net Investments</div>
             <div class="summary-value">₹${formatFullCurrency(data.openingBalance + data.netBalance)}</div>
           </div>
         </div>
@@ -493,7 +493,7 @@ export default function FYLedgersScreen({ swpOnly = false }: { swpOnly?: boolean
                 </View>
               </View>
               <View style={styles.carryForwardRow}>
-                <Text style={styles.carryForwardLabel}>Net Investment (incl. Brought Forward)</Text>
+                <Text style={styles.carryForwardLabel}>C/f Net Investments</Text>
                 <Text style={styles.carryForwardValue}>₹{formatCurrency(data.openingBalance + data.netBalance)}</Text>
               </View>
               <View style={styles.txnCountBadge}>
