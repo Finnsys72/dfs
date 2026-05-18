@@ -13,7 +13,6 @@ import FYLedgersScreen from "@/screens/FYLedgersScreen";
 import CapitalGainTaxScreen from "@/screens/CapitalGainTaxScreen";
 import SchemeDetailsScreen from "@/screens/SchemeDetailsScreen";
 import SOADetailsScreen from "@/screens/SOADetailsScreen";
-import PortfolioXRayScreen from "@/screens/PortfolioXRayScreen";
 import SIPDetailsScreen from "@/screens/SIPDetailsScreen";
 import SWPLedgerScreen from "@/screens/SWPLedgerScreen";
 import GoalMappedSchemesScreen from "@/screens/GoalMappedSchemesScreen";
@@ -30,7 +29,6 @@ export type ReportsStackParamList = {
   UnitAgingReport: undefined;
   FYLedgers: undefined;
   CapitalGainTaxReports: undefined;
-  PortfolioXRay: undefined;
   SchemeDetails: { schmId: string; schemeName?: string };
   SOADetails: { folio: string; schemeName?: string; costValue?: string; currentValue?: string };
   GoalMappedSchemes: { gid: string; goalName?: string };
@@ -176,18 +174,6 @@ export default function ReportsStackNavigator() {
             <View style={styles.headerTitleRow}>
               <Feather name="percent" size={18} color="#0A4D68" />
               <Text style={styles.headerTitleText}>Capital Gain Tax Reports</Text>
-            </View>
-          ),
-        }}
-      />
-      <Stack.Screen
-        name="PortfolioXRay"
-        component={PortfolioXRayScreen}
-        options={{
-          headerTitle: () => (
-            <View style={styles.headerTitleRow}>
-              <Feather name="activity" size={18} color="#0A4D68" />
-              <Text style={styles.headerTitleText}>Portfolio X-Ray</Text>
             </View>
           ),
         }}

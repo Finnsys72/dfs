@@ -24,7 +24,7 @@ const tools: Tool[] = [
   {
     key: "ReportsStack",
     label: "Reports",
-    description: "Portfolio X-Ray, SIP/STP, Capital Gain Tax and more",
+    description: "SIP/STP, Capital Gain Tax and more",
     icon: "file-text",
     color: "#0A4D68",
   },
