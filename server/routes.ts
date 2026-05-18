@@ -3602,7 +3602,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalCredit,
         totalDebit,
         openingBalance,
-        netBalance: runningBalance,
+        netBalance: totalCredit - totalDebit,
         transactionCount: ledgerEntries.length,
         monthlySummary
       });
