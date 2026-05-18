@@ -273,7 +273,7 @@ function PerformanceLineChart({ theme, chartData, isLoading, startDate, endDate,
 
   // Compact format for axis labels
   const formatAxisLabel = (val: number): string => {
-    if (Math.abs(val) >= 10000000) return `${(val / 10000000).toFixed(1)}Cr`;
+    if (Math.abs(val) >= 10000000) return `${(val / 10000000).toFixed(4)}Cr`;
     if (Math.abs(val) >= 100000) return `${(val / 100000).toFixed(1)}L`;
     return val.toLocaleString('en-IN', { maximumFractionDigits: 0 });
   };
@@ -677,7 +677,7 @@ export default function DashboardScreen() {
     const fmtCurr = (n: number) => {
       const abs = Math.abs(n);
       const sign = n < 0 ? '-' : '';
-      if (abs >= 10000000) return sign + '\u20B9' + (abs / 10000000).toFixed(2) + ' Cr';
+      if (abs >= 10000000) return sign + '\u20B9' + (abs / 10000000).toFixed(4) + ' Cr';
       if (abs >= 100000) return sign + '\u20B9' + (abs / 100000).toFixed(2) + ' L';
       return sign + '\u20B9' + abs.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     };

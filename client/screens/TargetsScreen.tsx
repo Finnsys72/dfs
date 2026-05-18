@@ -133,7 +133,7 @@ function formatAmount(value: number): string {
   if (value === 0) return "0";
   const abs = Math.abs(value);
   const sign = value < 0 ? "-" : "";
-  if (abs >= 100) return `${sign}${(abs / 100).toFixed(2)} Cr`;
+  if (abs >= 100) return `${sign}${(abs / 100).toFixed(4)} Cr`;
   if (abs >= 1) return `${sign}${abs.toFixed(2)} L`;
   if (abs >= 0.01) return `${sign}${(abs * 100).toFixed(2)} K`;
   return `${sign}${formatIndianNumber(Math.round(abs * 100000))}`;
@@ -143,7 +143,7 @@ function formatAmountFull(value: number): string {
   if (value === 0) return "\u20B90";
   const abs = Math.abs(value);
   const sign = value < 0 ? "-" : "";
-  if (abs >= 100) return `${sign}\u20B9${(abs / 100).toFixed(2)}\u00A0Cr`;
+  if (abs >= 100) return `${sign}\u20B9${(abs / 100).toFixed(4)}\u00A0Cr`;
   if (abs >= 1) return `${sign}\u20B9${abs.toFixed(2)}\u00A0L`;
   if (abs >= 0.01) return `${sign}\u20B9${(abs * 100).toFixed(2)}\u00A0K`;
   return `${sign}\u20B9${formatIndianNumber(Math.round(abs * 100000))}`;
@@ -189,7 +189,7 @@ function formatRupeesCompact(rupees: number): string {
   if (rupees === 0) return "\u20B90";
   const abs = Math.abs(rupees);
   const sign = rupees < 0 ? "-" : "";
-  if (abs >= 10000000) return `${sign}\u20B9${(abs / 10000000).toFixed(2)} Cr`;
+  if (abs >= 10000000) return `${sign}\u20B9${(abs / 10000000).toFixed(4)} Cr`;
   if (abs >= 100000) return `${sign}\u20B9${(abs / 100000).toFixed(2)} L`;
   if (abs >= 1000) return `${sign}\u20B9${(abs / 1000).toFixed(2)} K`;
   return `${sign}\u20B9${formatIndianNumber(Math.round(abs))}`;
@@ -202,7 +202,7 @@ function formatLakhsCr(val: string | number | undefined): string {
   if (num === 0) return "\u20B90";
   const abs = Math.abs(num);
   const sign = num < 0 ? "-" : "";
-  if (abs >= 100) return `${sign}\u20B9${(abs / 100).toFixed(2)}\u00A0Cr`;
+  if (abs >= 100) return `${sign}\u20B9${(abs / 100).toFixed(4)}\u00A0Cr`;
   if (abs >= 1) return `${sign}\u20B9${abs.toFixed(2)}\u00A0L`;
   if (abs >= 0.01) return `${sign}\u20B9${(abs * 100).toFixed(2)}\u00A0K`;
   return `${sign}\u20B9${formatIndianNumber(Math.round(abs * 100000))}`;

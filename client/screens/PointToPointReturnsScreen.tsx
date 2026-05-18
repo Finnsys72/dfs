@@ -42,7 +42,7 @@ const formatFullCurrency = (num: number): string => {
   const isNegative = num < 0;
   const absNum = Math.abs(num);
   if (absNum >= 10000000) {
-    return (isNegative ? "-" : "") + (absNum / 10000000).toFixed(2) + " Cr";
+    return (isNegative ? "-" : "") + (absNum / 10000000).toFixed(4) + " Cr";
   } else if (absNum >= 100000) {
     return (isNegative ? "-" : "") + (absNum / 100000).toFixed(2) + " L";
   }

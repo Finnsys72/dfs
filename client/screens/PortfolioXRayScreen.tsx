@@ -204,7 +204,7 @@ function generatePdfHtml(data: XRayData): string {
 
   const formatVal = (v: number) => {
     const abs = Math.abs(v);
-    if (abs >= 10000000) return `\u20B9${(abs / 10000000).toFixed(2)} Cr`;
+    if (abs >= 10000000) return `\u20B9${(abs / 10000000).toFixed(4)} Cr`;
     if (abs >= 100000) return `\u20B9${(abs / 100000).toFixed(2)} L`;
     return `\u20B9${abs.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
   };

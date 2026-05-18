@@ -52,7 +52,7 @@ function formatRupeesCompact(rupees: number): string {
   const abs = Math.abs(rupees);
   const sign = rupees < 0 ? "-" : "";
   if (abs >= 10000000) {
-    return `${sign}\u20B9${(abs / 10000000).toFixed(2)} Cr`;
+    return `${sign}\u20B9${(abs / 10000000).toFixed(4)} Cr`;
   }
   if (abs >= 100000) {
     return `${sign}\u20B9${(abs / 100000).toFixed(2)} L`;
