@@ -62,8 +62,10 @@ export default function ReportsStackNavigator() {
                 else parent?.navigate("DashboardTab" as never);
               }}
               style={styles.backButton}
+              hitSlop={12}
             >
               <Feather name="chevron-left" size={24} color="#0A4D68" />
+              <Text style={styles.backLabel}>Tools</Text>
             </Pressable>
           ),
         })}
@@ -254,9 +256,13 @@ const styles = StyleSheet.create({
     color: "#000",
   },
   backButton: {
-    padding: 4,
-    marginLeft: -4,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    gap: 2,
   },
+  backLabel: { fontSize: 16, color: "#0A4D68", fontWeight: "500" },
   downloadButton: {
     padding: 8,
     marginRight: -4,

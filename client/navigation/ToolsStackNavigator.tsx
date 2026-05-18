@@ -35,8 +35,10 @@ export default function ToolsStackNavigator() {
             <Pressable
               onPress={() => navigation.getParent()?.navigate("DashboardTab")}
               style={styles.backButton}
+              hitSlop={12}
             >
               <Feather name="chevron-left" size={24} color="#0A4D68" />
+              <Text style={styles.backLabel}>Home</Text>
             </Pressable>
           ),
         })}
@@ -58,5 +60,12 @@ export default function ToolsStackNavigator() {
 const styles = StyleSheet.create({
   headerTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   headerTitleText: { fontSize: 17, fontWeight: "600", color: "#000" },
-  backButton: { padding: 4, marginLeft: -4 },
+  backButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    gap: 2,
+  },
+  backLabel: { fontSize: 16, color: "#0A4D68", fontWeight: "500" },
 });
