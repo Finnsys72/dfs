@@ -10,17 +10,15 @@ import DashboardStackNavigator from "@/navigation/DashboardStackNavigator";
 import TargetsStackNavigator from "@/navigation/TargetsStackNavigator";
 import ScreenerStackNavigator from "@/navigation/ScreenerStackNavigator";
 import MoneyMysteriesStackNavigator from "@/navigation/MoneyMysteriesStackNavigator";
-import ReportsStackNavigator from "@/navigation/ReportsStackNavigator";
 import AccountsStackNavigator from "@/navigation/AccountsStackNavigator";
-import CalculatorsStackNavigator from "@/navigation/CalculatorsStackNavigator";
+import ToolsStackNavigator from "@/navigation/ToolsStackNavigator";
 
 export type MainTabParamList = {
   DashboardTab: undefined;
   TargetsTab: undefined;
   ScreenerTab: undefined;
   MoneyMysteriesTab: undefined;
-  ReportsTab: undefined;
-  CalculatorsTab: undefined;
+  ToolsTab: undefined;
   AccountsTab: undefined;
 };
 
@@ -106,22 +104,12 @@ export default function MainTabNavigator() {
         }}
       />
       <Tab.Screen
-        name="ReportsTab"
-        component={ReportsStackNavigator}
+        name="ToolsTab"
+        component={ToolsStackNavigator}
         options={{
-          title: "Reports",
+          title: "Tools",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="file-text" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="CalculatorsTab"
-        component={CalculatorsStackNavigator}
-        options={{
-          title: "Calc",
-          tabBarIcon: ({ color, size }) => (
-            <Feather name="percent" size={size} color={color} />
+            <Feather name="grid" size={size} color={color} />
           ),
         }}
       />

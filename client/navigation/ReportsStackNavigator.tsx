@@ -56,7 +56,11 @@ export default function ReportsStackNavigator() {
           ),
           headerLeft: () => (
             <Pressable
-              onPress={() => navigation.getParent()?.navigate("DashboardTab")}
+              onPress={() => {
+                const parent = navigation.getParent();
+                if (parent?.canGoBack()) parent.goBack();
+                else parent?.navigate("DashboardTab" as never);
+              }}
               style={styles.backButton}
             >
               <Feather name="chevron-left" size={24} color="#0A4D68" />
