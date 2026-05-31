@@ -1,0 +1,2 @@
+- [Portfolio cache topology](portfolio-cache.md) — 3 tiers (memory→Redis→Postgres snapshot); nightly job only CLEARS Redis, never warms; snapshots populate organically per login/fetch.
+- [Cache key construction gotcha](cache-key-gotcha.md) — preload vs endpoint can build mismatched keys for individual users (empty group_id); consolidated group_id keys DO match.
