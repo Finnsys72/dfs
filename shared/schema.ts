@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, serial, integer, timestamp, boolean as pgBoolean } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, serial, integer, timestamp, jsonb, boolean as pgBoolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -211,6 +211,26 @@ export const insertMfapiNavDataSchema = createInsertSchema(mfapiNavData).omit({
 
 export type InsertMfapiNavData = z.infer<typeof insertMfapiNavDataSchema>;
 export type MfapiNavData = typeof mfapiNavData.$inferSelect;
+
+// Portfolio Snapshots — durable PostgreSQL fallback layer beneath the Redis cache.
+// Mirrors the data the app caches in Redis (keyed by the same cache key) so that
+// portfolio data survives Redis cold-starts and the nightly cache wipe, and can be
+// served as a last-known fallback when slow live Finnsys fetches time out.
+export const portfolioSnapshots = pgTable("portfolio_snapshots", {
+  cacheKey: text("cache_key").primaryKey(),
+  dataType: text("data_type").notNull(),
+  usr: text("usr"),
+  payload: jsonb("payload").notNull(),
+  ttlSeconds: integer("ttl_seconds").notNull().default(21600),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertPortfolioSnapshotSchema = createInsertSchema(portfolioSnapshots).omit({
+  updatedAt: true,
+});
+
+export type InsertPortfolioSnapshot = z.infer<typeof insertPortfolioSnapshotSchema>;
+export type PortfolioSnapshot = typeof portfolioSnapshots.$inferSelect;
 
 export const users = pgTable("users", {
   id: varchar("id")

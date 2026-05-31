@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import path from "node:path";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { getFromRedis, setInRedis, invalidateUserRedisCache } from "./redis";
+import { saveSnapshot, getSnapshot, getSnapshotAnyAge, cleanupOldSnapshots } from "./snapshot";
 import { db, pool } from "./db";
 import { schemeMaster, moneyMysteries, goalMappings, mfapiNavData } from "@shared/schema";
 import { sql, eq, desc, asc, inArray } from "drizzle-orm";
@@ -164,6 +165,47 @@ function getCacheKey(prefix: string, params: Record<string, any>): string {
   return `${APP_PREFIX}:${prefix}:${sortedParams}`;
 }
 
+// Durable snapshot layer config.
+// How old a Postgres snapshot may be and still be served from the normal cache
+// read path (memory -> Redis -> Postgres). NAV updates once daily, so a snapshot
+// up to 48h old is an acceptable fallback when Redis is cold or has been wiped.
+const SNAPSHOT_MAX_AGE_SECONDS = 48 * 60 * 60;
+
+// Cache-key prefixes whose data is worth persisting to Postgres so it survives
+// Redis cold-starts and the nightly wipe. Heavy/slow portfolio data that drives
+// the "Unable to load portfolio" failure. Ephemeral data (cart, notifications)
+// and auth responses are intentionally excluded.
+const DURABLE_SNAPSHOT_PREFIXES = new Set<string>([
+  "pandl",
+  "portfolio",
+  "portfolio-summary",
+  "xirr",
+  "sip",
+  "stp",
+  "swp",
+  "family",
+  "all-txns",
+  "txns",
+  "ledger",
+  "redemptions",
+  "wealth-chart",
+  "aging-report",
+  "assetwise-performance",
+  "riskrating",
+  "investor-details",
+  "capital-gains",
+]);
+
+// Parse the prefix and (best-effort) user out of a cache key of the form
+// `durga-mobile:<prefix>:<sorted&params>`.
+function snapshotMeta(key: string): { prefix: string; usr: string | null; durable: boolean } {
+  const parts = key.split(":");
+  const prefix = parts.length >= 3 ? parts[1] : "";
+  const usrMatch = key.match(/(?:usr|log)=([^&]+)/);
+  const usr = usrMatch ? usrMatch[1] : null;
+  return { prefix, usr, durable: DURABLE_SNAPSHOT_PREFIXES.has(prefix) };
+}
+
 const MAX_LOCAL_CACHE_SIZE = 200;
 
 function pruneLocalCache(): void {
@@ -192,13 +234,29 @@ async function getFromCache(key: string): Promise<any | null> {
     apiCache.set(key, { data: redisData, timestamp: now, expiresAt: now + (300 * 1000) });
     return redisData;
   }
-  
+
+  // Durable tier: when Redis is cold or has been wiped, fall back to the
+  // Postgres snapshot (if reasonably fresh) and re-warm the faster tiers.
+  const meta = snapshotMeta(key);
+  if (meta.durable) {
+    const snapshot = await getSnapshot(key, SNAPSHOT_MAX_AGE_SECONDS);
+    if (snapshot) {
+      const now = Date.now();
+      apiCache.set(key, { data: snapshot, timestamp: now, expiresAt: now + (300 * 1000) });
+      setInRedis(key, snapshot, CACHE_TTL.PORTFOLIO).catch(err =>
+        console.error("Redis re-warm error (async):", err),
+      );
+      console.log(`[Snapshot] Served from Postgres + re-warmed Redis: ${key}`);
+      return snapshot;
+    }
+  }
+
   return null;
 }
 
 async function setCache(key: string, data: any, ttlSeconds: number = CACHE_TTL.DEFAULT): Promise<void> {
   setInRedis(key, data, ttlSeconds).catch(err => console.error("Redis set error (async):", err));
-  
+
   const now = Date.now();
   apiCache.set(key, {
     data,
@@ -206,6 +264,32 @@ async function setCache(key: string, data: any, ttlSeconds: number = CACHE_TTL.D
     expiresAt: now + (ttlSeconds * 1000),
   });
   pruneLocalCache();
+
+  // Persist durable portfolio data to Postgres so it survives Redis cold-starts
+  // and the nightly wipe. Fire-and-forget; never blocks or breaks the request.
+  const meta = snapshotMeta(key);
+  if (meta.durable) {
+    saveSnapshot(key, meta.prefix, meta.usr, data, ttlSeconds).catch(err =>
+      console.error("Snapshot save error (async):", err),
+    );
+  }
+}
+
+// Last-resort fallback: when a live Finnsys fetch fails or times out, serve the
+// most recent Postgres snapshot (any age) so the client sees last-known data
+// instead of an error screen. Returns true if a snapshot was served.
+async function serveStaleSnapshot(res: any, key: string, label: string): Promise<boolean> {
+  const snapshot = await getSnapshotAnyAge(key);
+  if (snapshot && snapshot.payload) {
+    console.log(
+      `[Snapshot] Live ${label} failed — serving stale snapshot from ${snapshot.updatedAt.toISOString()}: ${key}`,
+    );
+    res.set('X-Cache', 'STALE');
+    res.set('X-Snapshot-Age', String(snapshot.updatedAt.toISOString()));
+    res.json(snapshot.payload);
+    return true;
+  }
+  return false;
 }
 
 async function deleteFromCache(key: string): Promise<void> {
@@ -527,6 +611,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const deleted = await clearAllPortfolioCaches();
       apiCache.clear();
       console.log(`[Daily Cache Refresh] Cleared ${deleted} Redis keys + all in-memory cache`);
+      // Prune stale durable snapshots so the Postgres table cannot grow unbounded.
+      await cleanupOldSnapshots().catch(err => console.error("[Snapshot] nightly cleanup error:", err));
       scheduleDailyCacheRefresh();
     }, msUntilMidnight);
   }
@@ -1000,6 +1086,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         res.set('X-Cache', 'MISS');
         res.json(result);
       } else {
+        if (await serveStaleSnapshot(res, cacheKey, "SIP")) return;
         res.status(400).json({
           success: false,
           message: data.message || "Failed to fetch SIP data",
@@ -1007,6 +1094,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     } catch (error) {
       console.error("SIP fetch error:", error);
+      const { usr, invid, group_id } = req.query;
+      const cacheKey = getCacheKey('sip', { usr, invid, group_id });
+      if (await serveStaleSnapshot(res, cacheKey, "SIP")) return;
       res.status(500).json({
         success: false,
         message: "Unable to fetch SIP data",
@@ -1442,6 +1532,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         res.set('X-Cache', 'BYPASS');
         res.json(emptyResponse);
       } else {
+        // Upstream returned an unexpected/failed code. Serve last-known data if we have it.
+        if (await serveStaleSnapshot(res, cacheKey, "portfolio (svc=pandl)")) return;
         res.status(400).json({
           success: false,
           message: "Failed to fetch portfolio data",
@@ -1449,6 +1541,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     } catch (error) {
       console.error("Portfolio fetch error:", error);
+      const { usr, invid, group_id } = req.query;
+      const cacheKey = getCacheKey('pandl', { usr, invid, group_id });
+      if (await serveStaleSnapshot(res, cacheKey, "portfolio (svc=pandl)")) return;
       res.status(500).json({
         success: false,
         message: "Unable to fetch portfolio data",
@@ -1893,6 +1988,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } catch (fallbackErr) {
         console.error("XIRR fallback error:", fallbackErr);
       }
+      const xirrCacheKey = getCacheKey('xirr', { usr, invid, group_id });
+      if (await serveStaleSnapshot(res, xirrCacheKey, "XIRR")) return;
       res.status(500).json({
         success: false,
         message: "Unable to fetch XIRR",
@@ -1998,6 +2095,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } catch (fallbackErr) {
         console.error("Portfolio Summary fallback error:", fallbackErr);
       }
+      const summaryCacheKey = getCacheKey('portfolio-summary', { usr, invid, group_id });
+      if (await serveStaleSnapshot(res, summaryCacheKey, "portfolio summary")) return;
       res.status(500).json({
         success: false,
         message: "Unable to fetch portfolio summary",
