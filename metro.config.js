@@ -5,8 +5,7 @@ const config = getDefaultConfig(__dirname);
 
 config.watchFolders = [__dirname];
 config.resolver.blockList = [
-  /\.local\/state\/workflow-logs\/.*/,
-  /\.local\/state\/.*/,
+  /\.local\/.*/,
 ];
 
 config.watcher = config.watcher || {};

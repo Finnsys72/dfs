@@ -77,5 +77,5 @@ ensurePreviewReachable = "/status"
 [userenv]
 
 [userenv.shared]
-UPSTASH_REDIS_REST_URL = "https://funny-buck-37316.upstash.io"
-UPSTASH_REDIS_REST_TOKEN = "AZHEAAIncDE3ODZkYWZiMzU2ZDg0YzkxOTg3ZGIyOGJkNzgzOGI1OXAxMzczMTY"
+UPSTASH_REDIS_REST_URL = "https://striking-gazelle-129841.upstash.io"
+UPSTASH_REDIS_REST_TOKEN = "gQAAAAAAAfsxAAIgcDIyNzA2Yzg5MzI0Njk0Njk0OGUzNWVmZjQ1YTU0ODg4OQ"
