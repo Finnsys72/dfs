@@ -7857,10 +7857,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const cacheKey = getCacheKey('goals', { usr, invid });
-      const cachedData = await getFromCache(cacheKey);
-      if (cachedData) {
-        res.set('X-Cache', 'HIT');
-        return res.json(cachedData);
+      const forceRefresh = req.query.refresh === '1';
+      if (!forceRefresh) {
+        const cachedData = await getFromCache(cacheKey);
+        if (cachedData) {
+          res.set('X-Cache', 'HIT');
+          return res.json(cachedData);
+        }
       }
 
       let goalsUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=mygoals&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
@@ -7930,12 +7933,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const cleanInvid = invid && String(invid) !== "0" && String(invid) !== "" ? String(invid) : '';
       const invidParam = cleanInvid ? `&investor_id=${encodeURIComponent(cleanInvid)}` : '';
       const invidSuffix = cleanInvid ? `:${cleanInvid}` : ':self';
+      const forceRefresh = req.query.refresh === '1';
 
-      console.log(`Goal mapped-investments: invid=${cleanInvid || 'self'}, gids=${gidList.join(',')}`);
+      console.log(`Goal mapped-investments: invid=${cleanInvid || 'self'}, gids=${gidList.join(',')}, refresh=${forceRefresh}`);
 
       const goalInvestmentPromises = gidList.map(async (gid) => {
         const cacheKey = `goal-investments:${usr}:${gid}${invidSuffix}`;
-        const cached = await getFromCache(cacheKey);
+        const cached = forceRefresh ? null : await getFromCache(cacheKey);
         if (cached && Array.isArray(cached) && cached.length > 0) {
           console.log(`goalInvestments gid=${gid}: cache HIT with ${cached.length} folios (invid=${cleanInvid || 'self'})`);
           return { gid, folios: cached };
@@ -7958,7 +7962,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const goalDetailPromises = gidList.map(async (gid) => {
         const detailCacheKey = `goal-detail:${usr}:${gid}${invidSuffix}`;
-        const cached = await getFromCache(detailCacheKey);
+        const cached = forceRefresh ? null : await getFromCache(detailCacheKey);
         if (cached) return { gid, savings: cached.savings };
 
         let detailUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=getgoal&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&gid=${encodeURIComponent(gid)}&tojson=1`;

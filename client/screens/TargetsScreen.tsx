@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useEffect } from "react";
+import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import {
   Modal,
   TextInput,
   FlatList,
+  RefreshControl,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
@@ -345,6 +346,7 @@ function TimelineGoalCard({
   onAddLumpsum,
   mappedInvestment,
   onViewMappedSchemes,
+  refreshToken,
 }: {
   goal: GoalData;
   index: number;
@@ -355,6 +357,7 @@ function TimelineGoalCard({
   onAddLumpsum?: (gid: string, goalName: string) => void;
   mappedInvestment?: { sipTotal: number; corpusTotal: number; holdings: number; reqCorpus?: number };
   onViewMappedSchemes?: (gid: string, goalName: string) => void;
+  refreshToken?: number;
 }) {
   const { theme } = useTheme();
   const [detailGoal, setDetailGoal] = useState<GoalData | null>(null);
@@ -362,6 +365,17 @@ function TimelineGoalCard({
   const [detailError, setDetailError] = useState(false);
   const [detailFetched, setDetailFetched] = useState(false);
   const [openSection, setOpenSection] = useState<string | null>(null);
+
+  const isFirstRefresh = useRef(true);
+  useEffect(() => {
+    if (isFirstRefresh.current) {
+      isFirstRefresh.current = false;
+      return;
+    }
+    setDetailGoal(null);
+    setDetailError(false);
+    setDetailFetched(false);
+  }, [refreshToken]);
 
   const displayGoal = detailGoal || goal;
   const name = parseGoalName(displayGoal);
@@ -674,6 +688,10 @@ export default function TargetsScreen() {
   const { user } = useAuth();
   const { selectedMemberId, selectedMemberName, groupId } = useFamily();
 
+  const forceRefreshRef = useRef(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshSeq, setRefreshSeq] = useState(0);
+
   const buildQueryParams = () => {
     const params: Record<string, string> = {};
     if (user?.usr) params.usr = user.usr;
@@ -684,13 +702,14 @@ export default function TargetsScreen() {
     return params;
   };
 
-  const { data: goalsData, isLoading, error } = useQuery({
+  const { data: goalsData, isLoading, error, refetch: refetchGoals } = useQuery({
     queryKey: ["/api/goals", user?.usr, selectedMemberId, groupId],
     queryFn: async () => {
       if (!user?.usr || !user?.pwd) return null;
       const params = buildQueryParams();
       const url = new URL("/api/goals", getApiUrl());
       Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+      if (forceRefreshRef.current) url.searchParams.set("refresh", "1");
       const response = await fetch(url.toString());
       if (!response.ok) throw new Error("Failed to fetch goals");
       return response.json();
@@ -705,7 +724,7 @@ export default function TargetsScreen() {
     return goals.map(g => String(g.gid || "").trim()).filter(g => g && g !== "0");
   }, [goals]);
 
-  const { data: mappedData } = useQuery({
+  const { data: mappedData, refetch: refetchMapped } = useQuery({
     queryKey: ["/api/goals/mapped-investments", user?.usr, selectedMemberId, goalGids.join(",")],
     queryFn: async () => {
       if (!user?.usr || !user?.pwd || goalGids.length === 0) return null;
@@ -716,6 +735,7 @@ export default function TargetsScreen() {
       if (selectedMemberId !== null && selectedMemberId !== undefined && selectedMemberId !== 0 && String(selectedMemberId) !== "0") {
         url.searchParams.set("invid", String(selectedMemberId));
       }
+      if (forceRefreshRef.current) url.searchParams.set("refresh", "1");
       const response = await fetch(url.toString());
       if (!response.ok) return null;
       return response.json();
@@ -725,6 +745,18 @@ export default function TargetsScreen() {
   });
 
   const mappedByGoal: Record<string, { sipTotal: number; corpusTotal: number; holdings: number; reqCorpus?: number }> = mappedData?.mappedByGoal || {};
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    forceRefreshRef.current = true;
+    try {
+      await Promise.allSettled([refetchGoals(), refetchMapped()]);
+    } finally {
+      forceRefreshRef.current = false;
+      setRefreshSeq((s) => s + 1);
+      setRefreshing(false);
+    }
+  }, [refetchGoals, refetchMapped]);
 
   const displayName = useMemo(() => {
     if (!selectedMemberName) return user?.invname || "Client";
@@ -981,7 +1013,13 @@ export default function TargetsScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Spacing.xl + 80 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: Spacing.xl + 80 }]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#0A4D68" colors={["#0A4D68"]} />
+        }
+      >
         {goals.length > 0 ? (
           <>
             <View style={styles.summaryRow}>
@@ -1020,6 +1058,7 @@ export default function TargetsScreen() {
                   onAddLumpsum={handleAddLumpsum}
                   mappedInvestment={goal.gid ? mappedByGoal[goal.gid] : undefined}
                   onViewMappedSchemes={handleViewMappedSchemes}
+                  refreshToken={refreshSeq}
                 />
               ))}
             </View>
