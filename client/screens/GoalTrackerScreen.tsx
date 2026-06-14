@@ -27,7 +27,6 @@ function parseNum(v: any): number {
 
 function formatRupees(val: number): string {
   const abs = Math.abs(val);
-  if (abs >= 10000000) return `${(val / 10000000).toFixed(4)} Cr`;
   if (abs >= 100000) return `${(val / 100000).toFixed(2)} L`;
   if (abs >= 1000) return `${(val / 1000).toFixed(2)} K`;
   return val.toLocaleString('en-IN', { maximumFractionDigits: 0 });

@@ -8,10 +8,10 @@ export function formatCurrency(value: number): string {
   const fmt2 = (n: number) =>
     n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  if (absValue >= 10000000) {
-    return `${prefix}\u20B9${fmt2(absValue / 10000000)} Cr`;
-  } else if (absValue >= 100000) {
+  if (absValue >= 100000) {
     return `${prefix}\u20B9${fmt2(absValue / 100000)} L`;
+  } else if (absValue >= 1000) {
+    return `${prefix}\u20B9${fmt2(absValue / 1000)} K`;
   }
   return `${prefix}\u20B9${absValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 }

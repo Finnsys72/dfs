@@ -70,7 +70,6 @@ function formatCurrency(val: string | number | undefined): string {
   if (isNaN(num)) return "\u20B90";
   const abs = Math.abs(num);
   const sign = num < 0 ? "-" : "";
-  if (abs >= 100) return `${sign}\u20B9${(abs / 100).toFixed(4)} Cr`;
   if (abs >= 1) return `${sign}\u20B9${abs.toFixed(2)} L`;
   if (abs >= 0.01) return `${sign}\u20B9${(abs * 100).toFixed(2)} K`;
   return `${sign}\u20B9${Math.round(abs * 100000).toLocaleString('en-IN')}`;
@@ -83,7 +82,6 @@ function formatMonthly(val: string | number | undefined): string {
   const inRupees = num * 1000;
   const abs = Math.abs(inRupees);
   const sign = inRupees < 0 ? "-" : "";
-  if (abs >= 10000000) return `${sign}\u20B9${(abs / 10000000).toFixed(4)} Cr`;
   if (abs >= 100000) return `${sign}\u20B9${(abs / 100000).toFixed(2)} L`;
   if (abs >= 1000) return `${sign}\u20B9${(abs / 1000).toFixed(2)} K`;
   return `${sign}\u20B9${Math.round(abs).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
