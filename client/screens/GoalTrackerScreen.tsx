@@ -270,7 +270,7 @@ export default function GoalTrackerScreen() {
     <ScrollView
       style={[styles.container, { backgroundColor: theme.background }]}
       contentContainerStyle={{
-        paddingTop: Spacing.md,
+        paddingTop: headerHeight + Spacing.md,
         paddingBottom: insets.bottom + Spacing.xl + 80,
         paddingHorizontal: 16,
       }}

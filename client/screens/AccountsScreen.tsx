@@ -348,7 +348,7 @@ export default function AccountsScreen() {
         styles.content,
         {
           paddingTop: headerHeight + Spacing.xl,
-          paddingBottom: Spacing.xl,
+          paddingBottom: insets.bottom + Spacing.xl,
         },
       ]}
       scrollIndicatorInsets={{ bottom: insets.bottom }}

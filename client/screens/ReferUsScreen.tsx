@@ -1,5 +1,6 @@
 import { View, ScrollView, StyleSheet, Pressable, ActivityIndicator, TextInput, Platform, Modal, Linking } from "react-native";
 import { useHeaderHeight } from "@react-navigation/elements";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { useMutation } from "@tanstack/react-query";
@@ -22,6 +23,7 @@ type ScreenStep = "form" | "preview" | "askMore" | "done";
 export default function ReferUsScreen() {
   const { theme } = useTheme();
   const headerHeight = useHeaderHeight();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const { user } = useAuth();
 
@@ -171,7 +173,7 @@ export default function ReferUsScreen() {
     return (
       <ScrollView
         style={{ flex: 1, backgroundColor: theme.background }}
-        contentContainerStyle={{ paddingTop: headerHeight + Spacing.md, paddingHorizontal: Spacing.md, paddingBottom: 40 }}
+        contentContainerStyle={{ paddingTop: headerHeight + Spacing.md, paddingHorizontal: Spacing.md, paddingBottom: insets.bottom + Spacing.xl }}
       >
         <View style={[styles.previewHeader, { backgroundColor: "#00C89615" }]}>
           <Feather name="check-circle" size={24} color="#00C896" />
@@ -232,7 +234,7 @@ export default function ReferUsScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.background }}
-      contentContainerStyle={{ paddingTop: headerHeight + Spacing.md, paddingHorizontal: Spacing.md, paddingBottom: 100 }}
+      contentContainerStyle={{ paddingTop: headerHeight + Spacing.md, paddingHorizontal: Spacing.md, paddingBottom: insets.bottom + Spacing.xl }}
       keyboardShouldPersistTaps="handled"
     >
       <View style={[styles.infoCard, { backgroundColor: "#00C89610" }]}>

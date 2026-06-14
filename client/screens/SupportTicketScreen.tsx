@@ -1,5 +1,6 @@
 import { View, ScrollView, StyleSheet, Pressable, ActivityIndicator, TextInput, Platform } from "react-native";
 import { useHeaderHeight } from "@react-navigation/elements";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { useMutation } from "@tanstack/react-query";
@@ -29,6 +30,7 @@ type Priority = typeof PRIORITIES[number];
 export default function SupportTicketScreen() {
   const { theme } = useTheme();
   const headerHeight = useHeaderHeight();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const { user } = useAuth();
   const { groupId } = useFamily();
@@ -135,7 +137,7 @@ export default function SupportTicketScreen() {
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: theme.background }]}
-      contentContainerStyle={{ paddingTop: headerHeight + Spacing.md, paddingBottom: Spacing.xl * 2 }}
+      contentContainerStyle={{ paddingTop: headerHeight + Spacing.md, paddingBottom: insets.bottom + Spacing.xl * 2 }}
       keyboardShouldPersistTaps="handled"
     >
       {errorMsg ? (
