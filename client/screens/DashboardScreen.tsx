@@ -932,7 +932,11 @@ export default function DashboardScreen() {
           <View style={[styles.memberSelector, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <View style={styles.memberSelectorContent}>
               <Feather name="user" size={18} color={theme.primary} />
-              <ThemedText style={[styles.memberSelectorText, { color: theme.text }]}>
+              <ThemedText
+                style={[styles.memberSelectorText, { color: theme.text }]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
                 {user?.invname ? `${user.invname} (GH)` : "Loading..."}
               </ThemedText>
             </View>
@@ -947,7 +951,11 @@ export default function DashboardScreen() {
           >
             <View style={styles.memberSelectorContent}>
               <Feather name={selectedMemberId === null ? "user" : selectedMemberId === 0 ? "users" : "user"} size={18} color={theme.primary} />
-              <ThemedText style={[styles.memberSelectorText, { color: theme.text }]}>
+              <ThemedText
+                style={[styles.memberSelectorText, { color: theme.text }]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
                 {selectedMemberName}
               </ThemedText>
             </View>
@@ -959,7 +967,11 @@ export default function DashboardScreen() {
           <View style={[styles.memberSelector, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <View style={styles.memberSelectorContent}>
               <Feather name="user" size={18} color={theme.primary} />
-              <ThemedText style={[styles.memberSelectorText, { color: theme.text }]}>
+              <ThemedText
+                style={[styles.memberSelectorText, { color: theme.text }]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
                 {user?.invname || "My Portfolio"}
               </ThemedText>
             </View>
@@ -1811,6 +1823,7 @@ const styles = StyleSheet.create({
     borderWidth: 0,
   },
   memberSelectorContent: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
@@ -1818,6 +1831,7 @@ const styles = StyleSheet.create({
   memberSelectorText: {
     ...Typography.body,
     fontWeight: "600",
+    flexShrink: 1,
   },
   memberOptionContent: {
     flexDirection: "row",
