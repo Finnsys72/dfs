@@ -111,6 +111,25 @@ function formatPercent(value: number): string {
   return `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`;
 }
 
+function formatUpdatedAt(timestamp: number): string {
+  const date = new Date(timestamp);
+  const now = new Date();
+  const isToday =
+    date.getDate() === now.getDate() &&
+    date.getMonth() === now.getMonth() &&
+    date.getFullYear() === now.getFullYear();
+  const time = date.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+  if (isToday) {
+    return `today, ${time}`;
+  }
+  const day = date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+  return `${day}, ${time}`;
+}
+
 const CHART_COLORS = ['#0A4D68', '#00C896', '#127BA3', '#8B5CF6', '#EC4899', '#F59E0B'];
 
 type AssetAllocation = { name: string; value: number; percentage: number; color: string };
@@ -465,7 +484,7 @@ export default function DashboardScreen() {
     staleTime: 30 * 60 * 1000, // 30 minutes - backend caches for 6 hours
   });
 
-  const { data: portfolioSummaryData, isLoading: isSummaryLoading } = useQuery<{
+  const { data: portfolioSummaryData, isLoading: isSummaryLoading, dataUpdatedAt: summaryUpdatedAt } = useQuery<{
     success: boolean;
     netInvestment?: number;
     totalCurrentValue?: number;
@@ -1115,6 +1134,14 @@ export default function DashboardScreen() {
             <ThemedText style={[styles.heroGainLoss, { color: isGainPositive ? "#A7F3D0" : "#FCA5A5" }]}>
               {valuesHidden ? "(Curr P&L: ••••••)" : `(Curr P&L: ${unrealisedGainLoss >= 0 ? '+' : ''}${formatCurrency(unrealisedGainLoss)})`}
             </ThemedText>
+            {summaryUpdatedAt ? (
+              <View style={styles.heroUpdatedRow}>
+                <Feather name="check-circle" size={11} color="rgba(255,255,255,0.7)" />
+                <ThemedText style={styles.heroUpdatedText}>
+                  {`Updated ${formatUpdatedAt(summaryUpdatedAt)}`}
+                </ThemedText>
+              </View>
+            ) : null}
             
             <View style={styles.metricsGrid}>
               <View style={[styles.metricCard, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)' }]}>
@@ -1629,6 +1656,17 @@ const styles = StyleSheet.create({
   heroGainLoss: {
     ...Typography.body,
     fontWeight: "600",
+  },
+  heroUpdatedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 6,
+  },
+  heroUpdatedText: {
+    fontSize: 11,
+    fontWeight: "500",
+    color: "rgba(255,255,255,0.7)",
   },
   changeRow: {
     flexDirection: "row",
