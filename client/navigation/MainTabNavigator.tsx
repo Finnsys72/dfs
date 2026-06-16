@@ -1,5 +1,4 @@
 import React from "react";
-import { Platform } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,7 +28,7 @@ export default function MainTabNavigator() {
   const insets = useSafeAreaInsets();
   const { selectedMemberId } = useFamily();
   const isConsolidated = selectedMemberId === 0 || selectedMemberId === "0";
-  const bottomPadding = Platform.OS === 'ios' ? Math.max(insets.bottom, 8) : 8;
+  const bottomPadding = Math.max(insets.bottom, 8);
 
   return (
     <Tab.Navigator
