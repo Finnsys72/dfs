@@ -353,6 +353,9 @@ function SchemeCard({ scheme, period, returnType, selectedMemberId, userCredenti
     try {
       const finnsysSchemeUrl = new URL("/api/screener/finnsys-scheme", getApiUrl());
       finnsysSchemeUrl.searchParams.set("mappingCode", scheme.mappingCode);
+      if (user?.invid) finnsysSchemeUrl.searchParams.set("userId", String(user.invid));
+      if (user?.invname) finnsysSchemeUrl.searchParams.set("clientName", user.invname);
+      finnsysSchemeUrl.searchParams.set("schemeName", scheme.schemeName || "");
       
       const finnsysResponse = await fetch(finnsysSchemeUrl.toString());
       const finnsysData = await finnsysResponse.json();

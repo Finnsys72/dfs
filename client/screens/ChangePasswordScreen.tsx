@@ -176,7 +176,7 @@ export default function ChangePasswordScreen({ navigation }: Props) {
                 autoCapitalize="none"
                 testID="input-current-password"
               />
-              <Pressable onPress={() => setShowCurrentPassword(!showCurrentPassword)}>
+              <Pressable onPress={() => setShowCurrentPassword(!showCurrentPassword)} hitSlop={8} style={{ padding: 6 }}>
                 <Feather
                   name={showCurrentPassword ? "eye-off" : "eye"}
                   size={20}
@@ -201,7 +201,7 @@ export default function ChangePasswordScreen({ navigation }: Props) {
                 autoCapitalize="none"
                 testID="input-new-password"
               />
-              <Pressable onPress={() => setShowNewPassword(!showNewPassword)}>
+              <Pressable onPress={() => setShowNewPassword(!showNewPassword)} hitSlop={8} style={{ padding: 6 }}>
                 <Feather
                   name={showNewPassword ? "eye-off" : "eye"}
                   size={20}
@@ -245,7 +245,7 @@ export default function ChangePasswordScreen({ navigation }: Props) {
                 autoCapitalize="none"
                 testID="input-confirm-password"
               />
-              <Pressable onPress={() => setShowConfirmPassword(!showConfirmPassword)}>
+              <Pressable onPress={() => setShowConfirmPassword(!showConfirmPassword)} hitSlop={8} style={{ padding: 6 }}>
                 <Feather
                   name={showConfirmPassword ? "eye-off" : "eye"}
                   size={20}

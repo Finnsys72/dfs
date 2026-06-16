@@ -162,7 +162,11 @@ export default function UsernamePasswordLoginScreen({ navigation }: Props) {
                 autoCapitalize="none"
                 testID="input-password"
               />
-              <Pressable onPress={() => setShowPassword(!showPassword)}>
+              <Pressable
+                onPress={() => setShowPassword(!showPassword)}
+                hitSlop={8}
+                style={{ padding: 6 }}
+              >
                 <Feather
                   name={showPassword ? "eye-off" : "eye"}
                   size={20}

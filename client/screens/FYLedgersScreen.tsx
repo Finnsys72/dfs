@@ -306,6 +306,7 @@ export default function FYLedgersScreen({ swpOnly = false }: { swpOnly?: boolean
           <div style="display: flex; flex-wrap: wrap; gap: 10px;">
             <span><b>B/F</b> = Brought Forward</span>
             <span><b>P</b> = Purchase</span>
+            <span><b>N</b> = New Purchase</span>
             <span><b>R</b> = Redemption</span>
             <span><b>SIP</b> = Systematic Investment</span>
             <span><b>STP</b> = Systematic Transfer</span>
@@ -654,6 +655,7 @@ export default function FYLedgersScreen({ swpOnly = false }: { swpOnly?: boolean
                     {[
                       { code: 'B/F', label: 'Brought Forward' },
                       { code: 'P', label: 'Purchase' },
+                      { code: 'N', label: 'New Purchase' },
                       { code: 'R', label: 'Redemption' },
                       { code: 'SIP', label: 'Systematic Investment' },
                       { code: 'STP', label: 'Systematic Transfer' },

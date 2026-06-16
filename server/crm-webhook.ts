@@ -38,7 +38,8 @@ export type UserActionType =
   | "CART_REMOVE"
   | "CART_CHECKOUT"
   | "CONTACT_RM"
-  | "GOAL_CREATE";
+  | "GOAL_CREATE"
+  | "SCHEME_NOT_IN_DIST";
 
 interface UserActionPayload {
   action: UserActionType;

@@ -7114,7 +7114,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // case-insensitive token-based name matching with abbreviation expansion.
   app.get("/api/screener/finnsys-scheme-by-name", async (req, res) => {
     try {
-      const { schemeName, schmId } = req.query;
+      const { schemeName, schmId, userId, clientName, schemeNameForNotif } = req.query;
       
       if (!schemeName && !schmId) {
         return res.status(400).json({ success: false, message: "schemeName or schmId required" });
@@ -7185,6 +7185,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (scheme.length === 0) {
         console.log(`finnsys-scheme: no match for name="${schemeName}" tokens=[${tokens.join(",")}]`);
+        if (userId) {
+          pushUserAction({
+            action: "SCHEME_NOT_IN_DIST",
+            userId: userId as string,
+            clientName: (clientName as string) || undefined,
+            timestamp: new Date().toISOString(),
+            platform: "APP",
+            metadata: {
+              schemeName: schemeNameForNotif || schemeName,
+            },
+          }).catch(() => {});
+        }
         return res.json({ success: false, message: "Scheme not found" });
       }
       
@@ -7198,7 +7210,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get Finnsys scheme by mapping code
   app.get("/api/screener/finnsys-scheme", async (req, res) => {
     try {
-      const { mappingCode } = req.query;
+      const { mappingCode, userId, clientName, schemeName } = req.query;
       
       if (!mappingCode) {
         return res.status(400).json({ success: false, message: "mappingCode required" });
@@ -7215,6 +7227,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .limit(1);
       
       if (scheme.length === 0) {
+        if (userId) {
+          pushUserAction({
+            action: "SCHEME_NOT_IN_DIST",
+            userId: userId as string,
+            clientName: (clientName as string) || undefined,
+            timestamp: new Date().toISOString(),
+            platform: "APP",
+            metadata: {
+              mappingCode,
+              schemeName: schemeName || mappingCode,
+            },
+          }).catch(() => {});
+        }
         return res.json({ success: false, message: "Scheme not found" });
       }
       

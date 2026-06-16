@@ -291,6 +291,9 @@ function FolioCard({ holding, userCredentials, selectedMemberId, onFolioPress }:
       if (holding.schemeid) {
         schemeUrl.searchParams.set("schmId", String(holding.schemeid));
       }
+      if (user?.invid) schemeUrl.searchParams.set("userId", String(user.invid));
+      if (user?.invname) schemeUrl.searchParams.set("clientName", user.invname);
+      schemeUrl.searchParams.set("schemeNameForNotif", holding.schemename || '');
       
       const schemeResponse = await fetch(schemeUrl.toString());
       const schemeData = await schemeResponse.json();

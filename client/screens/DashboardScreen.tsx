@@ -1396,7 +1396,7 @@ export default function DashboardScreen() {
               <Feather name={showSavingsChart ? "chevron-up" : "chevron-down"} size={20} color={theme.textSecondary} />
             </Pressable>
             {showSavingsChart ? (
-              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 4, marginTop: -Spacing.sm }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 4, marginTop: Spacing.xs }}>
                 <Pressable onPress={() => setShowChartPeriodPicker(true)} style={styles.pdfIconButton}>
                   <Feather name="calendar" size={16} color={theme.primary} />
                 </Pressable>

@@ -28,7 +28,7 @@ export default function MainTabNavigator() {
   const insets = useSafeAreaInsets();
   const { selectedMemberId } = useFamily();
   const isConsolidated = selectedMemberId === 0 || selectedMemberId === "0";
-  const bottomPadding = Math.max(insets.bottom, 8);
+  const bottomPadding = Math.max(insets.bottom, 16);
 
   return (
     <Tab.Navigator
