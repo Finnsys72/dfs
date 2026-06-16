@@ -44,8 +44,11 @@ function parseNumber(value: string | number | undefined): number {
 
 function formatAmount(value: number): string {
   const absValue = Math.abs(value);
+  if (absValue >= 10000000) {
+    return `${(absValue / 10000000).toFixed(4)} Cr`;
+  }
   if (absValue >= 100000) {
-    return `${(absValue / 100000).toFixed(2)} L`;
+    return `${(absValue / 100000).toFixed(4)} L`;
   }
   return absValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }

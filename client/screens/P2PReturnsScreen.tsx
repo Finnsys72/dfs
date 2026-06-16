@@ -26,7 +26,8 @@ const PRIMARY_LIGHT = "#E8F4F8";
 
 const formatAmount = (amount: number): string => {
   const abs = Math.abs(amount);
-  if (abs >= 100000) return `${(amount / 100000).toFixed(2)} L`;
+  if (abs >= 10000000) return `${(amount / 10000000).toFixed(4)} Cr`;
+  if (abs >= 100000) return `${(amount / 100000).toFixed(4)} L`;
   return amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 

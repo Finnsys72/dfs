@@ -10,7 +10,7 @@ This project is a professional mobile application (Expo/React Native) for Durga 
 - User credentials saved for convenience (not requiring re-login)
 - Inline error states with visual boxes (NOT Alert.alert - doesn't work on React Native Web)
 - Percentages must show 2 decimal places (e.g., 88.20% not 88.2%)
-- Currency amounts: Use Crore (Cr) with 4 decimal places for values ≥ 1 Cr (e.g. 4.9456 Cr), Lakhs (L) with 2 decimal places for values ≥ 1 L, and K for thousands. The 4 decimal places on Cr allows clients to see upside in the thousands and reconcile precisely against statements.
+- Currency amounts: Use Crore (Cr) with 4 decimal places for values ≥ 1 Cr (e.g. 5.0306 Cr), Lakhs (L) with 4 decimal places for values ≥ 1 L (e.g. 54.3365 L). Values below 1 L show as plain rupees with no suffix and no decimals (e.g. ₹5,000). The 4 decimal places allow clients to see upside in the thousands and reconcile precisely against statements. (Ledger/transaction report formatters keep 2-decimal paise precision below 1 L.)
 
 ## System Architecture
 

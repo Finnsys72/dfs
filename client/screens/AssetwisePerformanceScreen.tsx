@@ -84,8 +84,11 @@ const formatIndianNumber = (num: number): string => {
   const isNegative = num < 0;
   const absNum = Math.abs(num);
   
+  if (absNum >= 10000000) {
+    return (isNegative ? "-" : "") + (absNum / 10000000).toFixed(4) + " Cr";
+  }
   if (absNum >= 100000) {
-    return (isNegative ? "-" : "") + (absNum / 100000).toFixed(2) + " L";
+    return (isNegative ? "-" : "") + (absNum / 100000).toFixed(4) + " L";
   }
   return (isNegative ? "-" : "") + absNum.toLocaleString('en-IN', { maximumFractionDigits: 0 });
 };
@@ -253,8 +256,11 @@ export default function AssetwisePerformanceScreen() {
         if (num === 0) return "0.00";
         const isNegative = num < 0;
         const absNum = Math.abs(num);
+        if (absNum >= 10000000) {
+          return (isNegative ? "-" : "") + (absNum / 10000000).toFixed(4) + " Cr";
+        }
         if (absNum >= 100000) {
-          return (isNegative ? "-" : "") + (absNum / 100000).toFixed(2) + " L";
+          return (isNegative ? "-" : "") + (absNum / 100000).toFixed(4) + " L";
         }
         return (isNegative ? "-" : "") + absNum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       };

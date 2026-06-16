@@ -6,8 +6,7 @@ export const fmtINR = (num: number): string => {
 export const fmtINRShort = (num: number): string => {
   const abs = Math.abs(num);
   if (abs >= 10000000) return `₹${(num / 10000000).toFixed(4)} Cr`;
-  if (abs >= 100000) return `₹${(num / 100000).toFixed(2)} L`;
-  if (abs >= 1000) return `₹${(num / 1000).toFixed(1)}K`;
+  if (abs >= 100000) return `₹${(num / 100000).toFixed(4)} L`;
   return `₹${Math.round(num).toLocaleString("en-IN")}`;
 };
 

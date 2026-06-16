@@ -51,11 +51,11 @@ function formatRupeesCompact(rupees: number): string {
   if (rupees === 0) return "\u20B90";
   const abs = Math.abs(rupees);
   const sign = rupees < 0 ? "-" : "";
-  if (abs >= 100000) {
-    return `${sign}\u20B9${(abs / 100000).toFixed(2)} L`;
+  if (abs >= 10000000) {
+    return `${sign}\u20B9${(abs / 10000000).toFixed(4)} Cr`;
   }
-  if (abs >= 1000) {
-    return `${sign}\u20B9${(abs / 1000).toFixed(2)} K`;
+  if (abs >= 100000) {
+    return `${sign}\u20B9${(abs / 100000).toFixed(4)} L`;
   }
   return `${sign}\u20B9${formatIndianNumber(Math.round(abs)).split(".")[0]}`;
 }
