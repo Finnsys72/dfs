@@ -119,7 +119,7 @@ export default function InvestedNetBreakdownScreen() {
                 {item.label}
               </ThemedText>
               <ThemedText style={[styles.rowValue, { color: theme.success }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                {formatCurrency(item.value)}
+                {formatCurrency(item.value, 4)}
               </ThemedText>
             </View>
           ))}
@@ -139,7 +139,7 @@ export default function InvestedNetBreakdownScreen() {
                 {item.label}
               </ThemedText>
               <ThemedText style={[styles.rowValue, { color: theme.danger }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                -{formatCurrency(item.value)}
+                -{formatCurrency(item.value, 4)}
               </ThemedText>
             </View>
           ))}
@@ -149,7 +149,7 @@ export default function InvestedNetBreakdownScreen() {
               Invested (Net)
             </ThemedText>
             <ThemedText style={[styles.netValue, { color: theme.primary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-              {formatCurrency(investedNet)}
+              {formatCurrency(investedNet, 4)}
             </ThemedText>
           </View>
 
@@ -158,7 +158,7 @@ export default function InvestedNetBreakdownScreen() {
               Current Value
             </ThemedText>
             <ThemedText style={[styles.summaryValue, { color: currentValue >= investedNet ? theme.success : theme.danger }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-              {formatCurrency(currentValue)}
+              {formatCurrency(currentValue, 4)}
             </ThemedText>
           </View>
         </View>
