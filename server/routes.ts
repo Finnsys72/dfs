@@ -6148,6 +6148,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const code = changeData.code ?? changeData.Code ?? 0;
       
       if (code === 1 || changeData.success) {
+        // Invalidate ALL cached login entries for this user so the old password
+        // no longer grants access via a stale Redis / in-memory cache hit.
+        invalidateUserCache(username).catch(err =>
+          console.error(`[change-password] Failed to invalidate cache for ${username}:`, err)
+        );
         return res.json({
           success: true,
           code: 1,
