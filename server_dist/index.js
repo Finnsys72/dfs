@@ -14,28 +14,173 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
+// server/redis.ts
+var redis_exports = {};
+__export(redis_exports, {
+  clearAllPortfolioCaches: () => clearAllPortfolioCaches,
+  deleteFromRedis: () => deleteFromRedis,
+  getFromRedis: () => getFromRedis,
+  getRedisClient: () => getRedisClient,
+  invalidateUserRedisCache: () => invalidateUserRedisCache,
+  setInRedis: () => setInRedis
+});
+import { Redis } from "@upstash/redis";
+function getRedisClient() {
+  if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
+    return null;
+  }
+  if (!redis) {
+    redis = new Redis({
+      url: process.env.UPSTASH_REDIS_REST_URL,
+      token: process.env.UPSTASH_REDIS_REST_TOKEN
+    });
+    console.log("Upstash Redis client initialized");
+  }
+  return redis;
+}
+async function getFromRedis(key) {
+  const client = getRedisClient();
+  if (!client) return null;
+  try {
+    const data = await client.get(key);
+    return data;
+  } catch (error) {
+    console.error("Redis get error:", error);
+    return null;
+  }
+}
+async function setInRedis(key, value, ttlSeconds = DEFAULT_TTL) {
+  const client = getRedisClient();
+  if (!client) return false;
+  try {
+    await client.set(key, value, { ex: ttlSeconds });
+    return true;
+  } catch (error) {
+    console.error("Redis set error:", error);
+    return false;
+  }
+}
+async function deleteFromRedis(key) {
+  const client = getRedisClient();
+  if (!client) return false;
+  try {
+    await client.del(key);
+    return true;
+  } catch (error) {
+    console.error("Redis delete error:", error);
+    return false;
+  }
+}
+async function clearAllPortfolioCaches(appPrefix = "durga-mobile") {
+  const client = getRedisClient();
+  if (!client) return 0;
+  try {
+    const patterns = [
+      `${appPrefix}:portfolio:*`,
+      `${appPrefix}:portfolio-summary:*`,
+      `${appPrefix}:xirr:*`,
+      `${appPrefix}:sip:*`,
+      `${appPrefix}:family:*`,
+      `${appPrefix}:ledger:*`,
+      `${appPrefix}:auth-login:*`,
+      `${appPrefix}:goals:*`,
+      `${appPrefix}:goal-investments:*`,
+      `${appPrefix}:goal-detail:*`,
+      `${appPrefix}:all-txns:*`,
+      `${appPrefix}:assetwise-performance:*`,
+      `${appPrefix}:portfolio-xray:*`,
+      `${appPrefix}:capital-gains*`,
+      `${appPrefix}:redemptions*`,
+      `${appPrefix}:wealth-chart:*`,
+      `${appPrefix}:aging-report:*`,
+      `${appPrefix}:riskrating:*`,
+      `${appPrefix}:investor-details:*`
+    ];
+    let totalDeleted = 0;
+    for (const pattern of patterns) {
+      const keys = await client.keys(pattern);
+      if (keys.length > 0) {
+        const pipeline = client.pipeline();
+        for (const key of keys) {
+          pipeline.del(key);
+        }
+        await pipeline.exec();
+        totalDeleted += keys.length;
+      }
+    }
+    console.log(`[Daily Cache Refresh] Cleared ${totalDeleted} Redis keys`);
+    return totalDeleted;
+  } catch (error) {
+    console.error("[Daily Cache Refresh] Redis error:", error);
+    return 0;
+  }
+}
+async function invalidateUserRedisCache(usr, appPrefix = "durga-mobile") {
+  const client = getRedisClient();
+  if (!client) return;
+  try {
+    const [keys, logKeys, goalInvKeys, goalDetKeys, goalTrackKeys, wealthKeys, agingKeys, goalsKeys] = await Promise.all([
+      client.keys(`${appPrefix}:*usr=${usr}*`),
+      client.keys(`${appPrefix}:*log=${usr}*`),
+      client.keys(`goal-investments:${usr}:*`),
+      client.keys(`goal-detail:${usr}:*`),
+      client.keys(`goal-tracking:${usr}:*`),
+      client.keys(`wealth-chart:${usr}*`),
+      client.keys(`aging:${usr}*`),
+      client.keys(`${appPrefix}:goals:*usr=${usr}*`)
+    ]);
+    const allKeys = [.../* @__PURE__ */ new Set([...keys, ...logKeys, ...goalInvKeys, ...goalDetKeys, ...goalTrackKeys, ...wealthKeys, ...agingKeys, ...goalsKeys])];
+    if (allKeys.length > 0) {
+      const pipeline = client.pipeline();
+      for (const key of allKeys) {
+        pipeline.del(key);
+      }
+      await pipeline.exec();
+      console.log(`Redis cache invalidated for user: ${usr}, ${allKeys.length} keys deleted`);
+    }
+  } catch (error) {
+    console.error("Redis invalidate error:", error);
+  }
+}
+var redis, DEFAULT_TTL;
+var init_redis = __esm({
+  "server/redis.ts"() {
+    "use strict";
+    redis = null;
+    DEFAULT_TTL = 300;
+  }
+});
+
 // shared/schema.ts
 var schema_exports = {};
 __export(schema_exports, {
   amcMaster: () => amcMaster,
   assetTypeMaster: () => assetTypeMaster,
+  goalMappings: () => goalMappings,
   insertAmcMasterSchema: () => insertAmcMasterSchema,
   insertAssetTypeMasterSchema: () => insertAssetTypeMasterSchema,
+  insertGoalMappingSchema: () => insertGoalMappingSchema,
+  insertMfapiNavDataSchema: () => insertMfapiNavDataSchema,
   insertMoneyMysterySchema: () => insertMoneyMysterySchema,
+  insertPortfolioSnapshotSchema: () => insertPortfolioSnapshotSchema,
   insertSchemeMasterSchema: () => insertSchemeMasterSchema,
   insertSubAssetTypeMasterSchema: () => insertSubAssetTypeMasterSchema,
   insertTransactionTypeMasterSchema: () => insertTransactionTypeMasterSchema,
+  insertTransactionTypeSchema: () => insertTransactionTypeSchema,
   insertUserSchema: () => insertUserSchema,
+  mfapiNavData: () => mfapiNavData,
   moneyMysteries: () => moneyMysteries,
+  portfolioSnapshots: () => portfolioSnapshots,
   schemeMaster: () => schemeMaster,
   subAssetTypeMaster: () => subAssetTypeMaster,
+  transactionType: () => transactionType,
   transactionTypeMaster: () => transactionTypeMaster,
   users: () => users
 });
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, serial, integer, timestamp, boolean as pgBoolean } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, serial, integer, timestamp, jsonb, boolean as pgBoolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
-var amcMaster, insertAmcMasterSchema, assetTypeMaster, insertAssetTypeMasterSchema, subAssetTypeMaster, insertSubAssetTypeMasterSchema, transactionTypeMaster, insertTransactionTypeMasterSchema, schemeMaster, insertSchemeMasterSchema, moneyMysteries, insertMoneyMysterySchema, users, insertUserSchema;
+var amcMaster, insertAmcMasterSchema, assetTypeMaster, insertAssetTypeMasterSchema, subAssetTypeMaster, insertSubAssetTypeMasterSchema, transactionTypeMaster, insertTransactionTypeMasterSchema, transactionType, insertTransactionTypeSchema, schemeMaster, insertSchemeMasterSchema, moneyMysteries, insertMoneyMysterySchema, goalMappings, insertGoalMappingSchema, mfapiNavData, insertMfapiNavDataSchema, portfolioSnapshots, insertPortfolioSnapshotSchema, users, insertUserSchema;
 var init_schema = __esm({
   "shared/schema.ts"() {
     "use strict";
@@ -93,6 +238,21 @@ var init_schema = __esm({
       createdAt: true,
       updatedAt: true
     });
+    transactionType = pgTable("transaction_type", {
+      id: serial("id").primaryKey(),
+      code: text("code").notNull().unique(),
+      narration: text("narration").notNull(),
+      txnNature: text("txn_nature"),
+      category: text("category").notNull(),
+      isReversal: pgBoolean("is_reversal").default(false).notNull(),
+      createdAt: timestamp("created_at").defaultNow(),
+      updatedAt: timestamp("updated_at").defaultNow()
+    });
+    insertTransactionTypeSchema = createInsertSchema(transactionType).omit({
+      id: true,
+      createdAt: true,
+      updatedAt: true
+    });
     schemeMaster = pgTable("scheme_master", {
       id: serial("id").primaryKey(),
       amcCode: text("amc_code"),
@@ -145,6 +305,53 @@ var init_schema = __esm({
       createdAt: true,
       updatedAt: true
     });
+    goalMappings = pgTable("goal_mappings", {
+      id: serial("id").primaryKey(),
+      userEmail: text("user_email").notNull(),
+      gid: text("gid").notNull(),
+      folio: text("folio").notNull(),
+      schemeId: text("scheme_id").notNull(),
+      investorId: text("investor_id"),
+      createdAt: timestamp("created_at").defaultNow()
+    });
+    insertGoalMappingSchema = createInsertSchema(goalMappings).omit({
+      id: true,
+      createdAt: true
+    });
+    mfapiNavData = pgTable("mfapi_nav_data", {
+      id: serial("id").primaryKey(),
+      schemeCode: text("scheme_code").notNull().unique(),
+      schemeName: text("scheme_name").notNull(),
+      isinGrowth: text("isin_growth"),
+      isinDivReinvestment: text("isin_div_reinvestment"),
+      fundHouse: text("fund_house"),
+      schemeCategory: text("scheme_category"),
+      schemeType: text("scheme_type"),
+      assetType: text("asset_type"),
+      nav: text("nav"),
+      navDate: text("nav_date"),
+      riskName: text("risk_name"),
+      finnsysSchmId: text("finnsys_schm_id"),
+      finnsysAmcCode: text("finnsys_amc_code"),
+      createdAt: timestamp("created_at").defaultNow(),
+      updatedAt: timestamp("updated_at").defaultNow()
+    });
+    insertMfapiNavDataSchema = createInsertSchema(mfapiNavData).omit({
+      id: true,
+      createdAt: true,
+      updatedAt: true
+    });
+    portfolioSnapshots = pgTable("portfolio_snapshots", {
+      cacheKey: text("cache_key").primaryKey(),
+      dataType: text("data_type").notNull(),
+      usr: text("usr"),
+      payload: jsonb("payload").notNull(),
+      ttlSeconds: integer("ttl_seconds").notNull().default(21600),
+      updatedAt: timestamp("updated_at").defaultNow().notNull()
+    });
+    insertPortfolioSnapshotSchema = createInsertSchema(portfolioSnapshots).omit({
+      updatedAt: true
+    });
     users = pgTable("users", {
       id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
       username: text("username").notNull().unique(),
@@ -185,70 +392,218 @@ var init_db = __esm({
 import express from "express";
 
 // server/routes.ts
+init_redis();
 import { createServer } from "node:http";
 import path from "node:path";
+import { gzipSync, gunzipSync } from "node:zlib";
 
-// server/redis.ts
-import { Redis } from "@upstash/redis";
-var redis = null;
-function getRedisClient() {
-  if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
-    return null;
-  }
-  if (!redis) {
-    redis = new Redis({
-      url: process.env.UPSTASH_REDIS_REST_URL,
-      token: process.env.UPSTASH_REDIS_REST_TOKEN
-    });
-    console.log("Upstash Redis client initialized");
-  }
-  return redis;
-}
-var DEFAULT_TTL = 300;
-async function getFromRedis(key) {
-  const client = getRedisClient();
-  if (!client) return null;
+// server/snapshot.ts
+init_db();
+init_schema();
+import { eq, sql as sql2, lt } from "drizzle-orm";
+var SNAPSHOT_RETENTION_DAYS = 30;
+async function saveSnapshot(cacheKey, dataType, usr, payload, ttlSeconds) {
   try {
-    const data = await client.get(key);
-    return data;
-  } catch (error) {
-    console.error("Redis get error:", error);
-    return null;
-  }
-}
-async function setInRedis(key, value, ttlSeconds = DEFAULT_TTL) {
-  const client = getRedisClient();
-  if (!client) return false;
-  try {
-    await client.set(key, value, { ex: ttlSeconds });
-    return true;
-  } catch (error) {
-    console.error("Redis set error:", error);
-    return false;
-  }
-}
-async function invalidateUserRedisCache(usr, appPrefix = "durga-mobile") {
-  const client = getRedisClient();
-  if (!client) return;
-  try {
-    const keys = await client.keys(`${appPrefix}:*usr=${usr}*`);
-    const logKeys = await client.keys(`${appPrefix}:*log=${usr}*`);
-    const allKeys = [...keys, ...logKeys];
-    if (allKeys.length > 0) {
-      for (const key of allKeys) {
-        await client.del(key);
+    if (payload === void 0 || payload === null) return;
+    await db.insert(portfolioSnapshots).values({ cacheKey, dataType, usr: usr ?? null, payload, ttlSeconds }).onConflictDoUpdate({
+      target: portfolioSnapshots.cacheKey,
+      set: {
+        dataType,
+        usr: usr ?? null,
+        payload,
+        ttlSeconds,
+        updatedAt: sql2`now()`
       }
-      console.log(`Redis cache invalidated for user: ${usr}, ${allKeys.length} keys deleted`);
-    }
+    });
   } catch (error) {
-    console.error("Redis invalidate error:", error);
+    console.error("[Snapshot] save error:", error?.message);
+  }
+}
+async function getSnapshot(cacheKey, maxAgeSeconds) {
+  try {
+    const rows = await db.select().from(portfolioSnapshots).where(eq(portfolioSnapshots.cacheKey, cacheKey)).limit(1);
+    if (rows.length === 0) return null;
+    const row = rows[0];
+    const ageMs = Date.now() - new Date(row.updatedAt).getTime();
+    if (ageMs > maxAgeSeconds * 1e3) return null;
+    return row.payload;
+  } catch (error) {
+    console.error("[Snapshot] get error:", error?.message);
+    return null;
+  }
+}
+async function getSnapshotAnyAge(cacheKey) {
+  try {
+    const rows = await db.select().from(portfolioSnapshots).where(eq(portfolioSnapshots.cacheKey, cacheKey)).limit(1);
+    if (rows.length === 0) return null;
+    return { payload: rows[0].payload, updatedAt: new Date(rows[0].updatedAt) };
+  } catch (error) {
+    console.error("[Snapshot] getAnyAge error:", error?.message);
+    return null;
+  }
+}
+async function cleanupOldSnapshots() {
+  try {
+    const result = await db.delete(portfolioSnapshots).where(
+      lt(
+        portfolioSnapshots.updatedAt,
+        sql2`now() - (${SNAPSHOT_RETENTION_DAYS} || ' days')::interval`
+      )
+    );
+    const deleted = result?.rowCount ?? 0;
+    if (deleted > 0) {
+      console.log(`[Snapshot] Retention cleanup removed ${deleted} stale snapshot(s)`);
+    }
+    return deleted;
+  } catch (error) {
+    console.error("[Snapshot] cleanup error:", error?.message);
+    return 0;
   }
 }
 
 // server/routes.ts
 init_db();
 init_schema();
-import { sql as sql2, eq, desc, asc, inArray } from "drizzle-orm";
+import { sql as sql3, eq as eq2, desc, asc, inArray } from "drizzle-orm";
+
+// server/crm-webhook.ts
+var CRM_BASE_URL = "https://dfs.gamesnapps4u.com/dfs-admin";
+var LOGIN_STATS_ENDPOINT = `${CRM_BASE_URL}/webhook/login-stats`;
+var SUPPORT_TICKET_ENDPOINT = `${CRM_BASE_URL}/webhook/support-ticket`;
+var USER_ACTION_ENDPOINT = `${CRM_BASE_URL}/webhook/user-action`;
+function getCrmApiKey() {
+  return process.env.SVN_CRM_API_KEY || "";
+}
+async function callCrmWebhook(endpoint, payload) {
+  const apiKey = getCrmApiKey();
+  if (!apiKey) {
+    console.log("[CRM Webhook] SVN_CRM_API_KEY not configured, skipping webhook call");
+    return { hasError: true, msg: "CRM API key not configured" };
+  }
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-API-Key": apiKey
+    },
+    body: JSON.stringify(payload)
+  });
+  if (response.status === 429) {
+    console.warn("[CRM Webhook] Rate limit exceeded (429)");
+    return { hasError: true, msg: "Rate limit exceeded" };
+  }
+  if (response.status === 401) {
+    const body = await response.text();
+    console.error(`[CRM Webhook] Unauthorized (401) - response: ${body.substring(0, 200)}`);
+    return { hasError: true, msg: "Unauthorized" };
+  }
+  if (!response.ok) {
+    const body = await response.text();
+    console.error(`[CRM Webhook] HTTP ${response.status} from ${endpoint}: ${body.substring(0, 200)}`);
+    return { hasError: true, msg: `HTTP ${response.status}` };
+  }
+  const data = await response.json();
+  if (!response.ok || data.hasError) {
+    console.error(`[CRM Webhook] Error from ${endpoint}:`, data.msg);
+  }
+  return data;
+}
+function pushLoginStats(payload) {
+  console.log(`[CRM Webhook] Pushing login stats: userId=${payload.userId}, status=${payload.status}`);
+  callCrmWebhook(LOGIN_STATS_ENDPOINT, payload).catch((err) => {
+    console.error("[CRM Webhook] Login stats push failed:", err?.message || err);
+  });
+}
+async function createSupportTicket(payload) {
+  try {
+    return await callCrmWebhook(SUPPORT_TICKET_ENDPOINT, payload);
+  } catch (err) {
+    console.error("[CRM Webhook] Support ticket creation failed:", err?.message || err);
+    return { hasError: true, msg: "Failed to connect to CRM" };
+  }
+}
+function pushUserAction(payload) {
+  console.log(`[CRM Webhook] Pushing user action: action=${payload.action}, userId=${payload.userId}`);
+  callCrmWebhook(USER_ACTION_ENDPOINT, payload).catch((err) => {
+    console.error("[CRM Webhook] User action push failed:", err?.message || err);
+  });
+}
+
+// server/transactionCategorizer.ts
+function categorizeTxn(txnnature, txntype) {
+  const nature = (txnnature || "").toUpperCase().trim();
+  const type = (txntype || "").toUpperCase().trim();
+  if (!nature && !type) return { category: "NEUTRAL", isReversal: false };
+  const isReversal = nature.includes("REVERSAL") || nature.includes("REJECT") || nature.endsWith(" REJ") || type.includes("REVERSAL") || type.includes("REJECT");
+  if (nature.includes("DIV PAYOUT") || nature.includes("DIVIDEND PAYOUT") || nature === "DIV" || type.includes("DIVIDEND PAYOUT") || nature.includes("INTEREST PAID") || nature.includes("DTPOUT") || nature.includes("DIV SWEEP OUT") || nature.includes("DIVIDEND SWEEP OUT")) {
+    return { category: "DIV_PAYOUT", isReversal };
+  }
+  if (nature.includes("DIV_REINVEST") || nature.includes("DIV REINVEST") || nature.includes("DIVIDEND REINVEST") || nature.includes("REINVESTED DIVIDEND") || nature.includes("REINVESTED REDEMPTION") || nature.includes("REINVESTMENT") || nature.includes("DTPIN") || nature.includes("DIV SWEEP IN") || nature.includes("DIVIDEND SWEEP IN") || type.includes("DIVIDEND REINVEST") || type.includes("IDCW REINVEST")) {
+    return { category: "DIV_REINVEST", isReversal };
+  }
+  if (nature.includes("PURCHASE") || nature.includes("SIP") || nature.includes("SYSTEMATIC INVESTMENT") || nature.includes("SWITCH IN") || nature.includes("SWITCHIN") || nature.includes("SHIFT IN") || nature.includes("STP IN") || nature.includes("STPI") || nature.includes("ADDITIONAL") || nature === "NFO" || nature.includes("NEW FUND") || nature.includes("CONSOLIDATION IN") || nature.includes("TRANSFER IN") || nature.includes("GIFT IN") || nature.includes("TRANSMISSION IN") || nature.includes("REFUND")) {
+    return { category: "INVEST", isReversal };
+  }
+  if (nature.includes("REDEMPTION") || nature.includes("REDEEM") || nature.includes("SWP") || nature.includes("SYSTEMATIC WITHDRAWAL") || nature.includes("WITHDRAWAL") || nature.includes("SWITCH OUT") || nature.includes("SWITCHOUT") || nature.includes("SHIFT OUT") || nature.includes("STP OUT") || nature.includes("STPO") || nature.includes("CONSOLIDATION OUT") || nature.includes("TRANSFER OUT") || nature.includes("GIFT OUT") || nature.includes("TRANSMISSION OUT") || nature.includes("SELL")) {
+    return { category: "REDEEM", isReversal };
+  }
+  if (nature.includes("BONUS") || nature.includes("DMAT IN") || nature.includes("DMAT OUT") || nature.includes("DEMAT") || nature.includes("LEIN") || nature.includes("REMATERIAL") || nature.includes("UNPLEDG") || nature.includes("PLEDGE") || nature.includes("MERGER") || nature.includes("SEGREGATION") || nature.includes("STRIP")) {
+    return { category: "NEUTRAL", isReversal };
+  }
+  return { category: "UNKNOWN", isReversal };
+}
+function computePortfolioTotals(transactions) {
+  const parseNum = (val) => {
+    if (typeof val === "number") return val;
+    if (typeof val === "string") return parseFloat(val.replace(/,/g, "")) || 0;
+    return 0;
+  };
+  let totalInvest = 0;
+  let totalRed = 0;
+  let totalDivr = 0;
+  let totalDivp = 0;
+  let unknownNatureCount = 0;
+  const unknownNatureSet = /* @__PURE__ */ new Set();
+  for (const t of transactions) {
+    const amount = parseNum(t.amount);
+    if (amount === 0) continue;
+    const { category, isReversal } = categorizeTxn(t.txnnature, t.txntype);
+    const signed = isReversal ? -Math.abs(amount) : amount;
+    switch (category) {
+      case "INVEST":
+        totalInvest += signed;
+        break;
+      case "REDEEM":
+        totalRed += signed;
+        break;
+      case "DIV_REINVEST":
+        totalDivr += signed;
+        break;
+      case "DIV_PAYOUT":
+        totalDivp += signed;
+        break;
+      case "NEUTRAL":
+        break;
+      case "UNKNOWN":
+      default:
+        unknownNatureCount++;
+        if (t.txnnature && unknownNatureSet.size < 10) unknownNatureSet.add(String(t.txnnature));
+    }
+  }
+  const netInvestment = totalInvest + totalDivr - totalRed - totalDivp;
+  return {
+    totalInvest,
+    totalRed,
+    totalDivr,
+    totalDivp,
+    netInvestment,
+    txnCount: transactions.length,
+    unknownNatureCount,
+    unknownNatureSamples: Array.from(unknownNatureSet)
+  };
+}
+
+// server/routes.ts
 var NSE_API_BASE = "http://api.finnsysonline.com:81";
 var PORTFOLIO_API_BASE = "https://portfolio.honeymoneydhani.com/finnsys/app";
 var DEVICE_INFO = {
@@ -259,11 +614,11 @@ var DEVICE_INFO = {
 };
 var apiCache = /* @__PURE__ */ new Map();
 var CACHE_TTL = {
-  // Portfolio data - 6 hours (NAV updates once daily after market close)
-  PORTFOLIO: 6 * 60 * 60,
-  // 6 hours in seconds
-  PORTFOLIO_MS: 6 * 60 * 60 * 1e3,
-  // 6 hours in ms
+  // Portfolio data - 24 hours (NAV updates overnight after market close)
+  PORTFOLIO: 24 * 60 * 60,
+  // 24 hours in seconds
+  PORTFOLIO_MS: 24 * 60 * 60 * 1e3,
+  // 24 hours in ms
   // Transaction data - 24 hours (only changes with new transactions)
   TRANSACTIONS: 24 * 60 * 60,
   // 24 hours in seconds
@@ -282,9 +637,8 @@ var CACHE_TTL = {
   DEFAULT_MS: 5 * 60 * 1e3
 };
 var APP_PREFIX = "durga-mobile";
-var FINNSYS_TIMEOUT = 45e3;
-var FINNSYS_BACKGROUND_TIMEOUT = 9e4;
-var FINNSYS_LOGIN_TIMEOUT = 1e4;
+var FINNSYS_TIMEOUT = 12e4;
+var FINNSYS_LOGIN_TIMEOUT = 3e4;
 function createFinnsysPool(maxConcurrent) {
   let active = 0;
   const queue = [];
@@ -313,10 +667,22 @@ function createFinnsysPool(maxConcurrent) {
     }
   };
 }
-var primaryPool = createFinnsysPool(6);
-var backgroundPool = createFinnsysPool(2);
+var primaryPool = createFinnsysPool(10);
+var backgroundPool = createFinnsysPool(4);
+async function fetchOnceWithTimeout(url, options = {}, timeoutMs = 3e4) {
+  await primaryPool.acquire();
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    return response;
+  } finally {
+    primaryPool.release();
+  }
+}
 async function fetchWithTimeout(url, options = {}, timeoutMs = FINNSYS_TIMEOUT) {
-  const maxRetries = 1;
+  const maxRetries = 2;
   let lastError;
   await primaryPool.acquire();
   try {
@@ -330,9 +696,11 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = FINNSYS_TIMEOUT) 
       } catch (error) {
         lastError = error;
         const isTimeout = error?.code === "UND_ERR_HEADERS_TIMEOUT" || error?.name === "TimeoutError" || error?.message?.includes("timeout");
-        if (attempt < maxRetries && isTimeout) {
-          console.log(`Fetch retry ${attempt + 1}/${maxRetries} for: ${url.replace(/pwd=[^&]+/, "pwd=***").substring(0, 120)}`);
-          await new Promise((r) => setTimeout(r, 1e3));
+        const isNetwork = error?.code === "ECONNRESET" || error?.code === "ECONNREFUSED" || error?.code === "UND_ERR_SOCKET" || error?.message?.includes("fetch failed");
+        if (attempt < maxRetries && (isTimeout || isNetwork)) {
+          const delay = 2e3 * (attempt + 1);
+          console.log(`Fetch retry ${attempt + 1}/${maxRetries} (waiting ${delay}ms) for: ${url.replace(/pwd=[^&]+/, "pwd=***").substring(0, 120)}`);
+          await new Promise((r) => setTimeout(r, delay));
           continue;
         }
         throw error;
@@ -343,48 +711,117 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = FINNSYS_TIMEOUT) 
     primaryPool.release();
   }
 }
-async function fetchBackground(url, options = {}, timeoutMs = FINNSYS_BACKGROUND_TIMEOUT) {
-  await backgroundPool.acquire();
-  try {
-    const response = await fetch(url, {
-      ...options,
-      signal: AbortSignal.timeout(timeoutMs)
-    });
-    return response;
-  } finally {
-    backgroundPool.release();
-  }
-}
 function getCacheKey(prefix, params) {
   const sortedParams = Object.keys(params).filter((k) => params[k] !== void 0 && params[k] !== null).sort().map((k) => `${k}=${params[k]}`).join("&");
   return `${APP_PREFIX}:${prefix}:${sortedParams}`;
 }
+var SNAPSHOT_MAX_AGE_SECONDS = 48 * 60 * 60;
+var DURABLE_SNAPSHOT_PREFIXES = /* @__PURE__ */ new Set([
+  "pandl",
+  "portfolio",
+  "portfolio-summary",
+  "xirr",
+  "sip",
+  "stp",
+  "swp",
+  "family",
+  "all-txns",
+  "txns",
+  "ledger",
+  "redemptions",
+  "wealth-chart",
+  "aging-report",
+  "assetwise-performance",
+  "riskrating",
+  "investor-details",
+  "capital-gains"
+]);
+function snapshotMeta(key) {
+  const parts = key.split(":");
+  const prefix = parts.length >= 3 ? parts[1] : "";
+  const usrMatch = key.match(/(?:usr|log)=([^&]+)/);
+  const usr = usrMatch ? usrMatch[1] : null;
+  return { prefix, usr, durable: DURABLE_SNAPSHOT_PREFIXES.has(prefix) };
+}
+var MAX_LOCAL_CACHE_SIZE = 200;
+function pruneLocalCache() {
+  if (apiCache.size <= MAX_LOCAL_CACHE_SIZE) return;
+  const now = Date.now();
+  for (const [key, entry] of apiCache) {
+    if (now > entry.expiresAt) apiCache.delete(key);
+  }
+  if (apiCache.size > MAX_LOCAL_CACHE_SIZE) {
+    const entries = [...apiCache.entries()].sort((a, b) => a[1].timestamp - b[1].timestamp);
+    const toRemove = entries.slice(0, apiCache.size - MAX_LOCAL_CACHE_SIZE);
+    for (const [key] of toRemove) apiCache.delete(key);
+  }
+}
 async function getFromCache(key) {
+  const entry = apiCache.get(key);
+  if (entry) {
+    if (Date.now() <= entry.expiresAt) return entry.data;
+    apiCache.delete(key);
+  }
   const redisData = await getFromRedis(key);
   if (redisData) {
+    const now = Date.now();
+    apiCache.set(key, { data: redisData, timestamp: now, expiresAt: now + 300 * 1e3 });
     return redisData;
   }
-  const entry = apiCache.get(key);
-  if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
-    apiCache.delete(key);
-    return null;
+  const meta = snapshotMeta(key);
+  if (meta.durable) {
+    const snapshot = await getSnapshot(key, SNAPSHOT_MAX_AGE_SECONDS);
+    if (snapshot) {
+      const now = Date.now();
+      apiCache.set(key, { data: snapshot, timestamp: now, expiresAt: now + 300 * 1e3 });
+      setInRedis(key, snapshot, CACHE_TTL.PORTFOLIO).catch(
+        (err) => console.error("Redis re-warm error (async):", err)
+      );
+      console.log(`[Snapshot] Served from Postgres + re-warmed Redis: ${key}`);
+      return snapshot;
+    }
   }
-  return entry.data;
+  return null;
 }
 async function setCache(key, data, ttlSeconds = CACHE_TTL.DEFAULT) {
-  await setInRedis(key, data, ttlSeconds);
+  setInRedis(key, data, ttlSeconds).catch((err) => console.error("Redis set error (async):", err));
   const now = Date.now();
   apiCache.set(key, {
     data,
     timestamp: now,
     expiresAt: now + ttlSeconds * 1e3
   });
+  pruneLocalCache();
+  const meta = snapshotMeta(key);
+  if (meta.durable) {
+    saveSnapshot(key, meta.prefix, meta.usr, data, ttlSeconds).catch(
+      (err) => console.error("Snapshot save error (async):", err)
+    );
+  }
+}
+async function serveStaleSnapshot(res, key, label) {
+  const snapshot = await getSnapshotAnyAge(key);
+  if (snapshot && snapshot.payload) {
+    console.log(
+      `[Snapshot] Live ${label} failed \u2014 serving stale snapshot from ${snapshot.updatedAt.toISOString()}: ${key}`
+    );
+    res.set("X-Cache", "STALE");
+    res.set("X-Snapshot-Age", String(snapshot.updatedAt.toISOString()));
+    res.json(snapshot.payload);
+    return true;
+  }
+  return false;
+}
+async function deleteFromCache(key) {
+  apiCache.delete(key);
+  const { deleteFromRedis: deleteFromRedis2 } = await Promise.resolve().then(() => (init_redis(), redis_exports));
+  await deleteFromRedis2(key).catch(() => {
+  });
 }
 async function invalidateUserCache(usr) {
   await invalidateUserRedisCache(usr);
   for (const key of apiCache.keys()) {
-    if (key.includes(`usr=${usr}`) || key.includes(`log=${usr}`)) {
+    if (key.includes(`usr=${usr}`) || key.includes(`log=${usr}`) || key.includes(`:${usr}:`)) {
       apiCache.delete(key);
     }
   }
@@ -398,24 +835,6 @@ async function backgroundPreloadUserData(usr, pwd, invid, group_id) {
     const encodedInvid = encodeURIComponent(String(invid));
     const encodedGroupId = group_id ? encodeURIComponent(group_id) : "";
     const preloadTasks = [];
-    const portfolioCacheKey = getCacheKey("portfolio", { usr, invid, group_id: group_id || "" });
-    const portfolioCached = await getFromCache(portfolioCacheKey);
-    if (!portfolioCached) {
-      const portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsr}&pwd=${encodedPwd}&invid=${encodedInvid}&tojson=1`;
-      preloadTasks.push(
-        fetchWithTimeout(portfolioUrl).then(async (res) => {
-          if (res.ok) {
-            const data = await res.json();
-            if (data.code === 1) {
-              await setCache(portfolioCacheKey, { success: true, results: data.results }, CACHE_TTL.PORTFOLIO);
-              console.log(`[Pre-load] Portfolio cached for ${usr} (${Date.now() - startTime}ms)`);
-            }
-          }
-        }).catch((err) => console.error(`[Pre-load] Portfolio error: ${err.message}`))
-      );
-    } else {
-      console.log(`[Pre-load] Portfolio already cached for ${usr}`);
-    }
     const sipCacheKey = getCacheKey("sip", { usr, invid, group_id: group_id || "" });
     const sipCached = await getFromCache(sipCacheKey);
     if (!sipCached) {
@@ -447,6 +866,145 @@ async function backgroundPreloadUserData(usr, pwd, invid, group_id) {
           }
         }).catch((err) => console.error(`[Pre-load] Family error: ${err.message}`))
       );
+    }
+    const xirrCacheKey = getCacheKey("xirr", { usr, invid, group_id: group_id || "" });
+    const xirrCached = await getFromCache(xirrCacheKey);
+    if (!xirrCached) {
+      let xirrUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=xirr&log=${encodedUsr}&pwd=${encodedPwd}`;
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        xirrUrl += `&invid=${encodedInvid}`;
+      } else if (encodedGroupId) {
+        xirrUrl += `&group_id=${encodedGroupId}`;
+      }
+      preloadTasks.push(
+        fetchWithTimeout(xirrUrl).then(async (res) => {
+          if (res.ok) {
+            const data = await res.json();
+            let sinceInceptionCagr = "0%";
+            if (data.code === 1 && data.xirr) sinceInceptionCagr = data.xirr;
+            const xirrResponse = { success: true, sinceInceptionCagr, assets: data.assets || {} };
+            await setCache(xirrCacheKey, xirrResponse, CACHE_TTL.PORTFOLIO);
+            console.log(`[Pre-load] XIRR cached for ${usr} (${Date.now() - startTime}ms)`);
+          }
+        }).catch((err) => console.error(`[Pre-load] XIRR error: ${err.message}`))
+      );
+    }
+    const txnsCacheKey = getCacheKey("all-txns", { usr, invid, group_id: group_id || "" });
+    const txnsCached = await getFromCache(txnsCacheKey);
+    if (!txnsCached) {
+      let txnsUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=gettxns&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1&sort=D`;
+      if (group_id && String(group_id) !== "" && String(group_id) !== "0") {
+        txnsUrl += `&group_id=${encodedGroupId}`;
+      } else if (invid && String(invid) !== "0" && String(invid) !== "") {
+        txnsUrl += `&invid=${encodedInvid}`;
+      }
+      preloadTasks.push(
+        fetchWithTimeout(txnsUrl).then(async (res) => {
+          if (res.ok) {
+            const data = await res.json();
+            if (data.code === 1 && data.results) {
+              await setCache(txnsCacheKey, data.results, CACHE_TTL.TRANSACTIONS);
+              console.log(`[Pre-load] Transactions (svc=gettxns) cached for ${usr} - ${data.results.length} txns (${Date.now() - startTime}ms)`);
+            } else {
+              await setCache(txnsCacheKey, [], CACHE_TTL.TRANSACTIONS);
+            }
+          }
+        }).catch((err) => console.error(`[Pre-load] Transactions (svc=gettxns) error: ${err.message}`))
+      );
+    } else {
+      console.log(`[Pre-load] Transactions (svc=gettxns) already cached for ${usr}`);
+    }
+    const portfolioSummaryCacheKey = getCacheKey("portfolio-summary", { usr, invid, group_id: group_id || "" });
+    const portfolioSummaryCached = await getFromCache(portfolioSummaryCacheKey);
+    if (!portfolioSummaryCached) {
+      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1&retperc=`;
+      if (group_id && String(group_id) !== "" && String(group_id) !== "0") {
+        pandlUrl += `&group_id=${encodedGroupId}`;
+      } else if (invid && String(invid) !== "0" && String(invid) !== "") {
+        pandlUrl += `&invid=${encodedInvid}`;
+      }
+      preloadTasks.push(
+        (async () => {
+          try {
+            const txns = await getAllTransactions(usr, pwd, invid ? String(invid) : void 0, group_id ? String(group_id) : void 0);
+            let pandlData;
+            let usedFastPath = false;
+            try {
+              const pandlRes = await fetchOnceWithTimeout(pandlUrl, { headers: { "Connection": "close", "Accept": "application/json" } });
+              pandlData = await pandlRes.json();
+            } catch (slowErr) {
+              console.log(`[Pre-load] Portfolio Summary: Slow path timed out for ${usr}, using retperc=0`);
+              const fastUrl = pandlUrl.replace("retperc=", "retperc=0");
+              const fastRes = await fetchWithTimeout(fastUrl, { headers: { "Connection": "close", "Accept": "application/json" } });
+              pandlData = await fastRes.json();
+              usedFastPath = true;
+            }
+            if (pandlData.code !== 1 || !Array.isArray(pandlData.results)) {
+              console.error(`[Pre-load] Portfolio Summary: pandl invalid for ${usr}, skipping cache write`);
+              return;
+            }
+            const pn = (v) => {
+              if (typeof v === "number") return v;
+              if (typeof v === "string") return parseFloat(v.replace(/,/g, "")) || 0;
+              return 0;
+            };
+            const totals = computePortfolioTotals(txns);
+            let totalCval = 0;
+            let totalHeldCost = 0;
+            let totalUnrealisedPL = 0;
+            let weightedDaysSum = 0;
+            let weightedCagrSum = 0;
+            let cagrCostWeight = 0;
+            let unitsWeightedDaysSum = 0;
+            let totalUnits = 0;
+            for (const row of pandlData.results) {
+              const purcost = pn(row.purcost);
+              const avgdays = pn(row.avgdays);
+              const balunits = pn(row.balunits);
+              totalCval += pn(row.currval);
+              totalHeldCost += purcost;
+              totalUnrealisedPL += pn(row.pl);
+              weightedDaysSum += purcost * avgdays;
+              unitsWeightedDaysSum += balunits * avgdays;
+              totalUnits += balunits;
+              const schemeCagr = pn(row.cagr) / 100;
+              if (purcost > 0 && schemeCagr !== 0) {
+                weightedCagrSum += schemeCagr * purcost;
+                cagrCostWeight += purcost;
+              }
+            }
+            const absoluteReturn = totalHeldCost > 0 ? totalUnrealisedPL / totalHeldCost * 100 : 0;
+            const wtAvgDays = totalHeldCost > 0 ? weightedDaysSum / totalHeldCost : 0;
+            const unitsAvgAge = totalUnits > 0 ? unitsWeightedDaysSum / totalUnits : 0;
+            let unrealisedCagr;
+            if (!usedFastPath && cagrCostWeight > 0) {
+              const cagrDecimal = weightedCagrSum / cagrCostWeight;
+              unrealisedCagr = `${(cagrDecimal * 100).toFixed(2)}%`;
+            } else if (wtAvgDays > 0 && absoluteReturn > 0) {
+              const approxCagr = (Math.pow(1 + absoluteReturn / 100, 365 / wtAvgDays) - 1) * 100;
+              unrealisedCagr = `${approxCagr.toFixed(2)}%`;
+            } else {
+              unrealisedCagr = "0%";
+            }
+            const summaryData = {
+              success: true,
+              netInvestment: totals.netInvestment,
+              totalCurrentValue: totalCval,
+              totalCost: totalHeldCost,
+              absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
+              wtAvgDays: Math.round(wtAvgDays),
+              unitsAvgAge: Math.round(unitsAvgAge),
+              unrealisedCagr
+            };
+            await setCache(portfolioSummaryCacheKey, summaryData, CACHE_TTL.PORTFOLIO);
+            console.log(`[Pre-load] Portfolio Summary cached for ${usr} (${Date.now() - startTime}ms, txns=${totals.txnCount}${totals.unknownNatureCount ? ` UNKNOWN=${totals.unknownNatureCount}(${totals.unknownNatureSamples.join(",")})` : ""}) cagr=${unrealisedCagr}`);
+          } catch (err) {
+            console.error(`[Pre-load] Portfolio Summary error: ${err.message}`);
+          }
+        })()
+      );
+    } else {
+      console.log(`[Pre-load] Portfolio Summary already cached for ${usr}`);
     }
     if (preloadTasks.length > 0) {
       await Promise.allSettled(preloadTasks);
@@ -482,16 +1040,17 @@ async function getAllTransactions(usr, pwd, invid, group_id) {
   const cacheKey = getCacheKey("all-txns", { usr, invid, group_id });
   const cachedData = await getFromCache(cacheKey);
   if (cachedData) {
-    console.log(`getAllTransactions: Cache HIT for ${usr} (${cachedData.length} txns)`);
+    console.log(`getAllTransactions: Cache HIT for ${usr} (${cachedData.length} txns, invid=${invid || "self"}, group_id=${group_id || "none"})`);
     return cachedData;
   }
   console.log(`getAllTransactions: Cache MISS, fetching via gettxns for ${usr}`);
   let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=gettxns&tojson=1&sort=D`;
-  if (invid && String(invid) !== "0" && String(invid) !== "") {
-    apiUrl += `&invid=${encodeURIComponent(invid)}`;
-  } else if (group_id && String(group_id) !== "" && String(group_id) !== "0") {
+  if (group_id && String(group_id) !== "" && String(group_id) !== "0") {
     apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
+  } else if (invid && String(invid) !== "0" && String(invid) !== "") {
+    apiUrl += `&invid=${encodeURIComponent(invid)}`;
   }
+  console.log(`getAllTransactions: API URL = ${apiUrl}`);
   const response = await fetchWithTimeout(apiUrl, { headers: { "Connection": "close", "Accept": "application/json" } });
   const data = await response.json();
   if (data.code === 0) {
@@ -516,13 +1075,78 @@ async function registerRoutes(app2) {
     app2.set("etag", false);
     next();
   });
-  app2.post("/api/cache/invalidate", async (req, res) => {
-    const { usr } = req.body;
-    if (usr) {
-      invalidateUserCache(usr);
-      console.log(`Cache invalidated for user: ${usr}`);
+  const requireAdminAuth = (req, res, next) => {
+    const adminPassword = process.env.ADMIN_PASSWORD;
+    if (!adminPassword) {
+      return res.status(503).json({
+        success: false,
+        message: "Admin access is disabled: ADMIN_PASSWORD is not configured."
+      });
     }
+    const header = req.headers.authorization || "";
+    if (!header.startsWith("Basic ")) {
+      res.set("WWW-Authenticate", 'Basic realm="DFS Admin", charset="UTF-8"');
+      return res.status(401).send("Authentication required");
+    }
+    try {
+      const decoded = Buffer.from(header.slice(6), "base64").toString("utf-8");
+      const idx = decoded.indexOf(":");
+      const user = idx >= 0 ? decoded.slice(0, idx) : "";
+      const pass = idx >= 0 ? decoded.slice(idx + 1) : "";
+      if (user === "admin" && pass === adminPassword) {
+        return next();
+      }
+    } catch {
+    }
+    res.set("WWW-Authenticate", 'Basic realm="DFS Admin", charset="UTF-8"');
+    return res.status(401).send("Invalid credentials");
+  };
+  app2.use("/admin", requireAdminAuth);
+  app2.use("/api/admin", requireAdminAuth);
+  function scheduleDailyCacheRefresh() {
+    const now = /* @__PURE__ */ new Date();
+    const istOffset = 5.5 * 60 * 60 * 1e3;
+    const istNow = new Date(now.getTime() + istOffset);
+    const nextMidnightIST = new Date(istNow);
+    nextMidnightIST.setHours(24, 5, 0, 0);
+    const msUntilMidnight = nextMidnightIST.getTime() - istNow.getTime();
+    const utcTarget = new Date(now.getTime() + msUntilMidnight);
+    console.log(`[Daily Cache Refresh] Next refresh scheduled at ${utcTarget.toISOString()} (12:05 AM IST), in ${Math.round(msUntilMidnight / 6e4)} minutes`);
+    setTimeout(async () => {
+      console.log("[Daily Cache Refresh] Running midnight cache refresh...");
+      const { clearAllPortfolioCaches: clearAllPortfolioCaches2 } = await Promise.resolve().then(() => (init_redis(), redis_exports));
+      const deleted = await clearAllPortfolioCaches2();
+      apiCache.clear();
+      console.log(`[Daily Cache Refresh] Cleared ${deleted} Redis keys + all in-memory cache`);
+      await cleanupOldSnapshots().catch((err) => console.error("[Snapshot] nightly cleanup error:", err));
+      scheduleDailyCacheRefresh();
+    }, msUntilMidnight);
+  }
+  scheduleDailyCacheRefresh();
+  app2.post("/api/cache/invalidate", async (req, res) => {
+    const { usr, pwd } = req.body;
+    if (!usr || !pwd) {
+      return res.status(400).json({ success: false, message: "Credentials required" });
+    }
+    await invalidateUserCache(usr);
+    console.log(`Cache invalidated for user: ${usr} (member switch)`);
     res.json({ success: true, message: "Cache invalidated" });
+  });
+  app2.post("/api/cache/refresh-all", async (req, res) => {
+    const { usr, pwd } = req.body;
+    if (!usr || !pwd) {
+      return res.status(401).json({ success: false, message: "Credentials required" });
+    }
+    try {
+      const { clearAllPortfolioCaches: clearAllPortfolioCaches2 } = await Promise.resolve().then(() => (init_redis(), redis_exports));
+      const deleted = await clearAllPortfolioCaches2();
+      apiCache.clear();
+      console.log(`[Manual Cache Refresh] Triggered by ${usr} - Cleared ${deleted} Redis keys + all in-memory cache`);
+      res.json({ success: true, message: `Cleared ${deleted} Redis keys + all in-memory cache` });
+    } catch (error) {
+      console.error("Manual cache refresh error:", error);
+      res.status(500).json({ success: false, message: "Cache refresh failed" });
+    }
   });
   app2.get("/api/cache/stats", async (req, res) => {
     const stats = {
@@ -681,10 +1305,48 @@ async function registerRoutes(app2) {
         }
         const userData = Array.isArray(data.results) ? data.results[0] : data.results;
         if (userData.usr && userData.pwd) {
+          const familyCacheKey = getCacheKey("family", { usr: userData.usr });
+          const familyCached = await getFromCache(familyCacheKey);
+          if (!familyCached) {
+            const encUsr = encodeURIComponent(userData.usr);
+            const encPwd = encodeURIComponent(userData.pwd);
+            const familyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encUsr}&pwd=${encPwd}&tojson=1`;
+            try {
+              const famData = await Promise.race([
+                (async () => {
+                  const r = await fetch(familyUrl, {
+                    headers: { "Connection": "close", "Accept": "application/json" },
+                    signal: AbortSignal.timeout(5e3)
+                  });
+                  return r.json();
+                })(),
+                new Promise(
+                  (_, reject) => setTimeout(() => reject(new Error("OTP family pre-warm budget exceeded")), 5e3)
+                )
+              ]);
+              if (famData?.code === 1) {
+                await setCache(familyCacheKey, famData, CACHE_TTL.FAMILY);
+                console.log(`[OTP] Family pre-warmed for ${userData.usr} (members=${famData.results?.length || 0})`);
+              }
+            } catch (err) {
+              console.log(`[OTP] Family pre-warm skipped: ${err?.message || err}`);
+            }
+          }
+        }
+        if (userData.usr && userData.pwd) {
           backgroundPreloadUserData(userData.usr, userData.pwd, userData.invid).catch((err) => {
             console.error("Background pre-load error (OTP):", err);
           });
         }
+        pushLoginStats({
+          userId: String(userData.invid || mobile),
+          clientName: userData.invname || "",
+          loginTime: (/* @__PURE__ */ new Date()).toISOString().replace("Z", ""),
+          deviceType: "Mobile",
+          platform: "App",
+          ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+          status: "SUCCESS"
+        });
         return res.json({
           success: true,
           multipleUsers: false,
@@ -722,40 +1384,59 @@ async function registerRoutes(app2) {
           message: "User credentials required"
         });
       }
-      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}`;
+      const buildPayload = (data2) => {
+        if (data2?.code === 1) {
+          const members = data2.results || [];
+          return {
+            success: true,
+            groupId: data2.group_id,
+            groupName: data2.group_name,
+            members: members.map((m) => ({
+              invid: m.invid,
+              invname: m.invname,
+              invpan: m.invpan,
+              invdob: m.invdob,
+              invemail: m.invemail,
+              invmob: m.invmob
+            })),
+            isGroupHead: members.length > 0
+          };
+        }
+        if (data2?.code === 0) {
+          return {
+            success: true,
+            groupId: null,
+            groupName: null,
+            members: [],
+            isGroupHead: false
+          };
+        }
+        return null;
+      };
+      const familyCacheKey = getCacheKey("family", { usr });
+      const cached = await getFromCache(familyCacheKey);
+      if (cached) {
+        const cachedPayload = buildPayload(cached);
+        if (cachedPayload) {
+          res.set("X-Cache", "HIT");
+          return res.json(cachedPayload);
+        }
+      }
+      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
       const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
-      if (data.code === 1) {
-        const members = data.results || [];
-        const isGroupHead = members.length > 1;
-        res.json({
-          success: true,
-          groupId: data.group_id,
-          groupName: data.group_name,
-          members: members.map((m) => ({
-            invid: m.invid,
-            invname: m.invname,
-            invpan: m.invpan,
-            invdob: m.invdob,
-            invemail: m.invemail,
-            invmob: m.invmob
-          })),
-          isGroupHead
-        });
-      } else if (data.code === 0) {
-        res.json({
-          success: true,
-          groupId: null,
-          groupName: null,
-          members: [],
-          isGroupHead: false
-        });
-      } else {
-        res.status(400).json({
-          success: false,
-          message: "Failed to fetch family data"
-        });
+      const payload = buildPayload(data);
+      if (payload) {
+        if (data.code === 1) {
+          await setCache(familyCacheKey, data, CACHE_TTL.FAMILY);
+        }
+        res.set("X-Cache", "MISS");
+        return res.json(payload);
       }
+      res.status(400).json({
+        success: false,
+        message: "Failed to fetch family data"
+      });
     } catch (error) {
       console.error("Family fetch error:", error);
       res.status(500).json({
@@ -826,6 +1507,7 @@ async function registerRoutes(app2) {
         res.set("X-Cache", "MISS");
         res.json(result);
       } else {
+        if (await serveStaleSnapshot(res, cacheKey, "SIP")) return;
         res.status(400).json({
           success: false,
           message: data.message || "Failed to fetch SIP data"
@@ -833,44 +1515,173 @@ async function registerRoutes(app2) {
       }
     } catch (error) {
       console.error("SIP fetch error:", error);
+      const { usr, invid, group_id } = req.query;
+      const cacheKey = getCacheKey("sip", { usr, invid, group_id });
+      if (await serveStaleSnapshot(res, cacheKey, "SIP")) return;
       res.status(500).json({
         success: false,
         message: "Unable to fetch SIP data"
       });
     }
   });
-  app2.get("/api/portfolio", async (req, res) => {
+  app2.get("/api/swp-summary", async (req, res) => {
     try {
       const { usr, pwd, invid, group_id } = req.query;
       if (!usr || !pwd) {
-        return res.status(400).json({
+        return res.status(400).json({ success: false, message: "User credentials required" });
+      }
+      const cacheKey = getCacheKey("swp-summary", { usr, invid, group_id });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        res.set("X-Cache", "HIT");
+        return res.json(cachedData);
+      }
+      let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(String(usr))}&pwd=${encodeURIComponent(String(pwd))}&svc=pandl&tojson=1`;
+      if (invid && String(invid) !== "0" && String(invid) !== "") {
+        portfolioUrl += `&invid=${encodeURIComponent(String(invid))}`;
+      } else if (group_id && String(group_id) !== "" && String(group_id) !== "0") {
+        portfolioUrl += `&group_id=${encodeURIComponent(String(group_id))}`;
+      }
+      const swpFolios = /* @__PURE__ */ new Set();
+      let portfolioFetched = false;
+      try {
+        const pfRes = await fetchWithTimeout(portfolioUrl);
+        const pfData = await pfRes.json();
+        if (pfData.code === 1 && Array.isArray(pfData.results)) {
+          portfolioFetched = true;
+          pfData.results.forEach((item) => {
+            const swpVal = String(item.swp || "").toUpperCase();
+            if (swpVal === "Y" || swpVal === "YES" || swpVal === "TRUE" || swpVal === "1") {
+              swpFolios.add(String(item.folio || "").trim());
+            }
+          });
+        }
+      } catch (err) {
+        console.error("SWP Summary: Failed to fetch portfolio for SWP folios", err);
+      }
+      if (!portfolioFetched) {
+        return res.status(502).json({
           success: false,
-          message: "User credentials required"
+          message: "Unable to determine SWP folios; portfolio fetch failed"
         });
       }
-      const cacheKey = getCacheKey("portfolio", { usr, invid, group_id });
+      if (swpFolios.size === 0) {
+        const result2 = { success: true, monthlyAmount: 0, swpFolioCount: 0 };
+        await setCache(cacheKey, result2, CACHE_TTL.PORTFOLIO);
+        res.set("X-Cache", "MISS");
+        return res.json(result2);
+      }
+      const transactions = await getAllTransactions(
+        usr,
+        pwd,
+        invid,
+        group_id
+      );
+      const now = /* @__PURE__ */ new Date();
+      const ninetyDaysAgo = new Date(now);
+      ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
+      const parseTxnDate = (val) => {
+        if (!val) return null;
+        const monthMap = {
+          jan: 0,
+          feb: 1,
+          mar: 2,
+          apr: 3,
+          may: 4,
+          jun: 5,
+          jul: 6,
+          aug: 7,
+          sep: 8,
+          oct: 9,
+          nov: 10,
+          dec: 11
+        };
+        const dashMatch = val.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/);
+        if (dashMatch) {
+          const m = monthMap[dashMatch[2].toLowerCase()];
+          if (m !== void 0) return new Date(parseInt(dashMatch[3], 10), m, parseInt(dashMatch[1], 10));
+        }
+        const slashMatch = val.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (slashMatch) {
+          return new Date(parseInt(slashMatch[3], 10), parseInt(slashMatch[2], 10) - 1, parseInt(slashMatch[1], 10));
+        }
+        const d = new Date(val);
+        return isNaN(d.getTime()) ? null : d;
+      };
+      const parseAmt = (v) => {
+        if (v === null || v === void 0) return 0;
+        if (typeof v === "number") return v;
+        const cleaned = String(v).replace(/[,₹\s]/g, "");
+        const n = parseFloat(cleaned);
+        return Number.isFinite(n) ? Math.abs(n) : 0;
+      };
+      let totalSwpAmount = 0;
+      let swpTxnCount = 0;
+      const monthsSeen = /* @__PURE__ */ new Set();
+      for (const txn of transactions) {
+        const folio = String(txn.folio || "").trim();
+        if (!swpFolios.has(folio)) continue;
+        const nature = String(txn.nature || "").toUpperCase();
+        if (!nature.includes("SWP")) continue;
+        const txnDate = parseTxnDate(txn.txndate || txn.date);
+        if (!txnDate) continue;
+        if (txnDate < ninetyDaysAgo || txnDate > now) continue;
+        const amt = parseAmt(txn.amount ?? txn.amt);
+        if (amt <= 0) continue;
+        totalSwpAmount += amt;
+        swpTxnCount += 1;
+        monthsSeen.add(`${txnDate.getFullYear()}-${txnDate.getMonth()}`);
+      }
+      const monthlyAmount = monthsSeen.size > 0 ? Math.round(totalSwpAmount / monthsSeen.size) : 0;
+      const result = {
+        success: true,
+        monthlyAmount,
+        swpFolioCount: swpFolios.size,
+        swpTxnCount,
+        windowMonths: monthsSeen.size
+      };
+      await setCache(cacheKey, result, CACHE_TTL.PORTFOLIO);
+      res.set("X-Cache", "MISS");
+      res.json(result);
+    } catch (error) {
+      console.error("SWP summary error:", error);
+      res.status(500).json({ success: false, message: "Unable to compute SWP summary" });
+    }
+  });
+  app2.get("/api/all-folios", async (req, res) => {
+    try {
+      const { usr, pwd, invid, group_id } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "User credentials required" });
+      }
+      const cacheKey = getCacheKey("all-folios", { usr, invid, group_id });
       const forceRefresh = req.query.refresh === "1";
       if (!forceRefresh) {
         const cachedData = await getFromCache(cacheKey);
         if (cachedData) {
-          console.log("Portfolio API: Returning cached data");
+          console.log("All-Folios API (svc=portfolio): Returning cached data");
           res.set("X-Cache", "HIT");
           return res.json(cachedData);
         }
       }
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=`;
-      if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
-        apiUrl += `&invid=${encodeURIComponent(invid)}`;
-      } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
+      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f`;
+      if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
         apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      } else if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "" && String(invid) !== "undefined") {
+        apiUrl += `&invid=${encodeURIComponent(invid)}`;
       }
-      console.log("Portfolio API URL:", apiUrl);
+      console.log("All-Folios API URL:", apiUrl.replace(/pwd=[^&]+/, "pwd=***"));
       const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
-      console.log("Portfolio API response code:", data.code);
-      console.log("Portfolio API response keys:", Object.keys(data));
-      const portfolioData = data.data || data.results;
-      if (data.code === 1 && portfolioData) {
+      console.log("All-Folios API response code:", data.code);
+      const parseNum = (val) => {
+        if (val === void 0 || val === null) return 0;
+        if (typeof val === "number") return val;
+        const cleaned = val.replace(/,/g, "").replace(/%/g, "").trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+      if (data.code === 1 && data.results) {
         let amcMap = /* @__PURE__ */ new Map();
         try {
           const amcResult = await pool.query("SELECT finnsys_amc_id, amc_name FROM amc_master");
@@ -878,262 +1689,68 @@ async function registerRoutes(app2) {
         } catch (e) {
         }
         const holdings = [];
-        let totalCost = 0;
-        let totalValue = 0;
-        let totalPL = 0;
-        let sipFoliosValue = 0;
-        let nonSipFoliosValue = 0;
-        let swpFoliosValue = 0;
-        let totalPurchase = 0;
-        let totalSwitchIn = 0;
-        let totalRedemption = 0;
-        let totalSwitchOut = 0;
-        let totalDivr = 0;
-        let totalDivp = 0;
-        let totalDays = 0;
-        let holdingsCount = 0;
-        const parseNum = (val) => {
-          if (val === void 0 || val === null) return 0;
-          if (typeof val === "number") return val;
-          const cleaned = val.replace(/,/g, "").replace(/%/g, "").trim();
-          const num = parseFloat(cleaned);
-          return isNaN(num) ? 0 : num;
-        };
-        const isTruthy = (val) => {
-          if (val === true || val === "true" || val === "1" || val === 1 || val === "Y" || val === "Yes") return true;
-          return false;
-        };
-        const calculateDaysFromStdt = (stdt) => {
-          if (!stdt) return 0;
-          try {
-            const today = /* @__PURE__ */ new Date();
-            let startDate = null;
-            if (stdt.includes("-")) {
-              const parts = stdt.split("-");
-              if (parts.length === 3) {
-                const months = {
-                  "jan": 0,
-                  "feb": 1,
-                  "mar": 2,
-                  "apr": 3,
-                  "may": 4,
-                  "jun": 5,
-                  "jul": 6,
-                  "aug": 7,
-                  "sep": 8,
-                  "oct": 9,
-                  "nov": 10,
-                  "dec": 11
-                };
-                const day = parseInt(parts[0]);
-                const month = months[parts[1].toLowerCase()];
-                const year = parseInt(parts[2]);
-                if (!isNaN(day) && month !== void 0 && !isNaN(year)) {
-                  startDate = new Date(year, month, day);
-                }
-              }
-            }
-            if (!startDate || isNaN(startDate.getTime())) {
-              startDate = new Date(stdt);
-            }
-            if (startDate && !isNaN(startDate.getTime())) {
-              const diffTime = today.getTime() - startDate.getTime();
-              const diffDays = Math.floor(diffTime / (1e3 * 60 * 60 * 24));
-              return diffDays > 0 ? diffDays : 0;
-            }
-          } catch (e) {
-          }
-          return 0;
-        };
-        let loggedFirstItem = false;
-        const processHolding = (item) => {
-          if (!loggedFirstItem) {
-            console.log("Portfolio first holding keys:", Object.keys(item).join(", "));
-            console.log("Portfolio first holding gid/goal fields:", JSON.stringify({ gid: item.gid, goalid: item.goalid, goal_id: item.goal_id, mapped_gid: item.mapped_gid }));
-            loggedFirstItem = true;
-          }
-          const cvalVal = parseNum(item.cval || item.currval);
-          const purVal = parseNum(item.pur || item.purcost);
-          const plVal = parseNum(item.pl);
-          const sinVal = parseNum(item.sin);
-          const redVal = parseNum(item.red);
-          const soutVal = parseNum(item.sout);
-          const divrVal = parseNum(item.divr);
-          const divpVal = parseNum(item.divp);
-          const daysVal = item.days ? parseNum(item.days) : calculateDaysFromStdt(item.stdt);
-          holdings.push({
-            folio: item.folio,
-            actualfolio: item.actualfolio,
-            assettype: item.assettype,
-            assettypeid: item.assettypeid,
-            schemetype: item.schemetype,
-            schemetypeid: item.schemetypeid,
-            invname: item.invname || item.inv_name,
-            schemename: item.schemename,
-            schemeid: item.schemeid,
-            amc_id: item.amc_id,
-            amc_name: item.amc_name || item.amcname || item.amc || amcMap.get(String(item.amc_id || "")) || "Other",
-            pur: item.pur || item.purcost,
-            sin: item.sin,
-            days: daysVal,
-            stdt: item.stdt,
-            red: item.red,
-            sout: item.sout,
-            divr: item.divr,
-            divp: item.divp,
-            cval: item.cval || item.currval,
-            abs: item.abs,
-            xirr: item.xirr,
-            sip: item.sip,
-            stp: item.stp,
-            swp: item.swp,
-            pl: item.pl,
-            cagr: item.cagr,
-            balunits: item.balunits,
-            currnav: item.currnav,
-            gid: item.gid || ""
-          });
-          totalCost += purVal;
-          totalValue += cvalVal;
-          totalPL += plVal;
-          totalPurchase += purVal;
-          totalSwitchIn += sinVal;
-          totalRedemption += redVal;
-          totalSwitchOut += soutVal;
-          totalDivr += divrVal;
-          totalDivp += divpVal;
-          if (isTruthy(item.sip)) {
-            sipFoliosValue += cvalVal;
-          } else {
-            nonSipFoliosValue += cvalVal;
-          }
-          if (isTruthy(item.swp)) {
-            swpFoliosValue += cvalVal;
-          }
-          if (cvalVal > 0) {
-            totalDays += daysVal * cvalVal;
-            holdingsCount++;
-          }
-        };
-        portfolioData.forEach((item) => {
-          if (item.subdata && Array.isArray(item.subdata)) {
-            item.subdata.forEach(processHolding);
-          } else {
-            processHolding(item);
+        data.results.forEach((result) => {
+          const subtype = result.subtype;
+          if (result.data && Array.isArray(result.data)) {
+            result.data.forEach((folioItem) => {
+              (folioItem.subdata || []).forEach((item) => {
+                const cvalVal = parseNum(item.cval);
+                const purVal = parseNum(item.pur);
+                const redVal = parseNum(item.red);
+                const soutVal = parseNum(item.sout);
+                const isRedeemed = subtype === 0 ? true : subtype === 1 ? false : cvalVal <= 0;
+                const computedPl = isRedeemed ? redVal + soutVal - purVal : cvalVal - purVal;
+                holdings.push({
+                  folio: item.folio || folioItem.folio,
+                  actualfolio: item.actualfolio,
+                  assettype: item.assettype,
+                  schemetype: item.schemetype,
+                  invname: item.invname || item.inv_name,
+                  schemename: item.schemename,
+                  schemeid: item.schemeid,
+                  amc_id: item.amc_id,
+                  amc_name: amcMap.get(String(item.amc_id || "")) || "Other",
+                  pur: item.pur,
+                  sin: item.sin,
+                  days: item.days ? parseNum(item.days) : 0,
+                  stdt: item.stdt,
+                  red: item.red,
+                  sout: item.sout,
+                  divr: item.divr,
+                  divp: item.divp,
+                  cval: item.cval,
+                  abs: item.abs,
+                  xirr: item.xirr,
+                  pl: String(computedPl.toFixed(2)),
+                  sip: item.sip,
+                  stp: item.stp,
+                  swp: item.swp,
+                  status: isRedeemed ? "redeemed" : "active"
+                });
+              });
+            });
           }
         });
-        const wtAvgDays = totalValue > 0 ? Math.round(totalDays / totalValue) : 0;
-        const netInvestment = totalPurchase + totalSwitchIn - totalRedemption - totalSwitchOut;
-        const investedNet = totalPurchase + totalDivr - totalRedemption - totalDivp;
-        const absoluteReturn = totalCost > 0 ? totalPL / totalCost * 100 : 0;
+        const activeCount = holdings.filter((h) => h.status === "active").length;
+        const redeemedCount = holdings.filter((h) => h.status === "redeemed").length;
         const responseData = {
           success: true,
           holdings,
-          summary: {
-            cost: totalCost,
-            // sum of purcost
-            value: totalValue,
-            // sum of currval
-            unrealisedGainLoss: totalPL,
-            // sum of pl
-            sipFoliosValue,
-            // sum of currval where sip=true
-            nonSipFoliosValue,
-            // sum of currval where sip=false
-            swpFoliosValue,
-            // sum of currval where swp=true
-            totalPurchase,
-            totalSwitchIn,
-            totalRedemption,
-            totalSwitchOut,
-            totalDivr,
-            // total dividend reinvested
-            totalDivp,
-            // total dividend paid
-            netInvestment,
-            investedNet,
-            // pur + divr - red - divp (actual net)
-            absoluteReturn,
-            wtAvgDays,
-            holdingsCount
-          },
-          cagr: data.cagr || null,
-          xirr: data.xirr || null
+          activeCount,
+          redeemedCount,
+          totalCount: holdings.length
         };
         await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
         res.set("X-Cache", "MISS");
         res.json(responseData);
       } else if (data.code === 0) {
-        const emptyResponse = {
-          success: true,
-          holdings: [],
-          summary: {
-            cost: 0,
-            value: 0,
-            unrealisedGainLoss: 0,
-            sipFoliosValue: 0,
-            nonSipFoliosValue: 0,
-            swpFoliosValue: 0,
-            totalPurchase: 0,
-            totalSwitchIn: 0,
-            totalRedemption: 0,
-            totalSwitchOut: 0,
-            totalDivr: 0,
-            totalDivp: 0,
-            netInvestment: 0,
-            investedNet: 0,
-            absoluteReturn: 0,
-            wtAvgDays: 0,
-            holdingsCount: 0
-          },
-          cagr: null,
-          xirr: null
-        };
-        await setCache(cacheKey, emptyResponse, CACHE_TTL.PORTFOLIO);
-        res.json(emptyResponse);
+        res.json({ success: true, holdings: [], activeCount: 0, redeemedCount: 0, totalCount: 0 });
       } else {
-        res.status(400).json({
-          success: false,
-          message: "Failed to fetch portfolio data"
-        });
+        res.status(400).json({ success: false, message: "Failed to fetch folio data" });
       }
     } catch (error) {
-      console.error("Portfolio fetch error:", error);
-      res.status(500).json({
-        success: false,
-        message: "Unable to fetch portfolio data"
-      });
-    }
-  });
-  app2.get("/api/portfolio/folio", async (req, res) => {
-    try {
-      const { usr, pwd } = req.query;
-      if (!usr || !pwd) {
-        return res.status(400).json({
-          success: false,
-          message: "User credentials required"
-        });
-      }
-      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandlbyfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
-      const response = await fetchWithTimeout(apiUrl);
-      const data = await response.json();
-      if (data.code === 1 && data.results) {
-        res.json({
-          success: true,
-          folioData: data.results
-        });
-      } else {
-        res.status(400).json({
-          success: false,
-          message: "Failed to fetch folio data"
-        });
-      }
-    } catch (error) {
-      console.error("Folio fetch error:", error);
-      res.status(500).json({
-        success: false,
-        message: "Unable to fetch folio data"
-      });
+      console.error("All-Folios fetch error:", error);
+      res.status(500).json({ success: false, message: "Unable to fetch folio data" });
     }
   });
   app2.get("/api/ledger", async (req, res) => {
@@ -1165,7 +1782,17 @@ async function registerRoutes(app2) {
       const parseNum = (val) => {
         if (val === void 0 || val === null) return 0;
         if (typeof val === "number") return val;
-        const cleaned = val.replace(/,/g, "").replace(/%/g, "").trim();
+        const cleaned = String(val).replace(/,/g, "").replace(/%/g, "").replace(/\u20B9/g, "").trim();
+        const m = cleaned.match(/^([-+]?\d*\.?\d+)\s*(Cr|cr|CR|Crore|crore|L|l|Lac|lac|Lakh|lakh|K|k|Th|th)?$/);
+        if (m) {
+          let num2 = parseFloat(m[1]);
+          if (isNaN(num2)) return 0;
+          const suffix = (m[2] || "").toLowerCase();
+          if (suffix === "cr" || suffix === "crore") num2 *= 1e7;
+          else if (suffix === "l" || suffix === "lac" || suffix === "lakh") num2 *= 1e5;
+          else if (suffix === "k" || suffix === "th") num2 *= 1e3;
+          return num2;
+        }
         const num = parseFloat(cleaned);
         return isNaN(num) ? 0 : num;
       };
@@ -1259,8 +1886,8 @@ async function registerRoutes(app2) {
     }
   });
   app2.get("/api/xirr", async (req, res) => {
+    const { usr, pwd, invid, group_id } = req.query;
     try {
-      const { usr, pwd, invid, group_id } = req.query;
       if (!usr || !pwd) {
         return res.status(400).json({
           success: false,
@@ -1303,6 +1930,22 @@ async function registerRoutes(app2) {
       res.json(responseData);
     } catch (error) {
       console.error("XIRR fetch error:", error);
+      try {
+        const summaryCacheKey = getCacheKey("portfolio-summary", { usr, invid, group_id });
+        const cachedSummary = await getFromCache(summaryCacheKey);
+        if (cachedSummary?.overallXirr && cachedSummary.overallXirr !== "0.00%") {
+          console.log("XIRR: Falling back to cached portfolio-summary XIRR:", cachedSummary.overallXirr);
+          return res.json({
+            success: true,
+            sinceInceptionCagr: cachedSummary.overallXirr,
+            assets: {}
+          });
+        }
+      } catch (fallbackErr) {
+        console.error("XIRR fallback error:", fallbackErr);
+      }
+      const xirrCacheKey = getCacheKey("xirr", { usr, invid, group_id });
+      if (await serveStaleSnapshot(res, xirrCacheKey, "XIRR")) return;
       res.status(500).json({
         success: false,
         message: "Unable to fetch XIRR",
@@ -1311,8 +1954,8 @@ async function registerRoutes(app2) {
     }
   });
   app2.get("/api/portfolio-summary", async (req, res) => {
+    const { usr, pwd, invid, group_id, refresh } = req.query;
     try {
-      const { usr, pwd, invid, group_id } = req.query;
       if (!usr || !pwd) {
         return res.status(400).json({
           success: false,
@@ -1320,56 +1963,118 @@ async function registerRoutes(app2) {
         });
       }
       const cacheKey = getCacheKey("portfolio-summary", { usr, invid, group_id });
-      const cachedData = await getFromCache(cacheKey);
-      if (cachedData) {
-        console.log("Portfolio Summary API: Returning cached data");
-        res.set("X-Cache", "HIT");
-        return res.json(cachedData);
+      if (refresh !== "1") {
+        const cachedData = await getFromCache(cacheKey);
+        if (cachedData) {
+          console.log("Portfolio Summary API: Returning cached data");
+          res.set("X-Cache", "HIT");
+          return res.json(cachedData);
+        }
+      } else {
+        console.log(`Portfolio Summary API: Cache bypassed via ?refresh=1 for usr=${usr}`);
       }
-      let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=portfolio&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f`;
-      if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
-        portfolioUrl += `&invid=${encodeURIComponent(invid)}`;
-      } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
-        portfolioUrl += `&group_id=${encodeURIComponent(group_id)}`;
-      }
-      console.log("Portfolio Summary URL:", portfolioUrl);
-      const portfolioResponse = await fetchWithTimeout(portfolioUrl, { headers: { "Connection": "close", "Accept": "application/json" } });
-      const portfolioData = await portfolioResponse.json();
-      console.log("Portfolio Summary response - totinvest:", portfolioData.totinvest, "totxirr:", portfolioData.totxirr);
       const parseNum = (val) => {
-        if (val === void 0 || val === null) return 0;
         if (typeof val === "number") return val;
-        const cleaned = val.replace(/,/g, "").replace(/%/g, "").trim();
-        const num = parseFloat(cleaned);
-        return isNaN(num) ? 0 : num;
+        if (typeof val === "string") return parseFloat(val.replace(/,/g, "")) || 0;
+        return 0;
       };
-      const netInvestment = parseNum(portfolioData.totinvest);
-      const overallXirr = portfolioData.totxirr ? String(portfolioData.totxirr).replace(/%/g, "").trim() : "0";
-      let totalCurrentValue = 0;
-      if (portfolioData.code === 1 && portfolioData.results) {
-        portfolioData.results.forEach((result) => {
-          if (result.data && Array.isArray(result.data)) {
-            result.data.forEach((folioItem) => {
-              (folioItem.subdata || []).forEach((scheme) => {
-                totalCurrentValue += parseNum(scheme.cval);
-              });
-            });
-          }
-        });
+      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&retperc=`;
+      if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
+        pandlUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      } else if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
+        pandlUrl += `&invid=${encodeURIComponent(invid)}`;
       }
-      const absoluteReturn = totalCurrentValue > 0 ? netInvestment / totalCurrentValue * 100 : 0;
+      const t0 = Date.now();
+      const transactions = await getAllTransactions(usr, pwd, invid, group_id);
+      const totals = computePortfolioTotals(transactions);
+      let pandlData;
+      let usedFastPath = false;
+      try {
+        const pandlRes = await fetchOnceWithTimeout(pandlUrl, { headers: { "Connection": "close", "Accept": "application/json" } });
+        pandlData = await pandlRes.json();
+      } catch (slowErr) {
+        console.log(`Portfolio Summary: Slow path timed out for ${usr}, falling back to retperc=0`);
+        const fastUrl = pandlUrl.replace("retperc=", "retperc=0");
+        const fastRes = await fetchWithTimeout(fastUrl, { headers: { "Connection": "close", "Accept": "application/json" } });
+        pandlData = await fastRes.json();
+        usedFastPath = true;
+      }
+      if (pandlData.code !== 1 || !Array.isArray(pandlData.results)) {
+        console.error(`Portfolio Summary: pandl returned invalid response (code=${pandlData.code}) for ${usr}`);
+        throw new Error("Failed to fetch current portfolio value (pandl)");
+      }
+      let totalCval = 0;
+      let totalHeldCost = 0;
+      let totalUnrealisedPL = 0;
+      let weightedDaysSum = 0;
+      let weightedCagrSum = 0;
+      let cagrCostWeight = 0;
+      let unitsWeightedDaysSum = 0;
+      let totalUnits = 0;
+      for (const row of pandlData.results) {
+        const purcost = parseNum(row.purcost);
+        const avgdays = parseNum(row.avgdays);
+        const balunits = parseNum(row.balunits);
+        totalCval += parseNum(row.currval);
+        totalHeldCost += purcost;
+        totalUnrealisedPL += parseNum(row.pl);
+        weightedDaysSum += purcost * avgdays;
+        unitsWeightedDaysSum += balunits * avgdays;
+        totalUnits += balunits;
+        const schemeCagr = parseNum(row.cagr) / 100;
+        if (purcost > 0 && schemeCagr !== 0) {
+          weightedCagrSum += schemeCagr * purcost;
+          cagrCostWeight += purcost;
+        }
+      }
+      const wtAvgDays = totalHeldCost > 0 ? weightedDaysSum / totalHeldCost : 0;
+      const unitsAvgAge = totalUnits > 0 ? unitsWeightedDaysSum / totalUnits : 0;
+      const netInvestment = totals.netInvestment;
+      const absoluteReturn = totalHeldCost > 0 ? totalUnrealisedPL / totalHeldCost * 100 : 0;
+      let unrealisedCagr;
+      if (!usedFastPath && cagrCostWeight > 0) {
+        const cagrDecimal = weightedCagrSum / cagrCostWeight;
+        unrealisedCagr = `${(cagrDecimal * 100).toFixed(2)}%`;
+      } else if (wtAvgDays > 0 && absoluteReturn > 0) {
+        const approxCagr = (Math.pow(1 + absoluteReturn / 100, 365 / wtAvgDays) - 1) * 100;
+        unrealisedCagr = `${approxCagr.toFixed(2)}%`;
+      } else {
+        unrealisedCagr = "0%";
+      }
+      console.log(`Portfolio Summary: ${Date.now() - t0}ms | usr=${usr} invid=${invid || "-"} group=${group_id || "-"} | path=${usedFastPath ? "FAST" : "SLOW"} txns=${totals.txnCount} net=${netInvestment.toFixed(0)} cval=${totalCval.toFixed(0)} heldCost=${totalHeldCost.toFixed(0)} unrealPL=${totalUnrealisedPL.toFixed(0)} absRet=${absoluteReturn.toFixed(2)}% cagr=${unrealisedCagr} wtDays=${wtAvgDays.toFixed(0)}${totals.unknownNatureCount > 0 ? ` UNKNOWN=${totals.unknownNatureCount}(${totals.unknownNatureSamples.join(",")})` : ""}`);
       const responseData = {
         success: true,
         netInvestment,
-        totalCurrentValue,
+        totalCurrentValue: totalCval,
+        totalCost: totalHeldCost,
         absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
-        overallXirr: parseFloat(overallXirr).toFixed(2) + "%"
+        wtAvgDays: Math.round(wtAvgDays),
+        unitsAvgAge: Math.round(unitsAvgAge),
+        unrealisedCagr
       };
       await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
       res.set("X-Cache", "MISS");
       res.json(responseData);
     } catch (error) {
       console.error("Portfolio Summary fetch error:", error);
+      try {
+        const xirrCacheKey = getCacheKey("xirr", { usr, invid, group_id });
+        const cachedXirr = await getFromCache(xirrCacheKey);
+        if (cachedXirr?.sinceInceptionCagr) {
+          console.log("Portfolio Summary: Falling back to cached XIRR data");
+          return res.json({
+            success: true,
+            netInvestment: 0,
+            totalCurrentValue: 0,
+            absoluteReturn: 0,
+            overallXirr: cachedXirr.sinceInceptionCagr
+          });
+        }
+      } catch (fallbackErr) {
+        console.error("Portfolio Summary fallback error:", fallbackErr);
+      }
+      const summaryCacheKey = getCacheKey("portfolio-summary", { usr, invid, group_id });
+      if (await serveStaleSnapshot(res, summaryCacheKey, "portfolio summary")) return;
       res.status(500).json({
         success: false,
         message: "Unable to fetch portfolio summary"
@@ -1811,6 +2516,7 @@ async function registerRoutes(app2) {
         const assetType = txn.asset || txn.assettype || "";
         const subAssetType = txn.subasset || txn.subassettype || "";
         const schemeTypeId = txn.schemetypeid || txn.schemetype_id || "";
+        const schmId = txn.schemeid || txn.schmid || txn.schmId || "";
         const schemeKey = `${schemeName}_${folioNum}`;
         if (!schemeAgingMap.has(schemeKey)) {
           schemeAgingMap.set(schemeKey, {
@@ -1819,6 +2525,7 @@ async function registerRoutes(app2) {
             assetType,
             subAssetType,
             schemeTypeId,
+            schmId,
             currentUnits: 0,
             currentValue: 0,
             currentNav: 0,
@@ -1861,27 +2568,27 @@ async function registerRoutes(app2) {
         }
       });
       updateProgress({ message: "Fetching latest NAVs from MFAPI..." });
-      const activeSchemeNames = /* @__PURE__ */ new Set();
-      schemeAgingMap.forEach((scheme) => {
+      const activeSchemes = /* @__PURE__ */ new Map();
+      schemeAgingMap.forEach((scheme, key) => {
         const hasActiveUnits = scheme.purchaseLots.some((lot) => lot.units > 1e-3);
-        if (hasActiveUnits) activeSchemeNames.add(scheme.schemeName);
+        if (hasActiveUnits && scheme.schmId) activeSchemes.set(key, scheme.schmId);
       });
-      console.log(`Aging Report: ${activeSchemeNames.size} active schemes need MFAPI NAVs`);
-      const schemeNameToMfapiNav = /* @__PURE__ */ new Map();
-      if (activeSchemeNames.size > 0) {
+      console.log(`Aging Report: ${activeSchemes.size} active schemes need MFAPI NAVs`);
+      const schemeKeyToMfapiNav = /* @__PURE__ */ new Map();
+      if (activeSchemes.size > 0) {
         try {
-          const namesArray = Array.from(activeSchemeNames);
+          const uniqueSchmIds = [...new Set(activeSchemes.values())];
           const schemeMasterResults = await db.select({
-            schemeName: schemeMaster.schemeName,
+            schmId: schemeMaster.schmId,
             mappingCode: schemeMaster.mappingCode
-          }).from(schemeMaster).where(inArray(schemeMaster.schemeName, namesArray));
-          const schemeToCode = /* @__PURE__ */ new Map();
+          }).from(schemeMaster).where(inArray(schemeMaster.schmId, uniqueSchmIds));
+          const schmIdToMfapiCode = /* @__PURE__ */ new Map();
           schemeMasterResults.forEach((row) => {
-            if (row.schemeName && row.mappingCode) {
-              schemeToCode.set(row.schemeName, row.mappingCode);
+            if (row.schmId && row.mappingCode) {
+              schmIdToMfapiCode.set(String(row.schmId), row.mappingCode);
             }
           });
-          console.log(`Aging Report: Found ${schemeToCode.size}/${activeSchemeNames.size} MFAPI mapping codes`);
+          console.log(`Aging Report: Found ${schmIdToMfapiCode.size}/${uniqueSchmIds.length} MFAPI mapping codes via schmId`);
           const yesterday = /* @__PURE__ */ new Date();
           yesterday.setDate(yesterday.getDate() - 1);
           const startDate = /* @__PURE__ */ new Date();
@@ -1890,39 +2597,40 @@ async function registerRoutes(app2) {
           const startDateStr = formatMfapiDate(startDate);
           const endDateStr = formatMfapiDate(yesterday);
           console.log(`Aging Report: Fetching MFAPI NAVs for date range ${startDateStr} to ${endDateStr}`);
-          const batchSize = 5;
-          const entries = Array.from(schemeToCode.entries());
-          for (let i = 0; i < entries.length; i += batchSize) {
-            const batch = entries.slice(i, i + batchSize);
-            await Promise.all(batch.map(async ([name, code]) => {
+          const mfapiCodeToNav = /* @__PURE__ */ new Map();
+          const uniqueMfapiCodes = [...new Set(schmIdToMfapiCode.values())];
+          const batchSize = 10;
+          for (let i = 0; i < uniqueMfapiCodes.length; i += batchSize) {
+            const batch = uniqueMfapiCodes.slice(i, i + batchSize);
+            await Promise.all(batch.map(async (code) => {
               try {
                 const navUrl = `https://api.mfapi.in/mf/${code}?startDate=${startDateStr}&endDate=${endDateStr}`;
                 const navRes = await fetch(navUrl);
-                if (!navRes.ok) {
-                  console.log(`Aging Report: MFAPI ${code} returned ${navRes.status}`);
-                  return;
-                }
+                if (!navRes.ok) return;
                 const navData = await navRes.json();
                 if (navData.data && Array.isArray(navData.data) && navData.data.length > 0) {
                   const latestNav = parseFloat(navData.data[0].nav);
-                  if (latestNav > 0) {
-                    schemeNameToMfapiNav.set(name, latestNav);
-                  }
-                } else {
-                  console.log(`Aging Report: No MFAPI data for ${name} (code ${code})`);
+                  if (latestNav > 0) mfapiCodeToNav.set(code, latestNav);
                 }
               } catch (e) {
-                console.error(`Aging Report: Failed to fetch MFAPI NAV for ${name}:`, e);
+                console.error(`Aging Report: Failed to fetch MFAPI NAV for code ${code}:`, e);
               }
             }));
           }
-          console.log(`Aging Report: Fetched MFAPI NAVs for ${schemeNameToMfapiNav.size}/${entries.length} schemes`);
+          activeSchemes.forEach((schmId, schemeKey) => {
+            const mfapiCode = schmIdToMfapiCode.get(schmId);
+            if (mfapiCode) {
+              const nav = mfapiCodeToNav.get(mfapiCode);
+              if (nav) schemeKeyToMfapiNav.set(schemeKey, nav);
+            }
+          });
+          console.log(`Aging Report: Fetched MFAPI NAVs for ${schemeKeyToMfapiNav.size}/${activeSchemes.size} schemes`);
         } catch (e) {
           console.error("Aging Report: Failed to lookup scheme mapping codes:", e);
         }
       }
-      schemeAgingMap.forEach((scheme) => {
-        const mfapiNav = schemeNameToMfapiNav.get(scheme.schemeName);
+      schemeAgingMap.forEach((scheme, key) => {
+        const mfapiNav = schemeKeyToMfapiNav.get(key);
         if (mfapiNav && mfapiNav > 0) {
           scheme.currentNav = mfapiNav;
         } else {
@@ -2142,6 +2850,7 @@ async function registerRoutes(app2) {
       const allTransactions = [];
       const schemeNavs = /* @__PURE__ */ new Map();
       const schemeNames = /* @__PURE__ */ new Set();
+      const schmIdSet = /* @__PURE__ */ new Set();
       transactions.forEach((txn) => {
         const txnDate = parseDate(txn.txndate || "");
         const nature = (txn.txnnature || "").toUpperCase();
@@ -2150,9 +2859,8 @@ async function registerRoutes(app2) {
         const rate = parseNum(txn.rate || txn.nav || 0);
         const schemeName = txn.schemename || txn.scheme_name || txn.sname || "Unknown";
         const folio = txn.folio || "";
-        if (schemeName && schemeName !== "Unknown") {
-          schemeNames.add(schemeName);
-        }
+        const schmId = txn.schemeid || txn.schmid || txn.schmId || "";
+        if (schmId) schmIdSet.add(schmId);
         allTransactions.push({
           date: txnDate,
           dateStr: txn.txndate || "",
@@ -2162,31 +2870,31 @@ async function registerRoutes(app2) {
           rate: rate || (units > 0 ? amount / units : 0),
           schemeName,
           folio,
+          schmId,
           schemeCode: ""
-          // Will be populated from DB lookup
         });
       });
-      const schemeNameToMFAPICode = /* @__PURE__ */ new Map();
-      if (schemeNames.size > 0) {
+      const schmIdToMFAPICode = /* @__PURE__ */ new Map();
+      if (schmIdSet.size > 0) {
         updateProgress({ message: "Looking up scheme codes..." });
         try {
-          const schemeNamesArray = Array.from(schemeNames);
+          const schmIdArray = Array.from(schmIdSet);
           const schemeMasterResults = await db.select({
-            schemeName: schemeMaster.schemeName,
+            schmId: schemeMaster.schmId,
             mappingCode: schemeMaster.mappingCode
-          }).from(schemeMaster).where(sql2`${schemeMaster.schemeName} = ANY(${schemeNamesArray})`);
+          }).from(schemeMaster).where(inArray(schemeMaster.schmId, schmIdArray));
           schemeMasterResults.forEach((row) => {
-            if (row.schemeName && row.mappingCode) {
-              schemeNameToMFAPICode.set(row.schemeName, row.mappingCode);
+            if (row.schmId && row.mappingCode) {
+              schmIdToMFAPICode.set(String(row.schmId), row.mappingCode);
             }
           });
-          console.log(`P2P: Found ${schemeNameToMFAPICode.size}/${schemeNames.size} scheme mapping codes in DB`);
+          console.log(`P2P: Found ${schmIdToMFAPICode.size}/${schmIdSet.size} scheme mapping codes via schmId`);
         } catch (e) {
           console.error("P2P: Failed to lookup scheme mapping codes:", e);
         }
       }
       allTransactions.forEach((txn) => {
-        const mfapiCode = schemeNameToMFAPICode.get(txn.schemeName);
+        const mfapiCode = schmIdToMFAPICode.get(txn.schmId);
         if (mfapiCode) {
           txn.schemeCode = mfapiCode;
         }
@@ -2588,7 +3296,7 @@ async function registerRoutes(app2) {
         else if (nature.includes("SWITCH IN") || nature.includes("SWITCH OUT") || nature.includes("SWITCH")) remarks = "S";
         else if (nature.includes("REDEMPTION") || nature.includes("REDEEM")) remarks = "R";
         else if (nature.includes("DIV_REINVEST")) remarks = "D";
-        else if (nature.includes("PURCHASE") || nature.includes("ADDITIONAL") || nature.includes("NEW")) remarks = "N";
+        else if (nature.includes("PURCHASE") || nature.includes("ADDITIONAL") || nature.includes("NEW")) remarks = "P";
         else if (nature.includes("WITHDRAWAL")) remarks = "W";
         if (isPurchase && amount > 0) {
           credit = amount;
@@ -2654,7 +3362,7 @@ async function registerRoutes(app2) {
         totalCredit,
         totalDebit,
         openingBalance,
-        netBalance: runningBalance,
+        netBalance: totalCredit - totalDebit,
         transactionCount: ledgerEntries.length,
         monthlySummary
       });
@@ -2689,7 +3397,7 @@ async function registerRoutes(app2) {
       }
       const investorName = transactions[0]?.investor_name || "";
       const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
-      const { sql: sql3, inArray: inArray2 } = await import("drizzle-orm");
+      const { sql: sql4, inArray: inArray2 } = await import("drizzle-orm");
       const { schemeMaster: schemeMaster2, subAssetTypeMaster: subAssetTypeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
       const schemeIds = [...new Set(transactions.map((t) => t.schemeid).filter(Boolean))];
       const schemeMetaMap = {};
@@ -2929,8 +3637,8 @@ async function registerRoutes(app2) {
               if (costPerUnit > purchaseNav) grandfathered = true;
             }
           }
-          const costValue = unitsToUse * costPerUnit;
-          const redemptionValue = unitsToUse * saleNav;
+          const costValue = Math.round(unitsToUse * costPerUnit);
+          const redemptionValue = Math.round(unitsToUse * saleNav);
           const holdingDays = Math.max(0, Math.floor((txnDate.getTime() - lot.date.getTime()) / (1e3 * 60 * 60 * 24)));
           const holdingYears = Math.floor(holdingDays / 365);
           const holdingMonths = Math.floor(holdingDays % 365 / 30);
@@ -2959,7 +3667,7 @@ async function registerRoutes(app2) {
             txnType: txn.txntype || lot.txnType || "",
             grandfathered,
             fmvNav,
-            originalCostValue: unitsToUse * originalCostPerUnit
+            originalCostValue: Math.round(unitsToUse * originalCostPerUnit)
           });
           redemptionUnits -= unitsToUse;
           lot.units -= unitsToUse;
@@ -3038,6 +3746,29 @@ async function registerRoutes(app2) {
     } catch (error) {
       console.error("Capital Gains error:", error);
       res.status(500).json({ success: false, message: "Failed to generate Capital Gains report" });
+    }
+  });
+  app2.get("/api/capital-gains-pdf", async (req, res) => {
+    try {
+      const { usr, pwd, invid, fy } = req.query;
+      if (!usr || !pwd || !invid) {
+        return res.status(400).json({ success: false, message: "Credentials and investor ID required" });
+      }
+      const fyYear = fy ? String(fy).split("-")[0] : String((/* @__PURE__ */ new Date()).getFullYear());
+      const pdfUrl = `${PORTFOLIO_API_BASE}/api.pdf.php?log=${encodeURIComponent(String(usr))}&pwd=${encodeURIComponent(String(pwd))}&usrtyp=I&repname=tax&year=${fyYear}&investor_id=${invid}`;
+      console.log("Capital Gains PDF request for FY:", fyYear, "invid:", invid);
+      const response = await fetchWithTimeout(pdfUrl, { headers: { "Connection": "close", "Accept": "application/json" } });
+      const data = await response.json();
+      if (data.code === 1 && data.result) {
+        console.log("Capital Gains PDF generated:", data.result);
+        res.json({ success: true, pdfUrl: data.result });
+      } else {
+        console.error("Capital Gains PDF failed:", JSON.stringify(data));
+        res.status(400).json({ success: false, message: "Failed to generate PDF report" });
+      }
+    } catch (error) {
+      console.error("Capital Gains PDF error:", error);
+      res.status(500).json({ success: false, message: "Failed to generate PDF report" });
     }
   });
   app2.get("/api/capital-gains-excel", async (req, res) => {
@@ -3309,10 +4040,12 @@ async function registerRoutes(app2) {
         const isRedemption = nature.includes("REDEMPTION") || nature.includes("SWITCH OUT") || nature.includes("REDEEM");
         const isPurchase = nature.includes("PURCHASE") || nature.includes("SIP") || nature.includes("SWITCH IN") || nature.includes("NEW") || nature.includes("DIV_REINVEST") || nature.includes("SYSTEMATIC INVESTMENT");
         if (!redemptionMap.has(key)) {
+          const schmId = txn.schemeid || txn.schmid || txn.schmId || "";
           redemptionMap.set(key, {
             schemeName,
             folio,
             assetType,
+            schmId,
             totalRedeemedUnits: 0,
             totalRedeemedAmount: 0,
             totalCostValue: 0,
@@ -3363,50 +4096,36 @@ async function registerRoutes(app2) {
           });
         }
       });
-      const uniqueSchemeNames = /* @__PURE__ */ new Set();
-      redemptionMap.forEach((entry) => uniqueSchemeNames.add(entry.schemeName));
+      const uniqueSchmIds = /* @__PURE__ */ new Set();
+      redemptionMap.forEach((entry) => {
+        if (entry.schmId) uniqueSchmIds.add(entry.schmId);
+      });
       const schemeNameToCurrentNav = /* @__PURE__ */ new Map();
-      if (uniqueSchemeNames.size > 0) {
+      if (uniqueSchmIds.size > 0) {
         try {
-          const namesArray = Array.from(uniqueSchemeNames);
-          const schemeToCode = /* @__PURE__ */ new Map();
-          for (const name of namesArray) {
-            const coreName = name.split(/\s*-\s*/)[0].trim();
-            const searchTerm = coreName.length >= 8 ? coreName : name.substring(0, 30);
-            const isGrowth = /growth/i.test(name);
-            const isIDCW = /idcw|dividend/i.test(name);
-            const isDirect = /direct/i.test(name);
-            let planFilter = "";
-            if (isGrowth) planFilter = "%GROWTH%";
-            else if (isIDCW) planFilter = "%IDCW%";
-            let results;
-            if (planFilter) {
-              results = await db.execute(
-                sql2`SELECT scheme_name, mapping_code FROM scheme_master WHERE LOWER(scheme_name) LIKE LOWER(${"%" + searchTerm + "%"}) AND LOWER(scheme_name) LIKE LOWER(${planFilter}) AND mapping_code IS NOT NULL LIMIT 1`
-              );
-            } else {
-              results = await db.execute(
-                sql2`SELECT scheme_name, mapping_code FROM scheme_master WHERE LOWER(scheme_name) LIKE LOWER(${"%" + searchTerm + "%"}) AND mapping_code IS NOT NULL LIMIT 1`
-              );
+          const schmIdArray = Array.from(uniqueSchmIds);
+          const schemeMasterResults = await db.select({
+            schmId: schemeMaster.schmId,
+            mappingCode: schemeMaster.mappingCode
+          }).from(schemeMaster).where(inArray(schemeMaster.schmId, schmIdArray));
+          const schmIdToMfapiCode = /* @__PURE__ */ new Map();
+          schemeMasterResults.forEach((row) => {
+            if (row.schmId && row.mappingCode) {
+              schmIdToMfapiCode.set(String(row.schmId), row.mappingCode);
             }
-            if (results.rows && results.rows.length > 0) {
-              const row = results.rows[0];
-              if (row.mapping_code) {
-                schemeToCode.set(name, row.mapping_code);
-              }
-            }
-          }
-          console.log(`Redemptions: Found ${schemeToCode.size}/${uniqueSchemeNames.size} MFAPI mapping codes`);
+          });
+          console.log(`Redemptions: Found ${schmIdToMfapiCode.size}/${uniqueSchmIds.size} MFAPI mapping codes via schmId`);
           const yesterday = /* @__PURE__ */ new Date();
           yesterday.setDate(yesterday.getDate() - 1);
           const navStartDate = /* @__PURE__ */ new Date();
           navStartDate.setDate(navStartDate.getDate() - 7);
           const fmtNavDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-          const navBatchSize = 5;
-          const codeEntries = Array.from(schemeToCode.entries());
-          for (let i = 0; i < codeEntries.length; i += navBatchSize) {
-            const batch = codeEntries.slice(i, i + navBatchSize);
-            await Promise.all(batch.map(async ([name, code]) => {
+          const mfapiCodeToNav = /* @__PURE__ */ new Map();
+          const uniqueMfapiCodes = [...new Set(schmIdToMfapiCode.values())];
+          const navBatchSize = 10;
+          for (let i = 0; i < uniqueMfapiCodes.length; i += navBatchSize) {
+            const batch = uniqueMfapiCodes.slice(i, i + navBatchSize);
+            await Promise.all(batch.map(async (code) => {
               try {
                 const navUrl = `https://api.mfapi.in/mf/${code}?startDate=${fmtNavDate(navStartDate)}&endDate=${fmtNavDate(yesterday)}`;
                 const navRes = await fetch(navUrl);
@@ -3415,15 +4134,24 @@ async function registerRoutes(app2) {
                 if (navData.data && Array.isArray(navData.data) && navData.data.length > 0) {
                   const latestNav = parseFloat(navData.data[0].nav);
                   if (latestNav > 0) {
-                    schemeNameToCurrentNav.set(name, { nav: latestNav, date: navData.data[0].date });
+                    mfapiCodeToNav.set(code, { nav: latestNav, date: navData.data[0].date });
                   }
                 }
               } catch (e) {
-                console.error(`Redemptions: Failed to fetch MFAPI NAV for ${name}:`, e);
+                console.error(`Redemptions: Failed to fetch MFAPI NAV for code ${code}:`, e);
               }
             }));
           }
-          console.log(`Redemptions: Fetched current NAVs for ${schemeNameToCurrentNav.size}/${codeEntries.length} schemes`);
+          redemptionMap.forEach((entry) => {
+            if (entry.schmId) {
+              const mfapiCode = schmIdToMfapiCode.get(entry.schmId);
+              if (mfapiCode) {
+                const navInfo = mfapiCodeToNav.get(mfapiCode);
+                if (navInfo) schemeNameToCurrentNav.set(entry.schemeName, navInfo);
+              }
+            }
+          });
+          console.log(`Redemptions: Fetched current NAVs for ${schemeNameToCurrentNav.size}/${uniqueSchmIds.size} schemes`);
         } catch (e) {
           console.error("Redemptions: Failed to lookup scheme mapping codes:", e);
         }
@@ -3609,14 +4337,17 @@ async function registerRoutes(app2) {
     }
     const sessionId = `wc_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
     wealthChartProgressStore.set(sessionId, {
-      total: 0,
+      total: 1,
       completed: 0,
-      current: "",
+      current: "Fetching transaction history...",
       completedList: [],
-      status: "loading"
+      status: "loading",
+      message: "Fetching transaction history from server..."
     });
     res.json({ success: true, sessionId });
-    processWealthChartInBackground(sessionId, usr, pwd, invid, group_id);
+    const effectiveGroupId = group_id ? String(group_id) : void 0;
+    const effectiveInvid = effectiveGroupId ? void 0 : invid ? String(invid) : void 0;
+    processWealthChartInBackground(sessionId, usr, pwd, effectiveInvid, effectiveGroupId);
   });
   app2.get("/api/wealth-chart-progress", (req, res) => {
     const { sessionId } = req.query;
@@ -3640,25 +4371,31 @@ async function registerRoutes(app2) {
       }
     };
     try {
-      updateProgress({ message: "Fetching all transactions..." });
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=gettxns&tojson=1&sort=D`;
-      if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
-        apiUrl += `&invid=${encodeURIComponent(invid)}`;
-      } else if (group_id !== void 0 && String(group_id) !== "" && String(group_id) !== "0") {
-        apiUrl += `&group_id=${encodeURIComponent(group_id)}`;
+      const wealthCacheKey = `wealth-chart:${usr}${invid ? ":" + invid : ""}${group_id ? ":g" + group_id : ""}`;
+      const cachedResult = await getFromCache(wealthCacheKey);
+      if (cachedResult) {
+        console.log(`Wealth Chart: Cache HIT for ${usr} (invid=${invid || "self"}, group_id=${group_id || "none"})`);
+        updateProgress({
+          total: 1,
+          completed: 1,
+          status: "complete",
+          data: cachedResult
+        });
+        return;
       }
+      updateProgress({ message: "Fetching all transactions..." });
       const startTime = Date.now();
-      console.log(`Wealth Chart API: Calling gettxns at ${(/* @__PURE__ */ new Date()).toISOString()}`);
-      console.log(`Wealth Chart API URL: ${apiUrl.replace(/pwd=[^&]+/, "pwd=***")}`);
-      const response = await fetchBackground(apiUrl);
-      const data = await response.json();
-      const apiTime = Date.now() - startTime;
-      console.log(`Wealth Chart API: gettxns responded in ${apiTime}ms`);
-      if (data.code !== 1 || !data.results) {
+      console.log(`Wealth Chart API: Calling getAllTransactions at ${(/* @__PURE__ */ new Date()).toISOString()}`);
+      let transactions;
+      try {
+        transactions = await getAllTransactions(usr, pwd, invid, group_id);
+      } catch (err) {
+        console.error("Wealth Chart: getAllTransactions failed:", err);
         updateProgress({ status: "error", message: "Failed to fetch transactions" });
         return;
       }
-      const transactions = data.results;
+      const apiTime = Date.now() - startTime;
+      console.log(`Wealth Chart: Got ${transactions.length} transactions in ${apiTime}ms`);
       updateProgress({ total: 1, completed: 1, message: `Processing ${transactions.length} transactions...` });
       if (transactions.length === 0) {
         updateProgress({
@@ -3714,7 +4451,7 @@ async function registerRoutes(app2) {
         }
         transactionsByDate.set(dateKey, existing);
       });
-      const sortedDates = Array.from(transactionsByDate.entries()).map(([dateKey, data2]) => ({ dateKey, date: parseDate(dateKey), ...data2 })).sort((a, b) => a.date.getTime() - b.date.getTime());
+      const sortedDates = Array.from(transactionsByDate.entries()).map(([dateKey, data]) => ({ dateKey, date: parseDate(dateKey), ...data })).sort((a, b) => a.date.getTime() - b.date.getTime());
       let cumulativeInvested = 0;
       let totalAdded = 0;
       let totalWithdrawn = 0;
@@ -3733,17 +4470,20 @@ async function registerRoutes(app2) {
         };
       });
       console.log(`Wealth Chart: Processed ${transactions.length} transactions into ${chartData.length} data points`);
+      const resultData = {
+        success: true,
+        chartData,
+        summary: {
+          investedNet: cumulativeInvested,
+          totalAdded,
+          totalWithdrawn
+        }
+      };
+      await setCache(wealthCacheKey, resultData, CACHE_TTL.PORTFOLIO);
+      console.log(`Wealth Chart: Cached result for ${usr}`);
       updateProgress({
         status: "complete",
-        data: {
-          success: true,
-          chartData,
-          summary: {
-            investedNet: cumulativeInvested,
-            totalAdded,
-            totalWithdrawn
-          }
-        }
+        data: resultData
       });
     } catch (error) {
       console.error("Wealth chart processing error:", error);
@@ -3967,9 +4707,9 @@ async function registerRoutes(app2) {
       const fetchNavForDate = async (schemeName, targetDate) => {
         try {
           const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
-          const { sql: sql3 } = await import("drizzle-orm");
+          const { sql: sql4 } = await import("drizzle-orm");
           const schemeResult = await db2.execute(
-            sql3`SELECT mapping_code FROM scheme_master WHERE LOWER(scheme_name) LIKE LOWER(${"%" + schemeName.substring(0, 30) + "%"}) LIMIT 1`
+            sql4`SELECT mapping_code FROM scheme_master WHERE LOWER(scheme_name) LIKE LOWER(${"%" + schemeName.substring(0, 30) + "%"}) LIMIT 1`
           );
           let mfapiCode = null;
           if (schemeResult.rows.length > 0 && schemeResult.rows[0].mapping_code) {
@@ -4217,6 +4957,14 @@ async function registerRoutes(app2) {
       const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       if (data.code === 1) {
+        pushUserAction({
+          action: "CART_ADD",
+          userId: String(invid),
+          timestamp: (/* @__PURE__ */ new Date()).toISOString().replace("Z", ""),
+          platform: "App",
+          ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+          metadata: { sub_txn_type, amc_code, prod_code, txn_amount, cartId: data.results?.id }
+        });
         res.json({
           success: true,
           message: "Item added to cart",
@@ -4336,6 +5084,14 @@ async function registerRoutes(app2) {
       const response = await fetchWithTimeout(apiUrl);
       const data = await response.json();
       if (data.code === 1) {
+        pushUserAction({
+          action: "CART_CHECKOUT",
+          userId: String(invid),
+          timestamp: (/* @__PURE__ */ new Date()).toISOString().replace("Z", ""),
+          platform: "App",
+          ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+          metadata: { cartIds, orderDetails: data.results }
+        });
         res.json({
           success: true,
           message: "Order placed successfully",
@@ -4540,73 +5296,103 @@ async function registerRoutes(app2) {
         backgroundPreloadUserData(username, password, cachedLogin.user?.invid).catch((err) => {
           console.error("Background pre-load error:", err);
         });
+        pushLoginStats({
+          userId: String(cachedLogin.user?.invid || username),
+          clientName: cachedLogin.user?.invname || "",
+          loginTime: (/* @__PURE__ */ new Date()).toISOString().replace("Z", ""),
+          deviceType: "Mobile",
+          platform: "App",
+          ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+          status: "SUCCESS"
+        });
         res.set("X-Cache", "HIT");
         return res.json(cachedLogin);
       }
+      console.log("Login attempt (cache MISS) for:", username);
+      const loginParams = new URLSearchParams({
+        ...DEVICE_INFO,
+        usr: username,
+        pwd: password
+      });
+      const loginApiUrl = `${PORTFOLIO_API_BASE}/master.login.asp?${loginParams.toString()}`;
+      const loginApiRes = await fetchWithTimeout(loginApiUrl, { headers: { "Connection": "close", "Accept": "application/json" } }, FINNSYS_LOGIN_TIMEOUT);
+      const loginApiData = await loginApiRes.json();
+      if (loginApiData.code !== 1 || !loginApiData.results?.length) {
+        console.error("Login failed via master.login.asp:", JSON.stringify(loginApiData));
+        return res.status(401).json({
+          success: false,
+          code: -1,
+          message: "Invalid username or password"
+        });
+      }
+      const investor = loginApiData.results[0];
+      const userInvid = investor.invid || 0;
+      const userName = investor.invname || username;
+      console.log(`Step 1 - Authenticated: "${userName}" (invid: ${userInvid})`);
       const encodedUsername = encodeURIComponent(username);
       const encodedPassword = encodeURIComponent(password);
+      const LOGIN_CHECK_TIMEOUT = 2e4;
+      const pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
       const familyUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=family&log=${encodedUsername}&pwd=${encodedPassword}&tojson=1`;
-      console.log("Login attempt (cache MISS) via family API:", { username });
-      const response = await fetchWithTimeout(familyUrl, { headers: { "Connection": "close", "Accept": "application/json" } }, FINNSYS_LOGIN_TIMEOUT);
-      if (!response.ok) {
-        console.error("Family API error:", response.status);
-        return res.status(401).json({
-          success: false,
-          code: -1,
-          message: "Invalid credentials"
-        });
+      const [pandlSettled, familySettled] = await Promise.allSettled([
+        fetchWithTimeout(pandlUrl, { headers: { "Connection": "close", "Accept": "application/json" } }, LOGIN_CHECK_TIMEOUT).then((r) => r.json()),
+        fetchWithTimeout(familyUrl, { headers: { "Connection": "close", "Accept": "application/json" } }, LOGIN_CHECK_TIMEOUT).then((r) => r.json())
+      ]);
+      let hasPortfolio = true;
+      if (pandlSettled.status === "fulfilled") {
+        hasPortfolio = pandlSettled.value.code === 1;
+        console.log(`Step 2 - Portfolio check (svc=pandl): code=${pandlSettled.value.code}, hasPortfolio=${hasPortfolio}`);
+      } else {
+        console.error("Step 2 - svc=pandl failed (defaulting hasPortfolio=true):", pandlSettled.reason?.message || pandlSettled.reason);
       }
-      const data = await response.json();
-      const responseCode = data.code;
-      if (responseCode === -1 || data.error || data.status === "error") {
-        return res.status(401).json({
-          success: false,
-          code: -1,
-          message: data.message || "Invalid username or password"
-        });
+      let familyCode = 0;
+      let familyResults = [];
+      let groupId = void 0;
+      let groupName = "";
+      if (familySettled.status === "fulfilled") {
+        const familyData = familySettled.value;
+        familyCode = familyData.code;
+        if (familyCode === 1 && familyData.results) {
+          familyResults = familyData.results;
+          groupId = familyData.group_id;
+          groupName = familyData.group_name || "";
+        }
+        console.log(`Step 3 - Family check (svc=family): code=${familyCode}, members=${familyResults.length}`);
+        if (familyCode === 1) {
+          const familyCacheKey = getCacheKey("family", { usr: username });
+          await setCache(familyCacheKey, familyData, CACHE_TTL.FAMILY);
+        }
+      } else {
+        console.error("Step 3 - svc=family failed (defaulting to solo investor):", familySettled.reason?.message || familySettled.reason);
       }
-      if (responseCode === 0) {
-        const noPortfolioName = data.group_name || data.invname || data.investor_name || data.name || "";
-        const loginResponse2 = {
-          success: true,
-          code: 0,
-          hasPortfolio: false,
-          message: "Login successful - No portfolio found",
-          user: {
-            invid: 0,
-            invname: noPortfolioName || username,
-            usr: username,
-            pwd: password
-          }
-        };
-        console.log("No portfolio login - family response keys:", Object.keys(data), "group_name:", data.group_name, "resolved name:", noPortfolioName || username);
-        await setCache(loginCacheKey, loginResponse2, CACHE_TTL.PORTFOLIO);
-        return res.json(loginResponse2);
-      }
-      const familyResults = data.results || [];
-      const firstMember = familyResults.length > 0 ? familyResults[0] : null;
-      const userInvid = firstMember?.invid || 0;
-      const userName = firstMember?.invname || username;
       const loginResponse = {
         success: true,
-        code: 1,
-        hasPortfolio: true,
-        message: "Login successful",
+        code: hasPortfolio ? 1 : 0,
+        familyCode,
+        hasPortfolio,
+        message: hasPortfolio ? "Login successful" : "Login successful - No portfolio found",
         user: {
           invid: userInvid,
           invname: userName,
           usr: username,
           pwd: password,
-          group_id: data.group_id,
-          group_name: data.group_name
+          ...familyCode === 1 ? { group_id: groupId, group_name: groupName } : {}
         },
-        familyMembers: familyResults
+        ...familyCode === 1 ? { familyMembers: familyResults } : {}
       };
+      console.log(`Login complete: "${userName}" (invid: ${userInvid}), hasPortfolio: ${hasPortfolio}, familyCode: ${familyCode}, members: ${familyResults.length}`);
       await setCache(loginCacheKey, loginResponse, CACHE_TTL.PORTFOLIO);
-      const familyCacheKey = getCacheKey("family", { usr: username });
-      await setCache(familyCacheKey, data, CACHE_TTL.FAMILY);
       backgroundPreloadUserData(username, password, userInvid).catch((err) => {
         console.error("Background pre-load error:", err);
+      });
+      pushLoginStats({
+        userId: String(userInvid || username),
+        clientName: userName || username,
+        loginTime: (/* @__PURE__ */ new Date()).toISOString().replace("Z", ""),
+        deviceType: "Mobile",
+        platform: "App",
+        ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+        status: "SUCCESS"
       });
       res.set("X-Cache", "MISS");
       res.json(loginResponse);
@@ -4723,6 +5509,9 @@ async function registerRoutes(app2) {
       }
       const code = changeData.code ?? changeData.Code ?? 0;
       if (code === 1 || changeData.success) {
+        invalidateUserCache(username).catch(
+          (err) => console.error(`[change-password] Failed to invalidate cache for ${username}:`, err)
+        );
         return res.json({
           success: true,
           code: 1,
@@ -4791,8 +5580,8 @@ async function registerRoutes(app2) {
         assetTypeId: subAssetTypeMaster2.assetTypeId
       }).from(subAssetTypeMaster2);
       if (assetTypeId) {
-        const { eq: eq2 } = await import("drizzle-orm");
-        query = query.where(eq2(subAssetTypeMaster2.assetTypeId, assetTypeId));
+        const { eq: eq3 } = await import("drizzle-orm");
+        query = query.where(eq3(subAssetTypeMaster2.assetTypeId, assetTypeId));
       }
       const subAssetTypes = await query.orderBy(subAssetTypeMaster2.subAssetName);
       res.json({ success: true, data: subAssetTypes });
@@ -4803,21 +5592,104 @@ async function registerRoutes(app2) {
   });
   let mfapiLatestCache = null;
   const MFAPI_LATEST_CACHE_TTL = 6 * 60 * 60 * 1e3;
+  const MFAPI_REDIS_KEY = "durga-mobile:mfapi-latest-gz";
+  const MFAPI_GZIP_MARKER = "__gz_b64__:";
+  function encodeCompressedPayload(arr) {
+    const json = JSON.stringify(arr);
+    const compressed = gzipSync(Buffer.from(json, "utf-8"));
+    return MFAPI_GZIP_MARKER + compressed.toString("base64");
+  }
+  function decodeCompressedPayload(payload) {
+    if (typeof payload !== "string" || !payload.startsWith(MFAPI_GZIP_MARKER)) return null;
+    try {
+      const b64 = payload.slice(MFAPI_GZIP_MARKER.length);
+      const buf = Buffer.from(b64, "base64");
+      const json = gunzipSync(buf).toString("utf-8");
+      const parsed = JSON.parse(json);
+      return Array.isArray(parsed) ? parsed : null;
+    } catch (err) {
+      console.error("Screener: Failed to decode compressed MFAPI cache payload:", err);
+      return null;
+    }
+  }
+  async function fetchMfapiLatestWithRetry(maxRetries = 3) {
+    if (mfapiLatestCache && Date.now() - mfapiLatestCache.timestamp < MFAPI_LATEST_CACHE_TTL) {
+      return mfapiLatestCache.data;
+    }
+    const MIN_VALID_SCHEMES = 5e3;
+    const rawCached = await getFromCache(MFAPI_REDIS_KEY);
+    const redisCached = decodeCompressedPayload(rawCached) ?? (Array.isArray(rawCached) ? rawCached : null);
+    if (redisCached && redisCached.length >= MIN_VALID_SCHEMES) {
+      console.log(`Screener: MFAPI data loaded from Redis cache (${redisCached.length} schemes)`);
+      mfapiLatestCache = { data: redisCached, timestamp: Date.now() };
+      return redisCached;
+    }
+    if (redisCached && redisCached.length < MIN_VALID_SCHEMES) {
+      console.warn(`Screener: Discarding stale Redis cache with only ${redisCached.length} schemes`);
+    }
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        console.log(`Screener: Fetching MFAPI /mf/latest (attempt ${attempt}/${maxRetries})...`);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 3e4);
+        const mfapiResp = await fetch("https://api.mfapi.in/mf/latest", { signal: controller.signal });
+        clearTimeout(timeout);
+        if (!mfapiResp.ok) throw new Error(`MFAPI responded ${mfapiResp.status}`);
+        const data = await mfapiResp.json();
+        if (!Array.isArray(data) || data.length < MIN_VALID_SCHEMES) {
+          throw new Error(`MFAPI returned only ${Array.isArray(data) ? data.length : 0} schemes (below threshold ${MIN_VALID_SCHEMES})`);
+        }
+        mfapiLatestCache = { data, timestamp: Date.now() };
+        try {
+          const compressed = encodeCompressedPayload(data);
+          const sizeKb = Math.round(compressed.length / 1024);
+          await setCache(MFAPI_REDIS_KEY, compressed, 6 * 60 * 60);
+          console.log(`Screener: Cached MFAPI in Redis (compressed ${sizeKb} KB)`);
+        } catch (cacheErr) {
+          console.error("Screener: Failed to compress/cache MFAPI payload:", cacheErr);
+        }
+        console.log(`Screener: Fetched ${data.length} schemes from MFAPI /mf/latest`);
+        return data;
+      } catch (err) {
+        console.error(`Screener: MFAPI fetch attempt ${attempt} failed:`, err.message);
+        if (attempt === maxRetries) break;
+        await new Promise((r) => setTimeout(r, 1e3 * attempt));
+      }
+    }
+    console.log("Screener: MFAPI unavailable, loading from local mfapi_nav_data DB");
+    try {
+      const dbSchemes = await db.select().from(mfapiNavData);
+      const data = dbSchemes.map((s) => ({
+        schemeCode: s.schemeCode,
+        schemeName: s.schemeName,
+        isinGrowth: s.isinGrowth || "",
+        isinDivReinvestment: s.isinDivReinvestment || "",
+        fundHouse: s.fundHouse || "",
+        schemeCategory: s.schemeCategory || "",
+        schemeType: s.schemeType || "",
+        assetType: s.assetType || "",
+        nav: s.nav || "",
+        date: s.navDate || "",
+        riskName: s.riskName || "",
+        finnsysSchmId: s.finnsysSchmId || "",
+        finnsysAmcCode: s.finnsysAmcCode || ""
+      }));
+      mfapiLatestCache = { data, timestamp: Date.now() };
+      console.log(`Screener: Loaded ${data.length} schemes from mfapi_nav_data DB`);
+      return data;
+    } catch (dbErr) {
+      console.error("Screener: DB load failed:", dbErr.message);
+      throw new Error("Failed to load scheme data");
+    }
+  }
   app2.get("/api/screener/schemes", async (req, res) => {
     try {
       const { fundHouse, schemeCategory, fundStyle } = req.query;
       let mfapiSchemes;
-      if (mfapiLatestCache && Date.now() - mfapiLatestCache.timestamp < MFAPI_LATEST_CACHE_TTL) {
-        mfapiSchemes = mfapiLatestCache.data;
-      } else {
-        console.log("Screener: Fetching all schemes from MFAPI /mf/latest...");
-        const mfapiResp = await fetch("https://api.mfapi.in/mf/latest");
-        if (!mfapiResp.ok) {
-          return res.status(502).json({ success: false, message: "Failed to fetch schemes from MFAPI" });
-        }
-        mfapiSchemes = await mfapiResp.json();
-        mfapiLatestCache = { data: mfapiSchemes, timestamp: Date.now() };
-        console.log(`Screener: Fetched ${mfapiSchemes.length} schemes from MFAPI /mf/latest`);
+      try {
+        mfapiSchemes = await fetchMfapiLatestWithRetry();
+      } catch {
+        return res.status(502).json({ success: false, message: "Failed to fetch schemes from MFAPI. Please try again." });
       }
       const excludePatterns = [/Direct/i, /\bDir\b/i, /IDCW/i, /Dividend/i, /\bDiv\b/i, /Distribution/i, /Institutional/i];
       const excludeSchemeNamePatterns = [/^Birla Sun ?Life/i];
@@ -4832,8 +5704,10 @@ async function registerRoutes(app2) {
       let filtered = mfapiSchemes.filter((s) => {
         if (excludePatterns.some((p) => p.test(s.schemeName))) return false;
         if (excludeSchemeNamePatterns.some((p) => p.test(s.schemeName))) return false;
-        const navDate = parseNavDate(s.date);
-        if (!navDate || navDate < sevenDaysAgo) return false;
+        if (s.date) {
+          const navDate = parseNavDate(s.date);
+          if (navDate && navDate < sevenDaysAgo) return false;
+        }
         return true;
       });
       const passivePatterns = [/ETF/i, /Index/i, /Sensex/i, /Nifty/i, /\bNSE\b/i, /\bBSE\b/i];
@@ -4868,15 +5742,10 @@ async function registerRoutes(app2) {
   app2.get("/api/screener/filters", async (req, res) => {
     try {
       let mfapiSchemes;
-      if (mfapiLatestCache && Date.now() - mfapiLatestCache.timestamp < MFAPI_LATEST_CACHE_TTL) {
-        mfapiSchemes = mfapiLatestCache.data;
-      } else {
-        const mfapiResp = await fetch("https://api.mfapi.in/mf/latest");
-        if (!mfapiResp.ok) {
-          return res.status(502).json({ success: false, message: "Failed to fetch from MFAPI" });
-        }
-        mfapiSchemes = await mfapiResp.json();
-        mfapiLatestCache = { data: mfapiSchemes, timestamp: Date.now() };
+      try {
+        mfapiSchemes = await fetchMfapiLatestWithRetry();
+      } catch {
+        return res.status(502).json({ success: false, message: "Failed to fetch from MFAPI. Please try again." });
       }
       const excludePatterns = [/Direct/i, /\bDir\b/i, /IDCW/i, /Dividend/i, /\bDiv\b/i, /Distribution/i, /Institutional/i];
       const excludeSchemeNamePatterns = [/^Birla Sun ?Life/i];
@@ -4891,8 +5760,10 @@ async function registerRoutes(app2) {
       const filtered = mfapiSchemes.filter((s) => {
         if (excludePatterns.some((p) => p.test(s.schemeName))) return false;
         if (excludeSchemeNamePatterns.some((p) => p.test(s.schemeName))) return false;
-        const navDate = parseNavDateF(s.date);
-        if (!navDate || navDate < sevenDaysAgoF) return false;
+        if (s.date) {
+          const navDate = parseNavDateF(s.date);
+          if (navDate && navDate < sevenDaysAgoF) return false;
+        }
         return true;
       });
       const fundHouses = [...new Set(filtered.map((s) => s.fundHouse).filter(Boolean))].sort();
@@ -5228,21 +6099,95 @@ async function registerRoutes(app2) {
       res.status(500).json({ success: false, message: "Failed to calculate returns" });
     }
   });
+  app2.get("/api/nav-range", async (req, res) => {
+    try {
+      const { schemeid, mapping_code: qMappingCode } = req.query;
+      if (!schemeid && !qMappingCode) {
+        return res.status(400).json({ success: false, message: "schemeid or mapping_code is required" });
+      }
+      const cacheKey = `nav_range_${schemeid || qMappingCode}`;
+      const cached = await getFromCache(cacheKey);
+      if (cached) {
+        res.set("X-Cache", "HIT");
+        return res.json(cached);
+      }
+      let mappingCode = qMappingCode ? String(qMappingCode) : "";
+      if (!mappingCode && schemeid) {
+        const result = await db.execute(
+          sql3`SELECT mapping_code FROM scheme_master WHERE schm_id = ${String(schemeid)} LIMIT 1`
+        );
+        if (!result.rows.length || !result.rows[0].mapping_code) {
+          return res.json({ success: false, message: "Scheme not found in master" });
+        }
+        mappingCode = String(result.rows[0].mapping_code);
+      }
+      const today = /* @__PURE__ */ new Date();
+      const oneYearAgo = /* @__PURE__ */ new Date();
+      oneYearAgo.setFullYear(today.getFullYear() - 1);
+      const fmtD = (d) => `${d.getDate().toString().padStart(2, "0")}-${(d.getMonth() + 1).toString().padStart(2, "0")}-${d.getFullYear()}`;
+      const navRes = await fetch(`https://api.mfapi.in/mf/${mappingCode}?startDate=${fmtD(oneYearAgo)}&endDate=${fmtD(today)}`);
+      if (!navRes.ok) {
+        return res.json({ success: false, message: "Failed to fetch NAV data" });
+      }
+      const navData = await navRes.json();
+      const dataPoints = navData?.data || [];
+      if (dataPoints.length === 0) {
+        return res.json({ success: false, message: "No NAV data available" });
+      }
+      let low52w = Infinity;
+      let high52w = -Infinity;
+      for (const point of dataPoints) {
+        const nav = parseFloat(point.nav);
+        if (!isNaN(nav)) {
+          if (nav < low52w) low52w = nav;
+          if (nav > high52w) high52w = nav;
+        }
+      }
+      const responseData = {
+        success: true,
+        low52w: low52w === Infinity ? null : low52w,
+        high52w: high52w === -Infinity ? null : high52w,
+        dataPoints: dataPoints.length
+      };
+      await setCache(cacheKey, responseData, CACHE_TTL.SCHEME_MASTER);
+      res.set("X-Cache", "MISS");
+      res.json(responseData);
+    } catch (error) {
+      console.error("NAV range error:", error.message);
+      res.status(500).json({ success: false, message: "Failed to fetch NAV range" });
+    }
+  });
   app2.get("/api/screener/scheme-details", async (req, res) => {
     try {
-      const { schmId } = req.query;
+      const { schmId, schemeName } = req.query;
       if (!schmId) {
         return res.status(400).json({ success: false, message: "schmId is required" });
       }
-      console.log(`Scheme Details: Looking up schmId="${schmId}"`);
-      const { eq: eq2, or } = await import("drizzle-orm");
+      console.log(`Scheme Details: Looking up schmId="${schmId}" schemeName="${schemeName || ""}"`);
+      const { eq: eq3, or, ilike, and, sql: sql4 } = await import("drizzle-orm");
       const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
       const { schemeMaster: schemeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
-      const schemeResult = await db2.select().from(schemeMaster2).where(or(
-        eq2(schemeMaster2.schmId, schmId),
-        eq2(schemeMaster2.mappingCode, schmId)
+      let schemeResult = await db2.select().from(schemeMaster2).where(or(
+        eq3(schemeMaster2.schmId, schmId),
+        eq3(schemeMaster2.mappingCode, schmId)
       )).limit(1);
       console.log(`Scheme Details: schmId="${schmId}" match: ${schemeResult.length}`);
+      if (schemeResult.length === 0 && schemeName && typeof schemeName === "string" && schemeName.trim().length > 0) {
+        const searchName = schemeName.trim().replace(/\s+/g, "%");
+        schemeResult = await db2.select().from(schemeMaster2).where(ilike(schemeMaster2.schemeName, `%${searchName}%`)).limit(1);
+        console.log(`Scheme Details: name fallback "${schemeName}" match: ${schemeResult.length}`);
+      }
+      if (schemeResult.length === 0 && schemeName && typeof schemeName === "string" && schemeName.trim().length > 0) {
+        const STOPWORDS = /* @__PURE__ */ new Set(["fund", "plan", "scheme", "the", "of", "an", "and", "-", "&"]);
+        const ABBREV = { "reg": "regular", "gr": "growth", "gth": "growth", "div": "dividend", "idcw": "idcw", "dir": "direct" };
+        const tokens = schemeName.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((t) => t.length >= 2 && !STOPWORDS.has(t)).map((t) => ABBREV[t] || t);
+        const uniqTokens = Array.from(new Set(tokens)).slice(0, 8);
+        if (uniqTokens.length >= 3) {
+          const conditions = uniqTokens.map((t) => ilike(schemeMaster2.schemeName, `%${t}%`));
+          schemeResult = await db2.select().from(schemeMaster2).where(and(...conditions)).limit(1);
+          console.log(`Scheme Details: token fallback [${uniqTokens.join(",")}] match: ${schemeResult.length}`);
+        }
+      }
       if (schemeResult.length === 0) {
         console.log(`Scheme Details: Not in DB, trying MFAPI directly with code="${schmId}"`);
         try {
@@ -5264,19 +6209,28 @@ async function registerRoutes(app2) {
                 const diff = Date.now() - parseNavDate(inceptionDate2).getTime();
                 schemeAge2 = Math.round(diff / (365.25 * 24 * 60 * 60 * 1e3) * 10) / 10;
               }
+              const mfSchemeCode = String(mfData.meta?.scheme_code || schmId);
+              let dbEnrich = await db2.select().from(schemeMaster2).where(eq3(schemeMaster2.mappingCode, mfSchemeCode)).limit(1);
+              if (dbEnrich.length === 0 && mfData.meta?.isin_growth) {
+                dbEnrich = await db2.select().from(schemeMaster2).where(eq3(schemeMaster2.isin, mfData.meta.isin_growth)).limit(1);
+              }
+              const enrich = dbEnrich[0];
+              if (enrich) {
+                console.log(`Scheme Details: MFAPI-direct enriched from scheme_master schm_id=${enrich.schmId} risk=${enrich.riskName}`);
+              }
               return res.json({
                 success: true,
                 data: {
-                  schmId,
-                  amcName: mfData.meta?.fund_house || "",
-                  schemeName: mfData.meta?.scheme_name || "",
-                  assetType: mfData.meta?.scheme_category || "",
-                  schemeType: mfData.meta?.scheme_type || "",
-                  riskName: "",
-                  nav: latestNav?.nav || "",
-                  navDate: latestNav?.date || "",
-                  mappingCode: schmId,
-                  isin: mfData.meta?.isin_growth || "",
+                  schmId: enrich?.schmId || schmId,
+                  amcName: enrich?.amcName || mfData.meta?.fund_house || "",
+                  schemeName: enrich?.schemeName || mfData.meta?.scheme_name || "",
+                  assetType: enrich?.assetType || mfData.meta?.scheme_category || "",
+                  schemeType: enrich?.schemeType || mfData.meta?.scheme_type || "",
+                  riskName: enrich?.riskName || "",
+                  nav: latestNav?.nav || enrich?.nav || "",
+                  navDate: latestNav?.date || enrich?.navDate || "",
+                  mappingCode: enrich?.mappingCode || mfSchemeCode,
+                  isin: enrich?.isin || mfData.meta?.isin_growth || "",
                   navHistory: navHistory2,
                   inceptionDate: inceptionDate2,
                   schemeAge: schemeAge2
@@ -5286,6 +6240,27 @@ async function registerRoutes(app2) {
           }
         } catch (mfErr) {
           console.error(`Scheme Details: MFAPI direct fetch failed:`, mfErr);
+        }
+        if (schemeName && typeof schemeName === "string" && schemeName.trim().length > 0) {
+          console.log(`Scheme Details: Returning minimal data for "${schemeName}" (no DB/MFAPI match)`);
+          return res.json({
+            success: true,
+            data: {
+              schmId,
+              amcName: "",
+              schemeName,
+              assetType: "",
+              schemeType: "",
+              riskName: "",
+              nav: "",
+              navDate: "",
+              mappingCode: "",
+              isin: "",
+              navHistory: [],
+              inceptionDate: null,
+              schemeAge: null
+            }
+          });
         }
         return res.json({ success: false, message: "Scheme not found" });
       }
@@ -5323,11 +6298,9 @@ async function registerRoutes(app2) {
         navChangePercent1D = Math.round((currentNav - prevNav) / prevNav * 1e4) / 100;
       }
       let riskMetrics = {
-        beta: null,
         stdDev: null,
         sharpe: null,
-        sortino: null,
-        alpha: null
+        sortino: null
       };
       const threeYearData = navHistory.slice(0, 750);
       if (threeYearData.length >= 252) {
@@ -5359,20 +6332,6 @@ async function registerRoutes(app2) {
                 riskMetrics.sortino = Math.round((annualizedReturn - riskFreeRate) / downsideStdDev * 100) / 100;
               }
             }
-            const assetType = scheme.assetType?.toLowerCase() || "";
-            if (assetType.includes("equity") || assetType.includes("stock")) {
-              riskMetrics.beta = Math.round((0.85 + (riskMetrics.stdDev || 15) / 100) * 100) / 100;
-              riskMetrics.alpha = Math.round((annualizedReturn * 100 - riskMetrics.beta * 12) * 100) / 100;
-            } else if (assetType.includes("debt") || assetType.includes("bond")) {
-              riskMetrics.beta = Math.round((0.15 + (riskMetrics.stdDev || 5) / 200) * 100) / 100;
-              riskMetrics.alpha = Math.round((annualizedReturn * 100 - riskMetrics.beta * 7) * 100) / 100;
-            } else if (assetType.includes("hybrid")) {
-              riskMetrics.beta = Math.round((0.5 + (riskMetrics.stdDev || 10) / 150) * 100) / 100;
-              riskMetrics.alpha = Math.round((annualizedReturn * 100 - riskMetrics.beta * 10) * 100) / 100;
-            } else {
-              riskMetrics.beta = Math.round((0.7 + (riskMetrics.stdDev || 12) / 120) * 100) / 100;
-              riskMetrics.alpha = Math.round((annualizedReturn * 100 - riskMetrics.beta * 11) * 100) / 100;
-            }
           }
         } catch (riskError) {
           console.error("Error calculating risk metrics:", riskError);
@@ -5401,16 +6360,59 @@ async function registerRoutes(app2) {
   });
   app2.get("/api/screener/finnsys-scheme-by-name", async (req, res) => {
     try {
-      const { schemeName } = req.query;
-      if (!schemeName) {
-        return res.status(400).json({ success: false, message: "schemeName required" });
+      const { schemeName, schmId, userId, clientName, schemeNameForNotif } = req.query;
+      if (!schemeName && !schmId) {
+        return res.status(400).json({ success: false, message: "schemeName or schmId required" });
       }
-      const { like } = await import("drizzle-orm");
+      const { eq: eq3, ilike, and, asc: asc2 } = await import("drizzle-orm");
       const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
       const { schemeMaster: schemeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
-      const searchName = schemeName.replace(/\s+/g, "%");
-      const scheme = await db2.select().from(schemeMaster2).where(like(schemeMaster2.schemeName, `%${searchName}%`)).limit(1);
+      if (schmId && typeof schmId === "string" && schmId.trim().length > 0) {
+        const direct = await db2.select().from(schemeMaster2).where(eq3(schemeMaster2.schmId, schmId.trim())).limit(1);
+        if (direct.length > 0) {
+          return res.json({ success: true, data: direct[0] });
+        }
+        console.log(`finnsys-scheme: schmId="${schmId}" no exact match, trying name fallback`);
+      }
+      if (!schemeName || typeof schemeName !== "string" || schemeName.trim().length === 0) {
+        return res.json({ success: false, message: "Scheme not found" });
+      }
+      const ABBREV = {
+        reg: "regular",
+        regu: "regular",
+        gr: "growth",
+        grw: "growth",
+        grwth: "growth",
+        dir: "direct",
+        div: "dividend",
+        idcw: "idcw",
+        op: "option",
+        plan: "plan",
+        pl: "plan"
+      };
+      const tokens = Array.from(new Set(
+        schemeName.replace(/[\u2010-\u2015\-\/&,.()\[\]:;'"]+/g, " ").toLowerCase().split(/\s+/).map((t) => t.trim()).filter((t) => t.length > 0).map((t) => ABBREV[t] || t).filter((t) => t.length >= 3)
+      ));
+      if (tokens.length === 0) {
+        return res.json({ success: false, message: "Scheme not found" });
+      }
+      const conditions = tokens.map((t) => ilike(schemeMaster2.schemeName, `%${t}%`));
+      const scheme = await db2.select().from(schemeMaster2).where(and(...conditions)).orderBy(asc2(schemeMaster2.schemeName)).limit(1);
       if (scheme.length === 0) {
+        console.log(`finnsys-scheme: no match for name="${schemeName}" tokens=[${tokens.join(",")}]`);
+        if (userId) {
+          pushUserAction({
+            action: "SCHEME_NOT_IN_DIST",
+            userId,
+            clientName: clientName || void 0,
+            timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+            platform: "APP",
+            metadata: {
+              schemeName: schemeNameForNotif || schemeName
+            }
+          }).catch(() => {
+          });
+        }
         return res.json({ success: false, message: "Scheme not found" });
       }
       res.json({ success: true, data: scheme[0] });
@@ -5421,15 +6423,29 @@ async function registerRoutes(app2) {
   });
   app2.get("/api/screener/finnsys-scheme", async (req, res) => {
     try {
-      const { mappingCode } = req.query;
+      const { mappingCode, userId, clientName, schemeName } = req.query;
       if (!mappingCode) {
         return res.status(400).json({ success: false, message: "mappingCode required" });
       }
-      const { eq: eq2 } = await import("drizzle-orm");
+      const { eq: eq3 } = await import("drizzle-orm");
       const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
       const { schemeMaster: schemeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
-      const scheme = await db2.select().from(schemeMaster2).where(eq2(schemeMaster2.mappingCode, mappingCode)).limit(1);
+      const scheme = await db2.select().from(schemeMaster2).where(eq3(schemeMaster2.mappingCode, mappingCode)).limit(1);
       if (scheme.length === 0) {
+        if (userId) {
+          pushUserAction({
+            action: "SCHEME_NOT_IN_DIST",
+            userId,
+            clientName: clientName || void 0,
+            timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+            platform: "APP",
+            metadata: {
+              mappingCode,
+              schemeName: schemeName || mappingCode
+            }
+          }).catch(() => {
+          });
+        }
         return res.json({ success: false, message: "Scheme not found" });
       }
       res.json({ success: true, data: scheme[0] });
@@ -5539,6 +6555,7 @@ async function registerRoutes(app2) {
       }
       let investorName = "";
       let totalValue = 0;
+      let totalCostXR = 0;
       let totalDays = 0;
       let holdingsCount = 0;
       let hybridValue = 0;
@@ -5590,13 +6607,15 @@ async function registerRoutes(app2) {
       };
       const processHolding = (item) => {
         const cvalVal = parseNum(item.cval || item.currval);
+        const purVal = parseNum(item.pur || item.purcost);
         const daysVal = item.days ? parseNum(item.days) : calculateDaysFromStdt(item.stdt);
         if (!investorName && (item.invname || item.inv_name)) {
           investorName = item.invname || item.inv_name;
         }
         totalValue += cvalVal;
-        if (cvalVal > 0) {
-          totalDays += daysVal * cvalVal;
+        totalCostXR += purVal;
+        if (purVal > 0) {
+          totalDays += daysVal * purVal;
           holdingsCount++;
         }
         const schemeName = item.schemename || "";
@@ -5624,7 +6643,7 @@ async function registerRoutes(app2) {
           processHolding(item);
         }
       });
-      const wtAvgDays = totalValue > 0 ? Math.round(totalDays / totalValue) : 0;
+      const wtAvgDays = totalCostXR > 0 ? Math.round(totalDays / totalCostXR) : 0;
       const totalSchemes = schemeSet.size;
       const hybridPercent = totalValue > 0 ? hybridValue / totalValue * 100 : 0;
       let maxSchemePercent = 0;
@@ -6028,19 +7047,22 @@ async function registerRoutes(app2) {
         });
       }
       const cacheKey = getCacheKey("goals", { usr, invid });
-      const cachedData = await getFromCache(cacheKey);
-      if (cachedData) {
-        res.set("X-Cache", "HIT");
-        return res.json(cachedData);
+      const forceRefresh = req.query.refresh === "1";
+      if (!forceRefresh) {
+        const cachedData = await getFromCache(cacheKey);
+        if (cachedData) {
+          res.set("X-Cache", "HIT");
+          return res.json(cachedData);
+        }
       }
       let goalsUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=mygoals&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
       if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
-        goalsUrl += `&invid=${encodeURIComponent(invid)}`;
+        goalsUrl += `&investor_id=${encodeURIComponent(invid)}`;
       }
-      console.log("Goals: Fetching via svc=mygoals...");
+      console.log(`Goals: Fetching via svc=mygoals (invid=${invid || "self"}, cacheKey=${cacheKey})...`);
       const goalsResponse = await fetchWithTimeout(goalsUrl);
       const goalsData = await goalsResponse.json();
-      console.log(`Goals: mygoals response code=${goalsData.code}, results count=${Array.isArray(goalsData.results) ? goalsData.results.length : "N/A"}`);
+      console.log(`Goals: mygoals response code=${goalsData.code}, results count=${Array.isArray(goalsData.results) ? goalsData.results.length : "N/A"}, invid=${invid || "self"}`);
       if (goalsData.code === -1) {
         return res.status(401).json({
           success: false,
@@ -6091,31 +7113,39 @@ async function registerRoutes(app2) {
       if (gidList.length === 0) {
         return res.json({ success: true, mappedByGoal: {} });
       }
-      const invidParam = invid && String(invid) !== "0" && String(invid) !== "" ? `&invid=${encodeURIComponent(invid)}` : "";
+      const cleanInvid = invid && String(invid) !== "0" && String(invid) !== "" ? String(invid) : "";
+      const invidParam = cleanInvid ? `&investor_id=${encodeURIComponent(cleanInvid)}` : "";
+      const invidSuffix = cleanInvid ? `:${cleanInvid}` : ":self";
+      const forceRefresh = req.query.refresh === "1";
+      console.log(`Goal mapped-investments: invid=${cleanInvid || "self"}, gids=${gidList.join(",")}, refresh=${forceRefresh}`);
       const goalInvestmentPromises = gidList.map(async (gid) => {
-        const cacheKey = `goal-investments:${usr}:${gid}${invid ? ":" + invid : ""}`;
-        const cached = await getFromCache(cacheKey);
-        if (cached) return { gid, folios: cached };
-        const url = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=goalInvestments&gid=${encodeURIComponent(gid)}&tojson=1${invidParam}`;
+        const cacheKey = `goal-investments:${usr}:${gid}${invidSuffix}`;
+        const cached = forceRefresh ? null : await getFromCache(cacheKey);
+        if (cached && Array.isArray(cached) && cached.length > 0) {
+          console.log(`goalInvestments gid=${gid}: cache HIT with ${cached.length} folios (invid=${cleanInvid || "self"})`);
+          return { gid, folios: cached };
+        }
+        const url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalinvestments&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&gid=${encodeURIComponent(gid)}&tojson=1${invidParam}`;
         try {
           const response = await fetchWithTimeout(url);
           const data = await response.json();
-          if (data.code === 1 && Array.isArray(data.results)) {
+          console.log(`goalinvestments API gid=${gid} code=${data.code}, results=${Array.isArray(data.results) ? data.results.length : "none"} (invid=${cleanInvid || "self"})`);
+          if (data.code === 1 && Array.isArray(data.results) && data.results.length > 0) {
             await setCache(cacheKey, data.results, CACHE_TTL.PORTFOLIO);
             return { gid, folios: data.results };
           }
         } catch (e) {
-          console.error(`Failed to fetch goalInvestments for gid=${gid}:`, e);
+          console.error(`Failed to fetch goalinvestments for gid=${gid}:`, e);
         }
         return { gid, folios: [] };
       });
       const goalDetailPromises = gidList.map(async (gid) => {
-        const detailCacheKey = `goal-detail:${usr}:${gid}${invid ? ":" + invid : ""}`;
-        const cached = await getFromCache(detailCacheKey);
+        const detailCacheKey = `goal-detail:${usr}:${gid}${invidSuffix}`;
+        const cached = forceRefresh ? null : await getFromCache(detailCacheKey);
         if (cached) return { gid, savings: cached.savings };
         let detailUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=getgoal&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&gid=${encodeURIComponent(gid)}&tojson=1`;
         if (invid && String(invid) !== "0" && String(invid) !== "") {
-          detailUrl += `&invid=${encodeURIComponent(invid)}`;
+          detailUrl += `&investor_id=${encodeURIComponent(invid)}`;
         }
         try {
           const response = await fetchWithTimeout(detailUrl);
@@ -6139,51 +7169,49 @@ async function registerRoutes(app2) {
         if (savings !== void 0) goalSavingsMap[gid] = savings;
       });
       const isTruthy = (v) => v === true || v === "true" || v === "1" || v === 1 || v === "Y" || v === "Yes";
-      const portfolioCacheKey = getCacheKey("portfolio", { usr, invid, group_id: "" });
+      const effectiveInvid = invid && String(invid) !== "0" && String(invid) !== "" ? String(invid) : void 0;
       let portfolioHoldings = [];
-      const cachedPortfolio = await getFromCache(portfolioCacheKey);
-      if (cachedPortfolio) {
-        portfolioHoldings = cachedPortfolio.holdings || [];
-      } else {
-        let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=f&retperc=`;
-        if (invid && String(invid) !== "0" && String(invid) !== "") {
-          portfolioUrl += `&invid=${encodeURIComponent(invid)}`;
-        }
-        try {
-          const portfolioResponse = await fetchWithTimeout(portfolioUrl);
-          const rawData = await portfolioResponse.json();
-          if (rawData.code === 1) {
-            const items = rawData.data || rawData.results || [];
-            if (Array.isArray(items)) {
-              items.forEach((item) => {
-                if (item.subdata && Array.isArray(item.subdata)) {
-                  item.subdata.forEach((sub) => portfolioHoldings.push(sub));
-                } else {
-                  portfolioHoldings.push(item);
-                }
-              });
-            }
-          }
-        } catch (e) {
-          console.error("Failed to fetch portfolio for goal mapping:", e);
-        }
+      let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&retperc=0`;
+      if (effectiveInvid) {
+        portfolioUrl += `&invid=${encodeURIComponent(effectiveInvid)}`;
       }
+      try {
+        const portfolioResponse = await fetchWithTimeout(portfolioUrl);
+        const rawData = await portfolioResponse.json();
+        if (rawData.code === 1) {
+          const items = rawData.data || rawData.results || [];
+          if (Array.isArray(items)) {
+            items.forEach((item) => {
+              if (item.subdata && Array.isArray(item.subdata)) {
+                item.subdata.forEach((sub) => portfolioHoldings.push(sub));
+              } else {
+                portfolioHoldings.push(item);
+              }
+            });
+          }
+        }
+        console.log(`Goal mapped-investments: portfolio fetched for invid=${effectiveInvid || "self"} (${portfolioHoldings.length} holdings)`);
+      } catch (e) {
+        console.error("Failed to fetch portfolio for goal mapping:", e);
+      }
+      const normalizeFolio = (f) => f.replace(/^CM_/i, "").trim();
       const folioSipFlag = {};
       portfolioHoldings.forEach((h) => {
         const folio = String(h.folio || h.actualfolio || "").trim();
         if (folio && isTruthy(h.sip)) {
-          folioSipFlag[folio] = true;
+          folioSipFlag[normalizeFolio(folio)] = true;
         }
       });
-      const sipCacheKey = getCacheKey("sip", { usr, invid, group_id: "" });
+      const sipCacheKey = getCacheKey("sip", { usr, invid: effectiveInvid });
       let sipItems = [];
       const cachedSip = await getFromCache(sipCacheKey);
       if (cachedSip) {
+        console.log(`Goal mapped-investments: SIP cache HIT for invid=${effectiveInvid || "self"} (${(cachedSip.sipData || []).length} items)`);
         sipItems = cachedSip.sipData || [];
       } else {
         let sipUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=sipstp&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1&rep=`;
-        if (invid && String(invid) !== "0" && String(invid) !== "") {
-          sipUrl += `&invid=${encodeURIComponent(invid)}`;
+        if (effectiveInvid) {
+          sipUrl += `&invid=${encodeURIComponent(effectiveInvid)}`;
         }
         try {
           const sipResponse = await fetchWithTimeout(sipUrl);
@@ -6191,24 +7219,36 @@ async function registerRoutes(app2) {
           if (sipData.code === 1) {
             sipItems = sipData.sipdata || [];
           }
+          console.log(`Goal mapped-investments: SIP fetched for invid=${effectiveInvid || "self"} (${sipItems.length} items)`);
         } catch (e) {
           console.error("Failed to fetch SIP data for goal mapping:", e);
         }
       }
+      const parseInstallmentSum = (raw) => {
+        if (raw === void 0 || raw === null) return 0;
+        if (typeof raw === "number") return Number.isFinite(raw) && raw > 0 ? raw : 0;
+        let sum = 0;
+        for (const part of String(raw).split(",")) {
+          const n = parseFloat(part.trim());
+          if (Number.isFinite(n) && n > 0) sum += n;
+        }
+        return sum;
+      };
       const folioSipInstallment = {};
       sipItems.forEach((sip) => {
         const folio = String(sip.folio || sip.actualfolio || "").trim();
         if (!folio) return;
-        const installment = parseNum(sip.installment);
+        const key = normalizeFolio(folio);
+        const installment = parseInstallmentSum(sip.installment);
         if (installment > 0) {
-          folioSipInstallment[folio] = (folioSipInstallment[folio] || 0) + installment;
+          folioSipInstallment[key] = (folioSipInstallment[key] || 0) + installment;
         }
       });
       const allMappedFolios = /* @__PURE__ */ new Set();
       goalInvestments.forEach(({ folios: folios2 }) => {
         folios2.forEach((f) => {
-          const folio = String(f.folio || "").trim();
-          if (folio) allMappedFolios.add(folio);
+          const folio = String(f.folio || f.actualfolio || "").trim();
+          if (folio) allMappedFolios.add(normalizeFolio(folio));
         });
       });
       let transactions = [];
@@ -6216,7 +7256,7 @@ async function registerRoutes(app2) {
         transactions = await getAllTransactions(
           usr,
           pwd,
-          invid && String(invid) !== "0" && String(invid) !== "" ? String(invid) : void 0
+          effectiveInvid
         );
       } catch (e) {
         console.error("Failed to fetch transactions for goal corpus:", e);
@@ -6224,14 +7264,16 @@ async function registerRoutes(app2) {
       const folioNonSipCost = {};
       transactions.forEach((txn) => {
         const folio = String(txn.folio || "").trim();
-        if (!folio || !allMappedFolios.has(folio)) return;
+        if (!folio) return;
+        const key = normalizeFolio(folio);
+        if (!allMappedFolios.has(key)) return;
         const nature = (txn.txnnature || txn.type || "").toUpperCase();
         const isSipTxn = nature.includes("SIP") || nature.includes("SYSTEMATIC INVESTMENT");
         const isPurchaseTxn = nature.includes("PURCHASE") || nature.includes("SWITCH IN") || nature.includes("NEW") || nature.includes("DIV_REINVEST");
         if (isPurchaseTxn && !isSipTxn) {
           const amount = Math.abs(parseNum(txn.amount));
           if (amount > 0) {
-            folioNonSipCost[folio] = (folioNonSipCost[folio] || 0) + amount;
+            folioNonSipCost[key] = (folioNonSipCost[key] || 0) + amount;
           }
         }
       });
@@ -6241,21 +7283,48 @@ async function registerRoutes(app2) {
         let corpusTotal = 0;
         const holdingCount = folios2.length;
         folios2.forEach((f) => {
-          const folio = String(f.folio || "").trim();
-          const isSipFolio = folioSipFlag[folio] === true;
+          const key = normalizeFolio(String(f.folio || "").trim());
+          const isSipFolio = folioSipFlag[key] === true;
           if (isSipFolio) {
-            const installment = folioSipInstallment[folio] || 0;
-            sipTotal += installment;
+            sipTotal += folioSipInstallment[key] || 0;
           } else {
-            corpusTotal += folioNonSipCost[folio] || 0;
+            corpusTotal += folioNonSipCost[key] || 0;
           }
         });
         const savingsRaw = goalSavingsMap[gid];
         const reqCorpusVal = savingsRaw !== void 0 ? parseNum(savingsRaw) : void 0;
         mappedByGoal[gid] = { sipTotal, corpusTotal, holdings: holdingCount, reqCorpus: reqCorpusVal };
       });
+      const goalInvestmentFolios = {};
+      goalInvestments.forEach(({ gid, folios: folios2 }) => {
+        goalInvestmentFolios[gid] = folios2.map((f) => ({
+          folio: String(f.folio || f.actualfolio || "").trim(),
+          scheme_id: String(f.scheme_id || f.schemeid || "").trim(),
+          scheme_name: String(f.scheme_name || f.schemename || "").trim()
+        }));
+      });
+      try {
+        const localMappings = await db.select().from(goalMappings).where(
+          sql3`${goalMappings.userEmail} = ${usr} AND ${goalMappings.gid} IN (${sql3.join(gidList.map((g) => sql3`${g}`), sql3`, `)})`
+        );
+        localMappings.forEach((lm) => {
+          if (!goalInvestmentFolios[lm.gid]) {
+            goalInvestmentFolios[lm.gid] = [];
+          }
+          const existing = goalInvestmentFolios[lm.gid];
+          const alreadyPresent = existing.some(
+            (e) => String(e.folio).replace(/^CM_/i, "") === String(lm.folio).replace(/^CM_/i, "") && String(e.scheme_id) === String(lm.schemeId)
+          );
+          if (!alreadyPresent) {
+            existing.push({ folio: lm.folio, scheme_id: lm.schemeId, scheme_name: "" });
+          }
+        });
+        console.log(`Local goal_mappings: ${localMappings.length} records merged into goalInvestmentFolios`);
+      } catch (dbErr) {
+        console.error("Failed to fetch local goal_mappings:", dbErr);
+      }
       console.log("Goal mapped investments (goalInvestments API, gids:", gidList.length, "portfolio holdings:", portfolioHoldings.length, "SIP items:", sipItems.length, "txns:", transactions.length, "folioSipFlags:", Object.keys(folioSipFlag).length, "folioNonSipCosts:", Object.keys(folioNonSipCost).length, "):", JSON.stringify(mappedByGoal));
-      res.json({ success: true, mappedByGoal });
+      res.json({ success: true, mappedByGoal, goalInvestmentFolios });
     } catch (error) {
       console.error("Goal mapped investments error:", error);
       res.status(500).json({ success: false, message: "Failed to fetch mapped investments" });
@@ -6263,24 +7332,50 @@ async function registerRoutes(app2) {
   });
   app2.get("/api/goals/mapped-schemes", async (req, res) => {
     try {
-      const { usr, pwd, gid, invid } = req.query;
+      const { usr, pwd, gid, invid, fresh } = req.query;
       if (!usr || !pwd || !gid) {
         return res.status(400).json({ success: false, message: "Credentials and gid required" });
       }
-      const cacheKey = `goal-investments:${usr}:${gid}${invid ? ":" + invid : ""}`;
-      const cached = await getFromCache(cacheKey);
-      if (cached) {
-        return res.json({ success: true, folios: cached });
+      const invidKey = invid && String(invid) !== "0" && String(invid) !== "" ? ":" + invid : "";
+      const cacheKey = `goal-investments:${usr}:${gid}${invidKey}`;
+      if (!fresh) {
+        const cached = await getFromCache(cacheKey);
+        if (cached && Array.isArray(cached) && cached.length > 0) {
+          console.log(`mapped-schemes cache HIT gid=${gid}: ${cached.length} folios`);
+          return res.json({ success: true, folios: cached });
+        }
       }
-      let url = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=goalInvestments&gid=${encodeURIComponent(gid)}&tojson=1`;
+      let url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalinvestments&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&gid=${encodeURIComponent(gid)}&tojson=1`;
       if (invid && String(invid) !== "0" && String(invid) !== "") {
-        url += `&invid=${encodeURIComponent(invid)}`;
+        url += `&investor_id=${encodeURIComponent(invid)}`;
       }
       const response = await fetchWithTimeout(url);
       const data = await response.json();
-      if (data.code === 1 && Array.isArray(data.results)) {
+      console.log(`mapped-schemes API gid=${gid}: code=${data.code}, results=${Array.isArray(data.results) ? data.results.length : "none"}, raw=${JSON.stringify(data).substring(0, 500)}`);
+      if (data.code === 1 && Array.isArray(data.results) && data.results.length > 0) {
         await setCache(cacheKey, data.results, CACHE_TTL.PORTFOLIO);
         return res.json({ success: true, folios: data.results });
+      }
+      try {
+        const invidFilter = invid && String(invid) !== "0" && String(invid) !== "" ? sql3`AND ${goalMappings.investorId} = ${String(invid)}` : sql3`AND (${goalMappings.investorId} IS NULL OR ${goalMappings.investorId} = '')`;
+        const localMappings = await db.select().from(goalMappings).where(
+          sql3`${goalMappings.userEmail} = ${usr} AND ${goalMappings.gid} = ${String(gid)} ${invidFilter}`
+        );
+        if (localMappings.length > 0) {
+          console.log(`mapped-schemes: goalinvestments API empty, using ${localMappings.length} local DB records for gid=${gid}`);
+          const localFolios = localMappings.map((lm) => ({
+            folio: lm.folio,
+            scheme_id: lm.schemeId,
+            scheme_name: "",
+            bal_units: "",
+            nav: "",
+            nav_date: "",
+            curr_val: ""
+          }));
+          return res.json({ success: true, folios: localFolios, source: "local" });
+        }
+      } catch (dbErr) {
+        console.error("Failed to fetch local goal_mappings for mapped-schemes:", dbErr);
       }
       res.json({ success: true, folios: [] });
     } catch (error) {
@@ -6294,12 +7389,22 @@ async function registerRoutes(app2) {
       if (!usr || !pwd || !gid || !folio || !scheme_id) {
         return res.status(400).json({ success: false, message: "usr, pwd, gid, folio, and scheme_id are required" });
       }
-      let url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalmapping&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&todo=1&gid=${encodeURIComponent(gid)}&folio=${encodeURIComponent(folio)}&scheme_id=${encodeURIComponent(scheme_id)}&tojson=1`;
-      if (invid && String(invid) !== "0" && String(invid) !== "") {
-        url += `&invid=${encodeURIComponent(invid)}`;
-      }
-      console.log(`Goal mapping: gid=${gid}, folio=${folio}, scheme_id=${scheme_id}`);
-      const response = await fetchWithTimeout(url);
+      const cleanFolio = String(folio).replace(/^CM_/i, "");
+      const mapUrl = `${PORTFOLIO_API_BASE}/master.service.asp`;
+      const postBody = new URLSearchParams();
+      postBody.append("svc", "goalmapping");
+      postBody.append("log", String(usr));
+      postBody.append("pwd", String(pwd));
+      postBody.append("todo", "1");
+      postBody.append("gid", String(gid));
+      postBody.append("folio", cleanFolio);
+      postBody.append("scheme_id", String(scheme_id));
+      console.log(`Goal mapping POST: gid=${gid}, folio=${cleanFolio} (raw: ${folio}), scheme_id=${scheme_id}, invid=${invid || "none"}`);
+      const response = await fetchWithTimeout(mapUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: postBody.toString()
+      });
       if (!response.ok) {
         console.error(`Goal mapping HTTP error: ${response.status}`);
         return res.json({ success: false, message: `API returned status ${response.status}` });
@@ -6307,21 +7412,126 @@ async function registerRoutes(app2) {
       let data;
       try {
         const text2 = await response.text();
+        console.log(`Goal mapping raw response: ${text2.substring(0, 500)}`);
         data = JSON.parse(text2);
       } catch (parseErr) {
         console.error("Goal mapping: non-JSON response");
         return res.json({ success: false, message: "Invalid response from API" });
       }
-      console.log("Goal mapping response:", JSON.stringify(data));
-      if (data.code === 1 || data.status === 1 || data.success) {
-        const cacheKey = `goal-investments:${usr}:${gid}${invid ? ":" + invid : ""}`;
-        await setCache(cacheKey, null, 1);
-        return res.json({ success: true, message: "Scheme mapped to goal successfully" });
+      console.log("Goal mapping parsed:", JSON.stringify(data));
+      if (data.code === 1 || data.code === 0) {
+        const invidSuffix = invid && String(invid) !== "0" && String(invid) !== "" ? ":" + invid : "";
+        await Promise.all([
+          deleteFromCache(`goal-investments:${usr}:${gid}${invidSuffix}`),
+          deleteFromCache(`goal-investments:${usr}:${gid}`),
+          deleteFromCache(`goal-detail:${usr}:${gid}${invidSuffix}`),
+          deleteFromCache(`goal-detail:${usr}:${gid}`)
+        ]);
+        console.log(`Map: cleared all goal caches for gid=${gid}, usr=${usr}`);
+        try {
+          const existing = await db.select().from(goalMappings).where(
+            sql3`${goalMappings.userEmail} = ${usr} AND ${goalMappings.gid} = ${String(gid)} AND ${goalMappings.folio} = ${cleanFolio} AND ${goalMappings.schemeId} = ${String(scheme_id)}`
+          );
+          if (existing.length === 0) {
+            await db.insert(goalMappings).values({
+              userEmail: String(usr),
+              gid: String(gid),
+              folio: cleanFolio,
+              schemeId: String(scheme_id),
+              investorId: invid ? String(invid) : null
+            });
+            console.log(`Goal mapping saved locally: gid=${gid}, folio=${cleanFolio}, scheme_id=${scheme_id}`);
+          }
+        } catch (dbErr) {
+          console.error("Failed to save goal mapping locally:", dbErr);
+        }
+        return res.json({ success: true, message: data.code === 0 ? "Scheme already mapped to this goal" : "Scheme mapped to goal successfully" });
       }
-      res.json({ success: false, message: data.message || data.msg || "Failed to map scheme" });
+      const errorMessages = {
+        [-3]: "Database error on server",
+        [-2]: "Parameter error - check folio and scheme ID",
+        [-1]: "Login error - please re-login"
+      };
+      const errMsg = errorMessages[data.code] || data.message || data.msg || `Mapping failed (code: ${data.code})`;
+      res.json({ success: false, message: errMsg });
     } catch (error) {
       console.error("Goal map scheme error:", error);
       res.status(500).json({ success: false, message: "Failed to map scheme to goal" });
+    }
+  });
+  app2.get("/api/goals/tracking", async (req, res) => {
+    try {
+      const { usr, pwd, gids, invid } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "Credentials required" });
+      }
+      if (!gids || String(gids).trim() === "") {
+        return res.json({ success: true, tracking: {} });
+      }
+      const gidList = String(gids).split(",").map((g) => g.trim()).filter((g) => g && g !== "0");
+      if (gidList.length === 0) {
+        return res.json({ success: true, tracking: {} });
+      }
+      const trackingPromises = gidList.map(async (gid) => {
+        const cacheKey = `goal-tracking:${usr}:${gid}${invid && String(invid) !== "0" ? ":" + invid : ""}`;
+        const cached = await getFromCache(cacheKey);
+        if (cached) {
+          return { gid, data: cached };
+        }
+        try {
+          const postBody = new URLSearchParams();
+          postBody.append("svc", "goaltracking");
+          postBody.append("log", String(usr));
+          postBody.append("pwd", String(pwd));
+          postBody.append("gid", String(gid));
+          postBody.append("tojson", "1");
+          if (invid && String(invid) !== "0" && String(invid) !== "") {
+            postBody.append("investor_id", String(invid));
+          }
+          const response = await fetchWithTimeout(`${PORTFOLIO_API_BASE}/master.service.asp`, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: postBody.toString()
+          });
+          const data = await response.json();
+          console.log(`goaltracking API gid=${gid}: code=${data.code}, raw keys=${JSON.stringify(Object.keys(data))}, raw=${JSON.stringify(data).substring(0, 800)}`);
+          if (data.code === 1 && data.results) {
+            const results2 = data.results;
+            const parseNum = (v) => {
+              if (!v) return 0;
+              const n = parseFloat(String(v).replace(/,/g, ""));
+              return isNaN(n) ? 0 : n;
+            };
+            const trackingData = {
+              annualContrTarget: parseNum(results2.annual_contr?.target),
+              annualContrActual: parseNum(results2.annual_contr?.actual),
+              annualValueTarget: parseNum(results2.annual_value?.target),
+              annualValueActual: parseNum(results2.annual_value?.actual),
+              raw: data
+            };
+            console.log(`goaltracking parsed gid=${gid}: contr target=${trackingData.annualContrTarget}, contr actual=${trackingData.annualContrActual}, value target=${trackingData.annualValueTarget}, value actual=${trackingData.annualValueActual}`);
+            await setCache(cacheKey, trackingData, CACHE_TTL.PORTFOLIO);
+            return { gid, data: trackingData };
+          } else if (data.code === 0) {
+            const emptyData = { annualContrTarget: 0, annualContrActual: 0, annualValueTarget: 0, annualValueActual: 0 };
+            await setCache(cacheKey, emptyData, CACHE_TTL.PORTFOLIO);
+            return { gid, data: emptyData };
+          }
+        } catch (e) {
+          console.error(`Failed to fetch goaltracking for gid=${gid}:`, e);
+        }
+        return { gid, data: null };
+      });
+      const results = await Promise.all(trackingPromises);
+      const tracking = {};
+      results.forEach(({ gid, data }) => {
+        if (data) tracking[gid] = data;
+      });
+      console.log(`Goal tracking: ${gidList.length} goals, ${Object.keys(tracking).length} with data`);
+      res.json({ success: true, tracking });
+    } catch (error) {
+      console.error("Goal tracking error:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch goal tracking" });
     }
   });
   app2.post("/api/goals/unmap-scheme", async (req, res) => {
@@ -6330,12 +7540,22 @@ async function registerRoutes(app2) {
       if (!usr || !pwd || !gid || !folio || !scheme_id) {
         return res.status(400).json({ success: false, message: "usr, pwd, gid, folio, and scheme_id are required" });
       }
-      let url = `${PORTFOLIO_API_BASE}/master.service.asp?svc=goalmapping&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&todo=2&gid=${encodeURIComponent(gid)}&folio=${encodeURIComponent(folio)}&scheme_id=${encodeURIComponent(scheme_id)}&tojson=1`;
-      if (invid && String(invid) !== "0" && String(invid) !== "") {
-        url += `&invid=${encodeURIComponent(invid)}`;
-      }
-      console.log(`Goal unmapping: gid=${gid}, folio=${folio}, scheme_id=${scheme_id}`);
-      const response = await fetchWithTimeout(url);
+      const cleanFolio = String(folio).replace(/^CM_/i, "");
+      console.log(`Goal unmapping: gid=${gid}, folio=${cleanFolio} (raw: ${folio}), scheme_id=${scheme_id}`);
+      const unmapPostBody = new URLSearchParams();
+      unmapPostBody.append("svc", "goalmapping");
+      unmapPostBody.append("log", String(usr));
+      unmapPostBody.append("pwd", String(pwd));
+      unmapPostBody.append("todo", "2");
+      unmapPostBody.append("gid", String(gid));
+      unmapPostBody.append("folio", cleanFolio);
+      unmapPostBody.append("scheme_id", String(scheme_id));
+      const unmapUrl = `${PORTFOLIO_API_BASE}/master.service.asp`;
+      const response = await fetchWithTimeout(unmapUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: unmapPostBody.toString()
+      });
       if (!response.ok) {
         console.error(`Goal unmapping HTTP error: ${response.status}`);
         return res.json({ success: false, message: `API returned status ${response.status}` });
@@ -6349,9 +7569,23 @@ async function registerRoutes(app2) {
         return res.json({ success: false, message: "Invalid response from API" });
       }
       console.log("Goal unmapping response:", JSON.stringify(data));
-      if (data.code === 1 || data.status === 1 || data.success) {
-        const cacheKey = `goal-investments:${usr}:${gid}${invid ? ":" + invid : ""}`;
-        await setCache(cacheKey, null, 1);
+      if (data.code === 1 || data.code === 0) {
+        const invidSuffix = invid && String(invid) !== "0" && String(invid) !== "" ? ":" + invid : "";
+        await Promise.all([
+          deleteFromCache(`goal-investments:${usr}:${gid}${invidSuffix}`),
+          deleteFromCache(`goal-investments:${usr}:${gid}`),
+          deleteFromCache(`goal-detail:${usr}:${gid}${invidSuffix}`),
+          deleteFromCache(`goal-detail:${usr}:${gid}`)
+        ]);
+        console.log(`Unmap: cleared all goal caches for gid=${gid}, usr=${usr}`);
+        try {
+          await db.delete(goalMappings).where(
+            sql3`${goalMappings.userEmail} = ${usr} AND ${goalMappings.gid} = ${String(gid)} AND ${goalMappings.folio} = ${cleanFolio} AND ${goalMappings.schemeId} = ${String(scheme_id)}`
+          );
+          console.log(`Goal mapping removed locally: gid=${gid}, folio=${cleanFolio}, scheme_id=${scheme_id}`);
+        } catch (dbErr) {
+          console.error("Failed to remove goal mapping locally:", dbErr);
+        }
         return res.json({ success: true, message: "Scheme unmapped from goal successfully" });
       }
       res.json({ success: false, message: data.message || data.msg || "Failed to unmap scheme" });
@@ -6448,6 +7682,27 @@ async function registerRoutes(app2) {
       apiCache.delete(cacheKey);
       const cacheKeyAll = getCacheKey("goals", { usr });
       apiCache.delete(cacheKeyAll);
+      const gtpLabel = { "1": "CHILD_EDUCATION", "2": "CHILD_MARRIAGE", "3": "RETIREMENT", "4": "CUSTOM" }[String(gtp)] || `TYPE_${gtp}`;
+      pushUserAction({
+        action: "GOAL_CREATE",
+        userId: String(invid || usr),
+        timestamp: (/* @__PURE__ */ new Date()).toISOString().replace("Z", ""),
+        platform: "App",
+        ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+        metadata: {
+          goalType: gtpLabel,
+          goalTypeId: gtp,
+          goalName: goal_name || c_name || (gtpLabel === "RETIREMENT" ? "Retirement" : void 0),
+          goalItem: goal_item,
+          targetYear: c_year,
+          targetCost: c_cost,
+          monthlySaving: c_saving,
+          inflationPct: c_inf,
+          expectedReturnPct: c_ret,
+          isUpdate: !!gid,
+          newGoalId: data.results?.[0]?.gid || data.results?.gid || null
+        }
+      });
       res.json({
         success: true,
         code: data.code,
@@ -6474,7 +7729,7 @@ async function registerRoutes(app2) {
       }
       let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&svc=deletegoal&tojson=1&deletegoal=1&gid=${encodeURIComponent(String(gid))}`;
       if (invid && String(invid) !== "0" && String(invid) !== "") {
-        apiUrl += `&invid=${encodeURIComponent(String(invid))}`;
+        apiUrl += `&investor_id=${encodeURIComponent(String(invid))}`;
       }
       console.log("Delete Goal API URL:", apiUrl.replace(pwd, "***"));
       const response = await fetchWithTimeout(apiUrl);
@@ -6502,6 +7757,64 @@ async function registerRoutes(app2) {
     } catch (error) {
       console.error("Delete Goal error:", error);
       res.status(500).json({ success: false, message: "Failed to delete goal" });
+    }
+  });
+  app2.get("/api/trading-accounts", async (req, res) => {
+    try {
+      const { usr, pwd, invid } = req.query;
+      if (!usr || !pwd) {
+        return res.status(400).json({ success: false, message: "Missing credentials" });
+      }
+      let url = `https://portfolio.honeymoneydhani.com/finnsys/app/master.service.asp?svc=gettxngw&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&tojson=1`;
+      if (invid) {
+        url += `&invid=${encodeURIComponent(invid)}`;
+      }
+      const response = await fetch(url);
+      const data = await response.json();
+      if (data.code === 1 && data.results) {
+        const accounts = data.results.map((r) => {
+          let iins = [];
+          if (Array.isArray(r.INV_IIN_LIST)) {
+            iins = r.INV_IIN_LIST.map((item) => ({
+              invId: item.INV_ID || "",
+              invName: item.INV_NAME || "",
+              pan: item.INV_PAN || "",
+              iin: item.IIN || "",
+              iinTag: item.IIN_TAG || "",
+              isActive: item.IS_IIN_ACTIVE === "Y"
+            }));
+          }
+          return {
+            arn: r.ARN || "",
+            gatewayName: r.GWNAME || "",
+            iins
+          };
+        });
+        return res.json({ success: true, accounts });
+      }
+      return res.json({ success: true, accounts: [] });
+    } catch (error) {
+      console.error("Trading Accounts API error:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch trading accounts" });
+    }
+  });
+  app2.post("/api/logout", async (req, res) => {
+    try {
+      const { invid, usr, clientName } = req.body;
+      const ip = req.ip || req.headers["x-forwarded-for"]?.toString() || "";
+      pushLoginStats({
+        userId: String(invid || usr || "unknown"),
+        clientName: clientName || "",
+        loginTime: (/* @__PURE__ */ new Date()).toISOString().replace("Z", ""),
+        deviceType: "Mobile",
+        platform: "App",
+        ipAddress: ip,
+        status: "LOGOUT"
+      });
+      return res.json({ success: true });
+    } catch (error) {
+      console.error("Logout webhook error:", error?.message || error);
+      return res.json({ success: true });
     }
   });
   app2.post("/api/mpin/set", async (req, res) => {
@@ -6533,16 +7846,16 @@ async function registerRoutes(app2) {
       const mpinKey = `${APP_PREFIX}:mpin:${usr}`;
       const storedData = await getFromCache(mpinKey);
       if (!storedData || !storedData.mpin) {
-        return res.json({ success: false, message: "MPIN not set. Please login with your credentials." });
+        return res.json({ success: false, message: "MPIN not set. Please login with your credentials.", code: "MPIN_NOT_FOUND" });
       }
       if (String(storedData.mpin) === String(mpin)) {
         res.json({ success: true, message: "MPIN verified successfully" });
       } else {
-        res.json({ success: false, message: "Incorrect MPIN. Please try again." });
+        res.json({ success: false, message: "Incorrect MPIN. Please try again.", code: "MPIN_INCORRECT" });
       }
     } catch (error) {
       console.error("MPIN verify error:", error);
-      res.status(500).json({ success: false, message: "Failed to verify MPIN" });
+      res.status(500).json({ success: false, message: "Failed to verify MPIN", code: "MPIN_ERROR" });
     }
   });
   app2.post("/api/mpin/check", async (req, res) => {
@@ -6600,7 +7913,7 @@ async function registerRoutes(app2) {
       }
       let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=getgoal&log=${encodeURIComponent(usr)}&pwd=${encodeURIComponent(pwd)}&gid=${encodeURIComponent(gid)}&tojson=1`;
       if (invid !== void 0 && String(invid) !== "0" && String(invid) !== "") {
-        apiUrl += `&invid=${encodeURIComponent(invid)}`;
+        apiUrl += `&investor_id=${encodeURIComponent(invid)}`;
       }
       console.log("Get Goal by GID API URL:", apiUrl.replace(pwd, "***"));
       const response = await fetchWithTimeout(apiUrl);
@@ -6633,10 +7946,250 @@ async function registerRoutes(app2) {
       });
     }
   });
+  app2.post("/api/admin/refresh-nav-data", async (req, res) => {
+    try {
+      console.log("Admin: NAV refresh triggered");
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 6e4);
+      let mfapiData;
+      try {
+        const resp = await fetch("https://api.mfapi.in/mf/latest", { signal: controller.signal });
+        clearTimeout(timeout);
+        if (!resp.ok) throw new Error(`MFAPI responded ${resp.status}`);
+        mfapiData = await resp.json();
+      } catch (fetchErr) {
+        clearTimeout(timeout);
+        console.error("Admin: MFAPI fetch failed:", fetchErr.message);
+        return res.status(502).json({ success: false, message: `MFAPI fetch failed: ${fetchErr.message}. Try again later.` });
+      }
+      console.log(`Admin: Got ${mfapiData.length} schemes from MFAPI, upserting to DB...`);
+      const excludePatterns = [/Direct/i, /\bDir\b/i, /IDCW/i, /Dividend/i, /\bDiv\b/i, /Distribution/i, /Institutional/i];
+      const excludeSchemeNamePatterns = [/^Birla Sun ?Life/i];
+      const filtered = mfapiData.filter((s) => {
+        if (!s.schemeName || !s.schemeCode) return false;
+        if (excludePatterns.some((p) => p.test(s.schemeName))) return false;
+        if (excludeSchemeNamePatterns.some((p) => p.test(s.schemeName))) return false;
+        return true;
+      });
+      let upserted = 0;
+      const batchSize = 500;
+      for (let i = 0; i < filtered.length; i += batchSize) {
+        const batch = filtered.slice(i, i + batchSize);
+        const values = batch.map((s) => ({
+          schemeCode: String(s.schemeCode),
+          schemeName: s.schemeName,
+          isinGrowth: s.isin_growth || null,
+          isinDivReinvestment: s.isin_div_reinvestment || null,
+          nav: s.nav || null,
+          navDate: s.date || null,
+          fundHouse: s.fundHouse || null,
+          schemeCategory: s.schemeCategory || null,
+          schemeType: s.schemeType || null
+        }));
+        await db.insert(mfapiNavData).values(values).onConflictDoUpdate({
+          target: mfapiNavData.schemeCode,
+          set: {
+            schemeName: sql3`EXCLUDED.scheme_name`,
+            isinGrowth: sql3`COALESCE(EXCLUDED.isin_growth, mfapi_nav_data.isin_growth)`,
+            isinDivReinvestment: sql3`COALESCE(EXCLUDED.isin_div_reinvestment, mfapi_nav_data.isin_div_reinvestment)`,
+            nav: sql3`EXCLUDED.nav`,
+            navDate: sql3`EXCLUDED.nav_date`,
+            fundHouse: sql3`COALESCE(EXCLUDED.fund_house, mfapi_nav_data.fund_house)`,
+            schemeCategory: sql3`COALESCE(EXCLUDED.scheme_category, mfapi_nav_data.scheme_category)`,
+            schemeType: sql3`COALESCE(EXCLUDED.scheme_type, mfapi_nav_data.scheme_type)`,
+            updatedAt: sql3`NOW()`
+          }
+        });
+        upserted += batch.length;
+      }
+      const enrichResult = await db.execute(sql3`
+        UPDATE mfapi_nav_data m
+        SET finnsys_schm_id = COALESCE(m.finnsys_schm_id, sm.schm_id),
+            finnsys_amc_code = COALESCE(m.finnsys_amc_code, sm.amc_code),
+            asset_type = COALESCE(m.asset_type, sm.asset_type),
+            risk_name = COALESCE(m.risk_name, sm.risk_name)
+        FROM scheme_master sm
+        WHERE (m.isin_growth = sm.isin OR m.scheme_code = sm.mapping_code)
+          AND (m.finnsys_schm_id IS NULL OR m.asset_type IS NULL)
+      `);
+      console.log(`Admin: Enriched with Finnsys data`);
+      mfapiLatestCache = null;
+      console.log(`Admin: NAV refresh complete - ${upserted} schemes upserted`);
+      res.json({ success: true, message: `NAV data refreshed: ${upserted} schemes updated`, totalSchemes: upserted });
+    } catch (error) {
+      console.error("Admin: NAV refresh error:", error);
+      res.status(500).json({ success: false, message: error.message || "NAV refresh failed" });
+    }
+  });
+  app2.get("/api/admin/nav-data-status", async (req, res) => {
+    try {
+      const countResult = await db.execute(sql3`SELECT COUNT(*) as count FROM mfapi_nav_data`);
+      const lastUpdated = await db.execute(sql3`SELECT MAX(updated_at) as last_updated FROM mfapi_nav_data`);
+      const sampleCategories = await db.execute(sql3`SELECT DISTINCT scheme_category FROM mfapi_nav_data WHERE scheme_category IS NOT NULL ORDER BY scheme_category LIMIT 50`);
+      const sampleFundHouses = await db.execute(sql3`SELECT DISTINCT fund_house FROM mfapi_nav_data WHERE fund_house IS NOT NULL ORDER BY fund_house LIMIT 60`);
+      res.json({
+        success: true,
+        totalSchemes: Number(countResult.rows[0]?.count || 0),
+        lastUpdated: lastUpdated.rows[0]?.last_updated || null,
+        categories: sampleCategories.rows.map((r) => r.scheme_category),
+        fundHouses: sampleFundHouses.rows.map((r) => r.fund_house)
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+  const navRefreshProgressStore = /* @__PURE__ */ new Map();
+  async function runBatchNavRefresh(onProgress) {
+    const allSchemes = await db.execute(sql3`SELECT scheme_code FROM mfapi_nav_data`);
+    const schemeCodes = allSchemes.rows.map((r) => r.scheme_code);
+    if (schemeCodes.length === 0) return { completed: 0, failed: 0, total: 0 };
+    const concurrency = 5;
+    let completed = 0;
+    let failed = 0;
+    const total = schemeCodes.length;
+    const updateScheme = async (code) => {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 1e4);
+        const resp = await fetch(`https://api.mfapi.in/mf/${code}/latest`, { signal: controller.signal });
+        clearTimeout(timeout);
+        if (!resp.ok) {
+          failed++;
+          return;
+        }
+        const data = await resp.json();
+        if (data.status !== "SUCCESS" || !data.meta) {
+          failed++;
+          return;
+        }
+        const meta = data.meta;
+        const latestNav = data.data?.[0];
+        await db.execute(sql3`
+          UPDATE mfapi_nav_data SET
+            scheme_name = ${meta.scheme_name || ""},
+            isin_growth = COALESCE(${meta.isin_growth || null}, isin_growth),
+            isin_div_reinvestment = COALESCE(${meta.isin_div_reinvestment || null}, isin_div_reinvestment),
+            fund_house = COALESCE(${meta.fund_house || null}, fund_house),
+            scheme_category = COALESCE(${meta.scheme_category || null}, scheme_category),
+            scheme_type = COALESCE(${meta.scheme_type || null}, scheme_type),
+            nav = COALESCE(${latestNav?.nav || null}, nav),
+            nav_date = COALESCE(${latestNav?.date || null}, nav_date),
+            updated_at = NOW()
+          WHERE scheme_code = ${code}
+        `);
+        completed++;
+      } catch {
+        failed++;
+      }
+      onProgress?.(completed, failed, total);
+    };
+    for (let i = 0; i < schemeCodes.length; i += concurrency) {
+      const batch = schemeCodes.slice(i, i + concurrency);
+      await Promise.all(batch.map(updateScheme));
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    await normalizeFundHouseNames();
+    mfapiLatestCache = null;
+    return { completed, failed, total };
+  }
+  async function normalizeFundHouseNames() {
+    const allFundHouses = await db.execute(sql3`
+      SELECT fund_house, COUNT(*) as cnt 
+      FROM mfapi_nav_data 
+      WHERE fund_house IS NOT NULL 
+      GROUP BY fund_house
+    `);
+    const groups = /* @__PURE__ */ new Map();
+    for (const row of allFundHouses.rows) {
+      const firstWord = row.fund_house.split(/[\s\-]/)[0].toLowerCase();
+      if (!groups.has(firstWord)) groups.set(firstWord, []);
+      groups.get(firstWord).push({ name: row.fund_house, count: Number(row.cnt) });
+    }
+    for (const [, entries] of groups) {
+      if (entries.length <= 1) continue;
+      entries.sort((a, b) => b.count - a.count);
+      const canonical = entries[0].name;
+      for (let i = 1; i < entries.length; i++) {
+        if (entries[i].name !== canonical) {
+          console.log(`[NAV Normalize] "${entries[i].name}" \u2192 "${canonical}"`);
+          await db.execute(sql3`UPDATE mfapi_nav_data SET fund_house = ${canonical} WHERE fund_house = ${entries[i].name}`);
+        }
+      }
+    }
+  }
+  function scheduleDailyNavRefresh() {
+    const now = /* @__PURE__ */ new Date();
+    const istOffset = 5.5 * 60 * 60 * 1e3;
+    const istNow = new Date(now.getTime() + istOffset);
+    const next4amIST = new Date(istNow);
+    next4amIST.setHours(4, 0, 0, 0);
+    if (next4amIST.getTime() <= istNow.getTime()) {
+      next4amIST.setDate(next4amIST.getDate() + 1);
+    }
+    const msUntil4am = next4amIST.getTime() - istNow.getTime();
+    const utcTarget = new Date(now.getTime() + msUntil4am);
+    console.log(`[Daily NAV Refresh] Next refresh scheduled at ${utcTarget.toISOString()} (4:00 AM IST), in ${Math.round(msUntil4am / 6e4)} minutes`);
+    setTimeout(async () => {
+      console.log("[Daily NAV Refresh] Starting scheduled 4 AM IST NAV refresh...");
+      try {
+        const result = await runBatchNavRefresh();
+        console.log(`[Daily NAV Refresh] Complete - ${result.completed} updated, ${result.failed} failed out of ${result.total}`);
+      } catch (err) {
+        console.error("[Daily NAV Refresh] Failed:", err.message);
+      }
+      scheduleDailyNavRefresh();
+    }, msUntil4am);
+  }
+  scheduleDailyNavRefresh();
+  app2.post("/api/admin/refresh-nav-batch", async (req, res) => {
+    try {
+      const allSchemes = await db.execute(sql3`SELECT scheme_code FROM mfapi_nav_data`);
+      const schemeCodes = allSchemes.rows.map((r) => r.scheme_code);
+      if (schemeCodes.length === 0) {
+        return res.json({ success: false, message: "No schemes in database to refresh" });
+      }
+      const sessionId = `nav_${Date.now()}`;
+      navRefreshProgressStore.set(sessionId, { total: schemeCodes.length, completed: 0, failed: 0, status: "running", message: "Starting..." });
+      res.json({ success: true, sessionId, total: schemeCodes.length });
+      (async () => {
+        const result = await runBatchNavRefresh((completed, failed, total) => {
+          const progress2 = navRefreshProgressStore.get(sessionId);
+          if (progress2) {
+            progress2.completed = completed;
+            progress2.failed = failed;
+            progress2.message = `Updated ${completed}/${total} (${failed} failed)`;
+          }
+        });
+        const progress = navRefreshProgressStore.get(sessionId);
+        if (progress) {
+          progress.status = "complete";
+          progress.completed = result.completed;
+          progress.failed = result.failed;
+          progress.message = `Done! Updated ${result.completed} schemes, ${result.failed} failed`;
+        }
+        console.log(`Admin: Batch NAV refresh complete - ${result.completed} updated, ${result.failed} failed out of ${result.total}`);
+        setTimeout(() => navRefreshProgressStore.delete(sessionId), 3e5);
+      })();
+    } catch (error) {
+      console.error("Admin: Batch NAV refresh error:", error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+  app2.get("/api/admin/nav-refresh-progress", (req, res) => {
+    const { sessionId } = req.query;
+    if (!sessionId || typeof sessionId !== "string") {
+      return res.status(400).json({ success: false, message: "Session ID required" });
+    }
+    const progress = navRefreshProgressStore.get(sessionId);
+    if (!progress) {
+      return res.status(404).json({ success: false, message: "Session not found" });
+    }
+    res.json({ success: true, ...progress });
+  });
   app2.post("/api/admin/seed-master-data", async (req, res) => {
     try {
       const { amcMaster: amcMaster2, assetTypeMaster: assetTypeMaster2, subAssetTypeMaster: subAssetTypeMaster2, transactionTypeMaster: transactionTypeMaster2, schemeMaster: schemeMaster2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
-      const { eq: eq2 } = await import("drizzle-orm");
+      const { eq: eq3 } = await import("drizzle-orm");
       const existingAmc = await db.select().from(amcMaster2).limit(1);
       if (existingAmc.length > 0) {
         return res.json({ success: true, message: "Master data already populated", skipped: true });
@@ -6847,7 +8400,7 @@ async function registerRoutes(app2) {
   });
   app2.get("/api/money-mysteries", async (req, res) => {
     try {
-      const posts = await db.select().from(moneyMysteries).where(eq(moneyMysteries.isActive, true)).orderBy(asc(moneyMysteries.sortOrder), desc(moneyMysteries.createdAt));
+      const posts = await db.select().from(moneyMysteries).where(eq2(moneyMysteries.isActive, true)).orderBy(asc(moneyMysteries.sortOrder), desc(moneyMysteries.createdAt));
       res.json({ success: true, data: posts });
     } catch (error) {
       console.error("Error fetching money mysteries:", error);
@@ -6866,13 +8419,13 @@ async function registerRoutes(app2) {
   app2.post("/api/admin/money-mysteries", async (req, res) => {
     try {
       const { title, description, blogUrl, imageUrl, category, isActive, sortOrder } = req.body;
-      if (!title || !blogUrl) {
-        return res.status(400).json({ success: false, message: "Title and Blog URL are required" });
+      if (!title) {
+        return res.status(400).json({ success: false, message: "Title is required" });
       }
       const [post] = await db.insert(moneyMysteries).values({
         title,
         description: description || null,
-        blogUrl,
+        blogUrl: blogUrl || "",
         imageUrl: imageUrl || null,
         category: category || "General",
         isActive: isActive !== false,
@@ -6897,7 +8450,7 @@ async function registerRoutes(app2) {
         isActive,
         sortOrder: sortOrder || 0,
         updatedAt: /* @__PURE__ */ new Date()
-      }).where(eq(moneyMysteries.id, id)).returning();
+      }).where(eq2(moneyMysteries.id, id)).returning();
       if (!post) {
         return res.status(404).json({ success: false, message: "Post not found" });
       }
@@ -6910,7 +8463,7 @@ async function registerRoutes(app2) {
   app2.delete("/api/admin/money-mysteries/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
-      const [deleted] = await db.delete(moneyMysteries).where(eq(moneyMysteries.id, id)).returning();
+      const [deleted] = await db.delete(moneyMysteries).where(eq2(moneyMysteries.id, id)).returning();
       if (!deleted) {
         return res.status(404).json({ success: false, message: "Post not found" });
       }
@@ -6923,6 +8476,147 @@ async function registerRoutes(app2) {
   app2.get("/admin/money-mysteries", (req, res) => {
     const templatesDir = path.resolve(process.cwd(), "server", "templates");
     res.sendFile("money-mysteries-admin.html", { root: templatesDir });
+  });
+  app2.get("/admin/nav-data", (req, res) => {
+    const templatesDir = path.resolve(process.cwd(), "server", "templates");
+    res.sendFile("nav-admin.html", { root: templatesDir });
+  });
+  app2.post("/api/referrals", async (req, res) => {
+    try {
+      const { referredBy, referredByEmail, referrals } = req.body;
+      if (!referrals || !Array.isArray(referrals) || referrals.length === 0) {
+        return res.status(400).json({ error: "At least one referral is required" });
+      }
+      if (referrals.length > 10) {
+        return res.status(400).json({ error: "Maximum 10 referrals allowed at a time" });
+      }
+      for (const r of referrals) {
+        if (!r.name?.trim() || !r.mobile?.trim()) {
+          return res.status(400).json({ error: "Name and mobile are required for each referral" });
+        }
+      }
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS referrals (
+          id SERIAL PRIMARY KEY,
+          referred_by VARCHAR(255),
+          referred_by_email VARCHAR(255),
+          name VARCHAR(255) NOT NULL,
+          mobile VARCHAR(15) NOT NULL,
+          email VARCHAR(255),
+          created_at TIMESTAMP DEFAULT NOW()
+        )
+      `);
+      const values = [];
+      const placeholders = [];
+      let paramIndex = 1;
+      for (const r of referrals) {
+        placeholders.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2}, $${paramIndex + 3}, $${paramIndex + 4})`);
+        values.push(referredBy || "", referredByEmail || "", r.name.trim(), r.mobile.trim(), r.email?.trim() || "");
+        paramIndex += 5;
+      }
+      await pool.query(
+        `INSERT INTO referrals (referred_by, referred_by_email, name, mobile, email) VALUES ${placeholders.join(", ")}`,
+        values
+      );
+      for (const r of referrals) {
+        pushUserAction({
+          action: "REFER_US",
+          userId: referredByEmail || referredBy || "Unknown",
+          clientName: referredBy || "",
+          timestamp: (/* @__PURE__ */ new Date()).toISOString().replace("Z", ""),
+          platform: "App",
+          ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+          metadata: { referredName: r.name, referredMobile: r.mobile, referredEmail: r.email || "" }
+        });
+      }
+      res.json({ success: true, count: referrals.length });
+    } catch (error) {
+      console.error("Error saving referrals:", error);
+      res.status(500).json({ error: "Failed to save referrals" });
+    }
+  });
+  app2.post("/api/support/create-ticket", async (req, res) => {
+    try {
+      const { clientGroupApiId, subject, notes, clientId, priority, subType, dueDate } = req.body;
+      if (!clientGroupApiId || !subject) {
+        return res.status(400).json({
+          success: false,
+          message: "Client group ID and subject are required"
+        });
+      }
+      const result = await createSupportTicket({
+        clientGroupApiId: Number(clientGroupApiId),
+        subject,
+        notes: notes || void 0,
+        clientId: clientId ? Number(clientId) : void 0,
+        mode: "APP",
+        priority: priority || "MEDIUM",
+        subType: subType || "Support",
+        dueDate: dueDate || void 0
+      });
+      if (result.hasError) {
+        return res.status(400).json({
+          success: false,
+          message: result.msg
+        });
+      }
+      res.json({
+        success: true,
+        message: result.msg,
+        ticketId: result.ticketId
+      });
+    } catch (error) {
+      console.error("Support ticket error:", error?.message || error);
+      res.status(500).json({
+        success: false,
+        message: "Unable to create support ticket. Please try again."
+      });
+    }
+  });
+  app2.post("/api/crm/user-action", async (req, res) => {
+    try {
+      const { action, userId, clientName, metadata } = req.body;
+      if (!action || !userId) {
+        return res.status(400).json({
+          success: false,
+          message: "Action and userId are required"
+        });
+      }
+      const validActions = [
+        "OPEN_MF_ACCOUNT",
+        "TALK_TO_EXPERT",
+        "DELETE_ACCOUNT_INITIATED",
+        "DELETE_ACCOUNT_CONFIRMED",
+        "REFER_US",
+        "CART_ADD",
+        "CART_REMOVE",
+        "CART_CHECKOUT",
+        "CONTACT_RM",
+        "GOAL_CREATE"
+      ];
+      if (!validActions.includes(action)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid action. Must be one of: ${validActions.join(", ")}`
+        });
+      }
+      pushUserAction({
+        action,
+        userId: String(userId),
+        clientName: clientName || "",
+        timestamp: (/* @__PURE__ */ new Date()).toISOString().replace("Z", ""),
+        platform: "App",
+        ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+        metadata: metadata || void 0
+      });
+      res.json({ success: true, message: "Action recorded" });
+    } catch (error) {
+      console.error("CRM user action error:", error?.message || error);
+      res.status(500).json({
+        success: false,
+        message: "Failed to record action"
+      });
+    }
   });
   const httpServer = createServer(app2);
   return httpServer;
@@ -7116,18 +8810,19 @@ function configureExpoAndLanding(app2) {
     }
     next();
   });
-  const adminTemplatePath = path2.resolve(process.cwd(), "server", "templates", "money-mysteries-admin.html");
-  app2.get("/admin/money-mysteries", (_req, res) => {
-    try {
-      const html = fs.readFileSync(adminTemplatePath, "utf-8");
-      res.setHeader("Content-Type", "text/html; charset=utf-8");
-      res.status(200).send(html);
-    } catch (err) {
-      res.status(500).send("Admin page not found");
-    }
-  });
   app2.use("/assets", express.static(path2.resolve(process.cwd(), "assets")));
-  app2.use(express.static(path2.resolve(process.cwd(), "static-build")));
+  app2.use(express.static(path2.resolve(process.cwd(), "static-build"), {
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith(".js") || filePath.endsWith(".json")) {
+        res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+        res.setHeader("Pragma", "no-cache");
+        res.setHeader("Expires", "0");
+        res.setHeader("Surrogate-Control", "no-store");
+      }
+    },
+    etag: false,
+    lastModified: false
+  }));
   log("Expo routing: Checking expo-platform header on / and /manifest");
 }
 function setupErrorHandler(app2) {
