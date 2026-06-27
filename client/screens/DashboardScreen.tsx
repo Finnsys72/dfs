@@ -1155,7 +1155,7 @@ export default function DashboardScreen() {
                   Σ(Cost × Days) ÷ Σ(Cost)
                 </ThemedText>
               </View>
-              <View style={[styles.metricCard, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)' }]}>
+              <View style={[styles.metricCard, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)', justifyContent: 'flex-start' }]}>
                 <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>
                   Cost of Bal Units
                 </ThemedText>
