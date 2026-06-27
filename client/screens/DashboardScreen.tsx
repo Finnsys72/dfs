@@ -428,6 +428,7 @@ export default function DashboardScreen() {
     absoluteReturn?: number;
     overallXirr?: string;
     wtAvgDays?: number;
+    unitsAvgAge?: number;
     unrealisedCagr?: string;
   }>({
     queryKey: ['/api/portfolio-summary', user?.usr, selectedMemberId, groupId],
@@ -706,6 +707,7 @@ export default function DashboardScreen() {
   const netInvestment = portfolioSummaryData?.netInvestment ?? 0;
   const absoluteReturn = portfolioSummaryData?.absoluteReturn ?? 0;
   const wtAvgDays = portfolioSummaryData?.wtAvgDays ?? 0;
+  const unitsAvgAge = portfolioSummaryData?.unitsAvgAge ?? 0;
 
   // Dashboard render blocked only until fast summary arrives.
   const hasAnyPortfolioData = !!portfolioSummaryData;
@@ -1024,10 +1026,10 @@ export default function DashboardScreen() {
                   Units Avg Age
                 </ThemedText>
                 <ThemedText style={[styles.metricValue, { color: "#FFFFFF" }]}>
-                  {wtAvgDays > 0 ? `${(wtAvgDays / 365).toFixed(2)} Yrs` : "--"}
+                  {unitsAvgAge > 0 ? `${(unitsAvgAge / 365).toFixed(2)} Yrs` : "--"}
                 </ThemedText>
                 <ThemedText style={{ fontSize: 9, color: "rgba(255,255,255,0.65)", marginTop: 2 }}>
-                  Σ(Cost × Days) ÷ Σ(Cost)
+                  Σ(Units × Days) ÷ Σ(Units)
                 </ThemedText>
               </View>
               <View style={[styles.metricCard, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)', justifyContent: 'flex-start' }]}>

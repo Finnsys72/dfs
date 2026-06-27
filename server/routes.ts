@@ -462,13 +462,18 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
             let weightedDaysSum = 0;
             let weightedCagrSum = 0;
             let cagrCostWeight = 0;
+            let unitsWeightedDaysSum = 0;
+            let totalUnits = 0;
             for (const row of pandlData.results) {
               const purcost = pn(row.purcost);
               const avgdays = pn(row.avgdays);
+              const balunits = pn(row.balunits);
               totalCval += pn(row.currval);
               totalHeldCost += purcost;
               totalUnrealisedPL += pn(row.pl);
               weightedDaysSum += purcost * avgdays;
+              unitsWeightedDaysSum += balunits * avgdays;
+              totalUnits += balunits;
               const schemeCagr = pn(row.cagr) / 100;
               if (purcost > 0 && schemeCagr !== 0) {
                 weightedCagrSum += schemeCagr * purcost;
@@ -477,6 +482,7 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
             }
             const absoluteReturn = totalHeldCost > 0 ? (totalUnrealisedPL / totalHeldCost) * 100 : 0;
             const wtAvgDays = totalHeldCost > 0 ? weightedDaysSum / totalHeldCost : 0;
+            const unitsAvgAge = totalUnits > 0 ? unitsWeightedDaysSum / totalUnits : 0;
             let unrealisedCagr: string;
             if (!usedFastPath && cagrCostWeight > 0) {
               const cagrDecimal = weightedCagrSum / cagrCostWeight;
@@ -494,6 +500,7 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
               totalCost: totalHeldCost,
               absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
               wtAvgDays: Math.round(wtAvgDays),
+              unitsAvgAge: Math.round(unitsAvgAge),
               unrealisedCagr,
             };
             await setCache(portfolioSummaryCacheKey, summaryData, CACHE_TTL.PORTFOLIO);
@@ -1734,13 +1741,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let weightedDaysSum = 0;
       let weightedCagrSum = 0;
       let cagrCostWeight = 0;
+      let unitsWeightedDaysSum = 0;
+      let totalUnits = 0;
       for (const row of pandlData.results) {
         const purcost = parseNum(row.purcost);
         const avgdays = parseNum(row.avgdays);
+        const balunits = parseNum(row.balunits);
         totalCval += parseNum(row.currval);
         totalHeldCost += purcost;
         totalUnrealisedPL += parseNum(row.pl);
         weightedDaysSum += purcost * avgdays;
+        unitsWeightedDaysSum += balunits * avgdays;
+        totalUnits += balunits;
         // Finnsys per-scheme CAGR (already computed from exact txn dates, not avgdays)
         const schemeCagr = parseNum(row.cagr) / 100;
         if (purcost > 0 && schemeCagr !== 0) {
@@ -1749,6 +1761,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       const wtAvgDays = totalHeldCost > 0 ? weightedDaysSum / totalHeldCost : 0;
+      const unitsAvgAge = totalUnits > 0 ? unitsWeightedDaysSum / totalUnits : 0;
 
       const netInvestment = totals.netInvestment;
       // Absolute Return (Curr Units) = unrealised P&L / cost of held units * 100
@@ -1776,6 +1789,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalCost: totalHeldCost,
         absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
         wtAvgDays: Math.round(wtAvgDays),
+        unitsAvgAge: Math.round(unitsAvgAge),
         unrealisedCagr,
       };
 
