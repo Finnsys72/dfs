@@ -251,39 +251,12 @@ export default function SWPDetailsScreen() {
 
   const isConsolidatedView = selectedMemberId === 0 || selectedMemberId === "0";
 
-  const { data, isLoading, isError } = useQuery<{ success: boolean; holdings: HoldingData[] }>({
-    queryKey: ['/api/portfolio', user?.usr, selectedMemberId, groupId],
-    queryFn: async () => {
-      if (!user?.usr || !user?.pwd) {
-        throw new Error("User credentials not available");
-      }
-      const baseUrl = getApiUrl();
-      const url = new URL("/api/portfolio", baseUrl);
-      url.searchParams.set("usr", user.usr);
-      url.searchParams.set("pwd", user.pwd);
+  // SWP holdings list temporarily disabled — per-holding data source TBD.
+  const data: any = null;
+  const isLoading = false;
+  const isError = false;
 
-      if (selectedMemberId === 0 || selectedMemberId === "0") {
-        if (groupId) {
-          url.searchParams.set("group_id", String(groupId));
-        }
-      } else if (selectedMemberId !== null && selectedMemberId !== undefined) {
-        url.searchParams.set("invid", String(selectedMemberId));
-      }
-
-      const response = await fetch(url.toString());
-      if (!response.ok) {
-        throw new Error("Failed to fetch portfolio data");
-      }
-      return response.json();
-    },
-    enabled: !!user?.usr && !!user?.pwd,
-    staleTime: 30 * 60 * 1000,
-  });
-
-  const swpHoldings = useMemo(() => {
-    if (!data?.holdings) return [];
-    return data.holdings.filter(h => isTruthy(h.swp));
-  }, [data?.holdings]);
+  const swpHoldings: HoldingData[] = [];
 
   useLayoutEffect(() => {
     const today = new Date();

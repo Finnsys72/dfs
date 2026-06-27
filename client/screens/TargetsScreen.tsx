@@ -793,23 +793,9 @@ export default function TargetsScreen() {
   const [mapSubmitting, setMapSubmitting] = useState(false);
   const [mapStatus, setMapStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  const { data: portfolioForMap, isLoading: portfolioMapLoading } = useQuery<any>({
-    queryKey: ["/api/portfolio", user?.usr, selectedMemberId],
-    queryFn: async () => {
-      if (!user?.usr || !user?.pwd) return null;
-      const url = new URL("/api/portfolio", getApiUrl());
-      url.searchParams.set("usr", user.usr);
-      url.searchParams.set("pwd", user.pwd);
-      if (selectedMemberId !== null && selectedMemberId !== undefined && selectedMemberId !== 0 && String(selectedMemberId) !== "0") {
-        url.searchParams.set("invid", String(selectedMemberId));
-      }
-      const response = await fetch(url.toString());
-      if (!response.ok) return null;
-      return response.json();
-    },
-    enabled: !!user?.usr && !!mapPickerState,
-    staleTime: 30 * 60 * 1000,
-  });
+  // Scheme mapping picker temporarily disabled — per-holding data source TBD.
+  const portfolioForMap: any = null;
+  const portfolioMapLoading = false;
 
   const { data: sipDataForMap } = useQuery<any>({
     queryKey: ["/api/sip", user?.usr, selectedMemberId],

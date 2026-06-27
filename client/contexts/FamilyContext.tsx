@@ -66,10 +66,9 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
     setSelectedMemberIdRaw(prev => {
       if (prev === id) return prev;
       if (!isInitialMount.current) {
-        queryClient.removeQueries({ queryKey: ["/api/portfolio"] });
+        queryClient.removeQueries({ queryKey: ["/api/portfolio-summary"] });
         queryClient.removeQueries({ queryKey: ["/api/sip"] });
         queryClient.removeQueries({ queryKey: ["/api/xirr"] });
-        queryClient.removeQueries({ queryKey: ["/api/portfolio-summary"] });
         queryClient.removeQueries({ queryKey: ["/api/goals"] });
         queryClient.removeQueries({ queryKey: ["/api/goals/mapped-investments"] });
         queryClient.removeQueries({ queryKey: ["/api/redemptions"] });

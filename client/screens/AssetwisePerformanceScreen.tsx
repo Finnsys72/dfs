@@ -152,21 +152,9 @@ export default function AssetwisePerformanceScreen() {
     staleTime: 30 * 60 * 1000, // 30 minutes - backend caches for 6 hours
   });
 
-  const { data: portfolioData, isLoading: portfolioLoading } = useQuery<PortfolioResponse>({
-    queryKey: ["/api/portfolio", user?.usr, selectedMemberId, groupId],
-    queryFn: async () => {
-      if (!user?.usr || !user?.pwd) throw new Error("No credentials");
-      const baseUrl = getApiUrl();
-      const url = new URL("/api/portfolio", baseUrl);
-      const params = buildQueryParams();
-      Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
-      const response = await fetch(url.toString());
-      if (!response.ok) throw new Error("Failed to fetch portfolio");
-      return response.json();
-    },
-    enabled: !!user?.usr && !!user?.pwd,
-    staleTime: 30 * 60 * 1000, // 30 minutes - backend caches for 6 hours
-  });
+  // Asset allocation data temporarily disabled — per-holding data source TBD.
+  const portfolioData: any = null;
+  const portfolioLoading = false;
 
   const overallXirr = xirrData?.sinceInceptionCagr || "0%";
   const assetXirr = xirrData?.assets || {};
@@ -175,55 +163,6 @@ export default function AssetwisePerformanceScreen() {
   let totalInvested = 0;
   let totalWithdrawn = 0;
   let totalCurrentValue = 0;
-
-  if (portfolioData?.holdings && portfolioData.holdings.length > 0) {
-    portfolioData.holdings.forEach((holding) => {
-      const assetType = holding.assettype || "Other";
-      const invested = parseNum(holding.pur);
-      const currentValue = parseNum(holding.cval);
-      const gain = parseNum(holding.pl);
-      const units = parseNum(holding.balunits);
-      const cagr = parseNum(holding.cagr);
-      const xirr = parseNum(holding.xirr);
-      const net = invested;
-      const withdrawn = 0;
-      const gainPercent = net > 0 ? (gain / net) * 100 : 0;
-
-      if (!assetBreakdown[assetType]) {
-        assetBreakdown[assetType] = {
-          invested: 0,
-          withdrawn: 0,
-          currentValue: 0,
-          holdings: [],
-        };
-      }
-
-      assetBreakdown[assetType].invested += invested;
-      assetBreakdown[assetType].withdrawn += withdrawn;
-      assetBreakdown[assetType].currentValue += currentValue;
-      assetBreakdown[assetType].holdings.push({
-        schemeName: holding.schemename,
-        folio: holding.folio,
-        schmid: holding.schmid || holding.schemeid || '',
-        invested,
-        withdrawn,
-        net,
-        currentValue,
-        units,
-        cagr,
-        gain,
-        gainPercent,
-        xirr,
-        sip: holding.sip === true || holding.sip === "true" || holding.sip === "1" || holding.sip === 1,
-        stp: holding.stp === true || holding.stp === "true" || holding.stp === "1" || holding.stp === 1,
-        swp: holding.swp === true || holding.swp === "true" || holding.swp === "1" || holding.swp === 1,
-      });
-
-      totalInvested += invested;
-      totalWithdrawn += withdrawn;
-      totalCurrentValue += currentValue;
-    });
-  }
 
   const assetEntries = Object.entries(assetXirr)
     .filter(([_, value]) => value && value.trim() !== "")

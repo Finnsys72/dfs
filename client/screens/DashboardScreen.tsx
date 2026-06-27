@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { useCallback, useMemo, useState } from "react";
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import Svg, { Circle, G, Path, Line, Text as SvgText } from "react-native-svg";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -46,26 +46,6 @@ type Holding = {
   swp?: string;
 };
 
-type PortfolioSummary = {
-  cost: number;
-  value: number;
-  unrealisedGainLoss: number;
-  sipFoliosValue: number;
-  nonSipFoliosValue: number;
-  swpFoliosValue: number;
-  totalPurchase: number;
-  totalSwitchIn: number;
-  totalRedemption: number;
-  totalSwitchOut: number;
-  totalDivr: number;
-  totalDivp: number;
-  netInvestment: number;
-  investedNet: number;
-  absoluteReturn: number;
-  wtAvgDays: number;
-  holdingsCount: number;
-};
-
 type AllocationViewType = 'asset' | 'subasset' | 'amc';
 
 const ALLOCATION_OPTIONS: { value: AllocationViewType; label: string }[] = [
@@ -89,15 +69,6 @@ const CHART_PERIOD_OPTIONS: { value: ChartPeriodType; label: string }[] = [
   { value: '10y', label: '10 Years' },
   { value: 'all', label: 'All' },
 ];
-
-type PortfolioResponse = {
-  success: boolean;
-  holdings?: Holding[];
-  summary?: PortfolioSummary;
-  cagr?: string;
-  xirr?: string;
-  message?: string;
-};
 
 function parseNumber(value: string | number | undefined): number {
   if (value === undefined || value === null) return 0;
@@ -415,43 +386,6 @@ export default function DashboardScreen() {
   const [showMemberPicker, setShowMemberPicker] = useState(false);
   const [showConsolidated, setShowConsolidated] = useState(false);
 
-  const { data, isLoading, isError, refetch, isRefetching } = useQuery<PortfolioResponse>({
-    queryKey: ['/api/portfolio', user?.usr, selectedMemberId, groupId],
-    queryFn: async () => {
-      if (!user?.usr || !user?.pwd) {
-        throw new Error("User credentials not available");
-      }
-      const baseUrl = getApiUrl();
-      const url = new URL("/api/portfolio", baseUrl);
-      url.searchParams.set("usr", user.usr);
-      url.searchParams.set("pwd", user.pwd);
-      
-      // API call patterns:
-      // null = Group Head Self (no invid or group_id)
-      // 0 = Full Group Consolidated (send group_id)
-      // number = Specific member (send invid)
-      if (selectedMemberId === 0 || selectedMemberId === "0") {
-        // Consolidated view - send group_id
-        if (groupId) {
-          url.searchParams.set("group_id", String(groupId));
-        }
-      } else if (selectedMemberId !== null && selectedMemberId !== undefined) {
-        // Specific member - send invid
-        url.searchParams.set("invid", String(selectedMemberId));
-      }
-      // null = self (group head's own), don't send any extra params
-      
-      const response = await fetch(url.toString());
-      if (!response.ok) {
-        throw new Error("Failed to fetch portfolio");
-      }
-      return response.json();
-    },
-    enabled: !!user?.usr && !!user?.pwd,
-    staleTime: 30 * 60 * 1000, // 30 minutes - backend caches for 6 hours
-    placeholderData: keepPreviousData,
-  });
-
   // Fast XIRR query for Since Inception CAGR using svc=xirr
   const { data: xirrData, isLoading: isXirrLoading } = useQuery<{ 
     sinceInceptionCagr?: string;
@@ -484,7 +418,7 @@ export default function DashboardScreen() {
     staleTime: 30 * 60 * 1000, // 30 minutes - backend caches for 6 hours
   });
 
-  const { data: portfolioSummaryData, isLoading: isSummaryLoading, dataUpdatedAt: summaryUpdatedAt } = useQuery<{
+  const { data: portfolioSummaryData, isLoading: isSummaryLoading, isError: isSummaryError, refetch: refetchSummary, isRefetching: isSummaryRefetching, dataUpdatedAt: summaryUpdatedAt } = useQuery<{
     success: boolean;
     netInvestment?: number;
     totalCurrentValue?: number;
@@ -596,8 +530,8 @@ export default function DashboardScreen() {
   const [showWealthProjection, setShowWealthProjection] = useState(false);
 
   const onRefresh = useCallback(() => {
-    refetch();
-  }, [refetch]);
+    refetchSummary();
+  }, [refetchSummary]);
 
   const [allocationType, setAllocationType] = useState<AllocationViewType>('subasset');
   const [showAllocationPicker, setShowAllocationPicker] = useState(false);
@@ -756,17 +690,9 @@ export default function DashboardScreen() {
     }
   }, [wealthChartData, getChartDates, currentChartPeriodLabel]);
 
-  const holdings = data?.holdings || [];
-  const summary = data?.summary;
-  const portfolioCagr = data?.cagr || "0%";
-  const portfolioXirr = data?.xirr || "0%";
-  
-  // New summary fields from updated API
-  // Hero metrics prefer the FAST /api/portfolio-summary endpoint so the dashboard
-  // can render even when the heavy /api/portfolio holdings call is still in flight
-  // (or has timed out for very large consolidated portfolios).
-  // Hero values: use ONLY /api/portfolio-summary (ledger-accurate). Never
-  // fall back to /api/portfolio for these totals because svc=pandl can drift.
+  // Hero metrics from /api/portfolio-summary (fast path: svc=pandl&retperc=0)
+  // Per-holding data (for allocation charts, holdings list) will be fetched
+  // separately via a future endpoint the user will specify next.
   const costValue = portfolioSummaryData?.totalCost ?? 0;
   const value = portfolioSummaryData?.totalCurrentValue ?? 0;
   const computedUnrealised =
@@ -776,21 +702,10 @@ export default function DashboardScreen() {
   const netInvestment = portfolioSummaryData?.netInvestment ?? 0;
   const absoluteReturn = portfolioSummaryData?.absoluteReturn ?? 0;
 
-  // These fields only exist in the heavy /api/portfolio response.
-  const sipFoliosValue = summary?.sipFoliosValue || 0;
-  const nonSipFoliosValue = summary?.nonSipFoliosValue || 0;
-  const swpFoliosValue = summary?.swpFoliosValue || 0;
-  const wtAvgDays = summary?.wtAvgDays || 0;
-  const holdingsCount = summary?.holdingsCount || holdings.length;
-  // Unblock dashboard render as soon as the fast summary arrives.
+  // Dashboard render blocked only until fast summary arrives.
   const hasAnyPortfolioData = !!portfolioSummaryData;
-  // Full-screen spinner only while we have NOTHING to show.
-  const showFullSpinner = isLoading && isSummaryLoading && !hasAnyPortfolioData;
-  // Inline note shown when hero is up but heavy holdings are still loading.
-  const isHoldingsLoading = isLoading && !data && hasAnyPortfolioData;
+  const showFullSpinner = isSummaryLoading && !hasAnyPortfolioData;
   const isGainPositive = unrealisedGainLoss >= 0;
-  const cagrValue = parseNumber(portfolioCagr);
-  const isCagrPositive = cagrValue >= 0;
 
   const wealthProjections = useMemo(() => {
     const currentValue = value || 0;
@@ -815,55 +730,12 @@ export default function DashboardScreen() {
     });
   }, [value, monthlySipAmount, monthlySwpAmount]);
 
-  const buildAllocation = useCallback((groupByField: 'assettype' | 'schemetype' | 'amc_name') => {
-    const allocationMap = new Map<string, number>();
-    holdings.forEach(h => {
-      const key = h[groupByField] || 'Other';
-      const current = allocationMap.get(key) || 0;
-      allocationMap.set(key, current + parseNumber(h.cval));
-    });
-
-    const total = Array.from(allocationMap.values()).reduce((a, b) => a + b, 0);
-    const sorted = Array.from(allocationMap.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 6);
-
-    return sorted.map(([name, value], index) => ({
-      name,
-      value,
-      percentage: total > 0 ? (value / total) * 100 : 0,
-      color: CHART_COLORS[index % CHART_COLORS.length],
-    }));
-  }, [holdings]);
-
-  const currentAllocation = useMemo(() => {
-    switch (allocationType) {
-      case 'asset':
-        return buildAllocation('assettype');
-      case 'subasset':
-        return buildAllocation('schemetype');
-      case 'amc':
-        return buildAllocation('amc_name');
-      default:
-        return buildAllocation('assettype');
-    }
-  }, [allocationType, buildAllocation]);
-
-  const currentAllocationLabel = ALLOCATION_OPTIONS.find(o => o.value === allocationType)?.label || 'Asset Allocation';
-
-  const assetAllocation = buildAllocation('assettype');
-
-  const getRiskLevel = (): string => {
-    const equityPercentage = assetAllocation
-      .filter(a => a.name.toLowerCase() === 'equity')
-      .reduce((sum, a) => sum + a.percentage, 0);
-    
-    if (equityPercentage >= 80) return 'Aggressive';
-    if (equityPercentage >= 60) return 'Moderate-High';
-    if (equityPercentage >= 40) return 'Moderate';
-    if (equityPercentage >= 20) return 'Conservative';
-    return 'Very Low';
-  };
+  // Allocation charts temporarily disabled — per-holding data source TBD.
+  // Previously populated from /api/portfolio (now removed).
+  const currentAllocation: any[] = [];
+  const assetAllocation: any[] = [];
+  const currentAllocationLabel = 'Asset Allocation';
+  const getRiskLevel = (): string => 'Moderate';
 
   if (!hasPortfolio) {
     return (
@@ -1007,7 +879,7 @@ export default function DashboardScreen() {
         scrollIndicatorInsets={{ bottom: insets.bottom }}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching}
+            refreshing={isSummaryRefetching}
             onRefresh={onRefresh}
             tintColor={theme.primary}
           />
@@ -1020,7 +892,7 @@ export default function DashboardScreen() {
               Loading portfolio...
             </ThemedText>
           </View>
-        ) : isError && !hasAnyPortfolioData ? (
+        ) : isSummaryError && !hasAnyPortfolioData ? (
           <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
             <Feather name="alert-circle" size={48} color={theme.danger} />
             <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
@@ -1030,7 +902,7 @@ export default function DashboardScreen() {
               Pull down to refresh and try again.
             </ThemedText>
           </View>
-        ) : holdings.length === 0 && value === 0 ? (
+        ) : value === 0 ? (
           <>
             <View style={[styles.emptyState, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
               <Feather name="briefcase" size={56} color={theme.textTertiary} />
@@ -1161,14 +1033,6 @@ export default function DashboardScreen() {
                   {valuesHidden ? "₹ ••••••" : formatCurrency(costValue)}
                 </ThemedText>
               </View>
-              <View style={[styles.metricCard, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)' }]}>
-                <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>
-                  Unrealised CAGR
-                </ThemedText>
-                <ThemedText style={[styles.metricValue, { color: isCagrPositive ? "#A7F3D0" : "#FCA5A5" }]}>
-                  {portfolioCagr} p.a.
-                </ThemedText>
-              </View>
               <Pressable 
                 style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)' }]}
                 onPress={() => setShowConsolidated(!showConsolidated)}
@@ -1216,7 +1080,8 @@ export default function DashboardScreen() {
             ) : null}
           </LinearGradient>
 
-          {isHoldingsLoading ? (
+          {/* Holdings list and allocation charts temporarily disabled — per-holding data source TBD */}
+          {false ? (
             <View
               style={{
                 flexDirection: "row",

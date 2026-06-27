@@ -320,26 +320,6 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
     
     const preloadTasks: Promise<any>[] = [];
     
-    // svc=pandl: returns only available/active units with P&L, XIRR, CAGR, balunits, currnav
-    const pandlCacheKey = getCacheKey('pandl', { usr, invid, group_id: group_id || '' });
-    const pandlCached = await getFromCache(pandlCacheKey);
-    if (!pandlCached) {
-      const pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsr}&pwd=${encodedPwd}&invid=${encodedInvid}&tojson=1`;
-      preloadTasks.push(
-        fetchWithTimeout(pandlUrl).then(async (res) => {
-          if (res.ok) {
-            const data = await res.json();
-            if (data.code === 1) {
-              await setCache(pandlCacheKey, { success: true, results: data.results }, CACHE_TTL.PORTFOLIO);
-              console.log(`[Pre-load] P&L (svc=pandl) cached for ${usr} (${Date.now() - startTime}ms)`);
-            }
-          }
-        }).catch(err => console.error(`[Pre-load] P&L (svc=pandl) error: ${err.message}`))
-      );
-    } else {
-      console.log(`[Pre-load] P&L (svc=pandl) already cached for ${usr}`);
-    }
-    
     const sipCacheKey = getCacheKey('sip', { usr, invid, group_id: group_id || '' });
     const sipCached = await getFromCache(sipCacheKey);
     if (!sipCached) {
@@ -424,12 +404,11 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
       console.log(`[Pre-load] Transactions (svc=gettxns) already cached for ${usr}`);
     }
 
-    // Pre-load portfolio-summary using FAST PATH (gettxns + pandl).
-    // Previous version called slow svc=portfolio (rep=s) which timed out 30s-4.5min in production.
+    // Pre-load portfolio-summary using svc=pandl&retperc=0 (fast, no scheme-level XIRR/CAGR).
     const portfolioSummaryCacheKey = getCacheKey('portfolio-summary', { usr, invid, group_id: group_id || '' });
     const portfolioSummaryCached = await getFromCache(portfolioSummaryCacheKey);
     if (!portfolioSummaryCached) {
-      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1`;
+      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1&retperc=0`;
       if (group_id && String(group_id) !== "" && String(group_id) !== "0") {
         pandlUrl += `&group_id=${encodedGroupId}`;
       } else if (invid && String(invid) !== "0" && String(invid) !== "") {
@@ -454,13 +433,19 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
             };
             const totals = computePortfolioTotals(txns);
             let totalCval = 0;
-            for (const row of pandlData.results) totalCval += pn(row.currval);
-            const absoluteReturn = totals.netInvestment > 0 ? ((totalCval - totals.netInvestment) / totals.netInvestment) * 100 : 0;
+            let totalHeldCost = 0;
+            let totalUnrealisedPL = 0;
+            for (const row of pandlData.results) {
+              totalCval += pn(row.currval);
+              totalHeldCost += pn(row.purcost);
+              totalUnrealisedPL += pn(row.pl);
+            }
+            const absoluteReturn = totalHeldCost > 0 ? (totalUnrealisedPL / totalHeldCost) * 100 : 0;
             const summaryData = {
               success: true,
               netInvestment: totals.netInvestment,
               totalCurrentValue: totalCval,
-              totalCost: totals.totalInvest,
+              totalCost: totalHeldCost,
               absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
             };
             await setCache(portfolioSummaryCacheKey, summaryData, CACHE_TTL.PORTFOLIO);
@@ -1250,306 +1235,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // 1. Group Head Self: No invid or group_id - just usr/pwd
   // 2. Family Member: Add invid=member_id
   // 3. Full Group (Consolidated): Add group_id=groupId
-  app.get("/api/portfolio", async (req, res) => {
-    try {
-      const { usr, pwd, invid, group_id } = req.query;
-
-      if (!usr || !pwd) {
-        return res.status(400).json({
-          success: false,
-          message: "User credentials required",
-        });
-      }
-
-      // svc=pandl: returns only available/active units with P&L, XIRR, CAGR, balunits, currnav
-      const cacheKey = getCacheKey('pandl', { usr, invid, group_id });
-      const forceRefresh = req.query.refresh === '1';
-      if (!forceRefresh) {
-        const cachedData = await getFromCache(cacheKey);
-        if (cachedData) {
-          console.log("P&L API (svc=pandl): Returning cached data");
-          res.set('X-Cache', 'HIT');
-          return res.json(cachedData);
-        }
-      }
-
-      // svc=pandl with retperc= (blank) to get XIRR for all schemes
-      let apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=`;
-      
-      if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
-        apiUrl += `&invid=${encodeURIComponent(invid as string)}`;
-      }
-      else if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
-        apiUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
-      }
-      
-      console.log("P&L API (svc=pandl) URL:", apiUrl);
-      
-      const response = await fetchWithTimeout(apiUrl);
-      const data = await response.json();
-      
-      console.log("Portfolio API response code:", data.code);
-      console.log("Portfolio API response keys:", Object.keys(data));
-      // API may return "data" or "results" depending on rep parameter
-      const portfolioData = data.data || data.results;
-      
-      if (data.code === 1 && portfolioData) {
-        let amcMap = new Map<string, string>();
-        try {
-          const amcResult = await pool.query('SELECT finnsys_amc_id, amc_name FROM amc_master');
-          amcResult.rows.forEach((r: any) => amcMap.set(String(r.finnsys_amc_id), r.amc_name));
-        } catch (e) { /* ignore */ }
-
-        // Flatten subdata from all folios for holdings list
-        const holdings: any[] = [];
-        let totalCost = 0;           // sum of purcost
-        let totalValue = 0;          // sum of currval
-        let totalPL = 0;             // sum of pl (unrealised gain/loss)
-        let sipFoliosValue = 0;      // sum of currval where sip=true
-        let nonSipFoliosValue = 0;   // sum of currval where sip=false
-        let swpFoliosValue = 0;      // sum of currval where swp=true
-        let totalPurchase = 0;
-        let totalSwitchIn = 0;
-        let totalRedemption = 0;
-        let totalSwitchOut = 0;
-        let totalDivr = 0;           // dividend reinvested (add)
-        let totalDivp = 0;           // dividend paid (deduct)
-        let totalDays = 0;
-        let holdingsCount = 0;
-
-        const parseNum = (val: string | number | undefined): number => {
-          if (val === undefined || val === null) return 0;
-          if (typeof val === 'number') return val;
-          const cleaned = val.replace(/,/g, '').replace(/%/g, '').trim();
-          const num = parseFloat(cleaned);
-          return isNaN(num) ? 0 : num;
-        };
-
-        const isTruthy = (val: any): boolean => {
-          if (val === true || val === "true" || val === "1" || val === 1 || val === "Y" || val === "Yes") return true;
-          return false;
-        };
-
-        // Calculate days from start date (stdt) to today
-        const calculateDaysFromStdt = (stdt: string | undefined): number => {
-          if (!stdt) return 0;
-          try {
-            // Parse date in format DD-MMM-YYYY or DD/MM/YYYY or similar
-            const today = new Date();
-            let startDate: Date | null = null;
-            
-            // Try parsing different date formats
-            if (stdt.includes('-')) {
-              // Format: DD-MMM-YYYY (e.g., 15-Jan-2024)
-              const parts = stdt.split('-');
-              if (parts.length === 3) {
-                const months: { [key: string]: number } = {
-                  'jan': 0, 'feb': 1, 'mar': 2, 'apr': 3, 'may': 4, 'jun': 5,
-                  'jul': 6, 'aug': 7, 'sep': 8, 'oct': 9, 'nov': 10, 'dec': 11
-                };
-                const day = parseInt(parts[0]);
-                const month = months[parts[1].toLowerCase()];
-                const year = parseInt(parts[2]);
-                if (!isNaN(day) && month !== undefined && !isNaN(year)) {
-                  startDate = new Date(year, month, day);
-                }
-              }
-            }
-            
-            // Fallback: try Date.parse
-            if (!startDate || isNaN(startDate.getTime())) {
-              startDate = new Date(stdt);
-            }
-            
-            if (startDate && !isNaN(startDate.getTime())) {
-              const diffTime = today.getTime() - startDate.getTime();
-              const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-              return diffDays > 0 ? diffDays : 0;
-            }
-          } catch (e) {
-            // Ignore parsing errors
-          }
-          return 0;
-        };
-
-        let loggedFirstItem = false;
-        const processHolding = (item: any) => {
-          if (!loggedFirstItem) {
-            console.log("Portfolio first holding keys:", Object.keys(item).join(", "));
-            console.log("Portfolio first holding gid/goal fields:", JSON.stringify({ gid: item.gid, goalid: item.goalid, goal_id: item.goal_id, mapped_gid: item.mapped_gid }));
-            loggedFirstItem = true;
-          }
-          const cvalVal = parseNum(item.cval || item.currval);
-          const purVal = parseNum(item.pur || item.purcost);
-          const plVal = parseNum(item.pl);
-          const sinVal = parseNum(item.sin);
-          const redVal = parseNum(item.red);
-          const soutVal = parseNum(item.sout);
-          const divrVal = parseNum(item.divr);  // dividend reinvested (add)
-          const divpVal = parseNum(item.divp);  // dividend paid (deduct)
-          // Use days from API if available, otherwise calculate from stdt
-          const daysVal = item.days ? parseNum(item.days) : calculateDaysFromStdt(item.stdt);
-          
-          holdings.push({
-            folio: item.folio,
-            actualfolio: item.actualfolio,
-            assettype: item.assettype,
-            assettypeid: item.assettypeid,
-            schemetype: item.schemetype,
-            schemetypeid: item.schemetypeid,
-            invname: item.invname || item.inv_name,
-            schemename: item.schemename,
-            schemeid: item.schemeid,
-            amc_id: item.amc_id,
-            amc_name: item.amc_name || item.amcname || item.amc || amcMap.get(String(item.amc_id || '')) || 'Other',
-            pur: item.pur || item.purcost,
-            sin: item.sin,
-            days: daysVal,
-            stdt: item.stdt,
-            red: item.red,
-            sout: item.sout,
-            divr: item.divr,
-            divp: item.divp,
-            cval: item.cval || item.currval,
-            abs: item.abs,
-            xirr: item.xirr,
-            sip: item.sip,
-            stp: item.stp,
-            swp: item.swp,
-            pl: item.pl,
-            cagr: item.cagr,
-            balunits: item.balunits,
-            currnav: item.currnav,
-            gid: item.gid || "",
-          });
-
-          // Accumulate totals
-          totalCost += purVal;
-          totalValue += cvalVal;
-          totalPL += plVal;
-          totalPurchase += purVal;
-          totalSwitchIn += sinVal;
-          totalRedemption += redVal;
-          totalSwitchOut += soutVal;
-          totalDivr += divrVal;
-          totalDivp += divpVal;
-          
-          // SIP/Non-SIP/SWP calculations
-          if (isTruthy(item.sip)) {
-            sipFoliosValue += cvalVal;
-          } else {
-            nonSipFoliosValue += cvalVal;
-          }
-          
-          if (isTruthy(item.swp)) {
-            swpFoliosValue += cvalVal;
-          }
-          
-          // Weighted Avg Days uses COST (not current value, which would inflate
-          // the weighting with unrealised profit). Formula:
-          //   Weighted Avg Days = Σ(Cost of bal units × Days held) / Σ(Cost of bal units)
-          // Redeemed units' profit is automatically excluded because purVal is
-          // the cost of the BALANCE (remaining) units only.
-          if (purVal > 0) {
-            totalDays += daysVal * purVal;
-            holdingsCount++;
-          }
-        };
-
-        portfolioData.forEach((item: any) => {
-          // Check if item has nested subdata (folio-based structure)
-          if (item.subdata && Array.isArray(item.subdata)) {
-            item.subdata.forEach(processHolding);
-          } else {
-            // Flat structure - item is the holding itself
-            processHolding(item);
-          }
-        });
-
-        // Weighted Avg Days = Σ(Cost × Days) / Σ(Cost)
-        const wtAvgDays = totalCost > 0 ? Math.round(totalDays / totalCost) : 0;
-        
-        // Net Investment = Purchase + Switch In - Redemption - Switch Out
-        const netInvestment = totalPurchase + totalSwitchIn - totalRedemption - totalSwitchOut;
-        
-        // Invested (Net) = pur + divr - red - divp
-        // This gives the actual net folio balance
-        const investedNet = totalPurchase + totalDivr - totalRedemption - totalDivp;
-        
-        // Unrealised Gain/Loss = sum of pl (already calculated as totalPL)
-        // Absolute Return = (Unrealised Gain/Loss / Cost) * 100
-        const absoluteReturn = totalCost > 0 ? (totalPL / totalCost) * 100 : 0;
-
-        const responseData = {
-          success: true,
-          holdings,
-          summary: {
-            cost: totalCost,                      // sum of purcost
-            value: totalValue,                    // sum of currval
-            unrealisedGainLoss: totalPL,          // sum of pl
-            sipFoliosValue,                       // sum of currval where sip=true
-            nonSipFoliosValue,                    // sum of currval where sip=false
-            swpFoliosValue,                       // sum of currval where swp=true
-            totalPurchase,
-            totalSwitchIn,
-            totalRedemption,
-            totalSwitchOut,
-            totalDivr,                            // total dividend reinvested
-            totalDivp,                            // total dividend paid
-            netInvestment,
-            investedNet,                          // pur + divr - red - divp (actual net)
-            absoluteReturn,
-            wtAvgDays,
-            holdingsCount,
-          },
-          cagr: data.cagr || null,
-          xirr: data.xirr || null,
-        };
-        
-        // Cache the response (6 hours - NAV updates once daily)
-        await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
-        res.set('X-Cache', 'MISS');
-        res.json(responseData);
-      } else if (data.code === 0) {
-        // Empty / "no data" response from upstream. We deliberately DO NOT cache
-        // this for the full 6h PORTFOLIO TTL: a transient upstream failure or a
-        // momentarily-empty response would otherwise lock the client out of
-        // their real holdings until the next daily cycle. Return the empty
-        // payload to the client without persisting it.
-        const emptyResponse = {
-          success: true,
-          holdings: [],
-          summary: {
-            cost: 0, value: 0, unrealisedGainLoss: 0,
-            sipFoliosValue: 0, nonSipFoliosValue: 0, swpFoliosValue: 0,
-            totalPurchase: 0, totalSwitchIn: 0, totalRedemption: 0, totalSwitchOut: 0,
-            totalDivr: 0, totalDivp: 0, netInvestment: 0, investedNet: 0,
-            absoluteReturn: 0, wtAvgDays: 0, holdingsCount: 0,
-          },
-          cagr: null,
-          xirr: null,
-        };
-        res.set('X-Cache', 'BYPASS');
-        res.json(emptyResponse);
-      } else {
-        // Upstream returned an unexpected/failed code. Serve last-known data if we have it.
-        if (await serveStaleSnapshot(res, cacheKey, "portfolio (svc=pandl)")) return;
-        res.status(400).json({
-          success: false,
-          message: "Failed to fetch portfolio data",
-        });
-      }
-    } catch (error) {
-      console.error("Portfolio fetch error:", error);
-      const { usr, invid, group_id } = req.query;
-      const cacheKey = getCacheKey('pandl', { usr, invid, group_id });
-      if (await serveStaleSnapshot(res, cacheKey, "portfolio (svc=pandl)")) return;
-      res.status(500).json({
-        success: false,
-        message: "Unable to fetch portfolio data",
-      });
-    }
-  });
 
   // svc=portfolio: gives ALL units/folios including redemptions (pur, red, divr, divp, cval, abs, days)
   // Merges XIRR, CAGR, balunits, currnav from svc=pandl cache
@@ -1649,38 +1334,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         });
 
-        // Merge data from svc=pandl cache (XIRR, CAGR, balunits, currnav)
-        // svc=portfolio (above) gives all units/folios including redemptions
-        // svc=pandl gives only available/active units with P&L metrics
-        const pandlCacheKey = getCacheKey('pandl', { usr, invid, group_id });
-        const pandlCached = await getFromCache(pandlCacheKey);
-        if (pandlCached && pandlCached.holdings) {
-          const pandlMap = new Map<string, any>();
-          pandlCached.holdings.forEach((ph: any) => {
-            if (ph.schemeid) {
-              const key = `${ph.schemeid}_${ph.folio}`;
-              pandlMap.set(key, {
-                xirr: ph.xirr,
-                cagr: ph.cagr,
-                balunits: ph.balunits,
-                currnav: ph.currnav,
-              });
-            }
-          });
-          holdings.forEach((h: any) => {
-            if (h.schemeid) {
-              const key = `${h.schemeid}_${h.folio}`;
-              const pandlData = pandlMap.get(key);
-              if (pandlData) {
-                if (!h.xirr) h.xirr = pandlData.xirr || null;
-                h.cagr = pandlData.cagr || null;
-                h.balunits = pandlData.balunits || null;
-                h.currnav = pandlData.currnav || null;
-              }
-            }
-          });
-        }
-
         const activeCount = holdings.filter(h => h.status === 'active').length;
         const redeemedCount = holdings.filter(h => h.status === 'redeemed').length;
 
@@ -1707,41 +1360,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get P&L by folio (detailed view)
-  app.get("/api/portfolio/folio", async (req, res) => {
-    try {
-      const { usr, pwd } = req.query;
-
-      if (!usr || !pwd) {
-        return res.status(400).json({
-          success: false,
-          message: "User credentials required",
-        });
-      }
-
-      const apiUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandlbyfolio&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
-      
-      const response = await fetchWithTimeout(apiUrl);
-      const data = await response.json();
-
-      if (data.code === 1 && data.results) {
-        res.json({
-          success: true,
-          folioData: data.results,
-        });
-      } else {
-        res.status(400).json({
-          success: false,
-          message: "Failed to fetch folio data",
-        });
-      }
-    } catch (error) {
-      console.error("Folio fetch error:", error);
-      res.status(500).json({
-        success: false,
-        message: "Unable to fetch folio data",
-      });
-    }
-  });
 
   // Get investment ledger (svc=portfolio with rep=f)
   // This API returns folio-wise data with nested subdata for schemes
@@ -2021,15 +1639,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`Portfolio Summary API: Cache bypassed via ?refresh=1 for usr=${usr}`);
       }
 
-      // FAST PATH: compute totals from cached gettxns + svc=pandl (current value),
-      // bypassing the slow svc=portfolio call (was timing out 30s-4.5min).
+      // FAST PATH: svc=pandl&retperc=0 returns totals only, no scheme-level XIRR/CAGR.
+      // This is the fast-loading path for the Dashboard hero metrics.
       const parseNum = (val: any): number => {
         if (typeof val === 'number') return val;
         if (typeof val === 'string') return parseFloat(val.replace(/,/g, '')) || 0;
         return 0;
       };
 
-      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
+      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&retperc=0`;
       if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
         pandlUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
       } else if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
@@ -2051,9 +1669,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         throw new Error("Failed to fetch current portfolio value (pandl)");
       }
 
-      // Sum per-holding fields from pandl. These reflect ONLY currently-held units
-      // (post any redemptions/switches), which is what the dashboard label
-      // "Absolute Return (Curr Units)" expects.
+      // svc=pandl&retperc=0 returns scheme rows with totals. Sum per-holding fields.
       let totalCval = 0;
       let totalHeldCost = 0;
       let totalUnrealisedPL = 0;
@@ -2065,7 +1681,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const netInvestment = totals.netInvestment;
       // Absolute Return (Curr Units) = unrealised P&L / cost of held units * 100
-      // Industry-standard MF formula matching what Finnsys reports per-row in `abs`.
       const absoluteReturn = totalHeldCost > 0 ? (totalUnrealisedPL / totalHeldCost) * 100 : 0;
 
       console.log(`Portfolio Summary FAST: ${Date.now() - t0}ms | usr=${usr} invid=${invid || '-'} group=${group_id || '-'} | txns=${totals.txnCount} net=${netInvestment.toFixed(0)} cval=${totalCval.toFixed(0)} heldCost=${totalHeldCost.toFixed(0)} unrealPL=${totalUnrealisedPL.toFixed(0)} absRet=${absoluteReturn.toFixed(2)}%${totals.unknownNatureCount > 0 ? ` UNKNOWN=${totals.unknownNatureCount}(${totals.unknownNatureSamples.join(',')})` : ''}`);
@@ -8030,37 +7645,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const isTruthy = (v: any) => v === true || v === "true" || v === "1" || v === 1 || v === "Y" || v === "Yes";
 
       const effectiveInvid = invid && String(invid) !== "0" && String(invid) !== "" ? String(invid) : undefined;
-      // Read from svc=pandl cache for goal mapped investments
-      const pandlCacheKey = getCacheKey('pandl', { usr, invid: effectiveInvid });
+      // Fetch current holdings for goal mapped investments (fast path: retperc=0)
       let portfolioHoldings: any[] = [];
-      const cachedPandl = await getFromCache(pandlCacheKey);
-      if (cachedPandl) {
-        console.log(`Goal mapped-investments: pandl cache HIT for invid=${effectiveInvid || 'self'} (${(cachedPandl.holdings || []).length} holdings)`);
-        portfolioHoldings = cachedPandl.holdings || [];
-      } else {
-        let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&rep=f&retperc=`;
-        if (effectiveInvid) {
-          portfolioUrl += `&invid=${encodeURIComponent(effectiveInvid)}`;
-        }
-        try {
-          const portfolioResponse = await fetchWithTimeout(portfolioUrl);
-          const rawData = await portfolioResponse.json();
-          if (rawData.code === 1) {
-            const items = rawData.data || rawData.results || [];
-            if (Array.isArray(items)) {
-              items.forEach((item: any) => {
-                if (item.subdata && Array.isArray(item.subdata)) {
-                  item.subdata.forEach((sub: any) => portfolioHoldings.push(sub));
-                } else {
-                  portfolioHoldings.push(item);
-                }
-              });
-            }
+      let portfolioUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&retperc=0`;
+      if (effectiveInvid) {
+        portfolioUrl += `&invid=${encodeURIComponent(effectiveInvid)}`;
+      }
+      try {
+        const portfolioResponse = await fetchWithTimeout(portfolioUrl);
+        const rawData = await portfolioResponse.json();
+        if (rawData.code === 1) {
+          const items = rawData.data || rawData.results || [];
+          if (Array.isArray(items)) {
+            items.forEach((item: any) => {
+              if (item.subdata && Array.isArray(item.subdata)) {
+                item.subdata.forEach((sub: any) => portfolioHoldings.push(sub));
+              } else {
+                portfolioHoldings.push(item);
+              }
+            });
           }
-          console.log(`Goal mapped-investments: portfolio fetched for invid=${effectiveInvid || 'self'} (${portfolioHoldings.length} holdings)`);
-        } catch (e) {
-          console.error("Failed to fetch portfolio for goal mapping:", e);
         }
+        console.log(`Goal mapped-investments: portfolio fetched for invid=${effectiveInvid || 'self'} (${portfolioHoldings.length} holdings)`);
+      } catch (e) {
+        console.error("Failed to fetch portfolio for goal mapping:", e);
       }
 
       const normalizeFolio = (f: string) => f.replace(/^CM_/i, '').trim();

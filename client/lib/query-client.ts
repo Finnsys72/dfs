@@ -112,7 +112,7 @@ export async function invalidatePortfolioCache(usr: string): Promise<void> {
   }
   
   // Invalidate client cache
-  queryClient.invalidateQueries({ queryKey: ["/api/portfolio"] });
+  queryClient.invalidateQueries({ queryKey: ["/api/portfolio-summary"] });
   queryClient.invalidateQueries({ queryKey: ["/api/ledger"] });
   queryClient.invalidateQueries({ queryKey: ["/api/wealth-chart"] });
 }
