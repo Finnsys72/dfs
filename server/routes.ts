@@ -2000,7 +2000,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Get Consolidated Portfolio Summary (Net Investment, XIRR, Absolute Return)
   app.get("/api/portfolio-summary", async (req, res) => {
-    const { usr, pwd, invid, group_id } = req.query;
+    const { usr, pwd, invid, group_id, refresh } = req.query;
     try {
       if (!usr || !pwd) {
         return res.status(400).json({
@@ -2010,11 +2010,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const cacheKey = getCacheKey('portfolio-summary', { usr, invid, group_id });
-      const cachedData = await getFromCache(cacheKey);
-      if (cachedData) {
-        console.log("Portfolio Summary API: Returning cached data");
-        res.set('X-Cache', 'HIT');
-        return res.json(cachedData);
+      if (refresh !== '1') {
+        const cachedData = await getFromCache(cacheKey);
+        if (cachedData) {
+          console.log("Portfolio Summary API: Returning cached data");
+          res.set('X-Cache', 'HIT');
+          return res.json(cachedData);
+        }
+      } else {
+        console.log(`Portfolio Summary API: Cache bypassed via ?refresh=1 for usr=${usr}`);
       }
 
       // FAST PATH: compute totals from cached gettxns + svc=pandl (current value),
@@ -2053,11 +2057,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let totalCval = 0;
       let totalHeldCost = 0;
       let totalUnrealisedPL = 0;
+      console.log(`[PANDL DEBUG] usr=${usr} group=${group_id||'-'} invid=${invid||'-'} | ${pandlData.results.length} rows:`);
       for (const row of pandlData.results) {
-        totalCval += parseNum(row.currval);
+        const cv = parseNum(row.currval);
+        console.log(`  scheme=${row.sname||row.scheme||'?'} | currval=${cv.toFixed(2)} | units=${row.balunits||'?'} | nav=${row.nav||'?'}`);
+        totalCval += cv;
         totalHeldCost += parseNum(row.purcost);
         totalUnrealisedPL += parseNum(row.pl);
       }
+      console.log(`[PANDL DEBUG] TOTAL currval=${totalCval.toFixed(2)}`);
 
       const netInvestment = totals.netInvestment;
       // Absolute Return (Curr Units) = unrealised P&L / cost of held units * 100
