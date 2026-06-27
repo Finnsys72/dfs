@@ -420,38 +420,6 @@ export default function DashboardScreen() {
 
   const [showCagr, setShowCagr] = useState(false);
 
-  // Lazy-loaded Unrealised CAGR query — only fires when user expands the card
-  const { data: cagrData, isLoading: isCagrLoading } = useQuery<{
-    unrealisedCagr?: string;
-  }>({
-    queryKey: ['/api/portfolio_cagr', user?.usr, selectedMemberId, groupId],
-    queryFn: async () => {
-      if (!user?.usr || !user?.pwd) {
-        throw new Error("User credentials not available");
-      }
-      const baseUrl = getApiUrl();
-      const url = new URL("/api/portfolio_cagr", baseUrl);
-      url.searchParams.set("usr", user.usr);
-      url.searchParams.set("pwd", user.pwd);
-
-      if (selectedMemberId === 0 || selectedMemberId === "0") {
-        if (groupId) {
-          url.searchParams.set("group_id", String(groupId));
-        }
-      } else if (selectedMemberId !== null && selectedMemberId !== undefined) {
-        url.searchParams.set("invid", String(selectedMemberId));
-      }
-
-      const response = await fetch(url.toString());
-      if (!response.ok) {
-        throw new Error("Failed to fetch CAGR");
-      }
-      return response.json();
-    },
-    enabled: !!user?.usr && !!user?.pwd && showCagr,
-    staleTime: 30 * 60 * 1000,
-  });
-
   const { data: portfolioSummaryData, isLoading: isSummaryLoading, isError: isSummaryError, refetch: refetchSummary, isRefetching: isSummaryRefetching, dataUpdatedAt: summaryUpdatedAt } = useQuery<{
     success: boolean;
     netInvestment?: number;
@@ -460,6 +428,7 @@ export default function DashboardScreen() {
     absoluteReturn?: number;
     overallXirr?: string;
     wtAvgDays?: number;
+    unrealisedCagr?: string;
   }>({
     queryKey: ['/api/portfolio-summary', user?.usr, selectedMemberId, groupId],
     queryFn: async () => {
@@ -1130,13 +1099,9 @@ export default function DashboardScreen() {
                 <View style={{ gap: Spacing.sm }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.sm }}>
                     <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)", flex: 1, flexShrink: 1 }]} numberOfLines={2}>Unrealised CAGR</ThemedText>
-                    {isCagrLoading ? (
-                      <ActivityIndicator size="small" color="#A7F3D0" />
-                    ) : (
-                      <ThemedText style={[styles.metricValue, { color: parseFloat((cagrData?.unrealisedCagr || "0").replace(/%/g, '')) >= 0 ? "#A7F3D0" : "#FCA5A5", flexShrink: 0 }]} numberOfLines={1}>
-                        {cagrData?.unrealisedCagr && cagrData.unrealisedCagr !== "0%" ? cagrData.unrealisedCagr : "0%"} p.a.
-                      </ThemedText>
-                    )}
+                    <ThemedText style={[styles.metricValue, { color: parseFloat((portfolioSummaryData?.unrealisedCagr || "0").replace(/%/g, '')) >= 0 ? "#A7F3D0" : "#FCA5A5", flexShrink: 0 }]} numberOfLines={1}>
+                      {portfolioSummaryData?.unrealisedCagr && portfolioSummaryData.unrealisedCagr !== "0%" ? portfolioSummaryData.unrealisedCagr : "0%"} p.a.
+                    </ThemedText>
                   </View>
                   <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.2)' }} />
                   <ThemedText style={{ fontSize: 10, color: "rgba(255,255,255,0.5)" }}>

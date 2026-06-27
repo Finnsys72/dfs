@@ -214,3 +214,71 @@ export function computePortfolioTotals(transactions: any[]): PortfolioTotals {
     unknownNatureSamples: Array.from(unknownNatureSet),
   };
 }
+
+/**
+ * Compute per-scheme dividend payouts from transaction data.
+ * Returns a map of schemeName -> total dividend payout amount.
+ */
+export function computePerSchemeDividends(transactions: any[]): Map<string, number> {
+  const parseNum = (val: any): number => {
+    if (typeof val === "number") return val;
+    if (typeof val === "string") return parseFloat(val.replace(/,/g, "")) || 0;
+    return 0;
+  };
+
+  const dividends = new Map<string, number>();
+  for (const t of transactions) {
+    const { category } = categorizeTxn(t.txnnature, t.txntype);
+    if (category === "DIV_PAYOUT") {
+      const scheme = (t.schemename || t.scheme || "").trim();
+      if (scheme) {
+        const amount = Math.abs(parseNum(t.amount));
+        dividends.set(scheme, (dividends.get(scheme) || 0) + amount);
+      }
+    }
+  }
+  return dividends;
+}
+
+/**
+ * Compute weighted-average Unrealised CAGR across holdings.
+ *
+ * Per-scheme CAGR = ((currval + dividends) / purcost)^(365/avgdays) - 1
+ * Portfolio CAGR  = Σ(schemeCAGR * schemeCost) / Σ(schemeCost)
+ *
+ * @param pandlResults  Array of svc=pandl row objects (must have purcost, currval, avgdays, schemename)
+ * @param transactions  Array of gettxns transactions (for dividend payout lookup)
+ * @returns Weighted average CAGR as a decimal (e.g. 0.1662 for 16.62%)
+ */
+export function computeWeightedUnrealisedCAGR(
+  pandlResults: any[],
+  transactions: any[]
+): number {
+  const parseNum = (val: any): number => {
+    if (typeof val === "number") return val;
+    if (typeof val === "string") return parseFloat(val.replace(/,/g, "")) || 0;
+    return 0;
+  };
+
+  const schemeDividends = computePerSchemeDividends(transactions);
+
+  let weightedCagrSum = 0;
+  let totalCostForCagr = 0;
+
+  for (const row of pandlResults) {
+    const purcost = parseNum(row.purcost);
+    const avgdays = parseNum(row.avgdays);
+    const currval = parseNum(row.currval);
+    const schemeName = (row.schemename || "").trim();
+    const divPayout = schemeDividends.get(schemeName) || 0;
+    const adjCval = currval + divPayout;
+
+    if (purcost > 0 && avgdays > 0 && adjCval > 0) {
+      const cagr = Math.pow(adjCval / purcost, 365 / avgdays) - 1;
+      weightedCagrSum += cagr * purcost;
+      totalCostForCagr += purcost;
+    }
+  }
+
+  return totalCostForCagr > 0 ? weightedCagrSum / totalCostForCagr : 0;
+}
