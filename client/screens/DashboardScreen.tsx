@@ -418,6 +418,40 @@ export default function DashboardScreen() {
     staleTime: 30 * 60 * 1000, // 30 minutes - backend caches for 6 hours
   });
 
+  const [showCagr, setShowCagr] = useState(false);
+
+  // Lazy-loaded Unrealised CAGR query — only fires when user expands the card
+  const { data: cagrData, isLoading: isCagrLoading } = useQuery<{
+    unrealisedCagr?: string;
+  }>({
+    queryKey: ['/api/portfolio_cagr', user?.usr, selectedMemberId, groupId],
+    queryFn: async () => {
+      if (!user?.usr || !user?.pwd) {
+        throw new Error("User credentials not available");
+      }
+      const baseUrl = getApiUrl();
+      const url = new URL("/api/portfolio_cagr", baseUrl);
+      url.searchParams.set("usr", user.usr);
+      url.searchParams.set("pwd", user.pwd);
+
+      if (selectedMemberId === 0 || selectedMemberId === "0") {
+        if (groupId) {
+          url.searchParams.set("group_id", String(groupId));
+        }
+      } else if (selectedMemberId !== null && selectedMemberId !== undefined) {
+        url.searchParams.set("invid", String(selectedMemberId));
+      }
+
+      const response = await fetch(url.toString());
+      if (!response.ok) {
+        throw new Error("Failed to fetch CAGR");
+      }
+      return response.json();
+    },
+    enabled: !!user?.usr && !!user?.pwd && showCagr,
+    staleTime: 30 * 60 * 1000,
+  });
+
   const { data: portfolioSummaryData, isLoading: isSummaryLoading, isError: isSummaryError, refetch: refetchSummary, isRefetching: isSummaryRefetching, dataUpdatedAt: summaryUpdatedAt } = useQuery<{
     success: boolean;
     netInvestment?: number;
@@ -425,6 +459,7 @@ export default function DashboardScreen() {
     totalCost?: number;
     absoluteReturn?: number;
     overallXirr?: string;
+    wtAvgDays?: number;
   }>({
     queryKey: ['/api/portfolio-summary', user?.usr, selectedMemberId, groupId],
     queryFn: async () => {
@@ -701,6 +736,7 @@ export default function DashboardScreen() {
   const unrealisedGainLoss = computedUnrealised;
   const netInvestment = portfolioSummaryData?.netInvestment ?? 0;
   const absoluteReturn = portfolioSummaryData?.absoluteReturn ?? 0;
+  const wtAvgDays = portfolioSummaryData?.wtAvgDays ?? 0;
 
   // Dashboard render blocked only until fast summary arrives.
   const hasAnyPortfolioData = !!portfolioSummaryData;
@@ -1019,7 +1055,7 @@ export default function DashboardScreen() {
                   Units Avg Age
                 </ThemedText>
                 <ThemedText style={[styles.metricValue, { color: "#FFFFFF" }]}>
-                  {"--"}
+                  {wtAvgDays > 0 ? `${(wtAvgDays / 365).toFixed(2)} Yrs` : "--"}
                 </ThemedText>
                 <ThemedText style={{ fontSize: 9, color: "rgba(255,255,255,0.65)", marginTop: 2 }}>
                   Σ(Cost × Days) ÷ Σ(Cost)
@@ -1033,7 +1069,7 @@ export default function DashboardScreen() {
                   {valuesHidden ? "₹ ••••••" : formatCurrency(costValue)}
                 </ThemedText>
               </View>
-              <Pressable 
+              <Pressable
                 style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)' }]}
                 onPress={() => setShowConsolidated(!showConsolidated)}
               >
@@ -1043,6 +1079,17 @@ export default function DashboardScreen() {
                   </ThemedText>
                 </View>
                 <Feather name={showConsolidated ? "chevron-up" : "chevron-down"} size={20} color="rgba(255,255,255,0.7)" />
+              </Pressable>
+              <Pressable
+                style={[styles.metricCard, styles.metricCardClickable, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)' }]}
+                onPress={() => setShowCagr(!showCagr)}
+              >
+                <View style={styles.metricCardContent}>
+                  <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)" }]}>
+                    Unrealised{'\n'}CAGR
+                  </ThemedText>
+                </View>
+                <Feather name={showCagr ? "chevron-up" : "chevron-down"} size={20} color="rgba(255,255,255,0.7)" />
               </Pressable>
             </View>
             {showConsolidated ? (
@@ -1075,6 +1122,26 @@ export default function DashboardScreen() {
                       {absoluteReturn >= 0 ? "+" : ""}{absoluteReturn.toFixed(2)}%
                     </ThemedText>
                   </View>
+                </View>
+              </View>
+            ) : null}
+            {showCagr ? (
+              <View style={[styles.metricCard, styles.metricCardFull, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)', marginHorizontal: 0 }]}>
+                <View style={{ gap: Spacing.sm }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.sm }}>
+                    <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)", flex: 1, flexShrink: 1 }]} numberOfLines={2}>Unrealised CAGR (Since Inception)</ThemedText>
+                    {isCagrLoading ? (
+                      <ActivityIndicator size="small" color="#A7F3D0" />
+                    ) : (
+                      <ThemedText style={[styles.metricValue, { color: parseFloat((cagrData?.unrealisedCagr || "0").replace(/%/g, '')) >= 0 ? "#A7F3D0" : "#FCA5A5", flexShrink: 0 }]} numberOfLines={1}>
+                        {cagrData?.unrealisedCagr && cagrData.unrealisedCagr !== "0%" ? cagrData.unrealisedCagr : "0%"} p.a.
+                      </ThemedText>
+                    )}
+                  </View>
+                  <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.2)' }} />
+                  <ThemedText style={{ fontSize: 10, color: "rgba(255,255,255,0.5)" }}>
+                    Computed on current portfolio value only (redeemed units excluded)
+                  </ThemedText>
                 </View>
               </View>
             ) : null}

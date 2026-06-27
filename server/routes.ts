@@ -435,18 +435,24 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
             let totalCval = 0;
             let totalHeldCost = 0;
             let totalUnrealisedPL = 0;
+            let weightedDaysSum = 0;
             for (const row of pandlData.results) {
+              const purcost = pn(row.purcost);
+              const avgdays = pn(row.avgdays);
               totalCval += pn(row.currval);
-              totalHeldCost += pn(row.purcost);
+              totalHeldCost += purcost;
               totalUnrealisedPL += pn(row.pl);
+              weightedDaysSum += purcost * avgdays;
             }
             const absoluteReturn = totalHeldCost > 0 ? (totalUnrealisedPL / totalHeldCost) * 100 : 0;
+            const wtAvgDays = totalHeldCost > 0 ? weightedDaysSum / totalHeldCost : 0;
             const summaryData = {
               success: true,
               netInvestment: totals.netInvestment,
               totalCurrentValue: totalCval,
               totalCost: totalHeldCost,
               absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
+              wtAvgDays: Math.round(wtAvgDays),
             };
             await setCache(portfolioSummaryCacheKey, summaryData, CACHE_TTL.PORTFOLIO);
             console.log(`[Pre-load] Portfolio Summary FAST cached for ${usr} (${Date.now() - startTime}ms, txns=${totals.txnCount}${totals.unknownNatureCount ? ` UNKNOWN=${totals.unknownNatureCount}(${totals.unknownNatureSamples.join(',')})` : ''})`);
@@ -1673,17 +1679,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let totalCval = 0;
       let totalHeldCost = 0;
       let totalUnrealisedPL = 0;
+      let weightedDaysSum = 0;
       for (const row of pandlData.results) {
+        const purcost = parseNum(row.purcost);
+        const avgdays = parseNum(row.avgdays);
         totalCval += parseNum(row.currval);
-        totalHeldCost += parseNum(row.purcost);
+        totalHeldCost += purcost;
         totalUnrealisedPL += parseNum(row.pl);
+        weightedDaysSum += purcost * avgdays;
       }
+      const wtAvgDays = totalHeldCost > 0 ? weightedDaysSum / totalHeldCost : 0;
 
       const netInvestment = totals.netInvestment;
       // Absolute Return (Curr Units) = unrealised P&L / cost of held units * 100
       const absoluteReturn = totalHeldCost > 0 ? (totalUnrealisedPL / totalHeldCost) * 100 : 0;
 
-      console.log(`Portfolio Summary FAST: ${Date.now() - t0}ms | usr=${usr} invid=${invid || '-'} group=${group_id || '-'} | txns=${totals.txnCount} net=${netInvestment.toFixed(0)} cval=${totalCval.toFixed(0)} heldCost=${totalHeldCost.toFixed(0)} unrealPL=${totalUnrealisedPL.toFixed(0)} absRet=${absoluteReturn.toFixed(2)}%${totals.unknownNatureCount > 0 ? ` UNKNOWN=${totals.unknownNatureCount}(${totals.unknownNatureSamples.join(',')})` : ''}`);
+      console.log(`Portfolio Summary FAST: ${Date.now() - t0}ms | usr=${usr} invid=${invid || '-'} group=${group_id || '-'} | txns=${totals.txnCount} net=${netInvestment.toFixed(0)} cval=${totalCval.toFixed(0)} heldCost=${totalHeldCost.toFixed(0)} unrealPL=${totalUnrealisedPL.toFixed(0)} absRet=${absoluteReturn.toFixed(2)}% wtDays=${wtAvgDays.toFixed(0)}${totals.unknownNatureCount > 0 ? ` UNKNOWN=${totals.unknownNatureCount}(${totals.unknownNatureSamples.join(',')})` : ''}`);
 
       const responseData = {
         success: true,
@@ -1691,6 +1702,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalCurrentValue: totalCval,
         totalCost: totalHeldCost,
         absoluteReturn: parseFloat(absoluteReturn.toFixed(2)),
+        wtAvgDays: Math.round(wtAvgDays),
       };
 
       await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
@@ -1719,6 +1731,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({
         success: false,
         message: "Unable to fetch portfolio summary",
+      });
+    }
+  });
+
+  // Get Unrealised CAGR from svc=pandl (full response with retperc, slow)
+  // This returns consxirr in the last result item. Lazy-loaded on Dashboard.
+  app.get("/api/portfolio_cagr", async (req, res) => {
+    const { usr, pwd, invid, group_id } = req.query;
+    try {
+      if (!usr || !pwd) {
+        return res.status(400).json({
+          success: false,
+          message: "User credentials required",
+        });
+      }
+
+      const cacheKey = getCacheKey('portfolio_cagr', { usr, invid, group_id });
+      const cachedData = await getFromCache(cacheKey);
+      if (cachedData) {
+        console.log("Portfolio CAGR API: Returning cached data");
+        res.set('X-Cache', 'HIT');
+        return res.json(cachedData);
+      }
+
+      // svc=pandl WITHOUT retperc=0 — this returns the full response with consxirr at the end
+      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
+      if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
+        pandlUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
+      } else if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
+        pandlUrl += `&invid=${encodeURIComponent(invid as string)}`;
+      }
+
+      console.log("Portfolio CAGR URL:", pandlUrl.replace(/pwd=[^&]+/, 'pwd=***'));
+
+      const t0 = Date.now();
+      const response = await fetchWithTimeout(pandlUrl, {
+        headers: { 'Connection': 'close', 'Accept': 'application/json' },
+      });
+      const data = await response.json();
+
+      // consxirr lives in the last result item
+      let unrealisedCagr = "0%";
+      if (data.code === 1 && Array.isArray(data.results) && data.results.length > 0) {
+        const lastResult = data.results[data.results.length - 1];
+        if (lastResult.consxirr) {
+          unrealisedCagr = lastResult.consxirr;
+        }
+      }
+
+      console.log(`Portfolio CAGR: ${Date.now() - t0}ms | usr=${usr} invid=${invid || '-'} group=${group_id || '-'} | consxirr=${unrealisedCagr}`);
+
+      const responseData = {
+        success: true,
+        unrealisedCagr,
+      };
+
+      await setCache(cacheKey, responseData, CACHE_TTL.PORTFOLIO);
+      res.set('X-Cache', 'MISS');
+      res.json(responseData);
+    } catch (error) {
+      console.error("Portfolio CAGR fetch error:", error);
+      const cagrCacheKey = getCacheKey('portfolio_cagr', { usr, invid, group_id });
+      if (await serveStaleSnapshot(res, cagrCacheKey, "portfolio CAGR")) return;
+      res.status(500).json({
+        success: false,
+        message: "Unable to fetch portfolio CAGR",
+        unrealisedCagr: "0%",
       });
     }
   });
