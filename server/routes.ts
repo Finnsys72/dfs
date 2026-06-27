@@ -1748,14 +1748,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const cacheKey = getCacheKey('portfolio_cagr', { usr, invid, group_id });
-      const cachedData = await getFromCache(cacheKey);
-      if (cachedData) {
-        console.log("Portfolio CAGR API: Returning cached data");
-        res.set('X-Cache', 'HIT');
-        return res.json(cachedData);
+      const forceRefresh = req.query.refresh === '1';
+      if (!forceRefresh) {
+        const cachedData = await getFromCache(cacheKey);
+        if (cachedData) {
+          console.log("Portfolio CAGR API: Returning cached data");
+          res.set('X-Cache', 'HIT');
+          return res.json(cachedData);
+        }
       }
 
-      // svc=pandl WITHOUT retperc=0 — this returns the full response with consxirr at the end
+      // svc=pandl WITHOUT retperc=0 — this returns the full response with cagr at top level
       let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1`;
       if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
         pandlUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
@@ -1771,16 +1774,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       const data = await response.json();
 
-      // consxirr lives in the last result item
+      // cagr is at the TOP LEVEL of the svc=pandl response (outside the results array)
       let unrealisedCagr = "0%";
-      if (data.code === 1 && Array.isArray(data.results) && data.results.length > 0) {
-        const lastResult = data.results[data.results.length - 1];
-        if (lastResult.consxirr) {
-          unrealisedCagr = lastResult.consxirr;
-        }
+      if (data.code === 1 && data.cagr) {
+        unrealisedCagr = data.cagr;
       }
 
-      console.log(`Portfolio CAGR: ${Date.now() - t0}ms | usr=${usr} invid=${invid || '-'} group=${group_id || '-'} | consxirr=${unrealisedCagr}`);
+      console.log(`Portfolio CAGR: ${Date.now() - t0}ms | usr=${usr} invid=${invid || '-'} group=${group_id || '-'} | cagr=${unrealisedCagr}`);
 
       const responseData = {
         success: true,
