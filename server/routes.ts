@@ -8,7 +8,7 @@ import { db, pool } from "./db";
 import { schemeMaster, moneyMysteries, goalMappings, mfapiNavData } from "@shared/schema";
 import { sql, eq, desc, asc, inArray } from "drizzle-orm";
 import { pushLoginStats, createSupportTicket, pushUserAction, type UserActionType } from "./crm-webhook";
-import { computePortfolioTotals, computeWeightedUnrealisedCAGR } from "./transactionCategorizer";
+import { computePortfolioTotals } from "./transactionCategorizer";
 
 const NSE_API_BASE = "http://api.finnsysonline.com:81";
 const PORTFOLIO_API_BASE = "https://portfolio.honeymoneydhani.com/finnsys/app";
@@ -404,11 +404,11 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
       console.log(`[Pre-load] Transactions (svc=gettxns) already cached for ${usr}`);
     }
 
-    // Pre-load portfolio-summary using svc=pandl&retperc=0 (fast) + self-computed CAGR
+    // Pre-load portfolio-summary using svc=pandl&retperc= (full per-scheme data with CAGR)
     const portfolioSummaryCacheKey = getCacheKey('portfolio-summary', { usr, invid, group_id: group_id || '' });
     const portfolioSummaryCached = await getFromCache(portfolioSummaryCacheKey);
     if (!portfolioSummaryCached) {
-      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1&retperc=0`;
+      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodedUsr}&pwd=${encodedPwd}&tojson=1&retperc=`;
       if (group_id && String(group_id) !== "" && String(group_id) !== "0") {
         pandlUrl += `&group_id=${encodedGroupId}`;
       } else if (invid && String(invid) !== "0" && String(invid) !== "") {
@@ -436,6 +436,8 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
             let totalHeldCost = 0;
             let totalUnrealisedPL = 0;
             let weightedDaysSum = 0;
+            let weightedCagrSum = 0;
+            let cagrCostWeight = 0;
             for (const row of pandlData.results) {
               const purcost = pn(row.purcost);
               const avgdays = pn(row.avgdays);
@@ -443,10 +445,15 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
               totalHeldCost += purcost;
               totalUnrealisedPL += pn(row.pl);
               weightedDaysSum += purcost * avgdays;
+              const schemeCagr = pn(row.cagr) / 100;
+              if (purcost > 0 && schemeCagr !== 0) {
+                weightedCagrSum += schemeCagr * purcost;
+                cagrCostWeight += purcost;
+              }
             }
             const absoluteReturn = totalHeldCost > 0 ? (totalUnrealisedPL / totalHeldCost) * 100 : 0;
             const wtAvgDays = totalHeldCost > 0 ? weightedDaysSum / totalHeldCost : 0;
-            const cagrDecimal = computeWeightedUnrealisedCAGR(pandlData.results, txns);
+            const cagrDecimal = cagrCostWeight > 0 ? weightedCagrSum / cagrCostWeight : 0;
             const unrealisedCagr = `${(cagrDecimal * 100).toFixed(2)}%`;
             const summaryData = {
               success: true,
@@ -458,9 +465,9 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
               unrealisedCagr,
             };
             await setCache(portfolioSummaryCacheKey, summaryData, CACHE_TTL.PORTFOLIO);
-            console.log(`[Pre-load] Portfolio Summary FAST cached for ${usr} (${Date.now() - startTime}ms, txns=${totals.txnCount}${totals.unknownNatureCount ? ` UNKNOWN=${totals.unknownNatureCount}(${totals.unknownNatureSamples.join(',')})` : ''}) cagr=${unrealisedCagr}`);
+            console.log(`[Pre-load] Portfolio Summary cached for ${usr} (${Date.now() - startTime}ms, txns=${totals.txnCount}${totals.unknownNatureCount ? ` UNKNOWN=${totals.unknownNatureCount}(${totals.unknownNatureSamples.join(',')})` : ''}) cagr=${unrealisedCagr}`);
           } catch (err: any) {
-            console.error(`[Pre-load] Portfolio Summary FAST error: ${err.message}`);
+            console.error(`[Pre-load] Portfolio Summary error: ${err.message}`);
           }
         })()
       );
@@ -1648,16 +1655,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`Portfolio Summary API: Cache bypassed via ?refresh=1 for usr=${usr}`);
       }
 
-      // FAST PATH: svc=pandl&retperc=0 returns scheme rows with basic fields.
-      // We compute Unrealised CAGR locally using per-scheme purcost/currval/avgdays
-      // plus dividend payouts from transaction data — no need for slow Finnsys cagr.
+      // Use svc=pandl&retperc= (blank) to get full per-scheme data including
+      // Finnsys's own per-scheme CAGR. We weight-average by purcost for accuracy.
       const parseNum = (val: any): number => {
         if (typeof val === 'number') return val;
         if (typeof val === 'string') return parseFloat(val.replace(/,/g, '')) || 0;
         return 0;
       };
 
-      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&retperc=0`;
+      let pandlUrl = `${PORTFOLIO_API_BASE}/master.service.asp?svc=pandl&log=${encodeURIComponent(usr as string)}&pwd=${encodeURIComponent(pwd as string)}&tojson=1&retperc=`;
       if (group_id !== undefined && String(group_id) !== "" && String(group_id) !== "0") {
         pandlUrl += `&group_id=${encodeURIComponent(group_id as string)}`;
       } else if (invid !== undefined && String(invid) !== "0" && String(invid) !== "") {
@@ -1679,11 +1685,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         throw new Error("Failed to fetch current portfolio value (pandl)");
       }
 
-      // svc=pandl&retperc=0 returns scheme rows with totals. Sum per-holding fields.
+      // svc=pandl&retperc= returns scheme rows with full per-scheme metrics.
+      // We weight-average Finnsys's own per-scheme CAGR by purcost for accuracy.
       let totalCval = 0;
       let totalHeldCost = 0;
       let totalUnrealisedPL = 0;
       let weightedDaysSum = 0;
+      let weightedCagrSum = 0;
+      let cagrCostWeight = 0;
       for (const row of pandlData.results) {
         const purcost = parseNum(row.purcost);
         const avgdays = parseNum(row.avgdays);
@@ -1691,6 +1700,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalHeldCost += purcost;
         totalUnrealisedPL += parseNum(row.pl);
         weightedDaysSum += purcost * avgdays;
+        // Finnsys per-scheme CAGR (already computed from exact txn dates, not avgdays)
+        const schemeCagr = parseNum(row.cagr) / 100;
+        if (purcost > 0 && schemeCagr !== 0) {
+          weightedCagrSum += schemeCagr * purcost;
+          cagrCostWeight += purcost;
+        }
       }
       const wtAvgDays = totalHeldCost > 0 ? weightedDaysSum / totalHeldCost : 0;
 
@@ -1698,11 +1713,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Absolute Return (Curr Units) = unrealised P&L / cost of held units * 100
       const absoluteReturn = totalHeldCost > 0 ? (totalUnrealisedPL / totalHeldCost) * 100 : 0;
 
-      // Self-computed weighted Unrealised CAGR (dividend-adjusted)
-      const cagrDecimal = computeWeightedUnrealisedCAGR(pandlData.results, transactions);
+      // Weighted-average of Finnsys per-scheme CAGR (cost-weighted)
+      const cagrDecimal = cagrCostWeight > 0 ? weightedCagrSum / cagrCostWeight : 0;
       const unrealisedCagr = `${(cagrDecimal * 100).toFixed(2)}%`;
 
-      console.log(`Portfolio Summary FAST: ${Date.now() - t0}ms | usr=${usr} invid=${invid || '-'} group=${group_id || '-'} | txns=${totals.txnCount} net=${netInvestment.toFixed(0)} cval=${totalCval.toFixed(0)} heldCost=${totalHeldCost.toFixed(0)} unrealPL=${totalUnrealisedPL.toFixed(0)} absRet=${absoluteReturn.toFixed(2)}% cagr=${unrealisedCagr} wtDays=${wtAvgDays.toFixed(0)}${totals.unknownNatureCount > 0 ? ` UNKNOWN=${totals.unknownNatureCount}(${totals.unknownNatureSamples.join(',')})` : ''}`);
+      console.log(`Portfolio Summary: ${Date.now() - t0}ms | usr=${usr} invid=${invid || '-'} group=${group_id || '-'} | txns=${totals.txnCount} net=${netInvestment.toFixed(0)} cval=${totalCval.toFixed(0)} heldCost=${totalHeldCost.toFixed(0)} unrealPL=${totalUnrealisedPL.toFixed(0)} absRet=${absoluteReturn.toFixed(2)}% cagr=${unrealisedCagr} wtDays=${wtAvgDays.toFixed(0)}${totals.unknownNatureCount > 0 ? ` UNKNOWN=${totals.unknownNatureCount}(${totals.unknownNatureSamples.join(',')})` : ''}`);
 
       const responseData = {
         success: true,
