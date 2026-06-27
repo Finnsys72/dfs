@@ -86,6 +86,21 @@ function createFinnsysPool(maxConcurrent: number) {
 const primaryPool = createFinnsysPool(10);
 const backgroundPool = createFinnsysPool(4);
 
+// Single-shot fetch with timeout, no retries. Used when we want fast failure
+// (e.g., trying slow Finnsys endpoint before falling back to fast one).
+async function fetchOnceWithTimeout(url: string, options: RequestInit = {}, timeoutMs: number = 30000): Promise<Response> {
+  await primaryPool.acquire();
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return response;
+  } finally {
+    primaryPool.release();
+  }
+}
+
 async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs: number = FINNSYS_TIMEOUT): Promise<Response> {
   const maxRetries = 2;
   let lastError: any;
@@ -417,11 +432,20 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
       preloadTasks.push(
         (async () => {
           try {
-            const [txns, pandlRes] = await Promise.all([
-              getAllTransactions(usr, pwd, invid ? String(invid) : undefined, group_id ? String(group_id) : undefined),
-              fetchWithTimeout(pandlUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }),
-            ]);
-            const pandlData = await pandlRes.json();
+            const txns = await getAllTransactions(usr, pwd, invid ? String(invid) : undefined, group_id ? String(group_id) : undefined);
+            let pandlData: any;
+            let usedFastPath = false;
+            try {
+              // Short timeout (30s) for slow path; fail fast to fallback (no retries)
+              const pandlRes = await fetchOnceWithTimeout(pandlUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
+              pandlData = await pandlRes.json();
+            } catch (slowErr: any) {
+              console.log(`[Pre-load] Portfolio Summary: Slow path timed out for ${usr}, using retperc=0`);
+              const fastUrl = pandlUrl.replace('retperc=', 'retperc=0');
+              const fastRes = await fetchWithTimeout(fastUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
+              pandlData = await fastRes.json();
+              usedFastPath = true;
+            }
             if (pandlData.code !== 1 || !Array.isArray(pandlData.results)) {
               console.error(`[Pre-load] Portfolio Summary: pandl invalid for ${usr}, skipping cache write`);
               return;
@@ -453,8 +477,16 @@ async function backgroundPreloadUserData(usr: string, pwd: string, invid: number
             }
             const absoluteReturn = totalHeldCost > 0 ? (totalUnrealisedPL / totalHeldCost) * 100 : 0;
             const wtAvgDays = totalHeldCost > 0 ? weightedDaysSum / totalHeldCost : 0;
-            const cagrDecimal = cagrCostWeight > 0 ? weightedCagrSum / cagrCostWeight : 0;
-            const unrealisedCagr = `${(cagrDecimal * 100).toFixed(2)}%`;
+            let unrealisedCagr: string;
+            if (!usedFastPath && cagrCostWeight > 0) {
+              const cagrDecimal = weightedCagrSum / cagrCostWeight;
+              unrealisedCagr = `${(cagrDecimal * 100).toFixed(2)}%`;
+            } else if (wtAvgDays > 0 && absoluteReturn > 0) {
+              const approxCagr = (Math.pow(1 + absoluteReturn / 100, 365 / wtAvgDays) - 1) * 100;
+              unrealisedCagr = `${approxCagr.toFixed(2)}%`;
+            } else {
+              unrealisedCagr = "0%";
+            }
             const summaryData = {
               success: true,
               netInvestment: totals.netInvestment,
@@ -1671,13 +1703,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const t0 = Date.now();
-      const [transactions, pandlRes] = await Promise.all([
-        getAllTransactions(usr as string, pwd as string, invid as string | undefined, group_id as string | undefined),
-        fetchWithTimeout(pandlUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } }),
-      ]);
-      const pandlData = await pandlRes.json();
-
+      const transactions = await getAllTransactions(usr as string, pwd as string, invid as string | undefined, group_id as string | undefined);
       const totals = computePortfolioTotals(transactions);
+
+      let pandlData: any;
+      let usedFastPath = false;
+      try {
+        // Short timeout (30s) for slow path; fail fast to fallback (no retries)
+        const pandlRes = await fetchOnceWithTimeout(pandlUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
+        pandlData = await pandlRes.json();
+      } catch (slowErr: any) {
+        console.log(`Portfolio Summary: Slow path timed out for ${usr}, falling back to retperc=0`);
+        const fastUrl = pandlUrl.replace('retperc=', 'retperc=0');
+        const fastRes = await fetchWithTimeout(fastUrl, { headers: { 'Connection': 'close', 'Accept': 'application/json' } });
+        pandlData = await fastRes.json();
+        usedFastPath = true;
+      }
 
       // Fail loudly if pandl invalid — don't silently return CV=0 (would mislead users)
       if (pandlData.code !== 1 || !Array.isArray(pandlData.results)) {
@@ -1713,11 +1754,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Absolute Return (Curr Units) = unrealised P&L / cost of held units * 100
       const absoluteReturn = totalHeldCost > 0 ? (totalUnrealisedPL / totalHeldCost) * 100 : 0;
 
-      // Weighted-average of Finnsys per-scheme CAGR (cost-weighted)
-      const cagrDecimal = cagrCostWeight > 0 ? weightedCagrSum / cagrCostWeight : 0;
-      const unrealisedCagr = `${(cagrDecimal * 100).toFixed(2)}%`;
+      let unrealisedCagr: string;
+      if (!usedFastPath && cagrCostWeight > 0) {
+        // Accurate: cost-weighted average of Finnsys per-scheme CAGR
+        const cagrDecimal = weightedCagrSum / cagrCostWeight;
+        unrealisedCagr = `${(cagrDecimal * 100).toFixed(2)}%`;
+      } else if (wtAvgDays > 0 && absoluteReturn > 0) {
+        // Approximate from absolute return + avgdays when fast path used
+        const approxCagr = (Math.pow(1 + absoluteReturn / 100, 365 / wtAvgDays) - 1) * 100;
+        unrealisedCagr = `${approxCagr.toFixed(2)}%`;
+      } else {
+        unrealisedCagr = "0%";
+      }
 
-      console.log(`Portfolio Summary: ${Date.now() - t0}ms | usr=${usr} invid=${invid || '-'} group=${group_id || '-'} | txns=${totals.txnCount} net=${netInvestment.toFixed(0)} cval=${totalCval.toFixed(0)} heldCost=${totalHeldCost.toFixed(0)} unrealPL=${totalUnrealisedPL.toFixed(0)} absRet=${absoluteReturn.toFixed(2)}% cagr=${unrealisedCagr} wtDays=${wtAvgDays.toFixed(0)}${totals.unknownNatureCount > 0 ? ` UNKNOWN=${totals.unknownNatureCount}(${totals.unknownNatureSamples.join(',')})` : ''}`);
+      console.log(`Portfolio Summary: ${Date.now() - t0}ms | usr=${usr} invid=${invid || '-'} group=${group_id || '-'} | path=${usedFastPath ? 'FAST' : 'SLOW'} txns=${totals.txnCount} net=${netInvestment.toFixed(0)} cval=${totalCval.toFixed(0)} heldCost=${totalHeldCost.toFixed(0)} unrealPL=${totalUnrealisedPL.toFixed(0)} absRet=${absoluteReturn.toFixed(2)}% cagr=${unrealisedCagr} wtDays=${wtAvgDays.toFixed(0)}${totals.unknownNatureCount > 0 ? ` UNKNOWN=${totals.unknownNatureCount}(${totals.unknownNatureSamples.join(',')})` : ''}`);
 
       const responseData = {
         success: true,
