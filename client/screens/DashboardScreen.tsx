@@ -1102,7 +1102,7 @@ export default function DashboardScreen() {
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.sm }}>
                     <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)", flex: 1, flexShrink: 1 }]} numberOfLines={2}>Unrealised CAGR</ThemedText>
                     <ThemedText style={[styles.metricValue, { color: parseFloat((portfolioSummaryData?.unrealisedCagr || "0").replace(/%/g, '')) >= 0 ? "#A7F3D0" : "#FCA5A5", flexShrink: 0 }]} numberOfLines={1}>
-                      {portfolioSummaryData?.unrealisedCagr && portfolioSummaryData.unrealisedCagr !== "0%" ? portfolioSummaryData.unrealisedCagr : "0%"} p.a.
+                      {portfolioSummaryData?.unrealisedCagr && portfolioSummaryData.unrealisedCagr !== "0%" ? portfolioSummaryData.unrealisedCagr : "--"} p.a.
                     </ThemedText>
                   </View>
                   <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.2)' }} />
