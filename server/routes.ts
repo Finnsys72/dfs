@@ -31,9 +31,9 @@ const apiCache = new Map<string, CacheEntry>();
 // Cache TTL configurations based on data update frequency
 // NAV/Prices update only once per day, so we can cache aggressively
 const CACHE_TTL = {
-  // Portfolio data - 6 hours (NAV updates once daily after market close)
-  PORTFOLIO: 6 * 60 * 60,           // 6 hours in seconds
-  PORTFOLIO_MS: 6 * 60 * 60 * 1000, // 6 hours in ms
+  // Portfolio data - 24 hours (NAV updates overnight after market close)
+  PORTFOLIO: 24 * 60 * 60,           // 24 hours in seconds
+  PORTFOLIO_MS: 24 * 60 * 60 * 1000, // 24 hours in ms
   
   // Transaction data - 24 hours (only changes with new transactions)
   TRANSACTIONS: 24 * 60 * 60,       // 24 hours in seconds
