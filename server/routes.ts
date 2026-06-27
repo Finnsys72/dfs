@@ -2057,15 +2057,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let totalCval = 0;
       let totalHeldCost = 0;
       let totalUnrealisedPL = 0;
-      console.log(`[PANDL DEBUG] usr=${usr} group=${group_id||'-'} invid=${invid||'-'} | ${pandlData.results.length} rows:`);
       for (const row of pandlData.results) {
-        const cv = parseNum(row.currval);
-        console.log(`  scheme=${row.sname||row.scheme||'?'} | currval=${cv.toFixed(2)} | units=${row.balunits||'?'} | nav=${row.nav||'?'}`);
-        totalCval += cv;
+        totalCval += parseNum(row.currval);
         totalHeldCost += parseNum(row.purcost);
         totalUnrealisedPL += parseNum(row.pl);
       }
-      console.log(`[PANDL DEBUG] TOTAL currval=${totalCval.toFixed(2)}`);
 
       const netInvestment = totals.netInvestment;
       // Absolute Return (Curr Units) = unrealised P&L / cost of held units * 100

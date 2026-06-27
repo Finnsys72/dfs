@@ -765,27 +765,25 @@ export default function DashboardScreen() {
   // Hero metrics prefer the FAST /api/portfolio-summary endpoint so the dashboard
   // can render even when the heavy /api/portfolio holdings call is still in flight
   // (or has timed out for very large consolidated portfolios).
-  // Prefer /api/portfolio-summary (ledger-accurate) over /api/portfolio (pandl)
-  const costValue = portfolioSummaryData?.totalCost ?? summary?.cost ?? 0;
-  const value = portfolioSummaryData?.totalCurrentValue ?? summary?.value ?? 0;
+  // Hero values: use ONLY /api/portfolio-summary (ledger-accurate). Never
+  // fall back to /api/portfolio for these totals because svc=pandl can drift.
+  const costValue = portfolioSummaryData?.totalCost ?? 0;
+  const value = portfolioSummaryData?.totalCurrentValue ?? 0;
   const computedUnrealised =
     (portfolioSummaryData?.totalCurrentValue ?? 0) -
     (portfolioSummaryData?.totalCost ?? 0);
-  const unrealisedGainLoss =
-    (portfolioSummaryData?.totalCurrentValue !== undefined &&
-    portfolioSummaryData?.totalCost !== undefined
-      ? computedUnrealised
-      : summary?.unrealisedGainLoss ?? 0);
+  const unrealisedGainLoss = computedUnrealised;
+  const netInvestment = portfolioSummaryData?.netInvestment ?? 0;
+  const absoluteReturn = portfolioSummaryData?.absoluteReturn ?? 0;
+
+  // These fields only exist in the heavy /api/portfolio response.
   const sipFoliosValue = summary?.sipFoliosValue || 0;
   const nonSipFoliosValue = summary?.nonSipFoliosValue || 0;
   const swpFoliosValue = summary?.swpFoliosValue || 0;
-  const netInvestment = portfolioSummaryData?.netInvestment ?? summary?.netInvestment ?? 0;
-  const absoluteReturn = portfolioSummaryData?.absoluteReturn ?? summary?.absoluteReturn ?? 0;
   const wtAvgDays = summary?.wtAvgDays || 0;
   const holdingsCount = summary?.holdingsCount || holdings.length;
-  // True once we have either fast summary OR full holdings data. Used to
-  // unblock dashboard render for large portfolios.
-  const hasAnyPortfolioData = !!data || !!portfolioSummaryData;
+  // Unblock dashboard render as soon as the fast summary arrives.
+  const hasAnyPortfolioData = !!portfolioSummaryData;
   // Full-screen spinner only while we have NOTHING to show.
   const showFullSpinner = isLoading && isSummaryLoading && !hasAnyPortfolioData;
   // Inline note shown when hero is up but heavy holdings are still loading.
