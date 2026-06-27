@@ -1129,7 +1129,7 @@ export default function DashboardScreen() {
               <View style={[styles.metricCard, styles.metricCardFull, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.2)', marginHorizontal: 0 }]}>
                 <View style={{ gap: Spacing.sm }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.sm }}>
-                    <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)", flex: 1, flexShrink: 1 }]} numberOfLines={2}>Unrealised CAGR (Since Inception)</ThemedText>
+                    <ThemedText style={[styles.metricLabel, { color: "rgba(255,255,255,0.75)", flex: 1, flexShrink: 1 }]} numberOfLines={2}>Unrealised CAGR</ThemedText>
                     {isCagrLoading ? (
                       <ActivityIndicator size="small" color="#A7F3D0" />
                     ) : (
