@@ -765,17 +765,17 @@ export default function DashboardScreen() {
   // Hero metrics prefer the FAST /api/portfolio-summary endpoint so the dashboard
   // can render even when the heavy /api/portfolio holdings call is still in flight
   // (or has timed out for very large consolidated portfolios).
-  const costValue = summary?.cost ?? portfolioSummaryData?.totalCost ?? 0;
-  const value = summary?.value ?? portfolioSummaryData?.totalCurrentValue ?? 0;
+  // Prefer /api/portfolio-summary (ledger-accurate) over /api/portfolio (pandl)
+  const costValue = portfolioSummaryData?.totalCost ?? summary?.cost ?? 0;
+  const value = portfolioSummaryData?.totalCurrentValue ?? summary?.value ?? 0;
   const computedUnrealised =
     (portfolioSummaryData?.totalCurrentValue ?? 0) -
     (portfolioSummaryData?.totalCost ?? 0);
   const unrealisedGainLoss =
-    summary?.unrealisedGainLoss ??
     (portfolioSummaryData?.totalCurrentValue !== undefined &&
     portfolioSummaryData?.totalCost !== undefined
       ? computedUnrealised
-      : 0);
+      : summary?.unrealisedGainLoss ?? 0);
   const sipFoliosValue = summary?.sipFoliosValue || 0;
   const nonSipFoliosValue = summary?.nonSipFoliosValue || 0;
   const swpFoliosValue = summary?.swpFoliosValue || 0;
